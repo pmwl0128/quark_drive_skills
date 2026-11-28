@@ -5,11 +5,11 @@
   "format": "single",
   "rule": "M-C",
   "season": "M-8",
-  "built_at": "2026-11-26T06:10:32Z"
+  "built_at": "2026-11-28T20:23:14Z"
  },
  "counts": {
   "history": 1,
-  "partners": 8,
+  "partners": 7,
   "stand_in": 1
  },
  "anchors": {
@@ -23,40 +23,31 @@
     "roles": 3,
     "field": 0
    },
-   "teams": 307
+   "teams": 308
   },
   "Garbodor|": {
    "source": "partners",
    "partners": [
-    "Meowscarada",
-    "Dragonite"
+    "Dragonite",
+    "Meowscarada"
    ],
    "teams": 26
   },
   "Gourgeist-Large|": {
    "source": "partners",
    "partners": [
-    "Pawmot",
-    "Glimmora"
+    "Cinderace",
+    "Aegislash"
    ],
-   "teams": 7
+   "teams": 26
   },
   "Gourgeist-Small|": {
    "source": "partners",
    "partners": [
-    "Tyranitar",
-    "Rotom"
+    "Gyarados",
+    "Hippowdon"
    ],
-   "teams": 7
-  },
-  "Hydrapple|": {
-   "source": "partners",
-   "partners": [
-    "Golisopod",
-    "Gholdengo",
-    "Rotom"
-   ],
-   "teams": 3
+   "teams": 54
   },
   "Mega Excadrill|": {
    "source": "history",
@@ -79,11 +70,11 @@
   "Meowstic-F|": {
    "source": "partners",
    "partners": [
-    "Meowscarada",
     "Sneasler",
+    "Basculegion",
     "Indeedee"
    ],
-   "teams": 6
+   "teams": 13
   },
   "Morpeko-Hangry|": {
    "source": "partners",
@@ -96,10 +87,10 @@
   "Squawkabilly-Yellow|": {
    "source": "partners",
    "partners": [
-    "Gyarados",
-    "Cinderace"
+    "Charizard",
+    "Kingambit"
    ],
-   "teams": 24
+   "teams": 10
   }
  }
 }

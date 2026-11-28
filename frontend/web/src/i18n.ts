@@ -235,6 +235,7 @@ const STRINGS = {
   "a11y.format": { zh: "对战赛制", en: "Battle format", ja: "対戦形式" },
   "nav.sessions": { zh: "会话", en: "Sessions", ja: "セッション" },
   "nav.assistant": { zh: "辅助", en: "Assist", ja: "サポート" },
+  "nav.battle": { zh: "对战", en: "Battle", ja: "対戦" },
 } as const satisfies Record<string, Record<Lang, string>>;
 
 /** Effect/description text for the interface language; English is the permanent

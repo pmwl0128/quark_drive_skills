@@ -15,6 +15,7 @@ import { HomePage } from "./pages/HomePage.tsx";
 import { RuntimeProvider, useRuntime } from "./runtime/context.tsx";
 import { ToastProvider } from "./components/Toast.tsx";
 import { preloadable } from "./lib/preloadable.ts";
+import { BATTLE_LAB_URL } from "./lib/links.ts";
 import { StorageFailureNotice } from "./components/StorageFailureNotice.tsx";
 
 // Keep the home launchpad in the entry chunk and split every other surface. Navigation intent
@@ -219,6 +220,9 @@ function Shell({ theme, setTheme }: { theme: ThemePreference; setTheme: (theme: 
           {can("team.uep") && (
             <NavItem to="/sessions" label={t("nav.sessions")} preload={loadUepPages} />
           )}
+          {/* Battle Lab is a separate app on its own origin with its own login, so this stays a plain
+              external link in the same rail: no client route, no preload of another app's chunk. */}
+          <a href={BATTLE_LAB_URL} target="_blank" rel="noopener noreferrer">{t("nav.battle")}</a>
         </nav>
         <span className="env num" title={capabilities.deploymentId}>
           <span>{capabilities.environment.season} · {capabilities.environment.rule}</span>

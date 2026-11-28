@@ -87,13 +87,13 @@
     "season": "M-8",
     "rule": "M-C",
     "format": "double",
-    "count": 5121
+    "count": 5618
   },
   "M-8_single": {
     "season": "M-8",
     "rule": "M-C",
     "format": "single",
-    "count": 343
+    "count": 361
   },
   "M-A-events_double": {
     "partition": "M-A-events",
@@ -141,7 +141,7 @@
     "season": null,
     "rule": "M-C",
     "format": "single",
-    "count": 135
+    "count": 136
   },
   "M-C-unassigned_double": {
     "partition": "M-C-unassigned",
