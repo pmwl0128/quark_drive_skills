@@ -44,51 +44,22 @@ Pure dex/meta/damage questions do not enter the team workflow. The explicit phra
 `开始建队`, `执行建队流程`, `team building flow`, and `チーム構築フロー` always enter the full team
 workflow.
 
-## Team Skill: Mandatory Workflow
+## Team Skill: Objective Fact Workflow
 
-Before handling any build, diagnose, evaluate, rework, selection, or tuning request, read the team
-skill's `references/assisted_workflow.md`. Its Universal Evaluation Protocol (UEP) is binding.
+Before handling any build, diagnose, evaluate, rework, selection, or tuning request, follow the three-step workflow in `pokemon-champions-team/SKILL.md`:
 
-1. **Commit to the phases.** State which phases will run and track them with the host's planning tool.
-   Do not silently skip grounding, slate evaluation, checkpoint, validation, or answer audit.
-2. **Normalize user input.** Users may paste Showdown text, JSON, prose, screenshots, or any named file.
-   There is no required source format. Resolve names with the dex, then construct canonical `team-json`
-   and `build-context`; team scripts never parse conversation text.
-3. **Audit intent first.** Run `team.py context-audit --context ctx.json`. Resolve blocking and conflict
-   gaps; apply and disclose safe defaults. Preserve the returned `audit_receipt`.
-4. **Use the correct intake route.** For an open-ended new build, drive `team.py intake --next` in
-   batches until `done:true`. Existing-team analysis skips onboarding and asks only for blocking or
-   conflicting information. If `owned_only:true`, populate the resolved `owned` list.
-5. **Ground before assembling.** Consult current meta ranking plus `landscape`, `observed`, `search`,
-   and `repset`; use doubles `oppmatrix` where relevant. Run `frame` with the audit receipt. Build on
-   real joint evidence, never on independently combined usage marginals, and never silently copy a
-   stored team.
-6. **Evaluate a slate.** Unless the user explicitly requests one final team, assemble 2-5 structurally
-   distinct candidates. Set `frame_required:true`, preserve `frame_bindings`, and run
-   `slate-evaluate` with the saved frame output. Never present an unslated or eliminated candidate.
-7. **Honor the checkpoint.** Run `checkpoint` after every build slate. Surface `pause:true` unless the
-   user already delegated final convergence or explicitly requested no pause.
-8. **Use the right calculations.** Team-level meta matchup claims require the full `matchup` top-K
-   table. Doubles six-member evaluation requires `select` because the battle selection is 4-of-6.
-   Adjustment intent such as "make X survive/outspeed/OHKO Y" requires `team.py tune` with structured
-   benchmarks; isolated as-is questions may use the NCP calculator directly.
-9. **Validate every presented team.** Run `validate` with context when available. Treat
-   `valid/invalid/unknown` distinctly; never certify legality from incomplete data or a successful
-   damage calculation.
-10. **Audit the final answer.** Initialize with `draft-init`, fill all substantive fields, then run
-    `answer-audit` against the original slate and saved slate output. Fix violations and present only a
-    passing draft. Passing verifies structure and recomputable claims, not strategic perfection.
+1. **Clarify constraints & normalize names.** Ask briefly only if format (`single` / `double`), locked core, or `owned_only` constraints are missing or contradictory. Users may paste Showdown text, JSON, prose, public team codes, official team screenshots, or any named file — resolve names through `pokemon-champions-dex` and construct canonical `team-json` and `build-context` yourself.
+2. **Ground in shipped metagame & real-team evidence.** Check current rankings (`meta_query.py`), structural skeletons and real joint sets (`team.py frame`, `landscape`, `repset`, `observed`, `search`, `counters`, `speed-ladder`, `ko-scan`). Build from observed co-occurring configurations rather than stitching independent usage marginals, and never silently copy a stored team without disclosing overlap.
+3. **Verify deterministically & explain trade-offs.** Run `team.py review` / `slate-evaluate` (or `validate`, `diagnose`, `matchup`, `select`, `tune`, `try`) to verify legality (`valid` / `invalid` / `unknown`, SP `0..32` per stat and `<= 66` total), defensive blind spots, 6->3 / 6->4 selection plans, and exact damage/speed benchmarks. Fix invalid configurations before presenting, and transparently state assumptions, evidence basis, and trade-offs.
 
-The receipt chain is `context-audit -> frame -> slate-evaluate -> answer-audit`. Save the exact JSON
-artifacts so later gates can rebind them. Use `team.py session` for multiple operators on one team.
+Use `team.py session` when batching multiple operators on the same team.
 
 ## Local Visual Interface
 
 A companion browser front end turns the skills' facts and calculations into a browsable workspace. It
-is optional — the four CLIs fully cover every workflow — and it never replaces the UEP flow the agent
-drives. When the user asks to set up, download, or start the local front end (phrases like "帮我下载并启动前端",
-"フロントエンドをダウンロードして起動して", "download and start the local UI"), do the full flow yourself instead of
-handing the user a command list.
+is optional — the four CLIs fully cover every workflow. When the user asks to set up, download, or start
+the local front end (phrases like "帮我下载并启动前端", "フロントエンドをダウンロードして起動して",
+"download and start the local UI"), do the full flow yourself instead of handing the user a command list.
 
 Recommended path — the prebuilt bundle (no Node.js needed):
 
@@ -96,16 +67,17 @@ Recommended path — the prebuilt bundle (no Node.js needed):
 2. Extract it into the project directory (or a sibling folder the user designates). Verify the extracted folder contains `dist/`, `projection/`, `bridge/`, `skills/`, `requirements-runtime.txt`, and a platform start script.
 3. Install the locked runtime deps with `python -m pip install -r requirements-runtime.txt` (Python 3.10+; no Node.js).
 4. Launch the platform start script — `start-local.ps1` on Windows, `start-local.sh` on Linux/macOS (mark it executable first). Do not pass `--port`; read `~/.pokemon-champions/pc.env` for `PCUI_LOCAL_PORT` if the user has set one.
-5. Surface the full URL printed by the launcher, including its `#bootstrap=...` fragment — a bare `/` is rejected by the local auth check. Tell the user to open that complete URL once.
+5. Surface the local `http://127.0.0.1:<port>/` URL printed by the launcher so the user can open it directly in any browser on the machine.
+6. When the user wants you to work on sessions created in the local UI, install the companion skill once with `python <bundle>/bridge/pcui install-agent --yes` (add `--target codex` for Codex) — only at the user's request. It teaches the session workflow: a handoff naming a Quark Drive local session id means read that session through `pcui` and record operator artifacts back so the page shows progress live.
 
 From a source checkout (when the user wants to build or modify the SPA), run
 `frontend/build-ui.ps1` / `frontend/build-ui.sh`, then the matching `frontend/start-ui.*`;
 this path needs Node.js 22 and `frontend/requirements-ui.txt`.
 
 The local UI is a verification and browsing aid. It does not produce new facts the agent did not already
-compute through the skills, and UEP session/artifact state under `~/.pokemon-champions/` is a mirror
-of the agent's own receipts — do not present a UI-rendered team as if it came from a source the agent
-did not audit. For the online edition, point the user at the URL in the README; it shares no local state.
+compute through the skills, and local session/artifact state is a view over those operator outputs — do
+not present a UI-rendered team as if it came from a source the agent did not verify. For the online
+edition, point the user at the URL in the README; it shares no local state.
 
 ## Recommendation Boundaries
 
@@ -115,6 +87,6 @@ did not audit. For the online edition, point the user at the URL in the README; 
 - Keep singles and doubles evidence separate. Keep historical regulations labeled and out of the
   current evidence pool unless explicitly requested.
 - Performance tags and usage are evidence, not proof of strength. Exact adoption of an observed team
-  requires the provenance and adoption-review disclosures enforced by `answer-audit`.
-- Quantitative prose claims must cite operator evidence IDs and reproduce the actual damage, survival,
-  KO, or speed result. Surface low-confidence and standard-set assumptions.
+  must be explicitly disclosed to the user.
+- Quantitative prose claims must be backed by actual calculator or matchup results (damage, survival,
+  KO, or speed). Surface low-confidence and standard-set assumptions.

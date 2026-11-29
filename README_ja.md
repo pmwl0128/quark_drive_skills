@@ -131,7 +131,7 @@ chmod +x start-local.sh
 ./start-local.sh
 ```
 
-起動時に表示される`http://127.0.0.1:<port>/#bootstrap=...`を、省略せず開いてください。リンクは一度だけ使えます。別のブラウザで開く場合や再ログインが必要な場合は、展開先で`python bridge/pcui open`を実行すると新しいリンクが出ます。ポートは`~/.pokemon-champions/pc.env`の`PCUI_LOCAL_PORT`で変更できます。
+起動時に表示される `http://127.0.0.1:<port>/` をそのままブラウザで開いてください。ポートは `~/.pokemon-champions/pc.env` の `PCUI_LOCAL_PORT` で変更できます。
 
 アシスタントとの連携は、ホーム画面の案内に従って設定します。`python bridge/pcui install-agent`で連携用の指示を導入でき、Codexでは`--target codex`を付けます。会話ページの引き継ぎ文をアシスタントに送り、その後の質問や確認にはページ上で回答してください。MCP対応クライアントでは`python bridge/pcui mcp`も使えます。`--print-config`を付けるとClaude Code・Codex用の登録設定を表示します。
 

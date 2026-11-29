@@ -149,8 +149,7 @@ echo canonical `species`, not a folded grouping key. Fuzzy query corrections app
 cannot turn a missing authority into proven absence. Observed hard-avoid queries separately count
 unprovable rows as `excluded_by_identity`; its inventory `owned_coverage` still groups base species.
 Source team views and frozen ids remain the original registered records.
-Context species corrections are disclosed in `context-audit.name_resolution` and on CLI stderr;
-its receipt continues to fingerprint the raw context rather than a corrected replacement.
+Fuzzy species corrections are disclosed under `name_resolution` without mutating raw input files.
 
 `fill` counts and builds use the same actual-form view; the pool expands dex-declared Mega options.
 `usage_rank` belongs only to an exact ranked species; `pool_source` names the parent pool entry and
@@ -264,7 +263,6 @@ The **live cache shape** — the matrix is keyed by `variant_id`:
                 "data_partitions": ["M-3", "M-4", "M-B-events"],
                 "built_at": "...", "top_k": 60, "variant_count": 201,
                 "cache_schema_version": 2,
-                "handover_receipt": false,
                 "source_fingerprints": {"meta": "sha256...", "team_library": "sha256..."}},
   "species": [{"rank": 7, "species": "Staraptor",
                "variant_id": "variant:Staraptor|item=Staraptite|ability=Intimidate",
@@ -324,10 +322,7 @@ The **live cache shape** — the matrix is keyed by `variant_id`:
   one — so it appears as a **defender only** (`real_team_backed:false`, `moves:null`).
   It therefore appears only as a defender.
 - Source fingerprints cover the season-scoped meta ranking/details and every same-rule team-library
-  partition, including events and unassigned teams. An active handover adds its approved source
-  partitions and receipt to that fingerprint and sets `built_for.handover_receipt:true` and
-  `built_for.team_evidence_expires_at`. At expiry readers select the companion
-  `<rule>_<format>.native.json`; `unavailable:true` means native samples cannot supply a matrix.
+  partition, including events and unassigned teams.
   `built_for.calculation_authority` binds current dex bytes, all installed calculator JS files,
   and the hash of the module this skill asks the calculator through: the same engine answers a
   different question once that request convention changes.
@@ -430,11 +425,7 @@ It is **structured constraints, not natural language** — the skill never parse
     // conditions are applied when set explicitly here; survive may set hits: 1 | 2 and member_state;
     // probability: guaranteed | near_guaranteed | likely | three_quarters | half | any
   ],
-  "frame_required": true,                 // build-flow backstop: slate refuses without --frame-output,
-                                          //   answer-audit requires a frame fingerprint in the receipt chain
-  "direct_final": false,                  // checkpoint: user explicitly delegated final convergence
-  "skip_checkpoint": false,               // checkpoint: user explicitly requested no mid-build pause
-  "checkpoint_required": false            // user requested an intermediate steering choice
+  "frame_required": true                  // build-flow backstop: slate-evaluate refuses without --frame-output
 }
 ```
 
@@ -469,10 +460,8 @@ them because its solver does not model that opponent state.
 Nested benchmark/replacement species, moves, items, abilities and natures use typed public dex
 resolution. Numeric outspeed targets (including integer strings) remain numeric coordinates.
 Fuzzy corrections carry `path` in `name_resolution`; unresolved names refuse before calculation.
-`context-audit` reports those names as conflicts and uses actual forms for member membership.
-Only working copies are normalized; raw inputs and free text remain intact for receipt binding.
-The same rule covers `frame_bindings[].off_meta`, `deviations[].species` and structured
-`draft.frame_deviations[].species`. Structured declarations match exactly, so a Mega declaration
+Only working copies are normalized; raw inputs and free text remain intact.
+The same rule covers `frame_bindings[].off_meta` and `deviations[].species`. Structured declarations match exactly, so a Mega declaration
 cannot acknowledge its ordinary form or another X/Y/Z form.
 
 `member_state` (survive only) states OUR member's battle state while it takes the hit: `status` in the
@@ -705,7 +694,7 @@ field is a score.
 `team.py speed-ladder <species> --game-format single|double [--limit 20] [--set JSON-or-file]`
 `[--conditions JSON-or-file] [--opponent-ranges] [--format md|json] [--out full.json]`
 
-This factual query does not require a team or UEP receipts. Format is required. The current meta
+This factual query does not require a team. Format is required. The current meta
 ranking supplies the parent pool; `limit` is a positive number of ranked parents, not a raw-team
 limit. Their dex-declared Mega forms become separate rows when a usable configuration exists.
 `pool_source.usage_rank` belongs to the named parent, never to an expanded form. The queried ordinary

@@ -133,7 +133,7 @@ chmod +x start-local.sh
 ./start-local.sh
 ```
 
-Open the full `http://127.0.0.1:<port>/#bootstrap=...` link printed by the launcher. Each link works once. Run `python bridge/pcui open` from the extracted folder for another link. To change the port, set `PCUI_LOCAL_PORT` in `~/.pokemon-champions/pc.env`.
+Open the `http://127.0.0.1:<port>/` address printed by the launcher in your browser. To change the port, set `PCUI_LOCAL_PORT` in `~/.pokemon-champions/pc.env`.
 
 For assistant collaboration, follow the local home page's setup card. `python bridge/pcui install-agent` installs the companion instructions; add `--target codex` for Codex. Send the handoff from a session page to your assistant, then answer questions and checkpoint decisions on that page. MCP clients can use `python bridge/pcui mcp`; `--print-config` prints registrations for Claude Code and Codex.
 

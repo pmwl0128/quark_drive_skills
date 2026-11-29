@@ -133,7 +133,7 @@ chmod +x start-local.sh
 ./start-local.sh
 ```
 
-打开启动时打印的完整 `http://127.0.0.1:<port>/#bootstrap=...` 链接。链接只能用一次，换浏览器或需要重新登录时，在解压目录执行 `python bridge/pcui open` 获取新链接。端口可在 `~/.pokemon-champions/pc.env` 中通过 `PCUI_LOCAL_PORT` 修改。
+直接在浏览器打开启动时打印的 `http://127.0.0.1:<port>/` 地址即可使用。端口可在 `~/.pokemon-champions/pc.env` 中通过 `PCUI_LOCAL_PORT` 修改。
 
 连接助手时按本地首页的引导卡操作。`python bridge/pcui install-agent` 安装配套指令；Codex 加 `--target codex`。把会话页的交接指令发给助手，之后可在页面回答问题和确认方案。支持 MCP 的客户端也可连接 `python bridge/pcui mcp`，加 `--print-config` 可打印 Claude Code、Codex 的注册配置。
 
