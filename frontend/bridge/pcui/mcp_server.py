@@ -19,10 +19,9 @@ from .operator_output import execution_failed, save_result
 
 PROTOCOL_VERSIONS = ("2025-06-18", "2025-03-26", "2024-11-05")
 INSTRUCTIONS = (
-    "Tools for Quark Drive Console sessions on this machine. Use them with the "
-    "pokemon-champions-team skill's UEP workflow: read a session with session_show, run each gate "
-    "operator with run_operator and session set (its artifacts are submitted for you), wait for the "
-    "reader's decision or answers with session_wait, and give the reader open_link links.")
+    "Tools for Quark Drive Console sessions on this machine. Read a session with session_show, "
+    "run deterministic team operators with run_operator and session set (artifacts are recorded "
+    "automatically), wait for reader panel decisions with session_wait, and share open_link URLs.")
 
 
 class ToolError(Exception):
@@ -87,10 +86,9 @@ class Tools:
                 self.artifact_put),
             "run_operator": (
                 "Run one whitelisted team.py operator in the daemon. File fields (file, context, "
-                "slate, frame_output, slate_output, audit_receipt) take inline JSON. With `session`, "
-                "the gate operators' artifacts are submitted to it. With `output_path`, the full "
-                "result is written there and only a summary returns (use it for frame, "
-                "slate-evaluate and diagnose).",
+                "frame_output) take inline JSON. With `session`, operator artifacts are recorded "
+                "to the session. With `output_path`, the full result is written there and only a "
+                "summary returns.",
                 {"type": "object", "required": ["op"], "properties": {
                     "op": {"type": "string"},
                     "args": {"type": "object", "description": "operator fields, as in a team.py session spec"},
@@ -106,7 +104,7 @@ class Tools:
                     "timeout": {"type": "number", "minimum": 1, "maximum": 50, "default": 25}}},
                 self.session_wait),
             "open_link": (
-                "A fresh one-time sign-in link to the Console, optionally straight to a session.",
+                "A direct loopback link to the Console, optionally straight to a session.",
                 {"type": "object", "properties": {"session": {"type": "string"}}},
                 self.open_link),
         }
@@ -211,9 +209,8 @@ class Tools:
         return {"status": "timeout"} if answer is None else {"status": "ready", **answer}
 
     def open_link(self, args: dict) -> Any:
-        token = self.client.request("POST", "/api/bootstrap/mint", {})["token"]
         target = DaemonClient.session_path(args["session"]).removeprefix("/api/") if args.get("session") else ""
-        return {"url": f"http://127.0.0.1:{self.client.port()}/{target}#bootstrap={token}"}
+        return {"url": f"http://127.0.0.1:{self.client.port()}/{target}"}
 
 
 class McpServer:

@@ -62,17 +62,22 @@ and never eliminates on one, because nothing in it was observed with the anchor 
 from __future__ import annotations
 
 from collections import Counter
-from datetime import datetime, timezone
+import hashlib
+import json
 from typing import Any, Callable
 
 import completeness
 import team_profile
 import team_i18n as i18n
-from canonhash import content_hash as _content_hash
 from landscape import THIN_BAR, _matches, _team_species, _filter_label
 import query_identity
 from mega_facts import OBSERVED_NORM_MIN_SAMPLE, mega_slot_distribution
 from repset import MIN_SAMPLE, representative_sets_from_teams
+
+
+def _content_hash(value: Any, length: int = 10) -> str:
+    payload = json.dumps(value, sort_keys=True, separators=(",", ":"), ensure_ascii=True)
+    return hashlib.sha256(payload.encode("utf-8")).hexdigest()[:length]
 
 # A species must co-occur in at least this share of a structural GROUP's teams to be a core candidate
 # (the recurring backbone), AND clear MIN_SAMPLE in absolute count. Tunable; 0.5 = "a majority of the
@@ -94,31 +99,6 @@ MAX_CORE = 5
 MAX_FRAMES = 8
 # How many whole-library skeletons the last fallback rung lends an anchor with no data of its own.
 GENERIC_FALLBACK_FRAMES = 3
-
-
-def frame_fingerprint(audit_fp: str | None, skeletons: list[dict[str, Any]],
-                      anchor: list[str] | None, fmt: str) -> str:
-    """The frame_receipt fingerprint: audit fp (chain continuity) + a content digest of the emitted
-    skeletons + anchor + format. Extracted so the slate gate RECOMPUTES the same construction from the
-    saved frame output (tamper-evident: an edited skeleton — e.g. a widened core cluster to sneak an
-    ungrounded set past the binding — will not reproduce this fingerprint)."""
-    return _content_hash({"audit": audit_fp, "identity_basis": "dex_battle_form",
-                          "skeletons": [_content_hash(s, 16) for s in skeletons],
-                          "anchor": sorted(anchor or []), "format": fmt}, 24)
-
-
-def make_receipt(audit_fp: str | None, skeletons: list[dict[str, Any]],
-                 anchor: list[str] | None, fmt: str) -> dict[str, Any]:
-    """The frame_receipt the slate gate consumes (extends the chain: audit -> frame -> slate). The
-    fingerprint is tamper-evident (recomputed by slate from the saved frame output)."""
-    return {
-        "kind": "frame_receipt",
-        "identity_basis": "dex_battle_form",
-        "fingerprint": frame_fingerprint(audit_fp, skeletons, anchor, fmt),
-        "framed_at": datetime.now(timezone.utc).isoformat(timespec="seconds"),
-        "audit_fingerprint": audit_fp,
-        "format": fmt,
-    }
 
 
 # The archetype-DEFINING speed-control axes. `soft` (Icy Wind / Thunder Wave foe-side slowdown) is
@@ -651,12 +631,6 @@ def frame_from_teams(teams: list[dict[str, Any]], *, fmt: str,
                      "ground each member through repset/search and disclose that the frame was empty "
                      "— do NOT fill the slots from the training prior, which is the exact failure "
                      "this operator exists to block.")
-    transitioned = sum(1 for t in pool if t.get("target_rule"))
-    if transitioned:
-        notes.append(
-            f"HANDOVER: {transitioned}/{pool_size} structural rows retain their evidence_rule and "
-            "were revalidated for the target rule; both evidence pools contribute until the "
-            "receipt expires, regardless of native sample count.")
     if residual:
         notes.append(f"{residual} pool team(s) fell in structural groups below MIN_SAMPLE (no frame "
                      "emitted for them) — not silently merged into a shown frame.")
@@ -676,14 +650,6 @@ def frame_from_teams(teams: list[dict[str, Any]], *, fmt: str,
         "thin": thin,
         "meta_fallback": meta_fallback,
         "no_backbone": no_backbone,
-        "handover": ({"rows": transitioned,
-                       "evidence_rules": sorted({t.get("evidence_rule") for t in pool
-                                                 if t.get("evidence_rule")}),
-                       "target_rules": sorted({t.get("target_rule") for t in pool
-                                               if t.get("target_rule")}),
-                       "expires_at": sorted({t.get("expires_at") for t in pool
-                                             if t.get("expires_at")})}
-                      if transitioned else None),
         "confidence": "low" if (thin or no_backbone) else "medium",
         "confidence_reason": ((fallback["tier"].replace("_", "-") + "-fallback") if fallback
                               else "thin-observed-sample" if thin

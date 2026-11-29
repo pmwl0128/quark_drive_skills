@@ -195,7 +195,7 @@ capabilities 只负责发现功能，不负责授权；每个端点仍独立校�
 - `calcEngineDigest`：浏览器计算引擎快照；
 - `environment.sourceFingerprints`：按赛制的数据身份（当季 meta 面板与该规则的真实队库），即 opponent cache 自校验所用的同一组哈希。它只随数据变化，不随代码变化，供派生结果、离线缓存与发布内容判断“数据是否已变”。
 
-raw skill 只在 bridge mapper 转换；projection 构建复用同一 mapper。JSON Schema catalog 从 Zod 单源生成并做精确再生成检查。local/online bridge 都提供 `/api/openapi.json`；显式路由目录必须覆盖全部公开 `/api` 路由，所有 `$ref` 可解析，release 不依赖源码路径。
+raw skill 只在 bridge mapper 转换；projection 构建复用同一 mapper。协议由 `frontend/protocol` 的 Zod 与 TypeScript 类型单源维护，不在仓库内提交冗余的生成 JSON Schema 或手写 OpenAPI 目录。
 
 ## §4 本地 bridge（`pcui serve`）
 
@@ -213,9 +213,9 @@ SQLite 是会话事实源。artifact 按 `kind + canonical payload` 内容寻址
 
 ### 4.3 本地安全边界
 
-bridge 默认只监听 loopback。浏览器用 URL fragment 中的一次性 bootstrap token 换取 HttpOnly、SameSite=Strict cookie；CLI 使用用户私有 daemon secret。`pcui open` 凭 CLI secret 向 daemon 申请新的一次性 token（数分钟内未用即失效，浏览器 cookie 无权申请），用于第二个窗口、会话直达链接和 bridge 重启后的重新登录；cookie 仍只在单个进程内有效。服务端校验 Host、Origin、体积和时限。目录选择仅用于已认证的工作区切换，其余任意路径、命令与跨域调用均被拒绝。
+bridge 默认只监听 loopback（`127.0.0.1` / `localhost` / `::1`）。loopback 模式下服务端严格校验 loopback `Host` 与同源 `Origin`（拒绝跨站请求与 `Origin: null`），浏览器直接访问本地端口即可使用，无需一次性 `#bootstrap=` 令牌兑换或重复重签发。CLI 管理命令使用用户私有 daemon secret。
 
-开放 LAN 必须显式指定 host 并确认风险；这不是多用户安全部署。
+开放非 loopback 地址必须显式指定 host 并强制启用密钥/Cookie 认证；这不是多用户安全部署。
 
 ## §5 agent 集成
 
@@ -540,6 +540,16 @@ roles 的公开值表达注意等级，不是强制模板。AI 解读失败只�
 问答、诊断与建队的回归分两层：确定性部分（工具参数到结果、闸门、计费与轮次）进 pytest；模型抽样用固定的边缘问题清单（形态与别称、最速／围巾、近似读名、dex 拒绝、范围修正与天气、诊断的目标映射、约束冲突、非法改动、不支持的条件）单独运行，结果记在 `.cache` 的验收记录。错误先归因再处理：工具接口、数据、提示与宿主逻辑的问题按 harness 缺陷修复并加回归；属于模型能力边界的表述波动只记录，不为追求零错误加重流程或额度。时间与消耗如实记录，不设时间淘汰线；上线由用户综合决定。
 
 🚩 公网 CDN 会掐断**十秒内没有产生任何字节**的回源连接（源站只看到 nginx 499，浏览器只看到一次网络失败，而服务端往往已经算完）。诊断、实际对位、tune 与 QA 都可能跑十几到几十秒，因此凡是可能超过该窗口的在线端点，都要在 `Accept: application/x-ndjson` 下改用事件流：**第一个字节在开工之前发出**，之后以远小于该窗口的间隔发心跳，最终事件才带结果，HTTP 错误语义以 `error` 事件的 status 透传。首字节不能只靠响应头——中间件会把响应头压到第一个 body chunk 一起发。心跳间隔大于该窗口等于没有心跳。
+
+### 7.6 公开复盘推演 API（`/api/replay/v1`）
+
+`/api/replay/v1` 面向外部桌面端、录像拆解工具与第三方复盘客户端提供逐回合对局推演（协议见 `frontend/protocol/src/replay.ts`），与在线浏览页共享主机但使用独立的身份、线程通道与会话边界：
+
+- **主视角与官方信息披露为一等模型**：开局必须提交完整已知的我方配置（`mineTeam`，含显式 SP/性格/特性/道具/招式）与对手预览名单（`foePreview`，可选 `foeKnownSets`）。我方 HP 使用精确整数，对手 HP 以官方游戏向下取整百分比与血条颜色（`green`/`yellow`/`red` + 可选容差）表达；Showdown 协议行与完整日志导入（`/sessions/from-showdown-log`）作为兼容适配层建立在同一规范事件模型之上。
+- **机制推演、全回合校验与计算边界**：回合状态机从有序事件流提取显式暴露、逻辑排除（Item Clause、每场单次 Mega、讲究锁招、气球/浮游/防尘护目镜等）、临场状态（`volatile`、`hitCount`）与五类速度顺序约束（Mega 动画前速、出场特性、主动换人、同优先级出招、同组回合末结算），联合伤害读数、血条色界与非直接 HP 线索在 66-SP 预算内求解。底层推演与对位计算采用自包含于 `bridge/pcui/replay/` 的 Pokémon Showdown Champions（`mod: champions`）`quickjs-ng` 单文件构建（由 `dev/update/calc/build_showdown_bundle.mjs` 生成，运行期零 Node.js 依赖；保留 `@smogon/calc` 单文件作为交叉对照基准），完整覆盖双打队友特性（如 `Friend Guard`）、临场效果（`Helping Hand`、`Unburden` 等）、`Parental Bond` 与多段招式、以及全回合候选复验（`showdown_verifier` 自动淘汰与观测 HP/顺序/必发道具触发矛盾的候选配置）与无副作用 1–4 回合 What-If 分支推演（`POST /sessions/{session_id}/simulate`）。不修改既有 `ncp` skill 或 `opponent_cache`，也不引入 `model_train/` 或已搁置的独立模拟器。
+- **双视角先验与分档响应**：真实队库按 6 人预览共现条件加权计算团队与成员后验，官方天梯统计独立提供边际后验，两者分开呈现而不合成综合分。响应按 `detailLevel`（`full`/`standard`/`compact`）、`matchupScope`（`active`/`brought`/`full_team`/`none`）与 `includeMatchedTeams` 分档，允许经授权 API Key 读取去 provenance 标识的脱敏匹配真实队参考；这属于 API Key 能力边界，不放宽公开 Web projection 的无单队披露规则。
+- **有状态会话与可移植快照**：服务端按 `revision` CAS 与幂等重试维护内存 LRU+TTL 会话，提供 `/export`、`/import`（`restore_session` / `batch_timeline`）、`/from-showdown-log` 与不修改会话修订号的 `/simulate`。`/turn`、`/import`、`/from-showdown-log`、`/simulate`、`/end` 在 `Accept: application/x-ndjson` 下支持 5 秒心跳流。
+- **仅限外部 API Key 鉴权与成本隔离**：在线端不开放匿名调用，使用独立 SQLite 库（`api-keys.db`）管理 `Authorization: Bearer qdk_...` / `X-Quark-API-Key`，按 Key 控制并发会话数、每分钟速率、UTC 每日回合预算、可选脱敏真队可见性、CORS `Origin` 白名单以及默认关闭的 `/end` LLM 复盘授权与 token 预算；绕过浏览器 cookie 与 `public_origin` CSRF 闸门，并入 `/api/pool` 摘要与 `access-log.db`。本地 bridge（`pcui serve`）挂同一路由集用于本机调试；`pcui replay run|benchmark` 提供离线与远端测试入口。
 
 ## §8 部署
 

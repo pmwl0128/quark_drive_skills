@@ -16,9 +16,9 @@ import {
   type SpeedInputDto, type TopMetaScopeId,
 } from "@pokemon-champions/protocol";
 import { z } from "zod";
-import { TeamCodeResultDtoSchema } from "@pokemon-champions/protocol";
+import { TeamCodeResultDtoSchema, TeamOcrResultDtoSchema } from "@pokemon-champions/protocol";
 import {
-  HttpError, fetchJson,
+  HttpError, fetchJson, postNdjson,
   type DexIndexEntry, type RuntimeAdapter, type RuntimeConfig, type SessionApi, type WorkspaceApi,
 } from "./adapter.ts";
 import { loadProjectionDexIndex } from "./online.ts";
@@ -27,6 +27,19 @@ import { SessionFeed } from "./sessionFeed.ts";
 export class LocalAdapter implements RuntimeAdapter {
   async teamCode(code: string, format: FormatId) {
     return TeamCodeResultDtoSchema.parse(await this.post("/team/code", { code, format }));
+  }
+  async teamOcr(images: [string, string], format: FormatId, onStage?: (stage: string) => void) {
+    const raw = await postNdjson(
+      `${this.cfg.apiBase}/team/ocr`,
+      { images, format },
+      onStage ? (report) => {
+        if (report && typeof report === "object" && "stage" in report && typeof report.stage === "string") {
+          onStage(report.stage);
+        }
+      } : undefined,
+      this.workspaceId ? { "X-PCUI-Workspace": this.workspaceId } : undefined,
+    );
+    return TeamOcrResultDtoSchema.parse(raw);
   }
   readonly runtime = "local" as const;
 
@@ -60,19 +73,8 @@ export class LocalAdapter implements RuntimeAdapter {
   }
 
   async init(): Promise<void> {
-    const match = /[#&]bootstrap=([^&]+)/.exec(location.hash);
-    if (match) {
-      const resp = await fetch(`${this.cfg.apiBase}/bootstrap`, {
-        method: "POST",
-        headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({ token: match[1] }),
-      });
-      // Scrub the one-time token regardless — it is spent now, and leaving it in
-      // history/bookmarks is worse. If the exchange failed (already-used/expired token, or a
-      // StrictMode double-mount racing two POSTs of the same token), the capabilities() call
-      // that follows will fail auth and RuntimeProvider surfaces an actionable message.
+    if (/[#&]bootstrap=/.test(location.hash)) {
       history.replaceState(null, "", location.pathname + location.search);
-      if (!resp.ok) console.warn(`pcui bootstrap exchange failed: ${resp.status}`);
     }
     this.workspaceId = (await this.storage.info()).workspaceId;
   }

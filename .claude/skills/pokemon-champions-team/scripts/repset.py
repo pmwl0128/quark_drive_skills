@@ -38,13 +38,13 @@ from typing import Any
 
 import completeness
 import evidence
-import handover
 import rules
 from mega import base_of_form_name
 
 SCRIPTS = Path(__file__).resolve().parent
 DEFAULT_DATA = SCRIPTS.parent / "data" / "teams"   # ships WITH a snapshot (tracked); maintainer refreshes via dev/update/team
 _SEASON_RULE = rules.SEASON_RULE          # single source (rules.py); do not re-declare a local copy
+MIN_NATIVE_TEAMS = 20                     # borrow legal prior-rule teams on demand only below this bar
 
 # --------------------------------------------------------------------------- #
 # Sample-sufficiency criteria (the M5 trigger, resolved 2026-06-25).
@@ -121,51 +121,99 @@ def cached_teams(fmt: str, season: str | None = None) -> list[dict[str, Any]]:
     return _TEAM_CACHE[key]
 
 
-def load_teams_for_rule(fmt: str, rule: str) -> list[dict[str, Any]]:
-    """All stored teams for a format whose row provenance says `rule`.
+def pool_token(team_dir: Path, fmt: str, target_rule: str) -> tuple[Any, ...]:
+    """Cheap (name, mtime_ns, size) change token over the format's shipped JSONL partitions."""
+    sig: list[Any] = []
+    if team_dir.exists():
+        for path in sorted(team_dir.glob(f"*_{fmt}.jsonl")):
+            try:
+                st = path.stat()
+                sig.append((path.name, st.st_mtime_ns, st.st_size))
+            except OSError:
+                sig.append((path.name, None, None))
+    return (target_rule, tuple(sig))
 
-    Sibling seasons, events and unassigned teams under the same rule contribute to one real-team
-    evidence pool. Filtering on the row's own `rule` keeps the
-    storage label authoritative and survives future same-rule season additions without another
-    hardcoded filename list.
+
+def _filter_prior_rule_teams(candidates: list[dict[str, Any]], fmt: str, rule: str,
+                             prev_rule: str) -> list[dict[str, Any]]:
+    """Filter prior-rule teams through `validate_team` using one batched dex prefetch."""
+    if not candidates or not rules.is_reviewed(rule):
+        return []
+    import dexlink
+    import team_io
+    import validate_team
+
+    species = sorted({m["species"] for t in candidates for m in (t.get("pokemon") or [])
+                      if isinstance(m, dict) and isinstance(m.get("species"), str) and m["species"]})
+    items = sorted({m["item"] for t in candidates for m in (t.get("pokemon") or [])
+                    if isinstance(m, dict) and isinstance(m.get("item"), str) and m["item"]})
+    try:
+        item_map = dexlink.lookup_items(items) if items else {}
+        forms = {f for info in item_map.values() for f in (info.get("required_by") or [])}
+        poke_map = dexlink.lookup_pokemon(sorted(set(species) | forms)) if (species or forms) else {}
+    except dexlink.DexUnavailable:
+        return []
+
+    ctx = team_io.BuildContext(rule=rule, format=fmt)
+    poke_fn = lambda names: {n: poke_map.get(n, {"found": False, "query": n}) for n in names}
+    item_fn = lambda names: {n: item_map.get(n, {"found": False}) for n in names}
+    accepted: list[dict[str, Any]] = []
+    for raw in candidates:
+        try:
+            verdict = validate_team.validate(
+                team_io.team_from_dict(raw), ctx, pokemon_lookup=poke_fn, item_lookup=item_fn)
+        except Exception:
+            continue
+        if verdict.status != "invalid":
+            accepted.append({**raw, "evidence_rule": prev_rule, "target_rule": rule})
+    return accepted
+
+
+def load_teams_for_rule(fmt: str, rule: str, *, native_only: bool = False) -> list[dict[str, Any]]:
+    """All stored teams for a format matching `rule`.
+
+    When the current rule has fewer than MIN_NATIVE_TEAMS (20) native teams, directly reads the
+    immediately preceding rule's partitions and filters them through `validate_team` (zero receipt).
     """
     d = data_dir()
     if not d.exists() or not rule:
         return []
     teams: list[dict[str, Any]] = []
-    for jf in sorted(d.glob(f"*_{fmt}.jsonl")):
+    files = sorted(d.glob(f"*_{fmt}.jsonl"))
+    for jf in files:
         season, _ = jf.stem.rsplit("_", 1)
         file_rule = _SEASON_RULE.get(season)
         teams.extend(t for t in _read_jsonl(jf) if (t.get("rule") or file_rule) == rule)
-    # Source rows retain their old `rule`; only receipt-approved rows receive an in-memory target
-    # annotation. Invalid or stale receipts fail loudly instead of silently widening the pool.
-    teams.extend(handover.load_teams(d, fmt, rule, _read_jsonl))
+    if not native_only and len(teams) < MIN_NATIVE_TEAMS and rules.is_reviewed(rule):
+        prev = rules.previous_rule(rule)
+        if prev:
+            prior: list[dict[str, Any]] = []
+            for jf in files:
+                season, _ = jf.stem.rsplit("_", 1)
+                file_rule = _SEASON_RULE.get(season)
+                prior.extend(t for t in _read_jsonl(jf) if (t.get("rule") or file_rule) == prev)
+            teams.extend(_filter_prior_rule_teams(prior, fmt, rule, prev))
     return teams
 
 
-def cached_teams_for_rule(fmt: str, rule: str) -> list[dict[str, Any]]:
-    """Process-local cache for a rule-scoped real-team pool.
-
-    Keyed on a validity TOKEN, not just the pool identity: a long-lived bridge can cross the hard
-    handover expiry while running, and a dev refresh can rewrite a partition underneath it. The token
-    covers both (plus every authority the receipt is bound to), so the entry is reused only while it
-    would still be rebuilt identically — and is discarded the moment the window closes. Rebuilding
-    unconditionally instead, which is what a receipt used to force, cost a full re-parse and re-hash
-    of the whole library on EVERY per-species call (audit 2026-09-08)."""
+def cached_teams_for_rule(fmt: str, rule: str, *, native_only: bool = False) -> list[dict[str, Any]]:
+    """Process-local cache for a rule-scoped real-team pool, invalidated on file stat changes."""
     team_dir = data_dir()
-    key = (str(team_dir), fmt, rule)
-    token = handover.pool_token(team_dir, fmt, rule)
+    key = (str(team_dir), fmt, f"{rule}:native" if native_only else rule)
+    token = pool_token(team_dir, fmt, rule)
     cached = _RULE_TEAM_CACHE.get(key)
     if cached is not None and cached[0] == token:
         return cached[1]
-    teams = load_teams_for_rule(fmt, rule)
+    teams = load_teams_for_rule(fmt, rule, native_only=native_only)
     _RULE_TEAM_CACHE[key] = (token, teams)
     return teams
 
 
 def clear_cached_teams_for_rule(fmt: str, rule: str) -> None:
     """Force the next rule-pool read to use the current on-disk partitions."""
-    _RULE_TEAM_CACHE.pop((str(data_dir()), fmt, rule), None)
+    base = str(data_dir())
+    _RULE_TEAM_CACHE.pop((base, fmt, rule), None)
+    _RULE_TEAM_CACHE.pop((base, fmt, f"{rule}:native"), None)
 
 
 def seasons_in(teams: list[dict[str, Any]]) -> list[str]:
@@ -372,10 +420,7 @@ def _members_of(species: str, teams: list[dict[str, Any]]) -> list[dict[str, Any
             stamped = dict(member)
             stamped["_evidence_rule"] = t.get("evidence_rule") or t.get("rule")
             stamped["_target_rule"] = t.get("target_rule") or t.get("rule")
-            if t.get("expires_at"):
-                stamped["_handover_expires_at"] = t["expires_at"]
             bucket.append(stamped)
-    # The receipt's clock is the only cutover. Native sample count must not shorten the week.
     return [*native, *transitioned]
 
 
@@ -416,8 +461,6 @@ def _build_modal_set(species: str, fmt: str, members: list[dict[str, Any]]) -> d
     # current sources) floors 'high', so this is a no-op for the existing library.
     conf = _confidence(sample, cnt / sample)
     conf = _cap_by_completeness(conf, winners)
-    expiries = sorted({m.get("_handover_expires_at") for m in members
-                       if m.get("_handover_expires_at")})
     result = {
         "species": species, "source": "real-team", "format": fmt,
         "ability": ability, "item": item, "nature": nature, "moves": list(moves),
@@ -444,14 +487,6 @@ def _build_modal_set(species: str, fmt: str, members: list[dict[str, Any]]) -> d
         result["registration_modes"] = [{"species": sp, "ability": ability, "count": count}
                                         for (sp, ability), count in sorted(registrations.items(), key=lambda kv: str(kv[0]))]
         result["note"] += " Species/ability use the deterministic battle-form projection; registration_modes preserve the observed values."
-    if expiries:
-        evidence_rules = sorted({m.get("_evidence_rule") for m in members if m.get("_evidence_rule")})
-        target_rules = sorted({m.get("_target_rule") for m in members if m.get("_target_rule")})
-        result.update({
-            "evidence_rules": evidence_rules,
-            "target_rule": target_rules[0] if len(target_rules) == 1 else None,
-            "handover_expires_at": expiries[0] if len(expiries) == 1 else None,
-        })
     return result
 
 

@@ -123,6 +123,19 @@ def rule_for_season(season: str | None) -> str | None:
     return SEASON_RULE.get(season) if season else None
 
 
+def previous_rule(rule: str | None) -> str | None:
+    """The immediately preceding regulation in SEASON_RULE order, or None when absent/first."""
+    if not rule:
+        return None
+    target = str(rule).upper()
+    order = list(dict.fromkeys(SEASON_RULE.values()))
+    if target in order:
+        idx = order.index(target)
+        return order[idx - 1] if idx > 0 else None
+    preds = ADDITIVE_PREDECESSORS.get(target)
+    return preds[-1] if preds else None
+
+
 # The canonical smogon-style SP stat keys (contracts.STAT_KEYS aliases this). Scope note: this is
 # the KEY SET only — the smogon->ncp key MAPPINGS (metalink/repset/tune/matchup *_TO_SPS) and the
 # parse-order list (team_io.STATS) are separate, deliberately local tables.

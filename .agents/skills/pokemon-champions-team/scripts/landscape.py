@@ -24,7 +24,11 @@ honestly instead (the fallback lands with the singles data track if the need ret
 from __future__ import annotations
 
 from collections import Counter
+import hashlib
 from itertools import combinations
+import json
+import os
+from pathlib import Path
 from typing import Any, Callable
 
 import team_profile
@@ -33,6 +37,44 @@ from mega_facts import mega_slot_distribution
 from repset import MIN_SAMPLE
 import query_identity
 import topmeta
+
+_DEFAULT_CACHE_DIR = Path(__file__).resolve().parents[4] / ".cache" / "team-landscape"
+
+
+def cached_landscape(team_dir: Path, fmt: str, options: dict[str, Any],
+                     compute: Callable[[], dict[str, Any]], *,
+                     enabled: bool = True) -> tuple[dict[str, Any], dict[str, Any]]:
+    """Lightweight stat-keyed (`size`, `mtime_ns`) landscape cache in `.cache/` (zero import-time hashing)."""
+    files = []
+    for p in sorted(team_dir.glob(f"*_{fmt}.jsonl")):
+        st = p.stat()
+        files.append((p.name, st.st_size, st.st_mtime_ns))
+    self_st = Path(__file__).stat()
+    key_payload = json.dumps({
+        "v": 2,
+        "self": (self_st.st_size, self_st.st_mtime_ns),
+        "files": files,
+        "options": options,
+    }, sort_keys=True, separators=(",", ":"), ensure_ascii=True)
+    fp = hashlib.sha256(key_payload.encode("utf-8")).hexdigest()[:24]
+    if not enabled:
+        return compute(), {"status": "bypassed", "fingerprint": fp}
+    cache_root = Path(os.environ.get("CHAMP_LANDSCAPE_CACHE") or _DEFAULT_CACHE_DIR)
+    cache_file = cache_root / f"{fp}.json"
+    if cache_file.exists():
+        try:
+            return json.loads(cache_file.read_text(encoding="utf-8")), {"status": "hit", "fingerprint": fp}
+        except (OSError, json.JSONDecodeError):
+            pass
+    result = compute()
+    try:
+        cache_root.mkdir(parents=True, exist_ok=True)
+        tmp = cache_root / f".{fp}.{os.getpid()}.tmp"
+        tmp.write_text(json.dumps(result, ensure_ascii=False), encoding="utf-8")
+        tmp.replace(cache_file)
+    except OSError:
+        pass
+    return result, {"status": "miss", "fingerprint": fp}
 
 # Below this many observed teams the distributions are too sparse to read as norms — flagged, never
 # silently served as solid (mirrors repset's per-species honesty, at library scale).

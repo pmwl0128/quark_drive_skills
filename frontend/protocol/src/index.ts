@@ -18,4 +18,6 @@ export * from "./diagnose.ts";
 export * from "./assets.ts";
 export * from "./team.ts";
 export * from "./team-code.ts";
+export * from "./team-ocr.ts";
 export * from "./storage.ts";
+export * from "./replay.ts";

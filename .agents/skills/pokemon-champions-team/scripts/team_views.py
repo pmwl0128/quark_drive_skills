@@ -4,7 +4,7 @@ from __future__ import annotations
 from copy import deepcopy
 from typing import Any
 
-COMMANDS = frozenset({"diagnose", "select", "oppmatrix", "topmeta", "frame", "tune", "intake", "counters", "ko-scan"})
+COMMANDS = frozenset({"diagnose", "select", "oppmatrix", "topmeta", "frame", "tune", "counters", "ko-scan"})
 LIMITED_COMMANDS = frozenset({"oppmatrix", "topmeta", "counters", "ko-scan"})
 
 
@@ -145,24 +145,7 @@ def project(value: Any, command: str, limit: int = 6) -> Any:
         for key, facts in (out.get("summaries") or {}).items():
             omitted.append({"path": "/summaries/" + key.replace("~", "~0").replace("/", "~1") + "/variants",
                             "replacement": "species floors and exceptional variant qualifications"})
-    elif command == "intake" and out.get("mode") != "onboarding_step":
-        from intake import ONBOARDING_GROUPS, _STEP_NOTES
-        covered = {q["id"] for q in out.get("already_answered") or []}
-        questions = {q["id"]: q for q in out.get("questions") or []}
-        pending = [qid for _, ids in ONBOARDING_GROUPS for qid in ids if qid not in covered]
-        group, ids = next(((name, [qid for qid in ids if qid in pending])
-                           for name, ids in ONBOARDING_GROUPS if any(qid in pending for qid in ids)), (None, []))
-        batch = [questions[qid] for qid in ids]
-        for q in batch:
-            for n, option in enumerate(q.get("options") or [], 1):
-                option["n"] = n
-        for key in ("questions", "guided_walk", "resolver_vocabulary"):
-            drop(out, key, "")
-        out["notes"] = list(_STEP_NOTES)
-        out.update(mode="onboarding_step", group=group, batch=batch, done=not pending,
-                   answered=[], unknown_answered=[], remaining_after=len(pending) - len(ids))
-        out["next_step"] = "Apply each answer's maps_to; pass resolved question ids with intake --next --answered."
     out["view"] = "summary"
     out["projection"] = {"display_only": True, "omitted": omitted, "limit": limit,
-                         "detail": "Tables retain source order, without ranking candidates. Read the full --out artifact for omitted evidence; summary cannot replace a receipt input."}
+                         "detail": "Tables retain source order, without ranking candidates. Read the full --out artifact for omitted evidence."}
     return out

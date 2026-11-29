@@ -35,8 +35,8 @@ from pathlib import Path
 from typing import Any, Callable
 
 import checks
-import handover
 import repset
+import rules
 import team_i18n as i18n
 
 # Disguise (Mimikyu) breaks on the first damaging hit: it blocks that hit ENTIRELY (0 dmg) and Mimikyu
@@ -78,29 +78,43 @@ def _fingerprint(paths: list[Path]) -> str:
     return h.hexdigest()
 
 
+def _dex_path(team_dir: Path) -> Path:
+    candidate = team_dir.parent.parent.parent / "pokemon-champions-dex" / "data" / "champions_dex.sqlite"
+    if candidate.exists():
+        return candidate
+    return SCRIPTS.parent.parent / "pokemon-champions-dex" / "data" / "champions_dex.sqlite"
+
+
+def _binary_sha256(path: Path) -> str:
+    return hashlib.sha256(path.read_bytes()).hexdigest()
+
+
+def _file_sha256(path: Path) -> str:
+    return hashlib.sha256(path.read_bytes().replace(b"\r\n", b"\n")).hexdigest()
+
+
 def team_seasons_for_rule(fmt: str, rule: str) -> list[str]:
     """Season labels that currently contribute to a rule-scoped team pool.
 
-    Prefer the shipped index so a newly created partition invalidates the cache before a consumer has
-    to load the full library. Fall back to the rows for custom/test data directories without an index.
+    Prefer the shipped index when native current-rule sample >= MIN_NATIVE_TEAMS so a newly created
+    partition invalidates the cache before a consumer has to load the full library. Fall back to the
+    loaded rule pool when native sample is sparse or for custom/test data directories without an index.
     """
     index_path = repset.data_dir() / "index.json"
     if index_path.exists():
         try:
             index = json.loads(index_path.read_text(encoding="utf-8"))
             if isinstance(index, dict):
-                seasons = {
-                    str(entry.get("season"))
-                    for entry in index.values()
+                matching = [
+                    entry for entry in index.values()
                     if isinstance(entry, dict)
                     and entry.get("format") == fmt
                     and entry.get("rule") == rule
                     and int(entry.get("count") or 0) > 0
-                    and entry.get("season")
-                }
-                seasons.update(p for p in handover.source_partitions(repset.data_dir(), fmt, rule)
-                               if not p.endswith(("-events", "-unassigned")))
-                return sorted(seasons)
+                ]
+                native_count = sum(int(entry.get("count") or 0) for entry in matching)
+                if native_count >= repset.MIN_NATIVE_TEAMS:
+                    return sorted({str(entry["season"]) for entry in matching if entry.get("season")})
         except (json.JSONDecodeError, OSError, TypeError, ValueError):
             pass
     return repset.seasons_in(repset.load_teams_for_rule(fmt, rule))
@@ -113,25 +127,38 @@ def team_partitions_for_rule(fmt: str, rule: str) -> list[str]:
         try:
             index = json.loads(index_path.read_text(encoding="utf-8"))
             if isinstance(index, dict):
-                partitions = {
-                    str(entry.get("partition") or entry.get("season"))
-                    for entry in index.values()
+                matching = [
+                    entry for entry in index.values()
                     if isinstance(entry, dict)
                     and entry.get("format") == fmt
                     and entry.get("rule") == rule
                     and int(entry.get("count") or 0) > 0
                     and (entry.get("partition") or entry.get("season"))
-                }
-                partitions.update(handover.source_partitions(repset.data_dir(), fmt, rule))
-                return sorted(partitions)
+                ]
+                native_count = sum(int(entry.get("count") or 0) for entry in matching)
+                if native_count >= repset.MIN_NATIVE_TEAMS:
+                    return sorted({str(entry.get("partition") or entry.get("season")) for entry in matching})
         except (json.JSONDecodeError, OSError, TypeError, ValueError):
             pass
-    partitions = set()
-    for path in repset.data_dir().glob(f"*_{fmt}.jsonl"):
+    partitions: set[str] = set()
+    native_total = 0
+    prior_rule = rules.previous_rule(rule) if rules.is_reviewed(rule) else None
+    prior_candidates: list[tuple[str, list[dict[str, Any]]]] = []
+    for path in sorted(repset.data_dir().glob(f"*_{fmt}.jsonl")):
         rows = repset._read_jsonl(path)
-        if any(team.get("rule") == rule for team in rows):
-            partitions.add(path.stem.rsplit("_", 1)[0])
-    partitions.update(handover.source_partitions(repset.data_dir(), fmt, rule))
+        part = path.stem.rsplit("_", 1)[0]
+        native_rows = [team for team in rows if team.get("rule") == rule]
+        if native_rows:
+            partitions.add(part)
+            native_total += len(native_rows)
+        elif prior_rule:
+            cand = [team for team in rows if team.get("rule") == prior_rule]
+            if cand:
+                prior_candidates.append((part, cand))
+    if native_total < repset.MIN_NATIVE_TEAMS and prior_candidates:
+        for part, cand in prior_candidates:
+            if repset._filter_prior_rule_teams(cand, fmt, rule, prior_rule):
+                partitions.add(part)
     return sorted(partitions)
 
 
@@ -148,10 +175,10 @@ def calculation_authority() -> dict:
     ncp = root / "ncp-damage-calculator/scripts"
     engine_files = [ncp / "ncp-calc-api.js", ncp / "ncp-speedline-api.js",
                     *(ncp / "script_res").rglob("*.js")]
-    return {"dex": handover.binary_sha256(handover.dex_path(repset.data_dir())),
-            "ncp": {p.relative_to(root).as_posix(): handover.file_sha256(p)
+    return {"dex": _binary_sha256(_dex_path(repset.data_dir())),
+            "ncp": {p.relative_to(root).as_posix(): _file_sha256(p)
                     for p in sorted(engine_files)},
-            "caller": {CALLER_REL: handover.file_sha256(root / CALLER_REL)}}
+            "caller": {CALLER_REL: _file_sha256(root / CALLER_REL)}}
 
 
 def source_fingerprints(fmt: str, rule: str, season: str,
@@ -170,8 +197,6 @@ def source_fingerprints(fmt: str, rule: str, season: str,
                   meta_data / f"details_{season}_{fmt}.json"]
     contributing = sorted(set(data_partitions or team_partitions_for_rule(fmt, rule)))
     team_paths = [repset.data_dir() / f"{partition}_{fmt}.jsonl" for partition in contributing]
-    if handover.load_active_receipt(repset.data_dir(), rule):
-        team_paths.append(handover.receipt_path(repset.data_dir()))
     return {"meta": _fingerprint(meta_paths), "team_library": _fingerprint(team_paths)}
 
 
@@ -191,12 +216,7 @@ def load_cache(fmt: str, rule: str, *, native: bool = False) -> dict[str, Any] |
 
     Keyed by RULE, not season: neither half of the content is per-season. The opponent universe is
     the CURRENT usage ranking (whatever the meta ranks right now), and the sets come from the whole
-    rule pool (`cached_teams_for_rule`). Season-keyed files implied a per-season matrix that was
-    never built — the retention policy already expires these by rule, and rebuilding a non-current
-    season only re-stamped the current ranking under an older name."""
-    if native and not handover._NATIVE_ONLY.get():
-        with handover.native_only():
-            return load_cache(fmt, rule, native=True)
+    rule pool (`cached_teams_for_rule`)."""
     p = cache_path(fmt, rule)
     if native:
         p = p.with_name(f"{rule}_{fmt}.native.json")
@@ -206,11 +226,6 @@ def load_cache(fmt: str, rule: str, *, native: bool = False) -> dict[str, Any] |
     built_for = cache.get("built_for") or {}
     if built_for.get("calculation_authority") is not None and built_for["calculation_authority"] != calculation_authority():
         raise StaleCacheError("opponent cache uses an older dex/calculator; rebuild it")
-    if native and built_for.get("handover_receipt"):
-        raise StaleCacheError("native team cache cannot contain handover evidence")
-    if not native and built_for.get("handover_receipt") and not handover.load_active_receipt(
-            repset.data_dir(), rule):
-        return load_cache(fmt, rule, native=True)
     expected = built_for.get("source_fingerprints")
     season = built_for.get("season")
     if isinstance(expected, dict) and isinstance(season, str):

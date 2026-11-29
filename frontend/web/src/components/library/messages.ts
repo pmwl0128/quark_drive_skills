@@ -15,8 +15,70 @@ const LIBRARY_MESSAGES = {
   "lib.tab.box": { zh: "宝可梦箱", en: "Pokémon Box", ja: "ボックス" },
 
   "lib.formatPick": { zh: "赛制", en: "Format", ja: "ルール" },
-  "lib.paste": { zh: "输入队伍或队伍码", en: "Enter a team or team code", ja: "チーム・チームコードを入力" },
+  "lib.paste": { zh: "导入队伍（截图 / 文本）", en: "Import a team (screenshots / text)", ja: "チーム読込（画像・テキスト）" },
   "lib.code.label": { zh: "队伍码导入", en: "Import a team code", ja: "チームコード読込" },
+  "lib.ocr.label": { zh: "官方双截图识别", en: "Import 2 official screenshots", ja: "公式2枚スクショ認識" },
+  "lib.ocr.hint": {
+    zh: "需“能力”与“状态”两张官方队伍图（支持拍屏 / 拖拽 / Ctrl+V 粘贴）",
+    en: "Upload both Ability & Stats official screenshots (photos, drag & drop, or Ctrl+V)",
+    ja: "公式チームの「能力」「ステータス」2枚（直撮り・ドラッグ・Ctrl+V 対応）" },
+  "lib.ocr.slot1": { zh: "截图 1（能力 / 状态）", en: "Image 1 (Ability / Stats)", ja: "画像 1（能力 / ステータス）" },
+  "lib.ocr.slot2": { zh: "截图 2（另一页）", en: "Image 2 (other tab)", ja: "画像 2（もう一方）" },
+  "lib.ocr.pick": { zh: "选择 2 张截图", en: "Pick 2 images", ja: "2枚を選択" },
+  "lib.ocr.import": { zh: "识别并导入", en: "Recognize & import", ja: "認識して読込" },
+  "lib.ocr.loading": { zh: "识别中…", en: "Recognizing…", ja: "認識中…" },
+  "lib.ocr.clear": { zh: "清空", en: "Clear", ja: "クリア" },
+  "lib.ocr.remove": { zh: "移除图片", en: "Remove image", ja: "画像を削除" },
+  "lib.ocr.needOneMore": {
+    zh: "还差 1 张截图：必须同时上传官方队伍的“能力”页与“状态”页各一张。",
+    en: "1 more image required: upload both the Ability tab and Stats tab screenshots.",
+    ja: "あと1枚必要です：公式チームの「能力」と「ステータス」を1枚ずつ選んでください。" },
+  "lib.ocr.preparing": { zh: "正在预处理图片…", en: "Preparing images…", ja: "画像を前処理中…" },
+  "lib.ocr.scanning": { zh: "正在识别官方队伍截图…", en: "Recognizing official team screenshots…", ja: "公式チーム画像を認識中…" },
+  "lib.ocr.upgrading": {
+    zh: "部分画面较模糊，正在升级深度复核，可能需要 15–40 秒，请稍候…",
+    en: "Some blurry fields detected — running deep verification (15–40s), please wait…",
+    ja: "不鮮明な箇所を精密検証しています（15〜40秒ほどお待ちください）…" },
+  "lib.ocr.warnPartial": {
+    zh: "已识别 6 只宝可梦，个别画面较模糊的字段建议保存前核对一下。",
+    en: "Recognized 6 Pokémon. Please double-check any blurry fields before saving.",
+    ja: "6匹を認識しました。不鮮明だった項目は保存前にご確認ください。" },
+  "lib.ocr.err.needTwo": {
+    zh: "请同时上传两张官方队伍汇总截图（“能力”页与“状态”页各一张）。",
+    en: "Please upload both official team screenshots (Ability tab + Stats tab).",
+    ja: "公式チーム画面の「能力」と「ステータス」の2枚をアップロードしてください。" },
+  "lib.ocr.err.invalidImage": {
+    zh: "图片格式无法读取或超出限制，请使用 PNG / JPG 格式的截图或照片。",
+    en: "Unable to read the image or file exceeds size limits. Please use PNG or JPG.",
+    ja: "画像を読み込めないかサイズ上限を超えています。PNG / JPG 形式をお使いください。" },
+  "lib.ocr.err.duplicateTab": {
+    zh: "两张截图为同一页面，请分别上传“能力”页与“状态”页各一张。",
+    en: "Both images show the same tab. Upload one Ability tab and one Stats tab.",
+    ja: "同じタブの画像が2枚選ばれています。「能力」と「ステータス」を1枚ずつ選んでください。" },
+  "lib.ocr.err.unsupportedLayout": {
+    zh: "未能识别到官方六栏队伍界面，请上传游戏内官方队伍的“能力”与“状态”两张完整截图。",
+    en: "Official 6-panel team layout not detected. Upload the full Ability & Stats screenshots.",
+    ja: "公式6枠のチーム画面を検出できませんでした。「能力」と「ステータス」の全体画像をお使いください。" },
+  "lib.ocr.err.unsolved": {
+    zh: "画面过于模糊或反光严重，无法完整解析六只宝可梦，请重新截图或正对屏幕拍摄后再试。",
+    en: "Image is too blurry or glared to solve all 6 Pokémon. Please recapture clearly.",
+    ja: "画面が不鮮明なため6匹を特定できませんでした。撮り直してお試しください。" },
+  "lib.ocr.err.busy": {
+    zh: "图片识别服务繁忙，请稍后再试。",
+    en: "Image recognition is busy. Please try again in a moment.",
+    ja: "画像認識が混み合っています。少し待ってから再試行してください。" },
+  "lib.ocr.err.rateLimited": {
+    zh: "图片识别请求过于频繁，请稍后再试。",
+    en: "Too many image recognition requests. Please try again later.",
+    ja: "画像認識のリクエストが多すぎます。しばらくしてから再試行してください。" },
+  "lib.ocr.err.notConfigured": {
+    zh: "图片识别服务暂未就绪，请改用 Showdown 文本导入。",
+    en: "Image recognition is not enabled on this server. Paste Showdown text instead.",
+    ja: "画像認識は現在利用できません。Showdown テキストで読み込んでください。" },
+  "lib.ocr.err.failed": {
+    zh: "图片识别失败，原有配置已保留，请检查两张截图后重试。",
+    en: "Image recognition failed. Your existing sets are unchanged.",
+    ja: "画像認識に失敗しました。既存の構成は保持されています。" },
   "lib.import.replaceTitle": { zh: "替换当前整队", en: "Replace the whole team", ja: "チーム全体を置き換え" },
   "lib.import.replaceBody": { zh: "导入后会替换当前整队。请先保存需要保留的配置。", en: "Import replaces the whole current team. Save any builds you want to keep first.", ja: "読込後、現在のチーム全体を置き換えます。残したい型は先に保存してください。" },
   "lib.import.replaceConfirm": { zh: "确认并导入", en: "Confirm and import", ja: "確認して読み込む" },
@@ -25,9 +87,9 @@ const LIBRARY_MESSAGES = {
   "lib.code.import": { zh: "查询并导入", en: "Look up and import", ja: "検索して読み込む" },
   "lib.code.failed": { zh: "暂时无法导入，请检查队伍码或稍后再试。原有配置已保留。", en: "Unable to import. Check the code or try again later. Your existing sets are unchanged.", ja: "読込できません。コードを確認するか、後ほどお試しください。既存の構成は保持されています。" },
   "lib.firstRun": {
-    zh: "输入一个公开队伍码或粘贴 Showdown 文本，预览后保存队伍，成员会同时放进箱子。",
-    en: "Enter one public team code or paste Showdown, then preview and save the team. Its Pokémon go into your boxes too.",
-    ja: "公開コードを1つ、またはShowdownテキストを入力し、確認後に保存します。メンバーはボックスにも入ります。" },
+    zh: "上传两张官方队伍截图（能力 + 状态）或粘贴 Showdown 文本，预览后保存队伍，成员会同时放进箱子。",
+    en: "Upload two official team screenshots (Ability + Stats) or paste Showdown, then preview and save the team. Its Pokémon go into your boxes too.",
+    ja: "公式チーム画像2枚（能力＋ステータス）を認識するか Showdown テキストを貼り付け、確認後に保存します。メンバーはボックスにも入ります。" },
   "lib.slot": { zh: "队伍位 {n}", en: "Team slot {n}", ja: "チーム枠 {n}" },
   "lib.slot.empty": { zh: "空队伍位", en: "Empty slot", ja: "空き枠" },
   "lib.slot.pasteHere": { zh: "粘贴队伍到这里", en: "Paste a team here", ja: "ここにチームを貼り付け" },
@@ -188,10 +250,10 @@ const LIBRARY_MESSAGES = {
     ja: "「{name}」を削除し、{n} チームから外しました" },
 
   "lib.paste.hint": {
-    zh: "输入一个十位公开队伍码，或粘贴 Showdown / Pokepaste 文本，名称支持中、日、英。",
-    en: "Enter one ten-character public team code or paste Showdown / Pokepaste text. Names may be in English, Chinese or Japanese.",
-    ja: "公開10桁コードを1つ、またはShowdown / Pokepasteテキストを入力してください。中・日・英名に対応。" },
-  "lib.paste.text": { zh: "队伍文本或队伍码", en: "Team text or code", ja: "チームテキスト・コード" },
+    zh: "上传两张官方队伍截图（能力 + 状态），或粘贴 Showdown / Pokepaste 文本（支持中、日、英）。",
+    en: "Upload two official team screenshots (Ability + Stats), or paste Showdown / Pokepaste text (English, Chinese or Japanese).",
+    ja: "公式チーム画像2枚（能力＋ステータス）を読み込むか、Showdown / Pokepaste テキストを貼り付けてください（中・日・英対応）。" },
+  "lib.paste.text": { zh: "队伍文本", en: "Team text", ja: "チームテキスト" },
   "lib.paste.read": { zh: "读取", en: "Read", ja: "読み取る" },
   "lib.paste.reading": { zh: "读取中…", en: "Reading…", ja: "読み取り中…" },
   "lib.paste.none": {

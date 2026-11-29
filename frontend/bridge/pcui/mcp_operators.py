@@ -73,10 +73,6 @@ def install(tools, error_type):
     definitions = {
         "team_review": ("review", REVIEW, ["file"], "Validate and review one complete team using one shared matchup battery."),
         "team_try": ("try", {**REVIEW, "changes": CHANGES}, ["file", "changes"], "Apply explicit edits to a copy and compare qualified before/after facts."),
-        "review_claims": ("review-claims", {"file": OBJECT}, ["file"], "Recompute exact team-floor, opponent-variant or member-cell claims from a full review."),
-        "slate_init": ("slate-init", {"file": OBJECT, "context": OBJECT, "audit_receipt": OBJECT,
-            "frame_output": OBJECT, "intake_output": OBJECT}, ["file", "context", "audit_receipt"], "Transport explicit candidates and receipts into a slate; never choose a team."),
-        "team_localize": ("localize", {"file": TEAM}, ["file"], "Resolve official trilingual names for an explicit team."),
         "team_counters": ("counters", {"species": STRING, "game_format": FORMAT, "top_n": TOP_K, "view": VIEW},
             ["species", "game_format"], "Retrieve qualified observed-build answers to one exact form."),
         "team_ko_scan": ("ko-scan", {"species": STRING, "game_format": FORMAT, "top_n": TOP_K, "view": VIEW,

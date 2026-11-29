@@ -205,10 +205,7 @@ def cmd_serve(ns) -> int:
         app.state.close_workspace()
         live = read_daemon_file() or {}
         raise SystemExit(i18n.t("daemon_running", pid=live.get("pid", "?"), port=live.get("port", "?")))
-    # flush: under a pipe (wrapper scripts, log capture) stdout is block-buffered and the
-    # banner — the ONLY place the bootstrap token appears — would otherwise arrive late.
-    print(f"pcui bridge: http://127.0.0.1:{ns.port}/#bootstrap={security.bootstrap_token}",
-          flush=True)
+    print(f"pcui bridge: http://127.0.0.1:{ns.port}/", flush=True)
     try:
         save_workspace_default(Path(ns.workspace_config), workspace.path)
         uvicorn.run(app, host=ns.host, port=ns.port, log_level="warning")
@@ -232,6 +229,7 @@ def cmd_online_serve(ns) -> int:
                                   OpenAICompatibleProvider)
     from .online.server import create_online_app
     from .online.access_log import AccessLog
+    from .online.api_keys import ApiKeyStore
     from .online.tester_keys import TesterKeyStore
     from .worker import WorkerPool
 
@@ -300,6 +298,7 @@ def cmd_online_serve(ns) -> int:
     dev_key = os.environ.get("PCUI_DEV_KEY") or None
     smoke_key = os.environ.get("PCUI_SMOKE_KEY") or None
     tester_keys = TesterKeyStore(data_dir() / "tester-keys.db")
+    api_keys = ApiKeyStore(data_dir() / "api-keys.db")
     access_log = AccessLog(data_dir() / "access-log.db")
     pool = WorkerPool()
     app = create_online_app(
@@ -313,6 +312,7 @@ def cmd_online_serve(ns) -> int:
         dev_key=dev_key,
         smoke_key=smoke_key,
         tester_keys=tester_keys,
+        api_keys=api_keys,
         access_log=access_log,
         unmetered=unmetered,
         # web_jobs (§7.3): transient builder-job rows share online.db — same retention
@@ -385,13 +385,12 @@ def cmd_doctor(ns) -> int:
 
 
 def cmd_open(ns) -> int:
-    """Print (and open) a fresh one-time sign-in link, optionally straight to one session."""
+    """Print (and open) a direct loopback link to the Console, optionally straight to one session."""
     daemon = _daemon()
     if daemon is None:
         raise SystemExit(i18n.t("open_need_daemon"))
-    token = _http(daemon, "POST", "/api/bootstrap/mint", {})["token"]
     target = f"sessions/{urllib.parse.quote(ns.session, safe='')}" if ns.session else ""
-    url = f"http://127.0.0.1:{daemon['port']}/{target}#bootstrap={token}"
+    url = f"http://127.0.0.1:{daemon['port']}/{target}"
     print(url, flush=True)
     if not ns.no_browser:
         webbrowser.open(url)
@@ -563,7 +562,7 @@ def cmd_artifact(ns) -> int:
 # Convenience flags for op fields team.py reads as FILES. The CLI inlines the file CONTENT
 # (the daemon refuses client-supplied paths, §4.3); the authoritative op/field whitelist
 # lives in server.py — anything else rides --args and is validated there.
-_RUN_FILE_FIELDS = ("file", "context", "slate", "frame_output", "slate_output", "audit_receipt")
+_RUN_FILE_FIELDS = ("file", "context", "frame_output")
 
 
 def cmd_run(ns) -> int:
@@ -637,6 +636,11 @@ def cmd_uninstall_agent(ns) -> int:
     shutil.rmtree(dest)
     print(i18n.t("removed", dest=dest))
     return 0
+
+
+def cmd_replay(ns) -> int:
+    from .replay.cli import run_replay_cli
+    return run_replay_cli(ns)
 
 
 def main(argv: list[str] | None = None) -> int:
@@ -769,6 +773,23 @@ def main(argv: list[str] | None = None) -> int:
         if name == "install-agent":
             p.add_argument("--yes", action="store_true", help=i18n.t("yes_help"))
         p.set_defaults(fn=fn)
+
+    replay = sub.add_parser("replay", help="Run or benchmark turn-by-turn official replay deduction")
+    replay.add_argument("action", choices=["run", "benchmark"])
+    replay.add_argument("--input", default=None, help="Path to replay JSON fixture or portable snapshot")
+    replay.add_argument("--showdown-log", default=None, help="Path to raw Pokemon Showdown replay .log or .json file")
+    replay.add_argument("--mine-team", default=None, help="Path to known mineTeam JSON (required with --showdown-log)")
+    replay.add_argument("--perspective", choices=["p1", "p2"], default="p1", help="Viewer perspective for --showdown-log")
+    replay.add_argument("--detail", choices=["full", "standard", "compact"], default=None)
+    replay.add_argument("--scope", choices=["active", "brought", "full_team", "none"], default=None)
+    replay.add_argument("--matched-teams", action="store_true", help="Include desensitized matched real teams")
+    replay.add_argument("--localize", choices=["zh", "en", "ja"], default=None)
+    replay.add_argument("--endpoint", default=None, help="Remote server base URL (omit for direct in-process run)")
+    replay.add_argument("--api-key", default=os.environ.get("QUARK_API_KEY"), help="Bearer API key for remote endpoint")
+    replay.add_argument("--llm-review", action="store_true", help="Request post-match LLM review on remote /end")
+    replay.add_argument("--out", default=None, help="Write full JSON output bundle to file")
+    replay.add_argument("--json", action="store_true", help="Print full JSON to stdout")
+    replay.set_defaults(fn=cmd_replay)
 
     ns = ap.parse_args(raw_argv)
     return ns.fn(ns)

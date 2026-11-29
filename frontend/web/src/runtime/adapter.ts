@@ -14,7 +14,7 @@ import type {
   WorkspaceInfoDto, WorkspaceLibraryDto,
 } from "@pokemon-champions/protocol";
 import { OnlineErrorDetailSchema } from "@pokemon-champions/protocol";
-import type { TeamCodeResultDto } from "@pokemon-champions/protocol";
+import type { TeamCodeResultDto, TeamOcrResultDto } from "@pokemon-champions/protocol";
 
 /** Lightweight dex-browse entry (projection-only shape: full cards stay lazy). */
 export interface DexIndexEntry {
@@ -88,6 +88,7 @@ export interface BuilderApi {
 
 export interface RuntimeAdapter {
   teamCode(code: string, format: FormatId): Promise<TeamCodeResultDto>;
+  teamOcr(images: [string, string], format: FormatId, onStage?: (stage: string) => void): Promise<TeamOcrResultDto>;
   readonly runtime: "local" | "online";
   readonly storage?: WorkspaceApi;
   capabilities(): Promise<Capabilities>;
@@ -175,7 +176,7 @@ export class HttpError extends Error {
    * `code`, never on message text (design §2.1). */
   readonly code?: string;
   readonly reason?: string;
-  constructor(readonly status: number, message: string, detail?: unknown) {
+  constructor(readonly status: number, message: string, readonly detail?: unknown) {
     super(message);
     this.name = "HttpError";
     const parsed = OnlineErrorDetailSchema.safeParse(detail);
@@ -226,10 +227,11 @@ export async function fetchJson<T>(url: string, init?: RequestInit): Promise<T> 
  * with the status the plain JSON response would have carried).
  */
 export async function postNdjson(url: string, body: unknown,
-                                 onReport?: (report: unknown) => void): Promise<unknown> {
+                                 onReport?: (report: unknown) => void,
+                                 extraHeaders?: Record<string, string>): Promise<unknown> {
   const response = await fetch(url, {
     method: "POST",
-    headers: { "Content-Type": "application/json", "Accept": "application/x-ndjson" },
+    headers: { "Content-Type": "application/json", "Accept": "application/x-ndjson", ...extraHeaders },
     body: JSON.stringify(body),
   });
   if (!response.ok) throw await responseError(response, url);

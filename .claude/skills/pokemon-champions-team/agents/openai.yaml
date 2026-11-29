@@ -1,7 +1,7 @@
 interface:
   display_name: "Pokémon Champions Team"
   short_description: "Build Champions teams; query speed, matchups and KO facts"
-  default_prompt: "Use $pokemon-champions-team for audited team work, type and rule facts, metagame speed comparisons, observed answers or qualified OHKO/2HKO tables. The mandatory UEP gates apply to whole-team proposals."
+  default_prompt: "Use $pokemon-champions-team for team building, legality validation, diagnostics, matchup and SP tuning, metagame speed lines, observed counters, or qualified OHKO/2HKO tables."
 
 policy:
   allow_implicit_invocation: true

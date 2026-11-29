@@ -3,7 +3,6 @@ from __future__ import annotations
 
 from copy import deepcopy
 
-from canonhash import content_hash
 from stat_keys import canonical_spreads
 import team_i18n as i18n
 import team_views
@@ -26,18 +25,8 @@ def requirements(team: dict) -> list[dict]:
     return result
 
 
-def seal(result: dict) -> dict:
-    out = i18n.jsonify(canonical_spreads(result))
-    out["receipt"] = {"kind": out["kind"] + "_receipt", "fingerprint": content_hash(out, 32)}
-    return out
-
-
-def verify(result: dict) -> bool:
-    if not isinstance(result, dict) or result.get("view") == "summary":
-        return False
-    receipt = result.get("receipt")
-    return (isinstance(receipt, dict) and receipt.get("kind") == result.get("kind", "") + "_receipt"
-            and receipt.get("fingerprint") == content_hash({k: v for k, v in result.items() if k != "receipt"}, 32))
+def finalize(result: dict) -> dict:
+    return i18n.jsonify(canonical_spreads(result))
 
 
 def check_focus(focus: dict) -> None:
@@ -51,7 +40,7 @@ def check_focus(focus: dict) -> None:
 
 
 def evidence(report: dict) -> list[dict]:
-    """Three semantic coordinates, scoped to one full review by its outer receipt."""
+    """Three semantic coordinates over a full review report."""
     match = report.get("matchup") or {}
     entries = []
     for row in (match.get("check_coverage") or {}).get("by_opponent") or []:
@@ -91,42 +80,6 @@ def targets(report: dict, focus: dict) -> dict:
         for name in focus.get("opponents") or []]}
 
 
-def audit_claims(spec: dict, *, recompute_fn) -> dict:
-    """Re-run the source report once, then check all scoped facts without upgrading a scope."""
-    def refused(code):
-        return {"kind": "review-claims", "pass": False, "violations": [{"code": code}], "recomputed": 0}
-    if not isinstance(spec, dict) or not verify(spec.get("report")):
-        return refused("invalid_full_review_receipt")
-    report, claims = spec["report"], spec.get("claims")
-    if report.get("kind") != "review" or report.get("status") not in {"ready", "partial"}:
-        return refused("review_not_calculated")
-    if not isinstance(claims, list) or not claims:
-        return refused("claims_required")
-    saved = {content_hash(e["ref"], 32): e for e in evidence(report)}
-    bound, violations = [], []
-    for i, claim in enumerate(claims):
-        claim = claim if isinstance(claim, dict) else {}
-        entry = saved.get(content_hash(claim.get("ref"), 32))
-        if (not entry or claim.get("expect") != entry["fact"] or
-                not isinstance(claim.get("claim"), str) or not claim["claim"].strip()):
-            violations.append({"code": "unbound_claim", "claim": i})
-        else:
-            bound.append((i, entry))
-    if violations:
-        return {**refused("unbound_claim"), "violations": violations}
-    fresh = recompute_fn(report)
-    if fresh.get("environment") != report.get("environment"):
-        return refused("environment_changed")
-    current = {content_hash(e["ref"], 32): e for e in evidence(fresh)}
-    for i, entry in bound:
-        if current.get(content_hash(entry["ref"], 32)) != entry:
-            violations.append({"code": "fact_did_not_reproduce", "claim": i})
-    return {"kind": "review-claims", "pass": not violations, "violations": violations,
-            "recomputed": len(bound), "report_fingerprint": report["receipt"]["fingerprint"],
-            "note": "Exact scoped facts and qualifications reproduced; free-text interpretation is not certified. "
-                    "A member cell is not a team floor. Proposal delivery still requires answer-audit."}
-
-
 def review(team: dict, *, context: dict, environment: dict, validate_fn, diagnose_fn,
            matchup_fn, select_fn) -> dict:
     team = deepcopy(team)
@@ -161,7 +114,7 @@ def review(team: dict, *, context: dict, environment: dict, validate_fn, diagnos
             "next_step": "use static facts with their qualifications" if status == "ready" else
                          "resolve missing inputs, legality or calculation evidence before making whole-team claims",
             "note": "One battery supplies all CHECK facts. Legality and input completeness are separate. "
-                    "Static checks are not battle outcomes; proposed changes still require the UEP slate/answer chain."}
+                    "Static checks are not battle outcomes."}
 
 
 def apply_changes(team: dict, changes: list) -> tuple[dict, list[dict]]:
@@ -248,5 +201,5 @@ def project(result: dict, view: str = "summary") -> dict:
             out["matchup"] = project_matchup(out["matchup"], "summary")
     out["view"] = "summary"
     out["projection"] = {"display_only": True, "omitted": ["selection.combos", "detailed matchup predicates"],
-                         "note": "Full --out artifact and session references retain all evidence and the receipt."}
+                         "note": "Full --out artifact and session references retain all evidence."}
     return out

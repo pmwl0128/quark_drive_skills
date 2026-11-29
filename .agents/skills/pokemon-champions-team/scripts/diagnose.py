@@ -24,8 +24,6 @@ from cliffs import (  # noqa: E402
 )
 import completeness  # noqa: E402
 import team_i18n as i18n  # noqa: E402
-import handover  # noqa: E402
-import repset  # noqa: E402
 import rules  # noqa: E402
 
 WEAK_CONCENTRATION_MIN = 2          # >=2 members weak to a type is worth surfacing
@@ -1118,26 +1116,9 @@ _ROLE_CALIBRATION_RULE = "M-B"
 
 
 def _role_calibration(effective_rule: str) -> dict[str, Any]:
-    """Whether the role-attention study applies to `effective_rule`, and on what basis.
-
-    The carry rates were measured on real M-B teams. A regulation opens with far too few real teams to
-    re-measure anything, so for as long as the cross-rule handover window is open — the same seven-day
-    clock every other predecessor-evidence view runs on — the predecessor's rates carry over and the
-    status says exactly that, instead of claiming a review that has not happened. When the window
-    closes the calibration reverts to unreviewed and every absence goes back to neutral.
-    """
+    """Whether the role-attention study applies to `effective_rule`."""
     if effective_rule == _ROLE_CALIBRATION_RULE:
         return {"rule": effective_rule, "status": "reviewed"}
-    try:
-        receipt = handover.load_active_receipt(repset.data_dir(), effective_rule)
-    except Exception:                    # noqa: BLE001 — a broken receipt is not this view's call
-        # The opponent-cache loader is the authority on a malformed receipt and fails loudly there.
-        # Here the safe reading is simply "no carry-over": it costs a warning tier, not correctness.
-        receipt = None
-    if receipt and receipt.get("evidence_rule") == _ROLE_CALIBRATION_RULE:
-        return {"rule": effective_rule, "status": "carried_over",
-                "measured_on": _ROLE_CALIBRATION_RULE,
-                "expires_at": receipt.get("expires_at")}
     return {"rule": effective_rule, "status": "unreviewed"}
 # Reason text for LEVEL-2 absences (the AI reads it; the panel shows a generic note).
 _OPTIONAL_REASONS = {
@@ -1327,11 +1308,6 @@ def diagnose_roles(team: Team, facts: dict[str, dict[str, Any]], *,
         notes.append(
             f"Role-attention calibration has not been reviewed for {effective_rule}; objective "
             "coverage is shown, but no absence is promoted to a required warning.")
-    elif calibration["status"] == "carried_over":
-        notes.append(
-            f"Role-attention calibration was measured on real {calibration['measured_on']} teams and "
-            f"carries over to {effective_rule} only while the handover window is open (until "
-            f"{calibration['expires_at']}); after that every absence returns to neutral.")
 
     assumptions = [
         "role signals are heuristic (move-name / base-stat / item / ability derived), not role labels",

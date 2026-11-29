@@ -54,6 +54,8 @@ class QaLimitConfig:
     diagnose_followup_limit: int = 3
     team_code_daily_limit: int = 10  # Explicit reads, including cache hits and tool calls.
     team_code_minute_limit: int = 3  # Server-side burst bound; never projected into public DTOs.
+    team_ocr_daily_limit: int = 12   # Official two-screenshot OCR imports per identity per day.
+    team_ocr_minute_limit: int = 3   # Server-side burst bound for image OCR.
     # CPU-heavy actual-set batteries use workload units, not a flat request count. One unit is
     # 30 source-set x Top-K pairs; 24 units lets a client run the full 6 x 60 battery twice while
     # allowing proportionally more small reads. Device and IP both consume the same units.
@@ -167,6 +169,11 @@ class OnlineLimits:
         minute=int(time.time()//60)
         self.check_and_consume([f'tc-m:{minute}:{key}' for key in ids],self.cfg.team_code_minute_limit)
         self.check_and_consume([f'tc-{key}' for key in ids],self.cfg.team_code_daily_limit)
+
+    def consume_team_ocr(self, ids: list[str]) -> None:
+        minute = int(time.time() // 60)
+        self.check_and_consume([f'to-m:{minute}:{key}' for key in ids], self.cfg.team_ocr_minute_limit)
+        self.check_and_consume([f'to-{key}' for key in ids], self.cfg.team_ocr_daily_limit)
 
     def refund(self, ids: list[str], day: str | None = None, *, cost: int = 1) -> None:
         """Give the count back when WE failed (provider down, queue full) — a user should

@@ -183,6 +183,10 @@ def assemble(pool: WorkerPool, deployment_id: str | None = None,
     if as_of:
         env["asOf"] = as_of
     env["sourceFingerprints"] = source_fingerprints(season, env["rule"])
+    from . import team_ocr
+    caps = list(LOCAL_CAPABILITIES)
+    if team_ocr.is_available() and "team.ocr" not in caps:
+        caps.append("team.ocr")
     return {
         "webProtocolVersion": WEB_PROTOCOL_VERSION,
         "deploymentId": deployment_id,
@@ -190,5 +194,5 @@ def assemble(pool: WorkerPool, deployment_id: str | None = None,
         "uiBuildId": ui_build_id or f"pcui-{__version__}",
         "skillFingerprints": fingerprints,
         "environment": env,
-        "capabilities": LOCAL_CAPABILITIES,
+        "capabilities": caps,
     }

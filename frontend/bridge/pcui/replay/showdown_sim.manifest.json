@@ -1,0 +1,13 @@
+{
+  "engine": "pokemon-showdown-champions",
+  "upstreamRepo": "https://github.com/smogon/pokemon-showdown",
+  "upstreamCommit": "c7fa6f16503de510c319239b5b2d29d4f7abd8c4",
+  "mod": "champions",
+  "formats": [
+    "[Gen 9 Champions] BSS Reg M-C",
+    "[Gen 9 Champions] VGC 2026 Reg M-C"
+  ],
+  "bundleFile": "showdown_sim.bundle.js",
+  "bytes": 1652337,
+  "sha256": "cafb853458fc768795861f5f93e934a653c0ce340586b8900a088af8891bbe5f"
+}

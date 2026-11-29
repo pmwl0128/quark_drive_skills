@@ -1,34 +1,22 @@
 #!/usr/bin/env python
-"""slate-evaluate (UEP P5): the candidate fact-matrix gate — 2–5 AI-assembled candidates go through
-ONE uniform pressure test, so "compose it, then just write the answer" has no cheap path.
+"""slate-evaluate: multi-candidate team evaluation (legality + structural profile + matchup matrix comparison).
 
-Capability chain (§A.B): the slate must carry the `audit_receipt` of a context-audit run on EXACTLY
-this context — the fingerprint is recomputed here and a mismatch refuses (honest boundary: this
-proves the audit ran on this context, not that its gaps were acted on). The output carries a
-`slate_receipt` the answer-audit (P6) will require in turn.
+Funnel: the CHEAP stage runs for every candidate (structure contract, legality, constraint
+satisfaction, structural profile, objective gap flags); the EXPENSIVE battery (matchup vs the meta
+top-K) runs only for survivors. An eliminated candidate carries its reasons and never bills the battery.
 
-Funnel (§A.B — cost is a skip incentive): the CHEAP stage runs for every candidate (structure
-contract, legality, constraint satisfaction, structural profile, objective gap flags); the
-EXPENSIVE battery (matchup vs the meta top-K) runs only for survivors. An eliminated candidate
-carries its reasons and never bills the battery.
-
-Output discipline (pinned by tests):
+Output discipline:
 - INPUT ORDER preserved; no aggregate column, no winner, no score — a comparison grid the reader
   may sort by any column.
 - flags are OBJECTIVE gaps (an archetype may deliberately accept one), never defects.
-- Evidence addressability (勘误④a): every quantitative extreme carries
-  `evidence_id = "ncp:{fmt}:{attacker}|{defender}|{move}"` — re-runnable coordinates (one ncp calc
-  with the same resolved sets), the hook P6's claim↔recompute check binds to.
+- Evidence addressability: every quantitative extreme carries
+  `evidence_id = "ncp:{fmt}:{attacker}|{defender}|{move}"` — re-runnable coordinates.
 """
 from __future__ import annotations
 
-from datetime import datetime, timezone
 from typing import Any, Callable
 
-from canonhash import content_hash
 from mega_facts import assess_registration, mega_plan_from_profile
-from frame import frame_fingerprint as _frame_fingerprint  # P4.5 chain: recompute the frame receipt
-import slate_comparison
 from team_views import coverage as compact_coverage
 
 
@@ -40,13 +28,11 @@ EVIDENCE_ID_GRAMMAR = ("ncp:{format}:{attacker}|{defender}|{move} — recompute 
                        "defender/attacker sets as matchup does and running that single ncp calc; "
                        "spd:{format}:{member}|{opponent} — recompute both effective speeds as a "
                        "matchup cell does (registered set vs modal set). Both are re-runnable "
-                       "COORDINATES, not stored ids — spd never appears in this output (speed facts "
-                       "are aggregate counts here) but is how a draft addresses an outspeed claim.")
+                       "COORDINATES, not stored ids.")
 
 
 def parse_evidence_id(eid: Any) -> dict[str, Any] | None:
-    """Parse an evidence_id back into its re-runnable coordinates. The grammar and its parser live
-    HERE and only here — the answer-audit imports this, never re-defines it (勘误④a的同款双源防线)."""
+    """Parse an evidence_id back into its re-runnable coordinates."""
     if not isinstance(eid, str):
         return None
     head, _, tail = eid.partition(":")
@@ -62,70 +48,76 @@ def parse_evidence_id(eid: Any) -> dict[str, Any] | None:
     return None
 
 
-# content_hash lives in canonhash (imported above) so frame/slate/answer-audit share ONE hasher; it
-# stays importable as slate.content_hash for the answer-audit bait-and-switch check.
+def target_rows(rows: list[dict[str, Any]], goals: list[dict[str, Any]] | None) -> list[dict[str, Any]]:
+    """Union ranking rows with explicit `answer` goal targets without inventing a usage position."""
+    out = list(rows or [])
+    seen = {r.get("pokemon_en") or r.get("species") for r in out if isinstance(r, dict)}
+    for g in goals or []:
+        if isinstance(g, dict) and g.get("kind") == "answer" and g.get("species"):
+            sp = g["species"]
+            if sp not in seen:
+                seen.add(sp)
+                out.append({"pokemon_en": sp, "rank": None})
+    return out
 
 
-def slate_fingerprint(audit_fp: str | None, teams: list, survivors: list[int], battery_fmt: str,
-                      matchup_risks: dict[int, Any], frame_fp: str | None = None,
-                      candidate_facts: dict[Any, Any] | None = None) -> str:
-    """The slate_receipt fingerprint construction, extracted so the answer-audit RECOMPUTES the same
-    thing from (slate input, saved slate output) instead of re-deriving its own — binding audit fp +
-    team content + survivors + the battery facts (a different top-K or edited matchup_risk must
-    re-fingerprint, external audit 2026-07-02) + the frame receipt (P4.5: a swapped/edited frame the
-    core-bearer binding checked against must re-fingerprint; None on a non-build slate, back-compat)."""
-    risk_digest = {str(i): content_hash(matchup_risks.get(i), 12) for i in survivors}
-    body: dict[str, Any] = {"audit": audit_fp,
-                            "teams": [content_hash(t, 16) for t in teams],
-                            "survivors": survivors, "format": battery_fmt, "risk": risk_digest}
-    if frame_fp is not None:                     # omit when absent so pre-frame receipts still reproduce
-        body["frame"] = frame_fp
-    if candidate_facts is not None:
-        body["candidate_facts"] = {
-            str(i): content_hash(candidate_facts.get(i), 12) for i in survivors}
-        if "_slate" in candidate_facts:
-            body["candidate_set_facts"] = content_hash(candidate_facts["_slate"], 12)
-        if "_comparison" in candidate_facts:
-            body["comparison"] = content_hash(candidate_facts["_comparison"], 16)
-    return content_hash(body, 24)
+def candidate_facts(cand: dict[str, Any], battle_team: dict[str, Any],
+                    goals: list[dict[str, Any]] | None) -> dict[str, Any]:
+    """Per-candidate structural and goal facts for side-by-side comparison."""
+    species = [m.get("species") for m in (battle_team.get("pokemon") or []) if m.get("species")]
+    by_opp = (((cand.get("matchup_risk") or {}).get("check_coverage") or {}).get("by_opponent")) or []
+    floors = {r["opponent"]: (r.get("observed_floor") or {}).get("grade")
+              for r in by_opp if isinstance(r, dict) and r.get("opponent")}
+    goal_facts = []
+    for g in goals or []:
+        if not isinstance(g, dict) or not g.get("species"):
+            continue
+        sp = g["species"]
+        if g.get("kind") == "include":
+            goal_facts.append({"kind": "include", "species": sp, "present": sp in species})
+        elif g.get("kind") == "answer":
+            goal_facts.append({"kind": "answer", "species": sp,
+                               "in_battery": sp in floors, "observed_floor": floors.get(sp)})
+    return {"species": species, "goals": goal_facts}
 
 
-def saved_slate_fingerprint(slate_input: dict, slate_output: dict) -> str:
-    """Re-bind saved facts using the same fields for draft transport and the terminal answer gate."""
-    receipt = slate_output.get("slate_receipt") or {}
-    candidates = slate_output.get("candidates")
-    candidates = candidates if isinstance(candidates, list) else []
-    survivors = [i for i in (slate_output.get("survivors") or []) if isinstance(i, int)]
-
-    def candidate(i):
-        c = candidates[i] if 0 <= i < len(candidates) else None
-        return c if isinstance(c, dict) else {}
-
-    facts = None
-    if receipt.get("candidate_facts_bound"):
-        facts = {i: {k: candidate(i).get(k) for k in
-                     ("mega_plan", "mega_registration_assessment", "selection")} for i in survivors}
-        facts["_slate"] = slate_output.get("mega_registration_slate")
-        if receipt.get("constraint_facts_bound"):
-            for i in survivors:
-                facts[i].update({k: candidate(i).get(k) for k in ("constraint_satisfaction", "frame_binding")})
-        if receipt.get("comparison_facts_bound"):
-            facts["_comparison"] = slate_output.get("comparison")
-            for i in survivors:
-                facts[i]["comparison_facts"] = candidate(i).get("comparison_facts")
-                facts[i]["library_overlap"] = candidate(i).get("library_overlap")
-    return slate_fingerprint(receipt.get("audit_fingerprint"), slate_input["teams"], survivors,
-                             slate_output.get("format"), {i: candidate(i).get("matchup_risk") for i in survivors},
-                             receipt.get("frame_fingerprint"), facts)
+def compare_candidates(candidates: list[dict[str, Any]], survivors: list[int]) -> dict[str, Any]:
+    """Side-by-side survivor floor differences and hole counts (no aggregate, no winner)."""
+    opponents_order: list[str] = []
+    pos_by_opp: dict[str, Any] = {}
+    floors_by_opp: dict[str, dict[str, Any]] = {}
+    hole_counts: dict[str, int] = {}
+    for i in survivors:
+        key = str(i)
+        by_opp = (((candidates[i].get("matchup_risk") or {}).get("check_coverage") or {}).get("by_opponent")) or []
+        holes = 0
+        for r in by_opp:
+            if not isinstance(r, dict) or not r.get("opponent"):
+                continue
+            opp = r["opponent"]
+            if opp not in floors_by_opp:
+                opponents_order.append(opp)
+                floors_by_opp[opp] = {}
+                pos_by_opp[opp] = r.get("usage_rank")
+            grade = (r.get("observed_floor") or {}).get("grade")
+            floors_by_opp[opp][key] = grade
+            if grade in ("C0", "C1"):
+                holes += 1
+        hole_counts[key] = holes
+    diffs = []
+    for opp in opponents_order:
+        row_floors = {str(i): floors_by_opp[opp].get(str(i)) for i in survivors}
+        distinct = set(row_floors.values())
+        if len(distinct) > 1 or any(v in ("C0", "C1") for v in distinct):
+            diffs.append({"opponent": opp, "meta_position": pos_by_opp.get(opp), "floors": row_floors})
+    return {"survivors": list(survivors), "hole_counts": hole_counts, "team_floor_differences": diffs}
 
 
 def slate_shape_error(slate: Any) -> dict[str, Any] | None:
-    """The bad-slate refusal, SHARED by the pure gate and the CLI wrapper: the wrapper must run this
-    before touching any slate field (a top-level JSON array crashed `.get` in the shell while the
-    pure function's refusal sat one call later; external audit 2026-07-02)."""
+    """Shared bad-slate refusal before touching slate fields."""
     if not isinstance(slate, dict) or not isinstance(slate.get("teams"), list) or not slate["teams"]:
         return {"code": "bad_slate",
-                "reason": "slate must be {context, audit_receipt, teams:[team-json, ...]}"}
+                "reason": "slate must be {context?, teams:[team-json, ...]}"}
     return None
 
 
@@ -288,46 +280,21 @@ def _constraints(ctx: dict[str, Any], team_species: list[str],
     }
 
 
-def verify_frame_output(frame_output: Any, audit_fp: str | None,
-                        battery_fmt: str) -> dict[str, Any]:
-    """Verify a saved frame output before its skeletons are trusted for the binding. Returns
-    {ok:True, skeletons_by_id} or {ok:False, refused:{code,reason}}. Tamper-evident: the frame_receipt
-    fingerprint is recomputed from the skeletons (an edited cluster — widened to sneak an ungrounded set
-    past the binding — will not reproduce it), and its audit fingerprint must continue THIS chain."""
+def verify_frame_output(frame_output: Any, battery_fmt: str) -> dict[str, Any]:
+    """Validate shape and format of an optional `frame` output before binding skeletons."""
     if isinstance(frame_output, dict) and frame_output.get("view") == "summary":
         return {"ok": False, "refused": {"code": "summary_frame_output",
-                "reason": "frame summary is display-only; use the full artifact saved by --out"}}
+                "reason": "frame summary is display-only; use the full frame output"}}
     if not isinstance(frame_output, dict) or not isinstance(frame_output.get("skeletons"), list):
         return {"ok": False, "refused": {"code": "bad_frame_output",
-                "reason": "--frame-output must be a saved `frame` output {skeletons, frame_receipt, ...}"}}
-    receipt = frame_output.get("frame_receipt")
-    provided = receipt.get("fingerprint") if isinstance(receipt, dict) else None
-    if not provided:
-        return {"ok": False, "refused": {"code": "missing_frame_receipt",
-                "reason": "the frame output carries no frame_receipt — re-run `team.py frame`"}}
-    if receipt.get("identity_basis") != "dex_battle_form":
-        return {"ok": False, "refused": {"code": "receipt_upgrade_required",
-                "reason": "saved frame predates exact battle-form grounding; re-run frame and slate-evaluate"}}
+                "reason": "--frame-output must be a `frame` output {format, skeletons, ...}"}}
     fmt = frame_output.get("format")
-    if fmt != battery_fmt:
+    if fmt and fmt != battery_fmt:
         return {"ok": False, "refused": {"code": "frame_format_mismatch",
                 "reason": f"frame output is {fmt!r} but this slate's battery is {battery_fmt!r} — "
                           "the two metagames are never mixed"}}
-    expected = _frame_fingerprint(receipt.get("audit_fingerprint"), frame_output["skeletons"],
-                                  frame_output.get("anchor"), fmt)
-    if expected != provided:
-        return {"ok": False, "refused": {"code": "frame_output_inconsistent",
-                "reason": "the frame output does not reproduce its own receipt fingerprint — it was "
-                          "edited after the run (or paired with a different frame). Re-run `frame`.",
-                "expected_fingerprint": expected, "provided_fingerprint": provided}}
-    if receipt.get("audit_fingerprint") != audit_fp:
-        return {"ok": False, "refused": {"code": "frame_audit_mismatch",
-                "reason": "the frame was built against a different context than this slate — its "
-                          "audit fingerprint does not match. Re-run `frame` on this context.",
-                "expected_fingerprint": audit_fp,
-                "provided_fingerprint": receipt.get("audit_fingerprint")}}
     by_id = {s.get("frame_id"): s for s in frame_output["skeletons"] if isinstance(s, dict)}
-    return {"ok": True, "skeletons_by_id": by_id, "frame_fingerprint": provided}
+    return {"ok": True, "skeletons_by_id": by_id}
 
 
 def _pair_in_clusters(item: Any, ability: Any, clusters: list[dict[str, Any]]) -> bool:
@@ -468,7 +435,7 @@ def _mega_slate_summary(ctx: dict[str, Any], candidates: list[dict[str, Any]],
 
 
 def evaluate_slate(slate: dict[str, Any], *,
-                   recompute_receipt_fn: Callable[[dict], str],
+                   recompute_receipt_fn: Callable[[dict], str] | None = None,
                    check_team_fn: Callable[[dict], list],
                    validate_fn: Callable[[dict], dict],
                    profile_fn: Callable[[dict], dict],
@@ -482,68 +449,22 @@ def evaluate_slate(slate: dict[str, Any], *,
                    library_copy_fn: Callable[[dict], dict | None] | None = None,
                    frame_output: dict[str, Any] | None = None,
                    repset_fn: Callable[[str], list[dict]] | None = None) -> dict[str, Any]:
-    """The gate. Pure given the injected stages; the CLI wires the real siblings.
-
-    `canon_team_fn` canonicalizes a candidate ONCE — its result feeds species extraction, validate,
-    profile AND the battery (one dex round-trip per candidate, and constraint membership compares
-    canonical names, symmetric with the team side — self-audit 2026-07-02: three separate re-canons
-    plus raw-name set ops falsely eliminated alias-named locks). `constraints_ctx` is the
-    CANONICALIZED context view for the membership checks; the RAW slate context stays the receipt's
-    binding target (the fingerprint is over the context as written).
-
-    Refusals (`refused` set, CLI exits 2): slate not a dict / no teams; audit_receipt not the full
-    receipt object (a bare fingerprint string is the predictable mispass — the context-audit md
-    summary shows only the fingerprint; external session 2026-07-07); missing audit_receipt;
-    receipt fingerprint not matching a recompute over THIS context (the chain's whole point)."""
+    """Multi-candidate batch evaluator. Pure given the injected stages; the CLI wires the real siblings."""
+    del recompute_receipt_fn
     shape_err = slate_shape_error(slate)
     if shape_err:
         return {"kind": "slate-evaluate", "refused": shape_err}
     ctx = slate.get("context") if isinstance(slate.get("context"), dict) else {}
-    receipt = slate.get("audit_receipt")
-    if receipt is not None and not isinstance(receipt, dict):
-        return {"kind": "slate-evaluate",
-                "refused": {"code": "bad_audit_receipt",
-                            "reason": "audit_receipt must be the FULL receipt object from "
-                                      "context-audit ({kind, fingerprint, audited_at, ...}), not a "
-                                      "bare fingerprint string — copy the audit_receipt object from "
-                                      "context-audit's --format json output."}}
-    provided = (receipt or {}).get("fingerprint")
-    if not provided:
-        return {"kind": "slate-evaluate",
-                "refused": {"code": "missing_audit_receipt",
-                            "reason": "run `context-audit` on this context first and pass its "
-                                      "audit_receipt — the slate gate consumes the chain's first link."}}
-    expected = recompute_receipt_fn(ctx)
-    if provided != expected:
-        return {"kind": "slate-evaluate",
-                "refused": {"code": "audit_receipt_mismatch",
-                            "reason": "the audit_receipt does not match a context-audit recompute of "
-                                      "THIS context — the context changed since it was audited (or the "
-                                      "receipt belongs to another). Re-run context-audit.",
-                            "expected_fingerprint": expected, "provided_fingerprint": provided}}
-
     cctx = constraints_ctx if constraints_ctx is not None else ctx
     battery_fmt = fmt or ctx.get("format") or "single"
 
-    # --- P4.5 frame binding (build flows): --frame-output activates it. Verify the frame receipt
-    # (tamper-evident + chain continuity) BEFORE trusting its skeletons; a broken chain refuses the
-    # whole run (the chain's point), a per-candidate binding problem only eliminates that candidate. ---
     skeletons_by_id: dict[str, Any] = {}
-    frame_fp: str | None = None
     frame_active = frame_output is not None
-    if ctx.get("frame_required") is True and not frame_active:
-        return {"kind": "slate-evaluate",
-                "refused": {"code": "missing_frame_output",
-                            "reason": "this build-flow context declares frame_required:true, so "
-                                      "slate-evaluate must be run with --frame-output from team.py "
-                                      "frame. Either pass the saved frame output, or remove "
-                                      "frame_required only for a deliberate non-build slate."}}
     if frame_active:
-        fver = verify_frame_output(frame_output, provided, battery_fmt)
+        fver = verify_frame_output(frame_output, battery_fmt)
         if not fver["ok"]:
             return {"kind": "slate-evaluate", "refused": fver["refused"]}
         skeletons_by_id = fver["skeletons_by_id"]
-        frame_fp = fver["frame_fingerprint"]
     bindings = slate.get("frame_bindings")
     bindings = bindings if isinstance(bindings, list) else []
 
@@ -681,17 +602,14 @@ def evaluate_slate(slate: dict[str, Any], *,
 
     mega_registration_slate = _mega_slate_summary(ctx, candidates, survivors)
     for c in candidates:
-        c["comparison_facts"] = slate_comparison.candidate_facts(
+        c["comparison_facts"] = candidate_facts(
             c, battle_teams.get(c["index"], {}), cctx.get("goals") or [])
-    comparison = slate_comparison.compare(candidates, survivors)
+    comparison = compare_candidates(candidates, survivors)
 
     grid = []
     for c in candidates:
         cs = c.get("constraint_satisfaction") or {}
         mr = c.get("matchup_risk") or {}
-        # When the battery was skipped (ncp/meta down) the KO counts are UNKNOWN, not zero — emit None
-        # so sorting the grid by a KO column can't rank a skipped candidate as a genuine 0-KO team,
-        # matching speed_pairs_member_faster which is already None here (audit 2026-07-06).
         battery_skipped = "skipped" in mr
         grid.append({
             "index": c["index"],
@@ -711,24 +629,6 @@ def evaluate_slate(slate: dict[str, Any], *,
             "speed_pairs_member_faster": mr.get("speed_pairs_member_faster"),
         })
 
-    # The receipt binds the WHOLE evaluation, battery facts included: the same slate evaluated with
-    # a different top-K (or a changed battery result) must re-fingerprint, or P6 could bind a claim
-    # to a receipt whose matchup facts it never saw (external audit 2026-07-02).
-    candidate_facts = {
-        i: {"mega_plan": candidates[i].get("mega_plan"),
-            "mega_registration_assessment": candidates[i].get("mega_registration_assessment"),
-            "selection": candidates[i].get("selection")}
-        for i in survivors}
-    candidate_facts["_slate"] = mega_registration_slate
-    candidate_facts["_comparison"] = comparison
-    for i in survivors:
-        candidate_facts[i].update(constraint_satisfaction=candidates[i].get("constraint_satisfaction"),
-                                  frame_binding=candidates[i].get("frame_binding"),
-                                  comparison_facts=candidates[i].get("comparison_facts"),
-                                  library_overlap=candidates[i].get("library_overlap"))
-    fingerprint = slate_fingerprint(provided, slate["teams"], survivors, battery_fmt,
-                                    {i: candidates[i].get("matchup_risk") for i in survivors},
-                                    frame_fp, candidate_facts)
     return {
         "kind": "slate-evaluate",
         "format": battery_fmt,
@@ -740,18 +640,6 @@ def evaluate_slate(slate: dict[str, Any], *,
         "mega_registration_slate": mega_registration_slate,
         "comparison": comparison,
         "evidence_id_grammar": EVIDENCE_ID_GRAMMAR,
-        "slate_receipt": {
-            "kind": "slate_receipt",
-            "fingerprint": fingerprint,   # audit fp + team hashes + survivors + format + battery digest (+ frame fp)
-            "audited_at": datetime.now(timezone.utc).isoformat(timespec="seconds"),
-            "audit_fingerprint": provided,
-            "frame_fingerprint": frame_fp,   # P4.5 chain link (None on a non-build slate); answer-audit re-binds it
-            "candidate_facts_bound": True,
-            "constraint_facts_bound": True,
-            "comparison_facts_bound": True,
-            "format": battery_fmt,
-            "candidates": len(candidates), "survivors": len(survivors),
-        },
         "notes": [
             "INPUT ORDER preserved; no aggregate column, no winner — sort the grid by whichever "
             "column matters to the user's intent and argue the trade-offs per candidate.",
@@ -760,18 +648,16 @@ def evaluate_slate(slate: dict[str, Any], *,
             "judgment, only legality/constraint failures eliminate mechanically.",
             "the expensive battery ran ONLY for survivors (funnel) — eliminated candidates carry "
             "their reasons and no matchup_risk.",
-            "quantitative extremes carry evidence_id (" + EVIDENCE_ID_GRAMMAR + "); the answer-audit "
-            "binds claims to these.",
-            "Mega registration is compared with the verified frame's observed distribution. Reliable "
+            "quantitative extremes carry evidence_id (" + EVIDENCE_ID_GRAMMAR + ").",
+            "Mega registration is compared with the frame's observed distribution when bound. Reliable "
             "minority/rare lanes need frame_bindings[i].mega_deviation under the proven view; the slate "
-            "also reports whether survivors cover an observed modal lane. This is conformance evidence, "
-            "not a legality rule or strength score.",
+            "also reports whether survivors cover an observed modal lane.",
         ] + ([
-            "FRAME-BOUND (build flow): each candidate's core-bearer sets were checked against the "
+            "FRAME-BOUND: each candidate's core-bearer sets were checked against the "
             "frame's repset clusters. A RED core-bearer deviation (ungrounded set, no rationale/"
             "off_meta) eliminated the candidate; YELLOW deviations + off-frame advisories are in "
-            "candidates[].frame_binding and MUST be disclosed at answer-audit. set_guidance "
-            "(moves/nature/spread) is NOT checked here — only (item,ability) cluster membership.",
+            "candidates[].frame_binding. set_guidance (moves/nature/spread) is NOT checked here — "
+            "only (item,ability) cluster membership.",
         ] if frame_active else []),
     }
 

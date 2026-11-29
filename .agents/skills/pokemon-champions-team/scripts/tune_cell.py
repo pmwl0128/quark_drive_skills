@@ -1,4 +1,4 @@
-"""Turn one verified member cell into threshold lanes and explicit copy-trial changes."""
+"""Turn one full review member cell into threshold lanes and explicit copy-trial changes."""
 from copy import deepcopy
 
 import matchup
@@ -7,20 +7,18 @@ import team_review
 from stat_keys import canonical_spread
 
 
-def query(spec, *, recompute_fn, dex_fn, item_fn, threshold_fn, validate_fn):
+def query(spec, *, recompute_fn=None, dex_fn, item_fn, threshold_fn, validate_fn):
     fields = {"report", "ref", "goal", "solve_for", "probability", "compare_items", "maximize"}
-    if not isinstance(spec, dict) or set(spec) - fields or not team_review.verify(spec.get("report")):
-        raise ValueError("tune --from-cell requires a complete sealed review and a member-cell reference")
+    if not isinstance(spec, dict) or set(spec) - fields or not isinstance(spec.get("report"), dict):
+        raise ValueError("tune --from-cell requires a full review report and a member-cell reference")
     report, ref = spec["report"], spec.get("ref")
+    if report.get("view") == "summary" or report.get("kind") != "review" or report.get("status") not in {"ready", "partial"}:
+        raise ValueError("tune --from-cell requires a full calculated review report (not summary)")
     if not isinstance(ref, dict) or ref.get("scope") != "member_cell":
         raise ValueError("choose a member_cell ref from the full review evidence_index")
     entry = next((e for e in team_review.evidence(report) if e["ref"] == ref), None)
     if not entry:
         raise ValueError("member-cell reference is not in the report")
-    checked = team_review.audit_claims({"report": report, "claims": [
-        {"ref": ref, "expect": entry["fact"], "claim": "source cell for explicit tuning"}]}, recompute_fn=recompute_fn)
-    if not checked["pass"]:
-        raise ValueError("source cell did not reproduce: " + str(checked["violations"]))
     slot = ref["member_slot"]
     member = report["team"]["pokemon"][slot]
     cell = entry["fact"]["cell"]
@@ -66,8 +64,8 @@ def query(spec, *, recompute_fn, dex_fn, item_fn, threshold_fn, validate_fn):
             legality = validate_fn(changed)
             trials.append({"lane": index, "basis": basis, "changes": changes,
                            "legality": legality, "available": legality.get("status") == "valid"})
-    return {"kind": "tune-cell", "source": {"report_fingerprint": report["receipt"]["fingerprint"], "ref": ref},
-            "source_check": checked, "benchmark": benchmark, "bound_sets": cache["sets"], "threshold": result,
+    return {"kind": "tune-cell", "source": {"ref": ref},
+            "benchmark": benchmark, "bound_sets": cache["sets"], "threshold": result,
             "trials": trials, "note": "Nature/item lanes and closest unreachable percentages reuse threshold. "
-            "Each available change meets this one benchmark; pass it to try for whole-team trade-offs and then UEP. "
+            "Each available change meets this one benchmark; pass it to try for whole-team trade-offs. "
             "No lane is selected and the original team is unchanged."}

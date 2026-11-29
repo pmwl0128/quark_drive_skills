@@ -5,16 +5,18 @@
  * run record (lib/runRecords.ts) with the data it was made against, listed as a strip of team cards;
  * while one runs, its steps and the submitted team show on the build's assembly layout. */
 import "../styles.assist.css";
+import "../components/library/styles.team-import.css";
 import type { DiagnoseReportDto, DiagnosisChangeCardDto, FormatId } from "@pokemon-champions/protocol";
 import { DEFAULT_DIAGNOSIS_CHANGES, DIAGNOSIS_CHANGE_FIELDS, DIAGNOSE_GOAL_MAX_CHARS, DIAGNOSE_TEXT_MAX_CHARS, DiagnoseReportDtoSchema } from "@pokemon-champions/protocol";
 import { lazy, useEffect, useMemo, useState, type CSSProperties } from "react";
 import { IconCheck, IconChevronUp, IconFileText, IconPencil, IconRefresh, IconShieldCheck, IconSparkles, IconSwords } from "@tabler/icons-react";
 import { FormatTabs } from "../components/FormatTabs.tsx";
+import { TeamImageImport } from "../components/library/TeamImageImport.tsx";
 import { ThinkingToggle } from "../components/ThinkingToggle.tsx";
 import { displayName, useLang } from "../i18n.ts";
 import { useDexByName } from "../hooks.ts";
 import { useAssistT } from "./assist/messages.ts";
-import { readTeamMembers } from "../lib/team.ts";
+import { formatTeamPlainText, readTeamMembers } from "../lib/team.ts";
 import { HttpError } from "../runtime/adapter.ts";
 import { useRuntime } from "../runtime/context.tsx";
 import { useTransferT } from "../lib/library/transferMessages.ts";
@@ -469,6 +471,11 @@ export function DiagnoseTab({ active, fill, onConsumeFill }: {
             <label>{t("format.single")} / {t("format.double")}</label>
             <FormatTabs format={format} onChange={setFormat} />
           </div>
+          <TeamImageImport
+            format={format}
+            replaceCurrent={Boolean(text.trim())}
+            onPick={(doc) => takeTeam({ text: formatTeamPlainText(doc), format })}
+          />
           <div className="builder-field" {...drop}>
             <label htmlFor="diag-text">{t("diag.text")}</label>
             <textarea id="diag-text" rows={8} value={text}

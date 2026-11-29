@@ -415,50 +415,18 @@ def main() -> int:
                     or any(not cells for cells in cache["matrix"].values())):
                 raise RuntimeError(f"required opponent cache is empty or unusable: {rule}/{fmt}")
             else:
-                # §7.1 boundary (maintainer-revised 2026-07-16): the public site must not
-                # SHOW/SEARCH/AGGREGATE real teams directly, but PROCESSED per-species sets —
-                # the cell inputs the detail panel renders and hands to the calculator — ARE
-                # public. Ship them WITHOUT provenance labels (source/confidence/note name the
-                # real-team library; the set itself carries no attribution on the site).
                 oppcache = mappers.map_oppcache(cache)
-                # The LEAN variant x variant grade grid: the page renders build pairs, and the rich
-                # per-species view repeated the KO matrix's damage/speed in every cell (~5x larger
-                # for facts the client already holds).
                 oppchecks = mappers.map_oppcheck_grid(cache, mappers.derive_oppcheck_grid(cache))
-                # KO is the default view, but its cells need only a small verdict summary. Keep the
-                # full matrix for legacy consumers; result cards read bounded species shards.
                 oppko = mappers.map_oppko_grid(cache)
-                # Calculator defaults and matchup build previews need only the processed real-build
-                # catalog. Shipping that slice separately avoids parsing the 15–17 MB matrix just
-                # to fill one Pokemon or show one hover card.
                 oppsets = mappers.map_oppsets(cache)
-                # Every public view can carry the processed set catalog. Apply one privacy
-                # boundary to all of them, including the lightweight calculator catalog.
                 for doc in (oppcache, oppko, oppchecks, oppsets):
                     strip_matchup_provenance(doc)
-                write(out / "matchup" / f"oppcache_{fmt}.json", oppcache)
                 write(out / "matchup" / f"oppko_{fmt}.json", oppko)
                 write(out / "matchup" / f"oppchecks_{fmt}.json", oppchecks)
                 write(out / "matchup" / f"oppsets_{fmt}.json", oppsets)
                 write_matchup_details(out, fmt, oppcache)
                 write_qa_matchups(out, fmt, cache)
-                if cache.get("built_for", {}).get("handover_receipt"):
-                    native = mappers._oppcache_mod().load_cache(fmt, rule, native=True)
-                    native_views = ({"oppcache": mappers.map_oppcache(native),
-                                     "oppko": mappers.map_oppko_grid(native),
-                                     "oppsets": mappers.map_oppsets(native),
-                                     "oppchecks": mappers.map_oppcheck_grid(
-                                         native, mappers.derive_oppcheck_grid(native))}
-                                    if native is not None else
-                                    {name: {"available": False} for name in ("oppcache", "oppko", "oppchecks", "oppsets")})
-                    if native is not None:
-                        write_qa_matchups(out, fmt, native, native=True)
-                    for name, doc in native_views.items():
-                        strip_matchup_provenance(doc)
-                        write(out / "matchup" / f"{name}_{fmt}.native.json", doc)
-                    write_matchup_details(out, fmt, native_views["oppcache"], native=True,
-                                          slugs={row["slug"] for row in oppcache["species"]})
-                print(f"  matchup[{fmt}]: lean KO + check grids + set catalog + detail shards; full cache "
+                print(f"  matchup[{fmt}]: lean KO + check grids + set catalog + detail shards "
                       "(provenance stripped — public)")
     finally:
         pool.shutdown()

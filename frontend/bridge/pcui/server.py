@@ -22,7 +22,7 @@ from starlette.staticfiles import StaticFiles
 
 from . import mappers
 from .capabilities import assemble
-from .openapi import install_openapi
+from .online.replay_routes import install_replay_routes
 from .paths import META_DATA
 from .security import COOKIE_NAME, Security
 from .session_gates import gate_artifacts
@@ -54,17 +54,17 @@ DEX_KINDS = ("pokemon", "move", "item", "ability", "nature")
 DEX_MAPPERS = {"pokemon": mappers.map_pokemon, "move": mappers.map_move,
                "item": mappers.map_item, "ability": mappers.map_ability,
                "nature": mappers.map_nature}
-# team ops the bridge accepts inside a session spec (deterministic operators only, P0).
-TEAM_OPS = {"parse", "validate", "suggest-fixes", "diagnose", "matchup", "select", "repset", "observed",
-            "landscape", "search", "show", "oppmatrix", "intake", "context-audit", "frame",
-            "slate-evaluate", "checkpoint", "draft-init", "fill", "answer-audit", "tune",
-            "replace", "vocab", "review", "try", "review-claims", "slate-init", "localize",
-            "type-matchup", "rules-facts", "speed-ladder", "counters", "ko-scan", "scenario", "threshold"}
+# team ops the bridge accepts inside a session spec (deterministic operators only).
+TEAM_OPS = {"parse", "validate", "diagnose", "matchup", "select", "repset", "observed",
+            "landscape", "search", "show", "oppmatrix", "topmeta", "frame",
+            "slate-evaluate", "fill", "tune", "replace", "vocab", "schema", "review", "try",
+            "type-matchup", "rules-facts", "speed-ladder", "counters", "ko-scan", "scenario",
+            "threshold", "code", "team-code", "code-status", "image-ocr"}
 # Session-op fields team.py treats as LOCAL FILE PATHS. The bridge never forwards client
 # strings here (arbitrary-file read, §4.3); clients send inline JSON and the bridge
 # materializes it into controlled temp files.
-TEAM_FILE_FIELDS = ("file", "context", "slate", "frame_output", "slate_output",
-                    "audit_receipt", "intake_output", "seen_teams", "set", "conditions", "changes", "focus", "opponents")
+TEAM_FILE_FIELDS = ("file", "context", "frame_output", "seen_teams", "set",
+                    "conditions", "changes", "focus", "opponents")
 
 
 def _raw_or_error(doc: Any) -> Any:
@@ -335,7 +335,12 @@ def create_app(store: Store, pool: WorkerPool, security: Security,
         except ValueError:
             return Response(status_code=400, content="invalid content-length")
         large_workspace_body = request.url.path.startswith("/api/workspace/records") or request.url.path == "/api/workspace/import-browser"
-        body_limit = 32 * 1024 * 1024 if large_workspace_body else MAX_BODY
+        if large_workspace_body:
+            body_limit = 32 * 1024 * 1024
+        elif request.url.path == "/api/team/ocr":
+            body_limit = 6 * 1024 * 1024
+        else:
+            body_limit = MAX_BODY
         if length is not None and length > body_limit:
             # Drain a BOUNDED oversize before answering so the client's send() completes and can READ
             # this 413, instead of the Windows connection RST it sees when the socket closes with the
@@ -348,12 +353,14 @@ def create_app(store: Store, pool: WorkerPool, security: Security,
                             headers={"Connection": "close"})
         if length is None and request.method in ("POST", "PUT", "PATCH"):
             return Response(status_code=411, content="length required")
-        # Authentication guards the API only; static assets (dist, projection, runtime
-        # config) are public data the SPA needs BEFORE it can bootstrap a cookie.
-        if request.url.path.startswith("/api/") and request.url.path != "/api/bootstrap":
-            if not security.is_authenticated(request.cookies.get(COOKIE_NAME),
-                                             request.headers.get("x-pcui-secret")):
-                return Response(status_code=401, content="unauthenticated")
+        # On loopback (`not allow_any_host`), strict Host + Origin checks above block DNS rebinding
+        # and cross-site browser CSRF directly without expiring bootstrap tokens; non-loopback
+        # consented binds require X-PCUI-Secret or the session cookie.
+        if request.url.path.startswith("/api/"):
+            if allow_any_host and request.url.path != "/api/bootstrap":
+                if not security.is_authenticated(request.cookies.get(COOKIE_NAME),
+                                                 request.headers.get("x-pcui-secret")):
+                    return Response(status_code=401, content="unauthenticated")
             expected_workspace = request.headers.get("x-pcui-workspace")
             if workspace is not None and expected_workspace and expected_workspace != workspace.identity:
                 return JSONResponse(status_code=409, content={"detail": {"error": {"code": "workspace_changed", "message": "Workspace changed"}}})
@@ -365,26 +372,11 @@ def create_app(store: Store, pool: WorkerPool, security: Security,
 
     @app.get("/api/health")
     async def health():
-        # O(1) liveness probe for the CLI's daemon check — avoids pulling the whole session
-        # list (an N+1 that grew with history) just to confirm the daemon answers.
         return {"ok": True}
-
-    # -- bootstrap / capabilities -----------------------------------------------------
 
     @app.post("/api/bootstrap")
-    async def bootstrap(body: dict, response: Response):
-        cookie = security.consume_bootstrap(str(body.get("token", "")))
-        if cookie is None:
-            raise HTTPException(401, "invalid or already-used bootstrap token")
-        response.set_cookie(COOKIE_NAME, cookie, httponly=True, samesite="strict")
+    async def bootstrap():
         return {"ok": True}
-
-    @app.post("/api/bootstrap/mint")
-    async def mint_bootstrap(request: Request):
-        # Same-machine file trust only: a browser cookie cannot mint sign-in links for others.
-        if not security.is_cli(request.headers.get("x-pcui-secret")):
-            raise HTTPException(403, "the CLI secret is required")
-        return {"token": security.mint_bootstrap()}
 
     async def assembled_capabilities() -> dict:
         async with caps_lock:                  # assembled once; the lock stops two concurrent
@@ -945,6 +937,45 @@ def create_app(store: Store, pool: WorkerPool, security: Security,
         from .team_code import resolve
         return await asyncio.to_thread(resolve, body)
 
+    @app.post("/api/team/ocr")
+    async def team_ocr_import(request: Request, body: dict):
+        from .team_ocr import resolve
+        if "application/x-ndjson" not in request.headers.get("accept", ""):
+            return await asyncio.to_thread(resolve, body)
+        loop = asyncio.get_running_loop()
+        queue: asyncio.Queue[tuple[str, str]] = asyncio.Queue()
+
+        def push(kind: str, event: dict) -> None:
+            loop.call_soon_threadsafe(queue.put_nowait, (kind, json.dumps(event, ensure_ascii=False)))
+
+        async def run_worker() -> None:
+            try:
+                result = await asyncio.to_thread(
+                    resolve, body, None, lambda stage: push("report", {"type": "report", "report": {"stage": stage}}))
+            except HTTPException as exc:
+                push("error", {"type": "error", "status": exc.status_code, "detail": exc.detail})
+            except Exception:
+                push("error", {"type": "error", "status": 500, "detail": {"error": {"code": "unsolved_team", "message": "OCR failed"}}})
+            else:
+                push("done", {"type": "done", "result": result})
+
+        asyncio.create_task(run_worker())
+
+        async def events():
+            yield '{"type":"progress"}\n'
+            while True:
+                try:
+                    kind, line = await asyncio.wait_for(queue.get(), timeout=5.0)
+                except asyncio.TimeoutError:
+                    yield '{"type":"progress"}\n'
+                    continue
+                yield line + "\n"
+                if kind in ("done", "error"):
+                    break
+
+        return StreamingResponse(events(), media_type="application/x-ndjson",
+                                 headers={"Cache-Control": "no-store", "X-Accel-Buffering": "no"})
+
     @app.post("/api/team/matchup")
     async def actual_team_matchup(body: dict):
         """Actual registered sets versus a caller-selected top-K (1..60).
@@ -1182,7 +1213,13 @@ def create_app(store: Store, pool: WorkerPool, security: Security,
 
         return StreamingResponse(stream(), media_type="text/event-stream")
 
-    install_openapi(app, "local")
+    replay_handles = install_replay_routes(app, require_api_key=False)
+
+    @app.on_event("shutdown")
+    async def _stop_replay_pool() -> None:
+        replay_handles["sessions"].clear()
+        if replay_handles.get("pool") is not None:
+            replay_handles["pool"].shutdown(wait=False, cancel_futures=True)
 
     # Static hosting (mounted last — API routes above resolve first): the projection data
     # layer and the built SPA. A packaged release's shared index names its immutable JS/CSS

@@ -33,11 +33,11 @@ import {
 } from "./adapter.ts";
 
 import { loadCards, loadProjectionDexIndex } from "./projection.ts";
-import { TeamCodeResultDtoSchema } from "@pokemon-champions/protocol";
+import { TeamCodeResultDtoSchema, TeamOcrResultDtoSchema } from "@pokemon-champions/protocol";
 export { loadProjectionDexIndex } from "./projection.ts";
 
 const API_ONLY_CAPABILITIES = new Set([
-  "llm.qa", "llm.builder", "team.validate", "team.tune", "team.code",
+  "llm.qa", "llm.builder", "team.validate", "team.tune", "team.code", "team.ocr",
 ]);
 
 function invalidBuilderSnapshot(): HttpError {
@@ -55,6 +55,18 @@ function staticCapabilities(raw: unknown): Capabilities {
 export class OnlineAdapter implements RuntimeAdapter {
   async teamCode(code: string, format: FormatId) {
     return TeamCodeResultDtoSchema.parse(await postNdjson(`${this.cfg.apiBase}/team/code`, { code, format }));
+  }
+  async teamOcr(images: [string, string], format: FormatId, onStage?: (stage: string) => void) {
+    const raw = await postNdjson(
+      `${this.cfg.apiBase}/team/ocr`,
+      { images, format },
+      onStage ? (report) => {
+        if (report && typeof report === "object" && "stage" in report && typeof report.stage === "string") {
+          onStage(report.stage);
+        }
+      } : undefined,
+    );
+    return TeamOcrResultDtoSchema.parse(raw);
   }
   readonly runtime = "online" as const;
   private cards = new AsyncOnce<Map<string, PokemonCardDto>>();

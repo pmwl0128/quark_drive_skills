@@ -28,13 +28,14 @@ from starlette.staticfiles import StaticFiles
 
 from . import builder, qa
 from .access_log import AccessLog
+from .api_keys import ApiKeyStore
 from .diagnosis_context import ContextError, DiagnosisContexts, Lease
 from .jobs import JobStore
 from .limits import BudgetExhausted, OnlineLimits, RateLimited
 from .provider import LlmProvider, LlmUnavailable
+from .replay_routes import REPLAY_MAX_BODY, REPLAY_PREFIX, install_replay_routes
 from .tester_keys import (TOKEN_RE, AccessDenied, DeviceMismatch, TesterBudgetExhausted,
                           TesterKeyStore, TesterReservation, device_tag)
-from ..openapi import install_openapi
 from ..team_diagnose import DIAGNOSE_TEXT_MAX, DIAGNOSE_TIMEOUT, DIAGNOSE_TOP_K, run_team_diagnose
 from ..team_evidence import DiagnosisInputError, diagnosis_intent
 from ..team_assist import TeamAssist, AssistToolError, _digest
@@ -44,6 +45,7 @@ from ..team_tune import TuneInputError, run_team_tune
 
 QA_COOKIE = "pcqa_device"
 MAX_BODY = 32 * 1024            # /api/qa and /api/builder bodies are small
+OCR_MAX_BODY = 6 * 1024 * 1024  # /api/team/ocr accepts two pre-resized screenshots
 QA_QUEUE_WAIT = 15.0            # seconds a request may wait for a QA slot before 429
 BUILDER_QUEUE_CAP = 3           # queued builds beyond the running one before 429 busy
 BUILDER_TACTICS = ("stall", "trickroom", "weather", "tailwind", "screens",
@@ -60,7 +62,7 @@ MATCHUP_WORK_UNIT_PAIRS = 30     # ceil(member_count * top_k / 30); max 6x60 cos
 TUNE_QUEUE_WAIT = 20.0           # shares the heavy deterministic lane with actual matchup
 _DEPLOYMENT_ID_RE = re.compile(r"[A-Za-z0-9][A-Za-z0-9._-]{2,80}\Z")
 _ACCESS_PATHS = frozenset(("/api/qa", "/api/builder", "/api/team/diagnose",
-                           "/api/team/matchup", "/api/team/tune", "/api/team/code", "/api/quota"))
+                           "/api/team/matchup", "/api/team/tune", "/api/team/code", "/api/team/ocr", "/api/quota"))
 # What the access log records: the metered entry points. The quota read every page load makes is
 # not a use of anything, and logging it would bury the uses.
 _LOGGED_PATHS = _ACCESS_PATHS - {"/api/quota"}
@@ -110,6 +112,7 @@ def create_online_app(pool, provider: LlmProvider | None, limits: OnlineLimits, 
                       dev_key: str | None = None,
                       smoke_key: str | None = None,
                       tester_keys: TesterKeyStore | None = None,
+                      api_keys: ApiKeyStore | None = None,
                       access_log: AccessLog | None = None,
                       unmetered: bool = False,
                       jobs: JobStore | None = None) -> FastAPI:
@@ -141,6 +144,8 @@ def create_online_app(pool, provider: LlmProvider | None, limits: OnlineLimits, 
     builder_pool = ThreadPoolExecutor(max_workers=1, thread_name_prefix="pcui-build")
     code_pool = ThreadPoolExecutor(max_workers=2, thread_name_prefix="pcui-code")
     code_slots = asyncio.Semaphore(2)
+    ocr_pool = ThreadPoolExecutor(max_workers=1, thread_name_prefix="pcui-ocr")
+    ocr_slots = asyncio.Semaphore(1)
 
     def _in(pool: ThreadPoolExecutor, fn, *args):
         """Run a blocking call on an explicit lane. `run_in_executor` takes no kwargs, and the
@@ -292,20 +297,28 @@ def create_online_app(pool, provider: LlmProvider | None, limits: OnlineLimits, 
             length = int(cl) if cl is not None else None
         except ValueError:
             return Response(status_code=400, content="invalid content-length")
-        if length is not None and length > MAX_BODY:
+        is_replay = request.url.path.startswith(REPLAY_PREFIX + "/") or request.url.path == REPLAY_PREFIX
+        if request.url.path == "/api/team/ocr":
+            body_limit = OCR_MAX_BODY
+        elif is_replay:
+            body_limit = REPLAY_MAX_BODY
+        else:
+            body_limit = MAX_BODY
+        if length is not None and length > body_limit:
             # Drain a bounded oversize before answering so the client can READ this 413 instead of a
             # connection reset (socket closed with the body unread). Absurd bodies are left to reset.
-            if length <= 4 * MAX_BODY:
+            if length <= 4 * body_limit:
                 await request.body()
             return Response(status_code=413, media_type="application/json",
-                            content=json.dumps({"error": {"code": "body_too_large", "limit": MAX_BODY}}),
+                            content=json.dumps({"error": {"code": "body_too_large", "limit": body_limit}}),
                             headers={"Connection": "close"})
         if length is None and request.method in ("POST", "PUT", "PATCH"):
             return Response(status_code=411, content="length required")
         # Same-origin deployment (§8): when the public origin is configured, refuse
         # cross-site POSTs (quota burning via CSRF). Header-less clients (curl) pass —
-        # this is an anti-abuse gate, not authentication.
-        if public_origin and request.method in ("POST", "PUT", "PATCH"):
+        # this is an anti-abuse gate, not authentication. The API-key-protected Replay API
+        # enforces its own per-key Origin allowlist without browser cookies.
+        if public_origin and not is_replay and request.method in ("POST", "PUT", "PATCH"):
             origin = request.headers.get("origin")
             if origin is not None and origin.rstrip("/") != public_origin.rstrip("/"):
                 return Response(status_code=403, content="forbidden origin")
@@ -415,7 +428,7 @@ def create_online_app(pool, provider: LlmProvider | None, limits: OnlineLimits, 
         if tester_keys is None:
             raise HTTPException(503, _err("pool_unavailable", "tester key store is not configured"))
         keys = tester_keys.list()
-        return {
+        out = {
             "keys": keys,
             "summary": {
                 "total": len(keys),
@@ -430,7 +443,21 @@ def create_online_app(pool, provider: LlmProvider | None, limits: OnlineLimits, 
                 "dailyLimit": limits.cfg.team_code_daily_limit,
                 "minuteLimit": limits.cfg.team_code_minute_limit,
             },
+            "replaySessions": replay_handles["sessions"].stats(),
         }
+        if api_keys is not None:
+            akeys = api_keys.list()
+            out["apiKeys"] = {
+                "keys": akeys,
+                "summary": {
+                    "total": len(akeys),
+                    "active": sum(1 for k in akeys if not k["revoked"]),
+                    "todayTurns": sum(k["today"]["turns"] for k in akeys),
+                    "todayLlmSpent": sum(k["today"]["llmSpent"] for k in akeys),
+                    "totalLlmSpent": sum(k["totalLlmSpent"] for k in akeys),
+                },
+            }
+        return out
 
     @app.get("/api/capabilities")
     async def capabilities():
@@ -460,6 +487,9 @@ def create_online_app(pool, provider: LlmProvider | None, limits: OnlineLimits, 
             advertised.append("team.tune")
         if "team.code" not in advertised:
             advertised.append("team.code")
+        from .. import team_ocr as _team_ocr
+        if _team_ocr.is_available() and "team.ocr" not in advertised:
+            advertised.append("team.ocr")
         if question_provider is not None:
             for capability in ("llm.qa",):
                 if capability not in advertised:
@@ -983,6 +1013,47 @@ def create_online_app(pool, provider: LlmProvider | None, limits: OnlineLimits, 
             return await _execute_team_code(request, body)
         return _ndjson_stream(lambda _emit: _execute_team_code(request, body), request)
 
+    def _team_ocr_consumer(request: Request):
+        from ..team_ocr import skill
+        device_id = getattr(request.state, "device_id", None) or limits.device_cookie(None)[0]
+        client_ip = request.client.host if request.client else "unknown"
+        ids = [f"d:{device_id}", f"i:{limits.ip_hash(client_ip)}"]
+        consumed = False
+
+        def consume():
+            nonlocal consumed
+            if consumed:
+                return
+            if not (_authorized(request) or unmetered):
+                try:
+                    limits.consume_team_ocr(ids)
+                except RateLimited:
+                    raise skill().TeamOcrError("rate_limited") from None
+            consumed = True
+
+        return consume
+
+    async def _execute_team_ocr(request: Request, body: dict, emit=None):
+        from ..team_ocr import resolve
+        consume = _team_ocr_consumer(request)
+        if ocr_slots.locked():
+            raise HTTPException(429, _err("busy", "图片识别服务繁忙，请稍后再试"))
+        reporter = _thread_reporter(emit)
+        on_stage = (lambda stage: reporter({"stage": stage})) if reporter is not None else None
+        async with ocr_slots:
+            future = _in(ocr_pool, resolve, body, consume, on_stage, limits.record_spent)
+            try:
+                return await asyncio.shield(future)
+            except asyncio.CancelledError:
+                await future
+                raise
+
+    @app.post("/api/team/ocr", include_in_schema=False)
+    async def team_ocr_import(request: Request, body: dict):
+        if not _wants_ndjson(request):
+            return await _execute_team_ocr(request, body)
+        return _ndjson_stream(lambda emit: _execute_team_ocr(request, body, emit), request)
+
     @app.post("/api/team/matchup")
     async def actual_team_matchup(request: Request, body: dict):
         if not _wants_ndjson(request):
@@ -1328,10 +1399,13 @@ def create_online_app(pool, provider: LlmProvider | None, limits: OnlineLimits, 
             task.cancel()
             await asyncio.gather(task, return_exceptions=True)
         diagnosis_contexts.clear()
+        replay_handles["sessions"].clear()
         # Do not wait: a lane may be holding a 420 s builder or a 240 s matchup, and shutdown
         # must not block on it. The owned subprocesses are reaped by `pool.shutdown` below.
-        for lane in (llm_pool, det_pool, builder_pool, code_pool):
+        for lane in (llm_pool, det_pool, builder_pool, code_pool, ocr_pool):
             lane.shutdown(wait=False, cancel_futures=True)
+        if replay_handles.get("pool") is not None:
+            replay_handles["pool"].shutdown(wait=False, cancel_futures=True)
 
     # Optional static hosting: production puts Nginx in front (§8) — these mounts give the
     # SAME layout locally so the online runtime is testable end-to-end before a VPS exists.
@@ -1356,7 +1430,20 @@ def create_online_app(pool, provider: LlmProvider | None, limits: OnlineLimits, 
             doc["deploymentId"] = deployment_id
         return doc
 
-    install_openapi(app, "online")
+    replay_handles = install_replay_routes(
+        app,
+        require_api_key=True,
+        api_keys=api_keys,
+        llm_pool=llm_pool,
+        provider=thinking_provider or provider,
+        limits=limits,
+        access_log=access_log,
+        dev_key=dev_key,
+        smoke_key=smoke_key,
+        unmetered=unmetered,
+        ndjson_wrapper=_ndjson_stream,
+        wants_ndjson=_wants_ndjson,
+    )
 
     if packaged_release:
         async def removed_stable_static():

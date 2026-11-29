@@ -26,7 +26,9 @@ import { toTeamDoc, toTeamMember } from "../../lib/teamDoc.ts";
 import { useRuntime } from "../../runtime/context.tsx";
 import { fill, useLibraryT } from "./messages.ts";
 import { useTeamLabel } from "./shared.tsx";
+import { TeamImageImport } from "./TeamImageImport.tsx";
 import { TeamSlotPicker } from "./TeamSlotPicker.tsx";
+import "./styles.team-import.css";
 
 /** A box paste is a list of owned Pokémon, not a team; this only bounds one paste. */
 const BOX_PASTE_LIMIT = 60;
@@ -64,13 +66,29 @@ export function PasteDialog({ state, target, onSaved, onClose }: {
   const [slot, setSlot] = useState<number | null>(teamMode ? target.slot ?? null : null);
   const [name, setName] = useState("");
   const [reading, setReading] = useState<Reading | null>(null);
+  const [ocrWarnings, setOcrWarnings] = useState<string[]>([]);
   const [busy, setBusy] = useState(false);
   const vocabReady = dex.status === "ready" && items.status === "ready" && natures.status === "ready";
+
+  const loadOcrTeam = (doc: TeamDoc, meta?: { warnings: string[] }) => {
+    if (!vocabReady) return;
+    const members = doc.pokemon.flatMap((raw) => {
+      const normalized = toTeamMember(raw, state.vocabulary) ?? raw;
+      const entry = dex.data.find((row) => row.name === normalized.species);
+      return entry ? [{ entry, member: normalized }] : [];
+    });
+    const canonicalDoc = members.length
+      ? toTeamDoc({ format, pokemon: members.map(({ member }) => member) }, format, state.vocabulary)
+      : null;
+    setOcrWarnings(meta?.warnings ?? []);
+    setReading({ members, unresolved: [], rescaledEvs: false, overflow: false, doc: canonicalDoc });
+  };
 
   const read = async () => {
     if (busy || !vocabReady || !text.trim()) return;
     setBusy(true);
     try {
+      setOcrWarnings([]);
       const limit = teamMode ? TEAM_SIZE : BOX_PASTE_LIMIT;
       const result = await membersFromPaste(text, {
         dex: dex.data, items: items.data, natures: natures.data, adapter,
@@ -178,19 +196,22 @@ export function PasteDialog({ state, target, onSaved, onClose }: {
             {t("lib.paste.hint")}{!teamMode && <> {t("lib.box.fromTextHint")}</>}
           </p>
           {teamMode && (
-            <div className="lib-form-row">
-              <label>
-                <span>{t("lib.formatPick")}</span>
-                <SegmentedControl kind="radio" value={format} className="seg" ariaLabel={t("lib.formatPick")}
-                  onChange={(next) => { setFormat(next); setSlot(null); }}
-                  items={(["single", "double"] as const).map((id) => ({ id, label: t(`format.${id}`), disabled: busy }))} />
-              </label>
-              <label className="grow">
-                <span>{t("lib.field.name")}</span>
-                <input value={name} maxLength={80} placeholder={t("lib.field.namePlaceholder")}
-                       onChange={(event) => setName(event.target.value)} />
-              </label>
-            </div>
+            <>
+              <div className="lib-form-row">
+                <label>
+                  <span>{t("lib.formatPick")}</span>
+                  <SegmentedControl kind="radio" value={format} className="seg" ariaLabel={t("lib.formatPick")}
+                    onChange={(next) => { setFormat(next); setSlot(null); }}
+                    items={(["single", "double"] as const).map((id) => ({ id, label: t(`format.${id}`), disabled: busy }))} />
+                </label>
+                <label className="grow">
+                  <span>{t("lib.field.name")}</span>
+                  <input value={name} maxLength={80} placeholder={t("lib.field.namePlaceholder")}
+                         onChange={(event) => setName(event.target.value)} />
+                </label>
+              </div>
+              <TeamImageImport format={format} onPick={loadOcrTeam} />
+            </>
           )}
           <label>
             <span>{t("lib.paste.text")}</span>
@@ -223,6 +244,9 @@ export function PasteDialog({ state, target, onSaved, onClose }: {
             <p className="notice lib-warn">
               {fill(t("lib.paste.unresolved"), { names: reading.unresolved.join(", ") })}
             </p>
+          )}
+          {ocrWarnings.length > 0 && (
+            <p className="notice lib-warn">{t("lib.ocr.warnPartial")}</p>
           )}
           {reading.overflow && <p className="notice lib-warn">{t("lib.paste.limit")}</p>}
           {reading.rescaledEvs && <p className="notice">{t("lib.paste.rescaled")}</p>}

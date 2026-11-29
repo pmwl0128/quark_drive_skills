@@ -11,10 +11,10 @@ import { boxById, teamDocOf } from "../../lib/library/repo.ts";
 import { fill, useLibraryT } from "./messages.ts";
 import { SpriteRow, useTeamLabel } from "./shared.tsx";
 import "./styles.team-import.css";
-import { TeamCodeImport } from "./TeamCodeImport.tsx";
+import { TeamImageImport } from "./TeamImageImport.tsx";
 
 export default function TeamImportList(props: Parameters<typeof SavedTeams>[0]) {
-  return <div className="team-import-list"><TeamCodeImport format={props.format} replaceCurrent={props.replaceCurrent}
+  return <div className="team-import-list"><TeamImageImport format={props.format} replaceCurrent={props.replaceCurrent}
     onPick={doc => props.onPick(doc, "")} /><SavedTeams {...props} /></div>;
 }
 

@@ -23,7 +23,9 @@ payload contract; run `python scripts/team.py vocab` for enumerated intent field
 - [SP threshold](#14-sp-threshold)
 - [Public team codes](team-codes.md): canonical six-member lookup and bounded local batch interface.
 - [Type and rules facts](#15-type-and-rules-facts)
-- [Configuration correction suggestions](#16-configuration-correction-suggestions)
+- [Coordinated reviews and copy trials](#16-coordinated-reviews-and-copy-trials)
+- [Replacement trials and battle scope](#17-replacement-trials-and-battle-scope)
+- [Member-cell tuning](#18-member-cell-tuning)
 
 ## 1. `team-json` (the canonical team structure)
 
@@ -168,23 +170,15 @@ data/teams/
   <season>_<format>.jsonl
   <rule>-events_<format>.jsonl
   <rule>-unassigned_<format>.jsonl
-  handover.json                         # optional, temporary cross-rule validation receipt
 ```
 
 - A season JSONL represents one `(season, format)` partition. An event or unassigned JSONL
   represents one rule-scoped partition for `(rule, format)`. Its index entry has `partition`,
   `partition_kind` (`event` or `unassigned`), `season: null`, `rule`, `format` and `count`.
-  The private event rows carry event identity. The unassigned rows have no `event` field.
 - Filter and label evidence by `season`, `rule`, `format`, and `performance`.
-- Runtime consumers may merge partitions sharing the same rule; old regulations remain explicitly
-  labeled and are not treated as current.
-- Exact-season reads use `<season>_<format>.jsonl`. Rule-pool reads also include matching event
-  and unassigned partitions when present. Empty scopes have no file or index entry.
-- `handover.json` never changes those rows or their labels. While its target is current and its
-  maximum seven-day window is open, the runtime revalidates its target, ruleset, source partitions,
-  target dex bytes, validator code, and immutable local activation timestamp. It deep-copies only
-  receipt-approved rows with in-memory `evidence_rule`, `target_rule`, `handover_reason`, and
-  `expires_at` annotations. Any mismatch fails closed.
+- Runtime consumers merge partitions sharing the same rule; when a new regulation has fewer than
+  20 native teams, rule-pool readers fall back to prior-rule partitions filtered through
+  `validate_team` against the target rule.
 
 ## 4. Representative Sets
 
@@ -590,259 +584,41 @@ protocol (no forced AI output format, no retry loop) — it is the skill attachi
 }
 ```
 
-## 8. Frame (Assembly Front Door)
+## 8. Frame & Slate Evaluation
 
-The `frame` operator emits data-grounded skeletons for the AI to assemble on. Authoritative shapes
-come from `team.py schema` (`commands.frame`, `commands.slate-evaluate`, and
-`context_specs.draft_spec`); the essentials are:
+`team.py frame --game-format single|double [--context ctx.json] [--species A B]` emits data-grounded skeletons from the real-team library:
 
 ```json
 {
   "kind": "frame", "format": "double", "anchor": ["Maushold"], "order": "common_first",
   "pool_size": 223, "partitioned": true, "frames_total": 11, "frames_shown": 11,
-  "thin": false, "meta_fallback": false, "no_backbone": false,
-  "handover": null,
-  "fallback": null,     // {tier, reason} only when NO current-rule team carries the anchor (below)
+  "thin": false, "meta_fallback": false, "no_backbone": false, "fallback": null,
   "skeletons": [{
-    "frame_id": "fa1a799e1ab",                 // MECHANICAL hash, never a team-name/type label
-    "group_signature": {"axis": "speed_control", "key": ["tailwind"]},  // the Tier-1 key ACTUALLY used
-    // axis: "speed_control" (doubles) | "role_signature" (singles: hazard/setup/recovery/pivot)
-    //     | "structure_not_observed" (species-only rows: structure was never published, so no
-    //       signature can be read — real co-occurrence, unknown structure, NOT an archetype)
-    //     | "unpartitioned_pool" (the pool did not separate structurally)
-    "structural_profile": {"speed_control_modes": {...}, "structural_signals": {...},
-                           "role_composition_norms": {...}},   // profile FACTS, no archetype label
-    "prevalence": {"count": 48, "share": 0.215},               // a VIEW ordering, never a score
+    "frame_id": "fa1a799e1ab",
+    "group_signature": {"axis": "speed_control", "key": ["tailwind"]},
+    "structural_profile": {"speed_control_modes": {}, "structural_signals": {}, "role_composition_norms": {}},
+    "prevalence": {"count": 48, "share": 0.215},
     "core_candidates": [{
-      "species": "Maushold", "role": "anchor",  // or "core-partner" / "recurring-partner"
-      "within_group_share": 1.0, "pool_share": 1.0,   // two views (glue vs archetype-defining), no composite
-      "grounding": {"primary": {"item": "...", "ability": "...", "nature": "...", "moves": [...],
-                                "sps": {...}, "share": ..., "confidence": ...},
-                    "clusters": [{"item": "...", "ability": "..."}],   // the (item,ability) the slate binding accepts
-                    "set_source": "group|species-overall", "grounding_ref": "repset:Maushold:double"},
-      "set_guidance": {"moves": [...], "nature": "...", "sps": {...}},   // REFERENCE, not a hard lock
+      "species": "Maushold", "role": "anchor",
+      "within_group_share": 1.0, "pool_share": 1.0,
+      "grounding": {"primary": {"item": "...", "ability": "...", "nature": "...", "moves": [], "sps": {}},
+                    "clusters": [{"item": "...", "ability": "..."}],
+                    "set_source": "group"},
+      "set_guidance": {"moves": [], "nature": "...", "sps": {}},
       "confidence": "medium"
-      // grounding=null (+ set_guidance=null) when no real joint set exists (thin/off-meta) — build it
-      // yourself + disclose; NEVER stitch a joint set from meta marginals
     }],
-    "core_tiers": {"anchor": 1, "core": 2, "recurring_partner": 1},   // counts per role, all facts
-    "flex_slots": {"open_count": 2,            // 2nd Mega / coverage / utility are YOURS (>=1 always open)
-                   "substitutable_count": 1},  // recurring-partner slots: filled, but not binding
-    "observed_facts": {"observed_mega_slots": {...}, // sample_count counts known registrations only;
-                       // unknown_sample_count + sample_count = total_sample_count.
-                       // profile.mega_registration.count is null when a Mega-capable member's
-                       // set is unpublished/inferred; explicit Mega species remain observed.
-                       "mega_registration_reference": { // group distribution when sample>=30,
-                         "basis": "frame_group|frame_pool", // else whole-pool fallback
-                         "distribution": {...}, "confidence": "medium|low"
-                       },                                // descriptive prior, NOT a reserved Mega slot
-                       "observed_fillers": [...],      // how real teams vary here — not a to-fill list
-                       "role_composition_norms": {...}}
-  }],
-  "frame_receipt": {"kind": "frame_receipt", "identity_basis": "dex_battle_form", "fingerprint": "...", "audit_fingerprint": "...", "framed_at": "..."}
+    "core_tiers": {"anchor": 1, "core": 2, "recurring_partner": 1},
+    "flex_slots": {"open_count": 2, "substitutable_count": 1},
+    "observed_facts": {"observed_mega_slots": {}, "mega_registration_reference": {}, "observed_fillers": []}
+  }]
 }
 ```
 
-- Ordering is PREVALENCE under the `meta_conformance` knob (common_first / rare_first); an ANCHOR
-  build shows every frame meeting the minimum sample threshold (`frames_shown == frames_total`) so an off-meta frame is
-  never dropped. The `structure_not_observed` pool always sorts LAST — a category split, not a
-  ranking: it is not a structural frame. `frame_receipt` extends the chain (audit → frame →
-  slate); its fingerprint binds the battle-form basis and saved skeletons. Grounding preserves the
-  primary representative's `configuration_basis` / `registration_modes` / `registration_sample` when
-  projected; `(species,ability)` and accepted clusters use the actual form. Legacy frames without
-  that basis require a new `frame` run (`receipt_upgrade_required`).
-- The two candidate TIERS carry different weight. `core-partner` (within-group share >=
-  `CORE_SUPPORT`) is the backbone the slate binding enforces. `recurring-partner`
-  (`PARTNER_SUPPORT`..`CORE_SUPPORT`) recurs below that bar and arrives equally grounded, but leaving
-  its clusters is only REPORTED (yellow, owed a disclosure, never eliminated) — the tier is offered,
-  not committed to, and pricing a substitution there at the core rate would cost more than going with
-  the crowd.
-- An EMPTY skeleton is never `confidence: medium`. With no tier above the support bar it reports
-  `low` + `no-recurring-backbone`, and `no_backbone: true` says the same for the whole run: the
-  library carries no recurring structure here, so ground every member through repset/search and
-  disclose that the frame supplied no roster.
-- Build-flow contexts/slates should carry `frame_required:true`. With that flag, `slate-evaluate`
-  refuses a missing `--frame-output`, and `answer-audit` reports a violation if the saved slate output
-  has no `frame_fingerprint` in its receipt chain.
-- During the entire active week, `handover` reports evidence rules, contributing row count and expiry
-  for validated prior-rule structural rows, regardless of the native team count. At expiry structure
-  becomes target-rule-only and `handover` is `null`.
-- An anchor that NO current-rule team carries still gets skeletons. `data/fallback_frames/<rule>_<format>.json`
-  (rebuilt with the opponent cache) stores one RECIPE per such anchor — `{"source": "history",
-  "seasons": [...]}` (older-rule teams built around it), `{"source": "partners", "partners": [...]}`
-  (current teams carrying its specific usage partners together) or `{"source": "stand_in",
-  "species": "...", "hits": {...}}` (a data-backed species doing the same job, matched on explicit
-  predicate counts) — and `frame` computes the skeletons over that pool with its ordinary machinery.
-  With no recipe it lends whole-library frames (`generic_library`). Every such skeleton carries
-  `fallback: <source>`, `confidence: low`, `confidence_reason: <source>-fallback`, a Mega reference
-  with `basis: "none"` (never gates), and binds SOFTLY: departing from any of its members' clusters
-  is reported, never eliminated. The top-level `fallback` names the source; `meta_fallback` stays
-  `true` (the anchor still has no current joint grammar of its own).
-
-**The two fields the AI PRODUCES for the binding:**
-
-Slate `constraint_satisfaction` reports `identity_basis` and `identity_complete`. Locked, avoided,
-preferred and soft-avoided species use exact actual forms; owned coverage and Species Clause retain
-their separate grouping rules. Unproved battle-form identities fail the cheap stage before matchup.
-The `slate_receipt` carries `constraint_facts_bound:true`; its candidate digest includes both
-`constraint_satisfaction` and `frame_binding`. Answer-audit refuses edits to these saved facts and
-requires re-slating for legacy receipts lacking this binding.
-
-- `slate.frame_bindings[i]` (aligned with `teams[i]`): `{frame_id, off_meta?:[species], deviations?:
-  [{species, reason}], mega_deviation?:str|{reason,...}, off_meta_build?:bool}`. `frame_id` declares which skeleton the candidate builds
-  on; a core-bearer (member ∈ that frame's `core_candidates` at the `core-partner`/`anchor` tier)
-  whose `(item,ability)` is outside its repset `clusters` is a deviation — RED (no
-  `off_meta`/`deviations` ack) eliminates in the funnel, YELLOW (acknowledged) survives. A member
-  matching a `recurring-partner` candidate is always YELLOW (reported under
-  `frame_binding.recurring_partners`, never eliminated). `off_meta_build:true` = a deliberate off-meta build (no core-bearer
-  binding). Only `(item,ability)` is checked — `set_guidance` is soft. Independently,
-  `mega_deviation` acknowledges a deliberate Mega-registration count outside a reliable frame's
-  common lanes; without it, an observed minority/rare lane is eliminated under `proven`.
-- `draft.frame_deviations`: `[str | {species, note}]` — REQUIRED disclosure when a frame-bound slate
-  flagged a YELLOW deviation / off-frame advisory on a recommended SURVIVOR (name the species). A
-  filled-check at answer-audit, never a veto.
-
-**Exploration views and concrete answers:**
-
-`frame ... --draw N [--seed INT] [--seen-teams shown.json]` adds `draw` with the actual seed,
-ordered `frame_ids` and per-draw shared-core counts. It first prefers cores unlike shown teams,
-then minimizes maximum core overlap with earlier draws, and samples tied frames by observed
-`prevalence.count`. All-zero pools use uniform ties. Draw count is caller-selected; no fixed
-candidate count is imposed. When all remaining cores repeat, the view discloses
-`repeat_unavoidable:true`. The entire `skeletons` array stays intact and receipt-bound; the view
-is neither a replacement receipt nor a certification of structural variety or quality.
-
-`observed --order diversity [--seed INT] [--seen-teams shown.json]` keeps explicit constraint
-overlap first, then minimizes maximum shared members with shown/selected rosters. Already-shown
-rosters and duplicate rosters are excluded even if configurations differ. Ties use ordinary
-tier/recency/id order, or seeded random order when supplied. Each row exposes its overlap facts
-and original team id; provenance, performance and constraints retain their existing meanings.
-Counts-only (`--limit 0`) returns no bodies. `seen-teams` accepts one team-json, a list, or
-`{teams:[team-json,...]}` and is protected as an input file; inline JSON and backward references
-work in session. Names/items must resolve and formats must match. Observed uses exact battle
-forms (base plus own stone equals its Mega); frame core avoidance groups by Species Clause so
-switching only the Mega form does not count as a different core.
-
-`fill ... --context ctx.json` with `need.answer:name|[name]` intersects the current counters
-evidence on one exact variant id. Every retained target build must have a complete C1/C2 CHECK
-for that same candidate build; complementary variants cannot be combined. Unknown forms, stale
-cache and unavailable evidence refuse or remain visibly absent. `answer_scope` retains the target
-builds, cache identity, coverage and omission counts. Each returned `builds[]` includes the original
-variant/source/SP provenance, a ready-to-use `team_member`, `observed_complete:true`, and
-`answer_facts` with the full checks/caveats/contested flags. Only real-team joint configurations
-including observed SP are transported: meta SP fallbacks and unknown fields are omitted. The
-existing team's items and avoided items are excluded at build level without replacement. Other
-need predicates must hold on the same build, whose `addresses` lists the actual matching ability
-or moves; without `--slot`, `min_speed` retains its theoretical species-ceiling meaning.
-With `--slot`, it checks the actual configuration speed as described in §18. Neutral static
-CHECK and isolated doubles pairs are conditional reference facts, not a win-rate claim.
-
-With `meta_conformance:off_meta`, the ordinary fill pool also includes actual-form species
-present in the scoped real-team library outside the in-game usage pool. Such candidates have
-null usage rank, actual sample/co-occurrence counts, and up to three `tail_evidence.team_ids`
-for `show` (with a truncation flag). Missing joint builds stay missing; a library appearance
-does not make a strong or complete configuration. Owned-only remains a hard pool restriction.
-
-**Assemble the chosen candidates:**
-
-```bash
-python scripts/team.py slate-init assembly.json --context context.json --audit-receipt audit.json --frame-output frame.json --intake-output intake-last.json --out slate.json
-python scripts/team.py slate-evaluate slate.json --frame-output frame.json --format json --out slate-full.json
-python scripts/team.py checkpoint slate-full.json --slate slate.json --format json
-python scripts/team.py draft-init --slate slate.json --slate-output slate-full.json --out draft.json
-```
-
-`assembly.json` is `{candidates:[...]}`. Each candidate supplies either `team:<team-json>` unchanged
-or an ordered `members:[member-json | {from_frame:<canonical battle-form species>}]` list. It also
-supplies the desired binding fields above (`frame_id`, `off_meta`, `deviations`, `mega_deviation`,
-`off_meta_build`). A frame-bound candidate must explicitly name a frame or declare an off-meta
-build; the helper never chooses or acknowledges a departure. The `from_frame` object has no other
-fields: it copies that exact species' `grounding.primary` item/ability/nature/moves and maps `sps`
-to `spread`. It does not join marginal usage, choose a different cluster, restore a guessed base
-ability or fill missing SP with zero. Mix those references with authored members, or supply an
-entire authored team when adjusting sets. Unknown/ungrounded references refuse.
-
-The result itself is a usable slate with `kind:slate-init`, `context`, `audit_receipt`, `teams`,
-optional aligned `frame_bindings`, `onboarding`, and `assembly` metadata. Newly composed teams use
-the context's format/season/rule and empty provenance. They are proposals, not an observed whole
-team; `assembly.frame_sources` retains the grounding coordinate and battle-form/registration
-attribution, while `missing_fields` lists unknown copied fields. Authored team objects retain their
-original bytes at the JSON-value level, including legacy SP keys, for subsequent receipt binding.
-Assembly checks input shapes and frame/audit continuity; legality and deliverability remain the
-existing slate and answer gates. Always pass the same full frame output to `slate-evaluate`.
-
-`--intake-output` accepts the full latest `intake --next` output. Its `context_fingerprint` must
-match the final context; refresh the cheap intake step after a context edit. Only explicit `answered`
-IDs are carried, and covered dimensions are recomputed. An unanswered displayed batch or a saved
-`done:true` alone cannot complete onboarding. Without this input the helper uses only context
-coverage. `draft-init` computes `onboarding_summary.status:completed|incomplete`, retains explicit
-answered IDs and describes context coverage; it never fabricates user responses. `session` accepts
-inline/reference values for `file`, `context`, `audit_receipt`, `frame_output` and `intake_output`,
-so these deterministic transport steps can share the existing session command with the gates.
-
-For the final answer shape, initialize the draft with
-`team.py draft-init --slate slate.json --slate-output slate_out.json [--recommended I J]`, then fill
-the substantive empty fields before `answer-audit`. The helper refuses summary, outdated or mismatched
-slate receipts, copies selected survivor teams, and returns optional `claim_candidates` beside `draft`.
-These are numerical OHKO facts from receipt-bound matchup buckets, with `team`, `evidence_id`, numeric
-`expect`, `direction:we|them`, and the original `opponent_variant`/`opponent_is_modal` qualifiers. They preserve direction and
-input order; speed aggregate counts cannot supply per-encounter speed values. `draft.claims` remains
-empty until the host chooses facts used in its answer; answer-audit recomputes those chosen facts.
-
-### Candidate comparison and delivery checks
-
-`slate-evaluate.comparison` preserves candidate order. `candidates[]` reports hole counts
-(`null` when no calculated CHECK floor exists), incomplete-opponent counts, library overlap and goals.
-`pairs[]` reports shared actual battle forms, bound-core intersection and per-opponent floor
-comparisons with JSON Pointers into full candidate facts. Core overlap is intersection size divided
-by the smaller bound core; no bound core means unknown, never zero. Library composition overlap
-separately uses registration species (base-folded) and supplies a count distribution, not a
-configuration identity or a strength ranking. Joint-set copy detection keeps its existing semantics.
-All comparison and goal facts, including library overlap, are bound by `comparison_facts_bound`;
-old slate receipts must be regenerated. Summary is still display-only.
-
-When any survivor pair has core overlap over half or unknown cores, answer-audit requires
-`exploration:{reason:<nonempty explanation>}`. A constrained pool, one requested structure or
-deliberate local variants may explain the exception; the gate never forces another candidate.
-For verbatim library adoption, `recommended[].adoption_review.other_structures` requires
-`{considered:bool,reason:str}`. This is a disclosure, not proof of the model's private reasoning.
-`draft-init` exposes `exploration_facts` and leaves needed explanation fields empty.
-
-Whole-team matchup statements use `team_claims:[{claim:str,evidence_ref:str,expect:object}]`.
-The reference is `/candidates/I/matchup_risk/check_coverage/by_opponent/J` from a recommended
-candidate's full saved slate. `expect` must equal the entire row, preserving all qualifications.
-This verifies a query receipt and its saved facts; independent calculator re-execution remains
-the numerical `claims[]` path. Arbitrary prose is not inferred into claims automatically.
-
-`localize team.json` (or session `{op:"localize",file:<team>}`) returns `members[]`, each with a
-zero-based slot and species/item/ability/nature/moves labels `{name,name_zh,name_ja}` from the
-public dex resolver. It never fills unspecified facts or rewrites the input. Unresolved entries
-remain visible and exit 1. Copy these official labels into final tables.
-
-Optional `text_check:{text:str,lang:"zh"|"ja"|"en"}` in the answer draft enables bounded text checks:
-missing official member names (including a misspelled member label), percentages without a matching
-numerical claim, and incompatible writing scripts. Official dex mentions absent from supplied
-context/team/candidate facts appear in `text_check.review_required`, not blocking violations:
-dictionary matches cannot distinguish a factual claim from a homonym or a comparison of absent moves.
-Review those mentions against evidence before delivery. It accepts official translations as well as canonical English.
-Percentage matching uses one decimal; the numerical claims still go through their existing
-recompute checks. Coverage percentages may also come from `coverage.represented`, `calculated` and
-`unrepresented` in a complete, receipt-bound `team_claims[].expect` row for a recommended candidate;
-these ratios are converted to percentages. Unbound, changed or unrecommended rows do not supply values.
-The report states the limits: invented non-member entities outside the dictionary,
-CJK homonyms and sentence-level meaning require model/human review. It never rewrites the text.
-Damage qualifiers must match a receipt-bound cell for the selected team and coordinates. When
-multiple builds or attack directions share the same coordinates, supply the exact variant and
-direction; the gate rejects ambiguity or a mismatched qualifier instead of choosing the first cell.
-No benchmarks fills only the factual `not_run` tuning explanation. The helper does not choose winners
-or write the convergence judgment. A recommended
-survivor whose `mega_registration_assessment.requires_deviation_ack` is true needs
-`mega_registration_deviation:{reason,evidence,opportunity_cost}`. The slate itself must also contain at
-least one survivor that is modal relative to its own bound frame unless the context explicitly selects
-`mega_posture` or `meta_conformance:off_meta`; the final `recommended[]` set must retain at least one of
-those modal survivors. Samples below 30 remain visible but are not load-bearing;
-in reliable samples, share >=20% is common, at least 5% but below 20% is minority, and <5% is rare (modal is tracked
-separately and may tie). These labels describe observations; they do not score team strength.
+- `core-partner` (within-group share ≥ 0.5) represents the structural group's backbone; `recurring-partner` (0.3–0.5) recurs softly with grounded `(item, ability)` clusters.
+- When no current-rule team carries an anchor, `frame` falls back to `data/fallback_frames/<rule>_<format>.json` (`history`, `partners`, `stand_in`, or `generic_library`), marking `fallback` and `confidence: low`.
+- `team.py slate-evaluate <slate.json> [--top-k N] [--frame-output frame.json] [--view full|summary]` evaluates `{context?, teams:[team-json, ...], frame_bindings?:[{frame_id, off_meta?, deviations?, mega_deviation?, off_meta_build?}]}`:
+  - Cheap stage checks `team-json` contract, `validate`, hard constraints (`locked`, `avoid`, `avoid_items`, `mega_posture`), structural profile, and optional `frame_output` core-bearer `(item, ability)` cluster bindings.
+  - Expensive matchup-vs-top-K battery runs only for survivors, emitting `candidates[]`, `survivors`, `grid`, `mega_registration_slate`, and `comparison` (`hole_counts` + `team_floor_differences`). No receipt files or post-hoc prose gates are required.
 
 ## 9. Top Meta (The Library On The Metagame's Fields)
 
@@ -1177,84 +953,25 @@ registration caps from the reviewed ruleset and pick/Mega limits from selection.
 without reviewed registration rules have `rules_reviewed:false`; they do not inherit current caps.
 Both commands also accept session operations `type-matchup`/`rules-facts` (underscores accepted).
 
-## 16. Configuration correction suggestions
-
-`team.py suggest-fixes team.json [--context ctx.json] [--out suggestions.json]` is a read-only
-JSON helper; session accepts `{op:"suggest-fixes",file:<team-json>,context?:<build-context>}`.
-It uses strict dex aliases, exposes their changes under `name_normalization`, and leaves unknown
-or misspelled names unresolved. It never rewrites the source or applies a suggestion.
-
-The `team-corrections.v1` output has `input_fingerprint` (24-character content hash of the original
-JSON), `applied:false`, original `validation`, `suggestions`, `gaps`, and the verified `item_shortlist`.
-Each suggestion names its zero-based `members` and a code:
-
-- `ability_illegal`: every legal ability for the specified host/stone; no first-ability default.
-- `mega_item`: the explicitly named Mega's required stone, including current holders blocking it.
-- `item_pool`: alternatives for an item outside the dex pool.
-- `ineffective_mega_stone`: an advisory about a foreign stone, which is legal to hold but cannot
-  activate on this species. It does not make validation invalid.
-- `item_clause`: every holder and its options, with `minimum_changes = holders - 1`; no keeper is
-  chosen. For three or more holders, changing one member may leave the conflict unresolved.
-
-Options carry `changes:[{path,member_index,field,from,present,to}]`, `available` and, for items,
-`blocked_by_members` / `blocked_by_avoid`. Paths address original `pokemon` or `decklist` indices.
-Check the original fingerprint and the `from`/`present` preconditions before adopting; a missing
-field requires addition rather than replacement. `to:null` means no held item. Item options use
-an alphabetical convenience shortlist verified by dex, not the complete pool or a suitability
-ranking. Required stones can be shown as unavailable until another holder or a context ban is
-resolved. Explicit Mega and base+own-stone registrations are preserved: redesigning them into
-ordinary forms belongs to the host. Missing facts produce gaps or an unavailable query, never
-invented options. Other validation failures stay in `validation` and need separate attention.
-
-Options on different holders/issues are independent and may collide when combined. The host
-chooses changes on a copy and discloses them, then reruns validate and every affected UEP gate;
-this output is not a legality certificate, frame acknowledgement or automatic repair receipt.
-Successful queries exit 0 even when the original team is invalid; malformed inputs or unavailable
-dex return a canonical error with exit 1.
-
-## 17. Coordinated reviews, copy trials and scoped claims
+## 16. Coordinated reviews and copy trials
 
 `review team.json [--context ctx.json] [--focus targets.json] [--top-k 8]` returns JSON with
-`team`, `context`, `environment`, `requirements`, `legality`, `diagnose`, `matchup`, `selection`
-and a content-bound `receipt`. Complete, valid input runs one battery; selection reuses that grid.
+`team`, `context`, `environment`, `requirements`, `legality`, `diagnose`, `matchup`, `selection`,
+`targets`, and `evidence_index`. Complete, valid input runs one battery; selection reuses that grid.
 `status` is `invalid`, `needs_input`, `unknown`, `ready`, `partial` or `calculation_unavailable`.
-Missing moves/ability/nature/SP or an inferred/species-only source set prevents CHECK and selection.
-Type facts remain available; unconfirmed moveset gaps and numeric speeds are withheld. Item null
-means no item, not a missing field. `validate` separately warns when SP is absent.
 
 `try team.json --changes changes.json` takes a nonempty list of
 `{slot:zero-based int,set:{species?,item?,ability?,moves?,nature?,spread?}}`. Slots must be distinct.
 Each supplied field replaces its old value, including the entire spread; a different species clears
-the previous set. Source files are untouched, proposal provenance is cleared, and partial edits do
-not turn an inferred source into a trusted observation. Output contains `candidate_team`, a change
-ledger, separately sealed `before`/`after` reviews and `comparison`: neutral structural differences
-and per-opponent floors. Floors are comparable only with complete calculations and identical variant
-pools. No score, winner, candidate-count limit or iteration limit is imposed.
+the previous set. Source files are untouched and proposal provenance is cleared. Output contains
+`candidate_team`, `changes`, `before`/`after` reviews and `comparison` (neutral structural diffs
+and per-opponent floors).
 
-`focus` is `{opponents:[species],members:[species|zero-based slot]}`. Names resolve through dex.
-Named opponents supplement top-K without fabricated ranks. `targets` maps members to exact slots
-and opponents to report coordinates; missing/ambiguous targets remain explicit. The compatibility
-entry `diagnose --focus targets.json --format json` returns this coordinated review contract and
-requires `aspect:all`. Without focus, diagnose keeps its existing structural-only behavior.
+`focus` is `{opponents:[species],members:[species|zero-based slot]}`. Named opponents supplement
+top-K without fabricated ranks. The full report's `evidence_index` contains `{ref,fact}` with three
+reference scopes (`team_floor`, `opponent_variant`, `member_cell`).
 
-The full report's `evidence_index` contains `{ref,fact}` with three reference scopes:
-
-- `team_floor`: `{scope,opponent}`; the whole qualified observed-floor row.
-- `opponent_variant`: `{scope,opponent,variant_id}`; one retained configuration, its result and coverage.
-- `member_cell`: `{scope,opponent,variant_id,member_slot}`; one member's full cell and actual form.
-
-`review-claims claims.json` accepts `{report:<full review>,claims:[{claim:str,ref:<exact ref>,
-expect:<complete fact>}]}`. It checks the full receipt, binds each exact scope and reruns one battery
-for all claims. Missing/stale facts or a changed environment fail. A member result cannot supply a
-team-floor expectation. The claim text itself is not semantically certified. Trial `before` or
-`after` can be supplied as the report. Summary reports are refused; `--out` and session references
-preserve full reports from the original run. Summary retains evidence refs but omits repeated facts.
-
-Default exit 0 lets incomplete reviews feed explicit repairs. `--fail-on-verdict` returns 1 for a
-non-ready review/trial or failed claim check. Incomplete reports cannot certify claims. These helpers
-do not replace context-audit or the proposal slate/checkpoint/answer-audit chain.
-
-## 18. Replacement trials and battle scope
+## 17. Replacement trials and battle scope
 
 `fill team.json --context need.json --slot N --format json` removes the existing zero-based slot
 before retrieval, releasing its species and held item. The other members and context constraints
@@ -1287,28 +1004,18 @@ This is a static pair/turn-budget model with disclosed limitations, not a full b
 No alternate field-specific opponent cache is created. Select automatically enables CHECK for a
 specified roster. With non-neutral conditions, neutral-field SP jump suggestions are withheld.
 
-## 19. Member-cell tuning
+## 18. Member-cell tuning
 
 `tune cell-spec.json --from-cell [--out result.json]` emits JSON. Session accepts
 `{op:"tune",from_cell:true,file:<cell-spec>}`. The spec is:
 
 ```json
-{"report":"<full sealed review object>","ref":{"scope":"member_cell","opponent":"Dragonite","variant_id":"<exact id>","member_slot":0},"goal":"outspeed","solve_for":"attacker.spe","compare_items":["Choice Scarf"],"maximize":"attacker.hp"}
+{"report":"<full review object>","ref":{"scope":"member_cell","opponent":"Dragonite","variant_id":"<exact id>","member_slot":0},"goal":"outspeed","solve_for":"attacker.spe","compare_items":["Choice Scarf"],"maximize":"attacker.hp"}
 ```
 
-`report` is an object, not the illustrative string above; copy `ref` from its `evidence_index`.
-The source report must pass receipt verification and the cell must reproduce under current data.
+`report` is a full calculated review object (not `view:summary`); copy `ref` from its `evidence_index`.
 Both exact sets, the member's actual battle form/ability, the damaging move in the requested
-direction and weather/terrain/trick_room are bound before calling threshold (§14). The benchmark
-also binds `switch_in_drops:false` to retain the source review's history-free damage assumptions.
-No ordinary-form
-substitution is allowed. `solve_for` must address the member: attacker for attack/outspeed, defender
-for survive/survive_2. `goal`, `probability`, `compare_items`, `maximize` follow §14.
-
-Output contains `source_check`, `benchmark`, `bound_sets`, full `threshold` lanes and `trials`.
-Unreachable lanes preserve `closest` facts, including `damage.min_percent/max_percent` where
-damage is available. Each reachable at_min/maximized point offers explicit nature/item/spread
-`changes`, whole-team `legality`, and `available`; a conflicting item can make a point unavailable.
-Unchanged points need no trial. No original set is mutated, no lane is chosen, and meeting one
-benchmark does not establish whole-team improvement. Pass an available trial to `try`, inspect
-both reviews, and finish the applicable proposal UEP gates.
+direction and weather/terrain/trick_room are bound before calling `threshold` (§14), with
+`switch_in_drops:false` to retain the source review's history-free damage assumptions.
+Output contains `source`, `benchmark`, `bound_sets`, `threshold` lanes and `trials` (`changes`,
+`legality`, `available`). Pass an available trial to `try` to inspect whole-team trade-offs.

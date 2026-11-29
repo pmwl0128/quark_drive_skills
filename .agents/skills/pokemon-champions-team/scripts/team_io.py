@@ -162,8 +162,14 @@ def parse_text(text: str) -> Team:
     return team_from_showdown(text)
 
 
-def load_team(path: str | Path) -> Team:
-    p = Path(path)
+def load_team(source: str | Path | dict[str, Any]) -> Team:
+    if isinstance(source, dict):
+        return team_from_dict(source)
+    if isinstance(source, str):
+        stripped = source.lstrip()
+        if "\n" in source or (stripped.startswith("{") and not Path(source).exists()):
+            return parse_text(source)
+    p = Path(source)
     return parse_text(p.read_text(encoding="utf-8"))
 
 
@@ -242,5 +248,11 @@ def context_from_dict(d: dict[str, Any]) -> BuildContext:
     )
 
 
-def load_context(path: str | Path) -> BuildContext:
-    return context_from_dict(json.loads(Path(path).read_text(encoding="utf-8")))
+def load_context(source: str | Path | dict[str, Any]) -> BuildContext:
+    if isinstance(source, dict):
+        return context_from_dict(source)
+    if isinstance(source, str):
+        stripped = source.lstrip()
+        if stripped.startswith("{") and not Path(source).exists():
+            return context_from_dict(json.loads(source))
+    return context_from_dict(json.loads(Path(source).read_text(encoding="utf-8")))
