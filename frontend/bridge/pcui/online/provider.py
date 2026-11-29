@@ -525,8 +525,8 @@ def _mega_stone_hosts() -> dict[str, frozenset[str]]:
     The dex already carries both sides of that relation; spelling heuristics duplicate that
     authority and can drift whenever a non-standard stone name is added.
     """
-    db = SKILLS_ROOT / "pokemon-champions-dex" / "data" / "champions_dex.sqlite"
-    uri = f"file:{db.as_posix()}?mode=ro"
+    db = (SKILLS_ROOT / "pokemon-champions-dex" / "data" / "champions_dex.sqlite").resolve()
+    uri = f"{db.as_uri()}?mode=ro&immutable=1"
     with sqlite3.connect(uri, uri=True) as connection:
         rows = connection.execute(
             "select i.canonical, p.canonical, p.base_species "
@@ -547,8 +547,8 @@ def _is_own_mega_stone(species: str, item: str) -> bool:
 @lru_cache(maxsize=1)
 def _species_clause_groups() -> dict[str, str]:
     """Dex grouping includes lettered Mega forms and regional forms alike."""
-    db = SKILLS_ROOT / "pokemon-champions-dex" / "data" / "champions_dex.sqlite"
-    with sqlite3.connect(f"file:{db.as_posix()}?mode=ro", uri=True) as connection:
+    db = (SKILLS_ROOT / "pokemon-champions-dex" / "data" / "champions_dex.sqlite").resolve()
+    with sqlite3.connect(f"{db.as_uri()}?mode=ro&immutable=1", uri=True) as connection:
         return {name: base or name for name, base in connection.execute(
             "select canonical, base_species from pokemon")}
 

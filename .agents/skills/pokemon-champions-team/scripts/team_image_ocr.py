@@ -522,7 +522,8 @@ class DexIndex:
     def __init__(self, db_path: Path):
         if not db_path.is_file():
             raise TeamOcrError('not_configured', f'dex database not found: {db_path}')
-        con = sqlite3.connect(f'file:{db_path.as_posix()}?mode=ro', uri=True)
+        con = sqlite3.connect(f'{db_path.resolve().as_uri()}?mode=ro&immutable=1', uri=True)
+        con.execute('pragma query_only = on')
         try:
             self.pokemon: list[dict[str, Any]] = []
             self.by_canonical: dict[str, dict[str, Any]] = {}
