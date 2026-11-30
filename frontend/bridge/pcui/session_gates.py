@@ -50,5 +50,10 @@ def gate_artifacts(op: dict, inputs: dict[str, bytes], row: dict) -> list[tuple[
                 sys.path.insert(0, str(_TEAM_SCRIPTS))
             import team_review
             value = team_review.project(result, "summary")
+        elif name == "tune" and isinstance(result, dict) and result.get("kind") == "tune_frontier" and not result.get("error"):
+            if str(_TEAM_SCRIPTS) not in sys.path:
+                sys.path.insert(0, str(_TEAM_SCRIPTS))
+            import team_views
+            value = team_views.project(result, "tune")
         out.append((kind, json.dumps(value, ensure_ascii=False, indent=2).encode("utf-8")))
     return out

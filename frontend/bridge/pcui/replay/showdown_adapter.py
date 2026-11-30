@@ -87,12 +87,21 @@ def parse_showdown_lines(
     *,
     perspective: Literal["p1", "p2"] = "p1",
     turn: int = 1,
+    side_conds_state: dict[str, set[str]] | None = None,
+    slot_boosts_state: dict[str, dict[str, int]] | None = None,
 ) -> tuple[list[dict[str, Any]], list[str]]:
     """Convert one turn's Showdown protocol lines into canonical ReplayEvent dicts."""
     events: list[dict[str, Any]] = []
     unparsed: list[str] = []
     last_move_idx: int | None = None
     seen_move_this_turn = False
+    pending_first_item_slots: set[str] = set()
+    side_conds = side_conds_state if side_conds_state is not None else {"mine": set(), "foe": set()}
+    slot_boosts = slot_boosts_state if slot_boosts_state is not None else {}
+    seen_slots: set[str] = set()
+
+    def _track_slot(sl: str) -> None:
+        seen_slots.add(sl)
 
     for raw_line in lines:
         line = raw_line.strip()
@@ -126,6 +135,8 @@ def parse_showdown_lines(
                 unparsed.append(raw_line)
                 continue
             side, slot = sp_info
+            _track_slot(slot)
+            slot_boosts[slot] = {}
             species = clean_args[1].split(",")[0].strip()
             reason = "lead" if turn == 0 else ("forced" if cmd == "drag" else ("pivot" if seen_move_this_turn else "voluntary"))
             ev: dict[str, Any] = {"type": "switch", "side": side, "slot": slot, "species": species, "reason": reason}
@@ -137,6 +148,37 @@ def parse_showdown_lines(
                     ev["hp"] = hp_obj
             events.append(ev)
 
+        elif cmd == "swap":
+            if not clean_args:
+                unparsed.append(raw_line)
+                continue
+            sp_info = _slot_of(clean_args[0], perspective)
+            if not sp_info:
+                unparsed.append(raw_line)
+                continue
+            side, _ = sp_info
+            sa, sb = f"{side}_a", f"{side}_b"
+            _track_slot(sa)
+            _track_slot(sb)
+            slot_boosts[sa], slot_boosts[sb] = slot_boosts.get(sb, {}), slot_boosts.get(sa, {})
+            swap_ev: dict[str, Any] = {"type": "slot_swap", "side": side, "slotA": sa, "slotB": sb}
+            if last_move_idx is not None and events[last_move_idx].get("type") == "move":
+                swap_ev["move"] = events[last_move_idx]["move"]
+            events.append(swap_ev)
+
+        elif cmd == "-swapsideconditions":
+            old_mine = set(side_conds["mine"])
+            old_foe = set(side_conds["foe"])
+            for cond in sorted(old_mine):
+                events.append({"type": "side_condition", "side": "mine", "condition": cond, "action": "end"})
+            for cond in sorted(old_foe):
+                events.append({"type": "side_condition", "side": "foe", "condition": cond, "action": "end"})
+            for cond in sorted(old_foe):
+                events.append({"type": "side_condition", "side": "mine", "condition": cond, "action": "start"})
+            for cond in sorted(old_mine):
+                events.append({"type": "side_condition", "side": "foe", "condition": cond, "action": "start"})
+            side_conds["mine"], side_conds["foe"] = old_foe, old_mine
+
         elif cmd == "-mega":
             if len(clean_args) < 2:
                 unparsed.append(raw_line)
@@ -146,6 +188,7 @@ def parse_showdown_lines(
                 unparsed.append(raw_line)
                 continue
             side, slot = sp_info
+            _track_slot(slot)
             base_sp = clean_args[1].strip()
             stone = clean_args[2].strip() if len(clean_args) >= 3 and clean_args[2].strip() else None
             mega_name = f"Mega {base_sp}"
@@ -165,6 +208,7 @@ def parse_showdown_lines(
                 unparsed.append(raw_line)
                 continue
             side, slot = sp_info
+            _track_slot(slot)
             new_form = clean_args[1].split(",")[0].strip()
             events.append({"type": "forme_change", "side": side, "slot": slot, "toForm": new_form})
 
@@ -177,23 +221,41 @@ def parse_showdown_lines(
                 unparsed.append(raw_line)
                 continue
             _, slot = sp_info
+            _track_slot(slot)
             move = clean_args[1].strip()
             targets: list[str] = []
             if "spread" in tags and tags["spread"]:
                 for t in tags["spread"].split(","):
                     ts = _slot_of(t.strip() + ":", perspective)
                     if ts:
+                        _track_slot(ts[1])
                         targets.append(ts[1])
             elif len(clean_args) >= 3 and clean_args[2].strip():
                 ts = _slot_of(clean_args[2], perspective)
                 if ts:
+                    _track_slot(ts[1])
                     targets.append(ts[1])
             ev = {"type": "move", "actorSlot": slot, "move": move, "targetSlots": targets}
             if "spread" in tags:
                 ev["isSpread"] = len(targets) > 1
+            if slot in pending_first_item_slots:
+                ev["firstItemTriggered"] = True
+                pending_first_item_slots.discard(slot)
             events.append(ev)
             last_move_idx = len(events) - 1
             seen_move_this_turn = True
+
+        elif cmd == "cant":
+            # Pokemon unable to execute move (par/slp/frz/flinch/trapped); record cleanly without unparsed noise.
+            continue
+
+        elif cmd == "-miss":
+            if last_move_idx is not None and events[last_move_idx]["type"] == "move":
+                events[last_move_idx]["missed"] = True
+
+        elif cmd == "-fail":
+            if last_move_idx is not None and events[last_move_idx]["type"] == "move":
+                events[last_move_idx]["failed"] = True
 
         elif cmd == "-crit":
             if last_move_idx is not None and events[last_move_idx]["type"] == "move":
@@ -219,12 +281,18 @@ def parse_showdown_lines(
             if len(clean_args) >= 2:
                 sp_info = _slot_of(clean_args[0], perspective)
                 if sp_info:
-                    _, slot = sp_info
+                    side_v, slot = sp_info
+                    _track_slot(slot)
                     eff = _strip_prefix(clean_args[1])
                     eff_low = eff.lower()
-                    if eff_low in ("helping hand", "protect", "substitute", "taunt", "encore", "leech seed", "salt cure", "flash fire", "charge", "focus energy", "protosynthesis", "quark drive", "unburden"):
+                    if eff_low in ("quick claw", "custap berry", "quick draw") and cmd == "-activate":
+                        pending_first_item_slots.add(slot)
+                        if eff_low in ("quick claw", "custap berry"):
+                            events.append({"type": "item_trigger", "side": side_v, "slot": slot, "item": eff, "action": "reveal"})
+                        elif eff_low == "quick draw":
+                            events.append({"type": "ability_trigger", "side": side_v, "slot": slot, "ability": eff, "phase": "reactive"})
+                    elif eff_low in ("helping hand", "protect", "substitute", "taunt", "encore", "leech seed", "salt cure", "curse", "yawn", "flash fire", "charge", "focus energy", "protosynthesis", "quark drive", "unburden"):
                         act = "end" if cmd == "-end" else "start"
-                        # Map Showdown Protosynthesis/Quark Drive stat suffix (e.g. "protosynthesisatk")
                         v_val: Any = True
                         if eff_low == "protosynthesis" and len(clean_args) >= 3:
                             v_val = clean_args[2].strip()
@@ -240,11 +308,32 @@ def parse_showdown_lines(
                     elif eff_low == "disguise":
                         events.append({
                             "type": "forme_change",
-                            "side": sp_info[0],
+                            "side": side_v,
                             "slot": slot,
                             "toForm": "Mimikyu-Busted",
                             "reason": "Disguise",
                         })
+
+        elif cmd == "-sethp":
+            if len(clean_args) >= 2:
+                sp_info = _slot_of(clean_args[0], perspective)
+                if sp_info:
+                    side, slot = sp_info
+                    _track_slot(slot)
+                    hp_after, _ = _parse_sd_hp(clean_args[1], side)
+                    s_name = _strip_prefix(tags.get("from", "")) or (
+                        events[last_move_idx]["move"]
+                        if (last_move_idx is not None and events[last_move_idx].get("type") == "move")
+                        else "Pain Split"
+                    )
+                    events.append({
+                        "type": "damage",
+                        "targetSlot": slot,
+                        "hpAfter": hp_after,
+                        "sourceKind": "other",
+                        "sourceName": s_name,
+                        "phase": "action",
+                    })
 
         elif cmd in ("-damage", "-heal"):
             if len(clean_args) < 2:
@@ -255,6 +344,7 @@ def parse_showdown_lines(
                 unparsed.append(raw_line)
                 continue
             side, slot = sp_info
+            _track_slot(slot)
             hp_after, st = _parse_sd_hp(clean_args[1], side)
             ev_type = "damage" if cmd == "-damage" else "heal"
             from_tag = tags.get("from", "")
@@ -284,11 +374,15 @@ def parse_showdown_lines(
                     phase = "end_of_turn"
                 elif from_tag.lower() == "recoil":
                     source_kind = "recoil"
+                    if last_move_idx is not None and events[last_move_idx].get("type") == "move":
+                        source_name = events[last_move_idx]["move"]
                 elif from_tag.lower() == "drain":
                     source_kind = "drain"
-                elif from_tag == "Leech Seed":
+                    if last_move_idx is not None and events[last_move_idx].get("type") == "move":
+                        source_name = events[last_move_idx]["move"]
+                elif from_tag in ("Leech Seed", "Salt Cure", "Curse"):
                     source_kind = "other"
-                    source_name = "Leech Seed"
+                    source_name = from_tag
                     phase = "end_of_turn"
                 elif from_tag in ("Stealth Rock", "Spikes"):
                     source_kind = "hazard"
@@ -319,8 +413,32 @@ def parse_showdown_lines(
                 unparsed.append(raw_line)
                 continue
             side, slot = sp_info
+            _track_slot(slot)
             item = _strip_prefix(clean_args[1])
-            action = "reveal" if cmd == "-item" else ("knock_off" if "Knock Off" in tags.get("from", "") else "consume")
+            from_tag = tags.get("from", "")
+            # Reveal Frisk / Magician / Pickpocket ability on the [of] slot when present
+            if from_tag.startswith("ability:") and "of" in tags:
+                of_info = _slot_of(tags["of"], perspective)
+                if of_info:
+                    _track_slot(of_info[1])
+                    ab_name = _strip_prefix(from_tag)
+                    ab_phase = "entry" if (ab_name == "Frisk" and (turn == 0 or not seen_move_this_turn)) else "reactive"
+                    events.append({
+                        "type": "ability_trigger",
+                        "side": of_info[0],
+                        "slot": of_info[1],
+                        "ability": ab_name,
+                        "phase": ab_phase,
+                    })
+            if cmd == "-item":
+                action = "reveal"
+            elif "Knock Off" in from_tag:
+                action = "knock_off"
+            elif "stealeat" in from_tag.lower():
+                # Bug Bite / Pluck steals & eats defender's berry: mark defender's item consumed without fake self-heal
+                action = "consume"
+            else:
+                action = "consume"
             events.append({"type": "item_trigger", "side": side, "slot": slot, "item": item, "action": action})
 
         elif cmd == "-ability":
@@ -332,6 +450,7 @@ def parse_showdown_lines(
                 unparsed.append(raw_line)
                 continue
             side, slot = sp_info
+            _track_slot(slot)
             ab = _strip_prefix(clean_args[1])
             phase = "entry" if (turn == 0 or not seen_move_this_turn) else "reactive"
             events.append({"type": "ability_trigger", "side": side, "slot": slot, "ability": ab, "phase": phase})
@@ -345,9 +464,105 @@ def parse_showdown_lines(
                 unparsed.append(raw_line)
                 continue
             _, slot = sp_info
+            _track_slot(slot)
             stat = clean_args[1].strip()
             amt = int(clean_args[2]) * (1 if cmd == "-boost" else -1)
+            sb_map = slot_boosts.setdefault(slot, {})
+            sb_map[stat] = max(-6, min(6, sb_map.get(stat, 0) + amt))
             events.append({"type": "boost", "targetSlot": slot, "stat": stat, "delta": amt, "action": "change"})
+
+        elif cmd == "-setboost":
+            if len(clean_args) < 3:
+                unparsed.append(raw_line)
+                continue
+            sp_info = _slot_of(clean_args[0], perspective)
+            if not sp_info:
+                unparsed.append(raw_line)
+                continue
+            _, slot = sp_info
+            _track_slot(slot)
+            stat = clean_args[1].strip()
+            amt = max(-6, min(6, int(clean_args[2])))
+            slot_boosts.setdefault(slot, {})[stat] = amt
+            events.append({"type": "boost", "targetSlot": slot, "stat": stat, "delta": amt, "action": "set"})
+
+        elif cmd == "-clearboost":
+            if clean_args:
+                sp_info = _slot_of(clean_args[0], perspective)
+                if sp_info:
+                    _, slot = sp_info
+                    _track_slot(slot)
+                    slot_boosts[slot] = {}
+                    events.append({"type": "boost", "targetSlot": slot, "action": "clear"})
+
+        elif cmd == "-clearallboost":
+            is_double_seen = any(s.endswith("_b") for s in seen_slots)
+            targets_clear = ("mine_a", "mine_b", "foe_a", "foe_b") if is_double_seen else ("mine_a", "foe_a")
+            for sl in targets_clear:
+                slot_boosts[sl] = {}
+                events.append({"type": "boost", "targetSlot": sl, "action": "clear"})
+
+        elif cmd == "-clearnegativeboost":
+            if clean_args:
+                sp_info = _slot_of(clean_args[0], perspective)
+                if sp_info:
+                    _, slot = sp_info
+                    _track_slot(slot)
+                    neg_stats = {k: 0 for k, v in (slot_boosts.get(slot) or {}).items() if v < 0}
+                    if neg_stats:
+                        for k in neg_stats:
+                            slot_boosts[slot][k] = 0
+                        events.append({"type": "boost", "targetSlot": slot, "stages": neg_stats, "action": "set"})
+
+        elif cmd == "-invertboost":
+            if clean_args:
+                sp_info = _slot_of(clean_args[0], perspective)
+                if sp_info:
+                    _, slot = sp_info
+                    _track_slot(slot)
+                    slot_boosts[slot] = {k: -v for k, v in (slot_boosts.get(slot) or {}).items()}
+                    events.append({"type": "boost", "targetSlot": slot, "action": "invert"})
+
+        elif cmd == "-copyboost":
+            if len(clean_args) >= 2:
+                dst_info = _slot_of(clean_args[0], perspective)
+                src_info = _slot_of(clean_args[1], perspective)
+                if dst_info and src_info:
+                    dst_sl, src_sl = dst_info[1], src_info[1]
+                    _track_slot(dst_sl)
+                    _track_slot(src_sl)
+                    copied = dict(slot_boosts.get(src_sl) or {})
+                    slot_boosts[dst_sl] = copied
+                    events.append({"type": "boost", "targetSlot": dst_sl, "action": "clear"})
+                    if copied:
+                        events.append({"type": "boost", "targetSlot": dst_sl, "stages": copied, "action": "set"})
+
+        elif cmd == "-swapboost":
+            if len(clean_args) >= 2:
+                a_info = _slot_of(clean_args[0], perspective)
+                b_info = _slot_of(clean_args[1], perspective)
+                if a_info and b_info:
+                    a_sl, b_sl = a_info[1], b_info[1]
+                    _track_slot(a_sl)
+                    _track_slot(b_sl)
+                    stat_list = (
+                        [s.strip() for s in clean_args[2].split(",") if s.strip()]
+                        if len(clean_args) >= 3 and clean_args[2].strip()
+                        else ["atk", "def", "spa", "spd", "spe", "accuracy", "evasion"]
+                    )
+                    a_map = slot_boosts.setdefault(a_sl, {})
+                    b_map = slot_boosts.setdefault(b_sl, {})
+                    a_updates: dict[str, int] = {}
+                    b_updates: dict[str, int] = {}
+                    for st_k in stat_list:
+                        va = a_map.get(st_k, 0)
+                        vb = b_map.get(st_k, 0)
+                        a_map[st_k] = vb
+                        b_map[st_k] = va
+                        a_updates[st_k] = vb
+                        b_updates[st_k] = va
+                    events.append({"type": "boost", "targetSlot": a_sl, "stages": a_updates, "action": "set"})
+                    events.append({"type": "boost", "targetSlot": b_sl, "stages": b_updates, "action": "set"})
 
         elif cmd == "-weather":
             w_raw = clean_args[0].strip() if clean_args else "none"
@@ -376,7 +591,12 @@ def parse_showdown_lines(
             side = "mine" if p_side == perspective else "foe"
             cond = _SIDE_COND_MAP.get(_strip_prefix(clean_args[1]))
             if cond:
-                events.append({"type": "side_condition", "side": side, "condition": cond, "action": "start" if cmd == "-sidestart" else "end"})
+                act = "start" if cmd == "-sidestart" else "end"
+                if act == "start":
+                    side_conds[side].add(cond)
+                else:
+                    side_conds[side].discard(cond)
+                events.append({"type": "side_condition", "side": side, "condition": cond, "action": act})
             else:
                 unparsed.append(raw_line)
 
@@ -526,11 +746,19 @@ def parse_full_showdown_log(
 
     turns_out: list[dict[str, Any]] = []
     all_warnings: list[str] = []
+    side_conds_state: dict[str, set[str]] = {"mine": set(), "foe": set()}
+    slot_boosts_state: dict[str, dict[str, int]] = {}
     for t_num in sorted(turn_buckets):
         b_lines = turn_buckets[t_num]
         if not b_lines:
             continue
-        evs, unparsed = parse_showdown_lines(b_lines, perspective=perspective, turn=t_num)
+        evs, unparsed = parse_showdown_lines(
+            b_lines,
+            perspective=perspective,
+            turn=t_num,
+            side_conds_state=side_conds_state,
+            slot_boosts_state=slot_boosts_state,
+        )
         if evs:
             turns_out.append({"turn": t_num, "events": evs})
         for u in unparsed:

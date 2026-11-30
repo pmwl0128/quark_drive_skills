@@ -41,6 +41,7 @@ class ParsedCaption:
 
 _NOISE_PATTERNS = (
     re.compile(r"^\d{1,2}\s*[:：]\s*\d{2}$"),
+    re.compile(r"^\d{2}\s*[:：][\s0-9.=,，'’＇）)！!■]+$"),
     re.compile(r"^\D{0,3}\d{1,3}\s*[:：月日]\s*\d{2}\D{0,3}$"),
     re.compile(r"^\d{2,3}\s+\d{2}/\S$"),
     re.compile(r"^\d+\s*/\s*\d+$"),
@@ -48,7 +49,7 @@ _NOISE_PATTERNS = (
     re.compile(r"^[0-9A-Za-z\s:：.,()（）/%#@Φ&一\-+*?!！。'\"”’`~～—–…·＇<>|]+$"),
     re.compile(r"\.{4,}"),
     re.compile(r"^\d[\u4e00-\u9fff]$"),
-    re.compile(r"连胜中|^连中[！!。]?$"),
+    re.compile(r"(?:\d+连胜|\d+胜中|\d+连中|连胜中|^连中[！!。]?$|胜\d+胜中)"),
     re.compile(r"(?:会受到此效果|×\s*\d\.\d)"),
     re.compile(r"(?:特性|持有物).*(?:特性|持有物)"),
     re.compile(r"持有物"),
@@ -75,13 +76,17 @@ _WEATHER_START = (
     ("白照变强", "Sun"),
     ("开始下雨", "Rain"),
     ("刮起了沙暴", "Sand"),
+    ("开始刮沙暴", "Sand"),
 )
 _WEATHER_END = (
     ("雪停了", "Snow"),
     ("冰雹停了", "Snow"),
     ("日照恢复了正常", "Sun"),
+    ("日照复原了", "Sun"),
+    ("日照恢复", "Sun"),
     ("雨停了", "Rain"),
     ("沙暴平息了", "Sand"),
+    ("沙暴停止了", "Sand"),
 )
 _TERRAIN_START = (
     ("脚下布满了电流", "Electric"),
@@ -98,15 +103,19 @@ _TERRAIN_START = (
 )
 _TERRAIN_END = (
     ("脚下的电流消失", "Electric"),
+    ("脚下的电光消失", "Electric"),
     ("脚下的青草消失", "Grassy"),
     ("脚下的神奇感觉消失", "Psychic"),
+    ("脚下的奇妙感觉消失", "Psychic"),
     ("脚下的迷雾消失", "Misty"),
 )
 
 _STATUS_INFLICT = (
     ("灼伤了", "Burned"),
+    ("灼，伤了", "Burned"),
     ("麻痹了", "Paralyzed"),
     ("中了剧毒", "Badly Poisoned"),
+    ("中剧毒了", "Badly Poisoned"),
     ("中毒了", "Poisoned"),
     ("睡着了", "Asleep"),
     ("冻住了", "Frozen"),
@@ -174,6 +183,7 @@ def _resolve_actor(
     foe_roster: list[str],
     nicknames: dict[str, str],
     foe_nicknames: dict[str, str] | None = None,
+    foe_strict: bool = False,
 ) -> str | None:
     if not (raw_name or "").strip():
         return None
@@ -184,6 +194,7 @@ def _resolve_actor(
         roster=foe_roster or None,
         nicknames=foe_nicknames or None,
         min_fuzzy=0.62,
+        strict_roster=foe_strict,
     )
 
 
@@ -244,6 +255,7 @@ def parse_popup_zh(
     foe_roster: list[str],
     nicknames: dict[str, str],
     foe_nicknames: dict[str, str] | None = None,
+    foe_strict: bool = False,
 ) -> ParsedCaption | None:
     """Parse a 2-line left/right ability or item popup ('<Pokemon>的\\n<Ability/Item>')."""
     lines = [_strip_ocr_edge_noise(ln) for ln in (raw_text or "").splitlines() if ln.strip()]
@@ -264,6 +276,7 @@ def parse_popup_zh(
         foe_roster=foe_roster,
         nicknames=nicknames,
         foe_nicknames=foe_nicknames,
+        foe_strict=foe_strict,
     )
     if not actor and side_hint != "foe":
         return None
@@ -328,13 +341,14 @@ def parse_caption_zh(
     nicknames: dict[str, str],
     foe_nicknames: dict[str, str] | None = None,
     ignore_names: set[str] | None = None,
+    foe_strict: bool = False,
 ) -> ParsedCaption | None:
     """Parse one Simplified-Chinese official Pokémon Champions battle caption."""
     s = _strip_ocr_edge_noise(raw_text)
     if is_noise_caption(s, ignore_names=ignore_names):
         return None
     # Strip trailing exclamation / quote / punctuation noise for easier regex matching
-    s_clean = s.rstrip("!！。.,， ”\"'’“")
+    s_clean = s.rstrip("!！。.,，:： ”\"'’“")
 
     def _res(raw_n: str, sd: Literal["mine", "foe"]) -> str | None:
         return _resolve_actor(
@@ -345,11 +359,14 @@ def parse_caption_zh(
             foe_roster=foe_roster,
             nicknames=nicknames,
             foe_nicknames=foe_nicknames,
+            foe_strict=foe_strict,
         )
 
-    # 1. Victory / defeat / forfeit
+    # 1. Victory / defeat / forfeit / tie
     if "选择了投降" in s_clean:
         return ParsedCaption(kind="forfeit", raw=s)
+    if "限制时间到了" in s_clean or "打成了平局" in s_clean:
+        return ParsedCaption(kind="battle_result", raw=s, winner="tie")
     if "战胜了" in s_clean or "赢得了胜利" in s_clean:
         return ParsedCaption(kind="battle_result", raw=s, winner="mine")
     if re.search(r"被.+打败了", s_clean) or "输掉了" in s_clean or "眼前一黑" in s_clean:
@@ -372,13 +389,29 @@ def parse_caption_zh(
         if resolved:
             return ParsedCaption(kind="send_out", raw=s, side="mine", actor=resolved[0], actors=resolved)
 
-    # Pivot move switch-out ("对手的早2 要回到日的身边了！" / "炽焰咆哮虎 要回到超级健忘吧的身边了！")
-    m_piv = re.match(r"^(.+?)\s*要回到.+?的身边了$", s_clean)
+    # Pivot move switch-out ("对手的早2 要回到日的身边了！" / "炽焰咆哮虎 要回到超级健忘吧的身边了！" / dropped trainer name "要回到的身边了")
+    m_piv = re.match(r"^(.+?)\s*要回到.*?的身边了$", s_clean)
     if m_piv:
         side_p, raw_p = _strip_side_prefix(m_piv.group(1))
         sp_p = _res(raw_p, side_p)
         if sp_p or side_p == "foe":
             return ParsedCaption(kind="pivot_withdraw", raw=s, side=side_p, actor=sp_p, extra={"rawActor": raw_p})
+
+    # Eject Button switch-out ("对手的炽焰咆哮虎 要用逃脱按键回去了！")
+    m_eb = re.match(r"^(.+?)\s*要用逃脱按键回去了$", s_clean)
+    if m_eb:
+        eb_side, eb_raw = _strip_side_prefix(m_eb.group(1))
+        eb_sp = _res(eb_raw, eb_side)
+        if eb_sp or eb_side == "foe":
+            return ParsedCaption(
+                kind="item_trigger",
+                raw=s,
+                side=eb_side,
+                actor=eb_sp,
+                item="Eject Button",
+                action="consume",
+                extra={"rawActor": eb_raw, "withdraw": True},
+            )
 
     # Phazing drag-in (Red Card / Roar / Whirlwind / Dragon Tail: "洛托姆 被拖进了战斗！")
     m_drag = re.match(r"^(.+?)\s*被拖进了战斗$", s_clean)
@@ -420,11 +453,11 @@ def parse_caption_zh(
             extra={"rawActors": non_empty, "isDoubleSend": "和" in body},
         )
 
-    # Opponent recall: "<trainer>收回了X！" / "<trainer>换下了 X！" (including nicknamed foes!)
-    m = re.search(r"(?:收回了|换下了)\s*(.+)$", s_clean)
+    # Opponent recall: "<trainer>收回了X！" / "<trainer>换下了 X！" (tolerates dropped `了` & empty Katakana nicknames!)
+    m = re.search(r"(?:收回了|换下了|换下)\s*(.*)$", s_clean)
     if m:
         raw_n = m.group(1).strip()
-        sp = _res(raw_n, "foe")
+        sp = _res(raw_n, "foe") if raw_n else None
         return ParsedCaption(kind="recall", raw=s, side="foe", actor=sp, extra={"rawActor": raw_n})
 
     # 3. Mega Evolution reaction & transformation (preserves trailing X/Y/Z suffix + rawActor nickname!)
@@ -483,14 +516,46 @@ def parse_caption_zh(
                     extra={"rawActor": raw_name, "rawMega": raw_mega},
                 )
 
-    # 4. Move declaration: "<actor>使出了 <move>！" (tolerates dropped `了`, `使出”`, minor `使比/护上/，出了` OCR glitches)
+    # 2nd-line Mega transformation fragment when line 1 scrolled off (e.g. "超级具甲武者！")
+    if s_clean.startswith("超级") and len(s_clean) <= 10:
+        mf_only, _ = dex.resolve_mega_form(s_clean)
+        if mf_only:
+            return ParsedCaption(kind="mega_react_fragment", raw=s, mega_form=mf_only)
+
+    # 4. Pre-move guards: Taunt / Choice / Encore / generic move-blocked captions that contain "使出"
+    m_tnt_blk = re.match(r"^(.+?)\s*受到了挑[衅畔]?[，,\s]*无法使出(.+)$", s_clean)
+    if m_tnt_blk:
+        tb_side, tb_raw = _strip_side_prefix(m_tnt_blk.group(1))
+        tb_sp = _res(tb_raw, tb_side)
+        tb_mv = dex.resolve_move(m_tnt_blk.group(2).strip(), actor=tb_sp)
+        if tb_sp or tb_side == "foe":
+            return ParsedCaption(kind="move_blocked", raw=s, side=tb_side, actor=tb_sp, move=tb_mv, extra={"rawActor": tb_raw, "reason": "taunt"})
+    m_lock_blk = re.match(r"^(.+?)\s*只能使出(.+)$", s_clean)
+    if m_lock_blk:
+        lb_side, lb_raw = _strip_side_prefix(m_lock_blk.group(1))
+        lb_sp = _res(lb_raw, lb_side)
+        if lb_sp or lb_side == "foe":
+            return ParsedCaption(kind="move_blocked", raw=s, side=lb_side, actor=lb_sp, extra={"rawActor": lb_raw, "reason": "locked"})
+    m_gen_blk = re.match(r"^(.*?)无法使出这个招式$", s_clean)
+    if m_gen_blk:
+        gb_subj = m_gen_blk.group(1).strip()
+        if gb_subj:
+            gb_side, gb_raw = _strip_side_prefix(gb_subj)
+            gb_sp = _res(gb_raw, gb_side)
+            if gb_sp or gb_side == "foe":
+                return ParsedCaption(kind="move_blocked", raw=s, side=gb_side, actor=gb_sp, extra={"rawActor": gb_raw})
+        else:
+            return ParsedCaption(kind="move_blocked", raw=s)
+
+    # Move declaration: "<actor>使出了 <move>！" (tolerates dropped `了`, `便出了`, `使出？`, `使7`, `使出”`, minor `使比/护上/，出了` OCR glitches)
     s_mv = _dedup_move_prefix(s_clean)
-    m = re.match(r"^(.+?)(?:使出了|使出[”\"'’]?\s+|使比\s+|护上\s+|[，,]\s*出了\s+)(.*)$", s_mv)
+    m = re.match(r"^(.+?)(?:[使便]出了|使出[？?”\"'’]+\s*|使出\s+|使7\s*|使比\s+|护上\s+|[，,]\s*出了\s+)(.*)$", s_mv)
     if m:
         side, raw_name = _strip_side_prefix(m.group(1))
         actor = _res(raw_name, side)
         mv_raw = m.group(2).strip().strip("■ ")
-        if (actor or side == "foe") and not mv_raw and "使出了" in s_mv:
+        has_verb = ("使出了" in s_mv or "便出了" in s_mv)
+        if (actor or side == "foe") and not mv_raw and has_verb:
             return ParsedCaption(kind="partial_move", raw=s, side=side, actor=actor, extra={"rawActor": raw_name})
         mv_clean = re.sub(r"[Il|1]+$", "", mv_raw).strip() if mv_raw else ""
         move = dex.resolve_move(mv_clean, actor=actor) if mv_clean else None
@@ -501,7 +566,7 @@ def parse_caption_zh(
                 move = dex.resolve_move(tok, actor=actor)
                 if move:
                     break
-        if ("使出了" in s_mv and (actor or (side == "foe" and move))) or (move and (actor or side == "foe")):
+        if (has_verb and (actor or (side == "foe" and move))) or (move and (actor or side == "foe")):
             return ParsedCaption(
                 kind="move",
                 raw=s,
@@ -553,13 +618,19 @@ def parse_caption_zh(
         if actor or side == "foe":
             return ParsedCaption(kind="protected", raw=s, side=side, target=actor, target_side=side, extra={"rawActor": raw_name})
 
-    # 7. Critical hit (Singles: "击中了要害！" / Doubles: "击中了奇麒麟的要害！"; tolerates 要善/要售/要书/要書 & 注中 OCR typos)
-    if "要害" in s_clean or re.search(r"[击注]中[了”\"'’]?\s*.*要[害善喜售书書]", s_clean) or re.search(r"[击注]中了.+的要", s_clean):
-        m_t = re.search(r"击中了(.+?)的要", s_clean)
+    # 7. Critical hit (Singles: "击中了要害！" / Doubles: "击中了奇麒麟的要害！"; tolerates OCR typos & scrolled line-1)
+    if (
+        "要害" in s_clean
+        or re.search(r"[击注主玉]?中[了”\"'’]?\s*.*[要姜][害善喜售书書]", s_clean)
+        or re.search(r"[击注主玉]中了.+的要", s_clean)
+        or re.search(r"的要[害善喜售书書]?$", s_clean)
+    ):
+        m_t = re.search(r"[击注主玉]中了(.+?)的[要姜]", s_clean) or re.match(r"^(.+?)的[要姜][害善喜售书書]?$", s_clean)
         if m_t:
             tside, tname = _strip_side_prefix(m_t.group(1))
             tgt = _res(tname, tside)
-            return ParsedCaption(kind="crit", raw=s, target=tgt, target_side=tside, extra={"rawTarget": tname})
+            if tgt or tside == "foe":
+                return ParsedCaption(kind="crit", raw=s, target=tgt, target_side=tside, extra={"rawTarget": tname})
         return ParsedCaption(kind="crit", raw=s)
 
     # Multi-hit summary ("击中了3次！")
@@ -568,7 +639,7 @@ def parse_caption_zh(
         return ParsedCaption(kind="multihit_count", raw=s, extra={"hits": int(m_mh.group(1))})
 
     # 8. Move failed / missed / sealed / immune / effectiveness / flinch / encore / type change / stat-drop blocked
-    if "没有起到效果" in s_clean or "招式失败了" in s_clean:
+    if re.search(r"没有起[到至][，,\s]*效果", s_clean) or "招式失败了" in s_clean or "体力是全满的" in s_clean:
         return ParsedCaption(kind="failed", raw=s)
     if "没有命中" in s_clean or "没有击中" in s_clean or "避开了攻击" in s_clean:
         m_ms = re.search(r"没有击中(.+)$", s_clean)
@@ -675,19 +746,159 @@ def parse_caption_zh(
                 extra={"rawActor": a_raw, "rawTarget": t_raw},
             )
 
-    # Drain heal ("从武灵潇那里 吸取了体力!")
-    m_drn = re.match(r"^从(.+?)那里\s*吸取了体力$", s_clean)
+    # Drain heal ("从武灵潇那里 吸取了体力!" / noisy "从对可另- 吸取了为")
+    m_drn = re.match(r"^从(.+?)(?:那里)?\s*吸取了[体为力]", s_clean)
     if m_drn:
         t_side, t_raw = _strip_side_prefix(m_drn.group(1))
         t_sp = _res(t_raw, t_side)
         return ParsedCaption(kind="drain_heal", raw=s, target=t_sp, target_side=t_side, extra={"rawTarget": t_raw})
 
-    # Residual status/weather/binding damage ("对手的仙子伊布 受到了灼伤的伤害！", 毒/猛毒/沙暴/捆绑)
-    m_resd = re.match(r"^(.+?)\s*受到了(灼伤|毒|猛毒|沙暴|捆绑|束缚|漩涡|火焰旋涡|流沙地狱|寄生种子)的(?:伤害|袭击)$", s_clean)
+    # Hospitality heal ("美纳斯喝光了 来悲粗茶泡的茶！" / "老翁龙喝光了 对手的来悲粗茶泡的茶")
+    m_hosp = re.match(r"^(.+?)喝光了\s*(.+?)泡的茶$", s_clean)
+    if m_hosp:
+        h_side: Literal["mine", "foe"] = "foe" if ("对手" in m_hosp.group(1) or "对手" in m_hosp.group(2)) else "mine"
+        _, ally_raw = _strip_side_prefix(m_hosp.group(1))
+        _, host_raw = _strip_side_prefix(m_hosp.group(2))
+        ally_sp = _res(ally_raw, h_side)
+        host_sp = _res(host_raw, h_side)
+        if ally_sp or host_sp or h_side == "foe":
+            return ParsedCaption(
+                kind="hospitality_heal",
+                raw=s,
+                side=h_side,
+                actor=host_sp,
+                target=ally_sp,
+                target_side=h_side,
+                ability="Hospitality",
+                extra={"rawActor": host_raw, "rawTarget": ally_raw},
+            )
+
+    # Substitute start / hit / end
+    m_sub_on = re.match(r"^(.+?)的\s*替身出现了$", s_clean)
+    if m_sub_on:
+        sb_side, sb_raw = _strip_side_prefix(m_sub_on.group(1))
+        sb_sp = _res(sb_raw, sb_side)
+        if sb_sp or sb_side == "foe":
+            return ParsedCaption(
+                kind="volatile",
+                raw=s,
+                side=sb_side,
+                target=sb_sp,
+                target_side=sb_side,
+                action="start",
+                extra={"volatile": "substitute", "rawTarget": sb_raw},
+            )
+    m_sub_hit = re.match(r"^替身代替(.+?)\s*承受了攻击$", s_clean)
+    if m_sub_hit:
+        sb_side, sb_raw = _strip_side_prefix(m_sub_hit.group(1))
+        sb_sp = _res(sb_raw, sb_side)
+        if sb_sp or sb_side == "foe":
+            return ParsedCaption(
+                kind="substitute_hit",
+                raw=s,
+                side=sb_side,
+                target=sb_sp,
+                target_side=sb_side,
+                extra={"rawTarget": sb_raw},
+            )
+    m_sub_off = re.match(r"^(.+?)的\s*替身消失了", s_clean)
+    if m_sub_off:
+        sb_side, sb_raw = _strip_side_prefix(m_sub_off.group(1))
+        sb_sp = _res(sb_raw, sb_side)
+        if sb_sp or sb_side == "foe":
+            return ParsedCaption(
+                kind="volatile",
+                raw=s,
+                side=sb_side,
+                target=sb_sp,
+                target_side=sb_side,
+                action="end",
+                extra={"volatile": "substitute", "rawTarget": sb_raw},
+            )
+
+    # Sandstorm residual damage ("沙暴袭击了 艾路雷朵！" / "沙暴袭击"? X")
+    m_sand = re.match(r"^沙暴袭击[了\"”'’？?]+\s*(.+)$", s_clean)
+    if m_sand:
+        r_side, r_raw = _strip_side_prefix(m_sand.group(1))
+        r_sp = _res(r_raw, r_side)
+        if r_sp or r_side == "foe":
+            return ParsedCaption(
+                kind="residual_damage",
+                raw=s,
+                side=r_side,
+                target=r_sp,
+                target_side=r_side,
+                extra={"source": "Sand", "rawTarget": r_raw},
+            )
+
+    # Leech Seed plant & residual drain ("将种子种植在了 X身上！" / "寄生植物夺取了 X的体力！")
+    m_ls_on = re.match(r"^将种子种植在了\s*(.+?)身上$", s_clean)
+    if m_ls_on:
+        ls_side, ls_raw = _strip_side_prefix(m_ls_on.group(1))
+        ls_sp = _res(ls_raw, ls_side)
+        if ls_sp or ls_side == "foe":
+            return ParsedCaption(
+                kind="volatile",
+                raw=s,
+                side=ls_side,
+                target=ls_sp,
+                target_side=ls_side,
+                action="start",
+                extra={"volatile": "leech_seed", "rawTarget": ls_raw},
+            )
+    m_ls_tick = re.match(r"^寄生植物夺取了\s*(.+?)的体力$", s_clean)
+    if m_ls_tick:
+        ls_side, ls_raw = _strip_side_prefix(m_ls_tick.group(1))
+        ls_sp = _res(ls_raw, ls_side)
+        if ls_sp or ls_side == "foe":
+            return ParsedCaption(
+                kind="residual_damage",
+                raw=s,
+                side=ls_side,
+                target=ls_sp,
+                target_side=ls_side,
+                extra={"source": "Leech Seed", "rawTarget": ls_raw},
+            )
+
+    # Salt Cure & Curse start / residual damage
+    m_sc_on = re.match(r"^(.+?)\s*陷入了盐腌状态$", s_clean)
+    if m_sc_on:
+        sc_side, sc_raw = _strip_side_prefix(m_sc_on.group(1))
+        sc_sp = _res(sc_raw, sc_side)
+        if sc_sp or sc_side == "foe":
+            return ParsedCaption(
+                kind="volatile",
+                raw=s,
+                side=sc_side,
+                target=sc_sp,
+                target_side=sc_side,
+                action="start",
+                extra={"volatile": "salt_cure", "rawTarget": sc_raw},
+            )
+    m_curse_on = re.match(r"^(.+?)削减了自己的体力[，,\s]*对(.+?)施加了诅咒$", s_clean)
+    if m_curse_on:
+        cu_side, cu_raw = _strip_side_prefix(m_curse_on.group(2))
+        cu_sp = _res(cu_raw, cu_side)
+        if cu_sp or cu_side == "foe":
+            return ParsedCaption(
+                kind="volatile",
+                raw=s,
+                side=cu_side,
+                target=cu_sp,
+                target_side=cu_side,
+                action="start",
+                extra={"volatile": "curse", "rawTarget": cu_raw},
+            )
+
+    # Residual status/weather/binding/Salt Cure/Curse damage
+    m_resd = re.match(r"^(.+?)\s*受到了(灼伤|毒|猛毒|沙暴|盐腌|诅咒|捆绑|束缚|漩涡|火焰旋涡|流沙地狱|寄生种子)的(?:伤害|袭击)$", s_clean)
     if m_resd:
         r_side, r_raw = _strip_side_prefix(m_resd.group(1))
         r_sp = _res(r_raw, r_side)
-        src_map = {"灼伤": "Burned", "毒": "Poisoned", "猛毒": "Badly Poisoned", "沙暴": "Sand"}
+        src_map = {
+            "灼伤": "Burned", "毒": "Poisoned", "猛毒": "Badly Poisoned",
+            "沙暴": "Sand", "盐腌": "Salt Cure", "诅咒": "Curse", "寄生种子": "Leech Seed",
+        }
         if r_sp or r_side == "foe":
             return ParsedCaption(
                 kind="residual_damage",
@@ -697,6 +908,125 @@ def parse_caption_zh(
                 target_side=r_side,
                 extra={"source": src_map.get(m_resd.group(2), m_resd.group(2)), "rawTarget": r_raw},
             )
+
+    # Perish Song start & countdown ("听过终焉之歌的宝可梦将在3回合后陷入濒死！" / "X的灭亡计时变成2了！")
+    if "听过终焉之歌" in s_clean:
+        return ParsedCaption(kind="perish_song_start", raw=s)
+    m_ps = re.match(r"^(.+?)的\s*灭亡计时变成\s*(\d)\s*了[1lI|]?$", s_clean)
+    if m_ps:
+        ps_side, ps_raw = _strip_side_prefix(m_ps.group(1))
+        ps_sp = _res(ps_raw, ps_side)
+        if ps_sp or ps_side == "foe":
+            return ParsedCaption(
+                kind="volatile",
+                raw=s,
+                side=ps_side,
+                target=ps_sp,
+                target_side=ps_side,
+                action="start",
+                extra={"volatile": "perish_song", "value": int(m_ps.group(2)), "rawTarget": ps_raw},
+            )
+
+    # Destiny Bond / Taunt / Confusion / Endure / Focus Energy / Trapped / Heal Block / Illusion / Belly Drum / OHKO / Ally Switch
+    m_db_on = re.match(r"^(.+?)\s*想和对手同归于尽$", s_clean)
+    if m_db_on:
+        db_side, db_raw = _strip_side_prefix(m_db_on.group(1))
+        db_sp = _res(db_raw, db_side)
+        if db_sp or db_side == "foe":
+            return ParsedCaption(kind="volatile", raw=s, side=db_side, target=db_sp, target_side=db_side, action="start", extra={"volatile": "destiny_bond", "rawTarget": db_raw})
+    m_db_ko = re.match(r"^(.+?)\s*和对手同归于尽了$", s_clean)
+    if m_db_ko:
+        db_side, db_raw = _strip_side_prefix(m_db_ko.group(1))
+        db_sp = _res(db_raw, db_side)
+        if db_sp or db_side == "foe":
+            return ParsedCaption(kind="destiny_bond_ko", raw=s, side=db_side, actor=db_sp, extra={"rawActor": db_raw})
+    m_tnt_on = re.match(r"^(.+?)\s*中了挑[衅畔]?$", s_clean)
+    if m_tnt_on:
+        tn_side, tn_raw = _strip_side_prefix(m_tnt_on.group(1))
+        tn_sp = _res(tn_raw, tn_side)
+        if tn_sp or tn_side == "foe":
+            return ParsedCaption(kind="volatile", raw=s, side=tn_side, target=tn_sp, target_side=tn_side, action="start", extra={"volatile": "taunt", "rawTarget": tn_raw})
+    m_tnt_off = re.match(r"^(.+?)的\s*挑[衅畔]?效果解除了$", s_clean)
+    if m_tnt_off:
+        tn_side, tn_raw = _strip_side_prefix(m_tnt_off.group(1))
+        tn_sp = _res(tn_raw, tn_side)
+        if tn_sp or tn_side == "foe":
+            return ParsedCaption(kind="volatile", raw=s, side=tn_side, target=tn_sp, target_side=tn_side, action="end", extra={"volatile": "taunt", "rawTarget": tn_raw})
+    m_conf_on = re.match(r"^(.+?)\s*(?:因精疲力尽而)?混乱了$", s_clean)
+    if m_conf_on:
+        cf_side, cf_raw = _strip_side_prefix(m_conf_on.group(1))
+        cf_sp = _res(cf_raw, cf_side)
+        if cf_sp or cf_side == "foe":
+            return ParsedCaption(kind="volatile", raw=s, side=cf_side, target=cf_sp, target_side=cf_side, action="start", extra={"volatile": "confusion", "rawTarget": cf_raw})
+    m_conf_off = re.match(r"^(.+?)的\s*混乱解除了$", s_clean)
+    if m_conf_off:
+        cf_side, cf_raw = _strip_side_prefix(m_conf_off.group(1))
+        cf_sp = _res(cf_raw, cf_side)
+        if cf_sp or cf_side == "foe":
+            return ParsedCaption(kind="volatile", raw=s, side=cf_side, target=cf_sp, target_side=cf_side, action="end", extra={"volatile": "confusion", "rawTarget": cf_raw})
+    if re.search(r"正在混乱中$", s_clean):
+        return ParsedCaption(kind="confusion_tick", raw=s)
+    if re.search(r"莫名其妙地攻击了自己$", s_clean):
+        return ParsedCaption(kind="confusion_self_hit", raw=s)
+    m_end_on = re.match(r"^(.+?)\s*摆出了挺住攻击的架[势垫热]?$", s_clean)
+    if m_end_on:
+        en_side, en_raw = _strip_side_prefix(m_end_on.group(1))
+        en_sp = _res(en_raw, en_side)
+        if en_sp or en_side == "foe":
+            return ParsedCaption(kind="volatile", raw=s, side=en_side, target=en_sp, target_side=en_side, action="start", extra={"volatile": "endure", "rawTarget": en_raw})
+    m_end_hit = re.match(r"^(.+?)\s*挺住了攻击$", s_clean)
+    if m_end_hit:
+        en_side, en_raw = _strip_side_prefix(m_end_hit.group(1))
+        en_sp = _res(en_raw, en_side)
+        if en_sp or en_side == "foe":
+            return ParsedCaption(kind="endured", raw=s, side=en_side, target=en_sp, target_side=en_side, extra={"rawTarget": en_raw})
+    m_fe = re.match(r"^(.+?)\s*现在干劲十足$", s_clean)
+    if m_fe:
+        fe_side, fe_raw = _strip_side_prefix(m_fe.group(1))
+        fe_sp = _res(fe_raw, fe_side)
+        if fe_sp or fe_side == "foe":
+            return ParsedCaption(kind="volatile", raw=s, side=fe_side, target=fe_sp, target_side=fe_side, action="start", extra={"volatile": "focus_energy", "rawTarget": fe_raw})
+    m_trp = re.match(r"^(.+?)\s*已经无法逃走了$", s_clean)
+    if m_trp:
+        tr_side, tr_raw = _strip_side_prefix(m_trp.group(1))
+        tr_sp = _res(tr_raw, tr_side)
+        if tr_sp or tr_side == "foe":
+            return ParsedCaption(kind="volatile", raw=s, side=tr_side, target=tr_sp, target_side=tr_side, action="start", extra={"volatile": "trapped", "rawTarget": tr_raw})
+    m_hb_on = re.match(r"^(.+?)的\s*回复行为被封住了$", s_clean)
+    if m_hb_on:
+        hb_side, hb_raw = _strip_side_prefix(m_hb_on.group(1))
+        hb_sp = _res(hb_raw, hb_side)
+        if hb_sp or hb_side == "foe":
+            return ParsedCaption(kind="volatile", raw=s, side=hb_side, target=hb_sp, target_side=hb_side, action="start", extra={"volatile": "heal_block", "rawTarget": hb_raw})
+    m_hb_off = re.match(r"^(.+?)的\s*回复封锁的效果消失了$", s_clean)
+    if m_hb_off:
+        hb_side, hb_raw = _strip_side_prefix(m_hb_off.group(1))
+        hb_sp = _res(hb_raw, hb_side)
+        if hb_sp or hb_side == "foe":
+            return ParsedCaption(kind="volatile", raw=s, side=hb_side, target=hb_sp, target_side=hb_side, action="end", extra={"volatile": "heal_block", "rawTarget": hb_raw})
+    m_ill = re.match(r"^(.+?)的\s*幻觉解除了$", s_clean)
+    if m_ill:
+        il_side, il_raw = _strip_side_prefix(m_ill.group(1))
+        il_sp = _res(il_raw, il_side)
+        if il_sp or il_side == "foe":
+            return ParsedCaption(kind="illusion_broke", raw=s, side=il_side, actor=il_sp, extra={"rawActor": il_raw})
+    m_bd = re.match(r"^(.+?)削减了体力并释放了全部力量$", s_clean)
+    if m_bd:
+        bd_side, bd_raw = _strip_side_prefix(m_bd.group(1))
+        bd_sp = _res(bd_raw, bd_side)
+        if bd_sp or bd_side == "foe":
+            return ParsedCaption(kind="belly_drum", raw=s, side=bd_side, actor=bd_sp, extra={"rawActor": bd_raw})
+    if re.search(r"的\s*替身已经出现了$", s_clean):
+        return ParsedCaption(kind="failed", raw=s)
+    if s_clean == "一击必杀":
+        return ParsedCaption(kind="ohko", raw=s)
+    m_asw = re.match(r"^(.+?)和\s*(.+?)互换了场地$", s_clean)
+    if m_asw:
+        s1, r1 = _strip_side_prefix(m_asw.group(1))
+        s2, r2 = _strip_side_prefix(m_asw.group(2))
+        sp1, sp2 = _res(r1, s1), _res(r2, s2)
+        sw_side = "foe" if ("对手" in m_asw.group(1) or "对手" in m_asw.group(2)) else "mine"
+        return ParsedCaption(kind="slot_swap", raw=s, side=sw_side, actor=sp1, target=sp2, extra={"rawA": r1, "rawB": r2})
 
     if re.search(r"(?:效果|效男).{0,2}绝佳", s_clean) or re.search(r"效果(?:相当)?不好", s_clean):
         eff = "super" if "绝佳" in s_clean else "resist"
@@ -767,8 +1097,8 @@ def parse_caption_zh(
         owner_side: Literal["mine", "foe"] = "foe" if m_unn.group(1) == "我方" else "mine"
         return ParsedCaption(kind="unnerve_banner", raw=s, side=owner_side, ability="Unnerve")
 
-    # Charge moves (Electro Shot, Solar Beam/Blade, Fly, Dig, Dive, Meteor Beam, Skull Bash)
-    m_chg = re.match(r"^(.+?)\s*(?:吸收了电力|吸收了光|蓄积了日光|飞上了高空|钻入了地下|潜入了水中|缩入了壳中|发出了强烈的光芒|卷起了剧烈的风)$", s_clean)
+    # Charge / stance moves (Electro Shot, Solar Beam/Blade, Fly, Dig, Dive, Meteor Beam, Skull Bash, Beak Blast, Charge)
+    m_chg = re.match(r"^(.+?)\s*(?:吸收了电力|吸收了光|蓄积了日光|飞上了高空|钻入了地下|潜入了水中|缩入了壳中|发出了强烈的光芒|卷起了剧烈的风|开始给鸟嘴加热了|开始充电了)$", s_clean)
     if m_chg:
         c_side, c_name = _strip_side_prefix(m_chg.group(1))
         c_sp = _res(c_name, c_side)
@@ -791,13 +1121,19 @@ def parse_caption_zh(
         if rs_sp or rs_side == "foe":
             return ParsedCaption(kind="rest_sleep", raw=s, side=rs_side, target=rs_sp, target_side=rs_side, status="Asleep", extra={"rawTarget": rs_name})
 
-    # Full paralysis ("巨钳螳螂麻痹了， 很难使出招式！")
-    m_par = re.match(r"^(.+?)麻痹了[，,\s]+很难使出招式$", s_clean)
+    # Full paralysis & Frozen block ("巨钳螳螂麻痹了， 很难使出招式！" / "因冻住了而无法行动！")
+    m_par = re.match(r"^(.+?)麻痹了[，,\s]+很难使出招式$", s_clean) or re.match(r"^(.+?)\s*因身体麻痹而无法行动$", s_clean)
     if m_par:
         pr_side, pr_name = _strip_side_prefix(m_par.group(1))
         pr_sp = _res(pr_name, pr_side)
         if pr_sp or pr_side == "foe":
             return ParsedCaption(kind="status_block", raw=s, side=pr_side, actor=pr_sp, status="Paralyzed", extra={"rawActor": pr_name})
+    m_frz = re.match(r"^(.+?)\s*因冻住了而无法行动$", s_clean)
+    if m_frz:
+        fr_side, fr_name = _strip_side_prefix(m_frz.group(1))
+        fr_sp = _res(fr_name, fr_side)
+        if fr_sp or fr_side == "foe":
+            return ParsedCaption(kind="status_block", raw=s, side=fr_side, actor=fr_sp, status="Frozen", extra={"rawActor": fr_name})
 
     # Thaw ("对手的爱管侍的 冰冻融化了！")
     m_thaw = re.match(r"^(.+?)的\s*冰冻融化了$", s_clean)
@@ -846,8 +1182,34 @@ def parse_caption_zh(
         if yw_sp or yw_side == "foe":
             return ParsedCaption(kind="volatile", raw=s, side=yw_side, target=yw_sp, target_side=yw_side, action="start", extra={"volatile": "yawn", "rawTarget": yw_name})
 
-    # Contact recoil / Spiky Shield / Rough Skin / Rocky Helmet hurt ("对手的魔幻假面喵受伤了！")
-    m_hurt = re.match(r"^(.+?)受伤了$", s_clean)
+    # White Herb ("对手的烈咬陆鲨用白色香草 复原了能力！")
+    m_wh = re.match(r"^(.+?)用白色香草\s*复原了能力$", s_clean)
+    if m_wh:
+        wh_side, wh_name = _strip_side_prefix(m_wh.group(1))
+        wh_sp = _res(wh_name, wh_side)
+        if wh_sp or wh_side == "foe":
+            return ParsedCaption(kind="item_trigger", raw=s, side=wh_side, actor=wh_sp, item="White Herb", action="consume", extra={"rawActor": wh_name, "clearNegativeBoosts": True})
+
+    # Quick Claw ("X用了先制之爪后，行动变快了！")
+    m_qc = re.match(r"^(.+?)用了先制之爪后[，,\s]*行动变快了$", s_clean)
+    if m_qc:
+        qc_side, qc_name = _strip_side_prefix(m_qc.group(1))
+        qc_sp = _res(qc_name, qc_side)
+        if qc_sp or qc_side == "foe":
+            return ParsedCaption(kind="item_trigger", raw=s, side=qc_side, actor=qc_sp, item="Quick Claw", action="reveal", extra={"rawActor": qc_name, "firstItem": True})
+
+    # Fling ("X 被 <item>袭击了！")
+    m_flng = re.match(r"^(.+?)\s*被\s*(.+?)袭击了$", s_clean)
+    if m_flng:
+        fl_it = dex.resolve_item(m_flng.group(2).strip())
+        if fl_it:
+            fl_side, fl_name = _strip_side_prefix(m_flng.group(1))
+            fl_sp = _res(fl_name, fl_side)
+            if fl_sp or fl_side == "foe":
+                return ParsedCaption(kind="fling_hit", raw=s, side=fl_side, target=fl_sp, target_side=fl_side, item=fl_it, extra={"rawTarget": fl_name})
+
+    # Contact recoil / Spiky Shield / Rough Skin / Rocky Helmet hurt ("对手的魔幻假面喵受伤了！" / "X 受到了伤害！")
+    m_hurt = re.match(r"^(.+?)(?:受伤了|\s*受到了伤害)$", s_clean)
     if m_hurt:
         h_side, h_name = _strip_side_prefix(m_hurt.group(1))
         h_sp = _res(h_name, h_side)
@@ -877,8 +1239,8 @@ def parse_caption_zh(
                     extra={"rawActor": a_raw, "rawTarget": t_raw.strip()},
                 )
 
-    # Entry hazard damage: "尖锐的岩石扎进了 烈箭鹰的体内！"
-    m = re.match(r"^尖锐的岩石扎进了\s*(.+?)的体内$", s_clean)
+    # Entry hazard damage: "尖锐的岩石扎进了 烈箭鹰的体内！" (tolerates OCR "若石")
+    m = re.match(r"^尖锐的[岩若]石扎进了\s*(.+?)的体内$", s_clean)
     if m:
         t_side, t_raw = _strip_side_prefix(m.group(1))
         t_sp = _res(t_raw, t_side)
@@ -891,14 +1253,22 @@ def parse_caption_zh(
                 target_side=t_side,
                 extra={"hazard": "Stealth Rock", "rawTarget": t_raw},
             )
+    m_web_hit = re.match(r"^(.+?)\s*被黏黏网粘住了$", s_clean)
+    if m_web_hit:
+        w_side, w_raw = _strip_side_prefix(m_web_hit.group(1))
+        w_sp = _res(w_raw, w_side)
+        if w_sp or w_side == "foe":
+            return ParsedCaption(kind="hazard_trigger", raw=s, side=w_side, target=w_sp, target_side=w_side, extra={"hazard": "Sticky Web", "rawTarget": w_raw})
 
-    # Move recoil: "对手的轰擂金刚猩 受到了反作用力造成的伤害！"
-    m = re.match(r"^(.+?)\s*受到了反作用力造成的伤害$", s_clean)
+    # Move recoil & crash recoil ("对手的轰擂金刚猩 受到了反作用力造成的伤害！", "因势头过猛 而撞到了地面", or scrolled 2nd-line recoil)
+    m = re.match(r"^(.+?)\s*受到了反作用力造成的伤害$", s_clean) or re.match(r"^(.+?)因势头过猛\s*而撞到了地面$", s_clean)
     if m:
         side, raw_name = _strip_side_prefix(m.group(1))
         actor = _res(raw_name, side)
         if actor or side == "foe":
             return ParsedCaption(kind="recoil_damage", raw=s, side=side, actor=actor, extra={"rawActor": raw_name})
+    if s_clean == "受到了反作用力造成的伤害":
+        return ParsedCaption(kind="recoil_damage", raw=s)
 
     # Life Orb recoil: "炽焰咆哮虎的生命 被少量削减了！"
     m = re.match(r"^(.+?)的生命\s*被少量削减了$", s_clean)
@@ -915,6 +1285,14 @@ def parse_caption_zh(
         actor = _res(raw_name, side)
         if actor or side == "foe":
             return ParsedCaption(kind="residual_heal", raw=s, side=side, actor=actor, item="Leftovers", extra={"rawActor": raw_name})
+
+    # Wish heal: "对手的的 祈愿实现了！"
+    m = re.match(r"^(.+?)的\s*祈愿实现了$", s_clean)
+    if m:
+        side, raw_name = _strip_side_prefix(m.group(1))
+        actor = _res(raw_name, side)
+        if actor or side == "foe":
+            return ParsedCaption(kind="residual_heal", raw=s, side=side, actor=actor, extra={"rawActor": raw_name, "sourceKind": "move", "sourceName": "Wish"})
 
     # Generic residual / Grassy Terrain heal: "暴鲤龙的 体力回复了！" / "对手的轰擂金刚猩的 体力回复了！"
     m = re.match(r"^(.+?)的\s*体力回复了$", s_clean)
@@ -960,12 +1338,14 @@ def parse_caption_zh(
             ability="Trace",
             extra={"copiedAbility": copied_ab, "rawCopied": m.group(2)},
         )
-    # Mold Breaker / Supreme Overlord / Pressure / Cloud Nine flavor banners
+    # Mold Breaker / Supreme Overlord / Pressure / Fairy Aura / Zero to Hero / Cloud Nine flavor banners
     for suffix_pat, ab_name in (
         (r"^(.+?)\s*打破了常规$", "Mold Breaker"),
         (r"^(.+?)从\s*被打倒的同伴身上得到力量了$", "Supreme Overlord"),
         (r"^(.+?)\s*施加了压力$", "Pressure"),
         (r"^从(.+?)的身上\s*感到了一种压迫感$", "Pressure"),
+        (r"^(.+?)\s*正在释放妖精气场$", "Fairy Aura"),
+        (r"^(.+?)\s*变身后归来了$", "Zero to Hero"),
     ):
         m_ab = re.match(suffix_pat, s_clean)
         if m_ab:
@@ -980,6 +1360,12 @@ def parse_caption_zh(
                     ability=ab_name,
                     extra={"rawActor": raw_name},
                 )
+    if re.search(r"正受到花幕的保护$", s_clean):
+        return ParsedCaption(kind="ability_protect", raw=s, ability="Flower Veil")
+    if re.search(r"正受到精神场地的保护$", s_clean):
+        return ParsedCaption(kind="protected", raw=s)
+    if "互换了各自的特性" in s_clean:
+        return ParsedCaption(kind="skill_swap", raw=s)
     if "天气的影响消失了" in s_clean:
         return ParsedCaption(kind="weather_suppress", raw=s)
 
@@ -998,18 +1384,32 @@ def parse_caption_zh(
             return ParsedCaption(kind="terrain", raw=s, terrain=tname, action="end")
 
     # 12. Side / Field conditions (Aurora Veil, Reflect, Light Screen, Tailwind, Trick Room, Hazards)
-    if re.search(r"尖锐?的?岩石", s_clean) and any(w in s_clean for w in ("浮现", "漂浮", "散布", "子现")):
+    if "大扫除完毕" in s_clean:
+        return ParsedCaption(kind="tidy_up", raw=s)
+    if re.search(r"尖锐?的?[岩若]石", s_clean):
         side = "foe" if "对手" in s_clean else "mine"
-        return ParsedCaption(kind="side_condition", raw=s, side=side, side_condition="stealth_rock", action="start")
-    if "撒菱" in s_clean and ("撒" in s_clean or "散布" in s_clean):
+        if "消失" in s_clean:
+            return ParsedCaption(kind="side_condition", raw=s, side=side, side_condition="stealth_rock", action="end")
+        if any(w in s_clean for w in ("浮现", "漂浮", "散布", "子现")):
+            return ParsedCaption(kind="side_condition", raw=s, side=side, side_condition="stealth_rock", action="start")
+    if "撒菱" in s_clean:
         side = "foe" if "对手" in s_clean else "mine"
-        return ParsedCaption(kind="side_condition", raw=s, side=side, side_condition="spikes", action="start")
-    if "毒菱" in s_clean and ("撒" in s_clean or "散布" in s_clean):
+        if "消失" in s_clean:
+            return ParsedCaption(kind="side_condition", raw=s, side=side, side_condition="spikes", action="end")
+        if any(w in s_clean for w in ("撒", "散布", "散落")):
+            return ParsedCaption(kind="side_condition", raw=s, side=side, side_condition="spikes", action="start")
+    if "毒菱" in s_clean:
         side = "foe" if "对手" in s_clean else "mine"
-        return ParsedCaption(kind="side_condition", raw=s, side=side, side_condition="toxic_spikes", action="start")
-    if "黏黏网" in s_clean and ("撒" in s_clean or "铺" in s_clean or "散布" in s_clean):
+        if "消失" in s_clean:
+            return ParsedCaption(kind="side_condition", raw=s, side=side, side_condition="toxic_spikes", action="end")
+        if any(w in s_clean for w in ("撒", "散布", "散落")):
+            return ParsedCaption(kind="side_condition", raw=s, side=side, side_condition="toxic_spikes", action="start")
+    if "黏黏网" in s_clean:
         side = "foe" if "对手" in s_clean else "mine"
-        return ParsedCaption(kind="side_condition", raw=s, side=side, side_condition="sticky_web", action="start")
+        if "消失" in s_clean:
+            return ParsedCaption(kind="side_condition", raw=s, side=side, side_condition="sticky_web", action="end")
+        if any(w in s_clean for w in ("撒", "铺", "散布", "延伸")):
+            return ParsedCaption(kind="side_condition", raw=s, side=side, side_condition="sticky_web", action="start")
     if "极光幕" in s_clean:
         if "消失" in s_clean or "结束" in s_clean:
             side = "foe" if "对手" in s_clean else "mine"
@@ -1038,9 +1438,9 @@ def parse_caption_zh(
     if "扭曲的时空恢复" in s_clean or "扭曲的时空复原" in s_clean:
         return ParsedCaption(kind="field_condition", raw=s, field_condition="trick_room", action="end")
 
-    # 13. Stat stage changes (handles multi-stat, multi-target, AND nicknamed foes!)
-    if any(w in s_clean for w in ("提高了", "降低了", "提升了", "下降了")):
-        sign = 1 if ("提高了" in s_clean or "提升了" in s_clean) else -1
+    # 13. Stat stage changes (handles multi-stat, multi-target, OCR `？` for `了`, 2-line split, AND nicknamed foes!)
+    if re.search(r"(?:提高|降低|提升|下降)[了？?]", s_clean):
+        sign = 1 if re.search(r"(?:提高|提升)[了？?]", s_clean) else -1
         mag = 3 if ("极大幅" in s_clean or "巨幅" in s_clean) else (2 if ("大幅" in s_clean or "猛烈" in s_clean) else 1)
         boosts: dict[str, int] = {}
         for zh_stat, key in _STAT_TOKENS:
@@ -1049,6 +1449,9 @@ def parse_caption_zh(
         if boosts:
             first_stat_pos = min(s_clean.index(zh_stat) for zh_stat, _ in _STAT_TOKENS if zh_stat in s_clean)
             subj = s_clean[:first_stat_pos].rstrip("的 ")
+            if not subj:
+                # 2nd line of a split multi-stat boost (e.g. "攻击、特攻、速度 大幅提高了")
+                return ParsedCaption(kind="partial_boost_body", raw=s, boosts=boosts)
             targets: list[str] = []
             raw_targets: list[str] = []
             tside: Literal["mine", "foe"] | None = None
@@ -1101,7 +1504,8 @@ def parse_caption_zh(
         if tail_sp:
             return ParsedCaption(kind="mark_sendout_fragment", raw=s, side="foe", actor=tail_sp)
 
-    # 16. Partial 3-line scrolling subject header (e.g., "对手的一家鼠和 对手的沙奈朵的" before "攻击降低了！")
+    # 16. Partial 2-line / 3-line scrolling subject header
+    # E.g. "对手的一家鼠和 对手的沙奈朵的" OR "水箭龟的 攻击、特攻、速度" before "攻击、特攻、速度 大幅提高了"
     if s_clean.endswith("的") and len(s_clean) >= 3:
         subj = s_clean.rstrip("的 ").strip()
         targets_p: list[str] = []
@@ -1125,5 +1529,26 @@ def parse_caption_zh(
                 targets=targets_p,
                 target_side=tside_p,
             )
+    if any(zh_stat in s_clean for zh_stat, _ in _STAT_TOKENS):
+        first_stat_pos = min(s_clean.index(zh_stat) for zh_stat, _ in _STAT_TOKENS if zh_stat in s_clean)
+        subj_ms = s_clean[:first_stat_pos].rstrip("的 ")
+        tail_ms = s_clean[first_stat_pos:].strip()
+        # Check tail consists strictly of stat words & separators ("攻击、特攻、速度")
+        rem_tail = tail_ms
+        for zh_stat, _ in _STAT_TOKENS:
+            rem_tail = rem_tail.replace(zh_stat, "")
+        if subj_ms and not re.sub(r"[、，,\s和与]+", "", rem_tail):
+            ps, pn = _strip_side_prefix(subj_ms)
+            sp = _res(pn, ps)
+            if sp or ps == "foe":
+                return ParsedCaption(
+                    kind="partial_boost_subject",
+                    raw=s,
+                    side=ps,
+                    target=sp,
+                    targets=[sp] if sp else [],
+                    target_side=ps,
+                    extra={"rawTargets": [pn]} if not sp and pn else {},
+                )
 
     return None

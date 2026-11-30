@@ -41,15 +41,26 @@ class HudTemplateBank:
     status_max_lab_dists: np.ndarray
     status_hue_bounds: np.ndarray
     status_glyphs_24: np.ndarray
+    tb_digits: dict[str, tuple[np.ndarray, np.ndarray]]
+    tb_slash: tuple[np.ndarray, np.ndarray] | None
+    tb_wh: tuple[int, int]
     meta: dict[str, Any]
 
 
 _BANK_LOCK = threading.Lock()
 _BANK_CACHE: dict[Path, HudTemplateBank] = {}
+_DEFAULT_BANK_RESOLVED: Path = _DEFAULT_NPZ.resolve()
+_DEFAULT_BANK_CACHED: HudTemplateBank | None = None
 
 
 def load_hud_template_bank(path: Path | None = None) -> HudTemplateBank | None:
-    target = (path or _DEFAULT_NPZ).resolve()
+    global _DEFAULT_BANK_CACHED
+    if path is None and _DEFAULT_BANK_CACHED is not None:
+        return _DEFAULT_BANK_CACHED
+    target = _DEFAULT_BANK_RESOLVED if path is None else path.resolve()
+    cached = _BANK_CACHE.get(target)
+    if cached is not None:
+        return cached
     with _BANK_LOCK:
         cached = _BANK_CACHE.get(target)
         if cached is not None:
@@ -71,6 +82,18 @@ def load_hud_template_bank(path: Path | None = None) -> HudTemplateBank | None:
             mine_w, mine_h = meta["hp_text_canonical_sizes"]["mine"]
             foe_w, foe_h = meta["hp_text_canonical_sizes"]["foe"]
             badge_w, badge_h = meta["status_badge"]["canonical_roi_size"]
+            tb_digits = {
+                str(d): (z[f"tb_p_{d}"].astype(np.float32), z[f"tb_m_{d}"].astype(np.uint8))
+                for d in range(1, 9)
+                if f"tb_p_{d}" in z and f"tb_m_{d}" in z
+            }
+            tb_slash = (
+                (z["tb_p_slash"].astype(np.float32), z["tb_m_slash"].astype(np.uint8))
+                if "tb_p_slash" in z and "tb_m_slash" in z
+                else None
+            )
+            tb_meta = meta.get("top_banner_counter") or {}
+            tb_w, tb_h = tb_meta.get("canonical_roi_size", [54, 28])
             bank = HudTemplateBank(
                 large_digits=large_digits,
                 small_digits=small_digits,
@@ -86,9 +109,14 @@ def load_hud_template_bank(path: Path | None = None) -> HudTemplateBank | None:
                 status_max_lab_dists=z["status_max_lab_dists"].astype(np.float32),
                 status_hue_bounds=z["status_hue_bounds"].astype(np.float32),
                 status_glyphs_24=z["status_glyphs_24"].astype(np.uint8),
+                tb_digits=tb_digits,
+                tb_slash=tb_slash,
+                tb_wh=(int(tb_w), int(tb_h)),
                 meta=meta,
             )
             _BANK_CACHE[target] = bank
+            if path is None:
+                _DEFAULT_BANK_CACHED = bank
             return bank
 
 
@@ -412,3 +440,188 @@ def detect_status_badge(
         return None, 0.0
     conf = max(0.5, min(0.99, 1.0 - best_lab_dist / 80.0))
     return best_cls, conf
+
+
+def read_top_banner_counter(
+    frame: np.ndarray,
+    *,
+    bank: HudTemplateBank | None = None,
+    min_conf: float = 0.62,
+) -> tuple[int | None, int | None, float]:
+    """Deterministically decode the `X/Y` remaining/max turn counter in `TOP_FIELD_COUNTER` (~0.25 ms).
+
+    Returns `(cur_turn, max_turn, confidence)` where `max_turn` in `{4, 5, 8}` directly identifies
+    duration-extending items (`8` -> Light Clay / Weather Rocks / Terrain Extender!).
+    """
+    bank = bank or load_hud_template_bank()
+    if bank is None or not bank.tb_digits or bank.tb_slash is None:
+        return None, None, 0.0
+    roi = layout.TOP_FIELD_COUNTER.slice_frame(frame)
+    if roi is None or roi.size == 0:
+        return None, None, 0.0
+    if (roi.shape[1], roi.shape[0]) != bank.tb_wh:
+        roi = cv2.resize(roi, bank.tb_wh, interpolation=cv2.INTER_AREA)
+
+    hsv = cv2.cvtColor(roi, cv2.COLOR_BGR2HSV)
+    wpx = int(((hsv[:, :, 2] >= 185) & (hsv[:, :, 1] <= 65)).sum())
+    if wpx < 20 or wpx > 1050:
+        return None, None, 0.0
+
+    fmap = hsv[:, :, 2].astype(np.float32) / 127.5 - 1.0
+    h, w = fmap.shape
+    slash_peaks = _match_band_peaks(fmap, {"/": bank.tb_slash}, 0, h, min_score=0.58, min_dx=6.0)
+    if not slash_peaks:
+        return None, None, 0.0
+    mid_slashes = [p for p in slash_peaks if 18.0 <= p[1] <= 42.0] or slash_peaks
+    sp = max(mid_slashes, key=lambda p: p[0])
+    s_xc = sp[1]
+
+    left_end = min(w, int(round(s_xc)) + 2)
+    l_peaks = _match_band_peaks(fmap[:, :left_end], bank.tb_digits, 0, h, min_score=0.60, min_dx=7.0)
+    l_cands = [p for p in l_peaks if 5.0 <= (s_xc - p[1]) <= 18.0]
+    if not l_cands:
+        return None, None, 0.0
+    lp = max(l_cands, key=lambda p: p[0])
+
+    rx_off = max(0, int(round(s_xc)) - 2)
+    r_peaks = _match_band_peaks(fmap[:, rx_off:], bank.tb_digits, 0, h, min_score=0.60, min_dx=7.0)
+    r_cands = [p for p in r_peaks if 5.0 <= ((p[1] + rx_off) - s_xc) <= 18.0]
+    if not r_cands:
+        return None, None, 0.0
+    rp = max(r_cands, key=lambda p: p[0])
+
+    cur_v = int(lp[4])
+    max_v = int(rp[4])
+    conf = min(sp[0], lp[0], rp[0])
+    if conf < min_conf or max_v not in (4, 5, 8) or not (1 <= cur_v <= max_v):
+        return None, None, conf
+    return cur_v, max_v, conf
+
+
+_YY20, _XX20 = np.mgrid[0:20, 0:20] - 9.5
+_RR20 = np.hypot(_XX20, _YY20)
+_BALL_RING_20 = (_RR20 >= 5.0) & (_RR20 <= 8.6)
+
+
+def read_pokeballs_alive(frame: np.ndarray, fmt: str) -> tuple[int | None, int | None]:
+    """Count alive (bright green) Pokéball indicators for mine & foe sides (<0.04 ms, zero OCR).
+
+    Returns `(mine_alive, foe_alive)`, or `None` for a side if its indicator strip is absent.
+    """
+    brought = 3 if fmt == "single" else 4
+
+    def _count_side(rects: tuple[layout.NormalizedRect, ...]) -> int | None:
+        alive = 0
+        fainted = 0
+        for rect in rects[:brought]:
+            patch = rect.slice_frame(frame)
+            if patch is None or patch.size == 0:
+                return None
+            if patch.shape[:2] != (20, 20):
+                patch = cv2.resize(patch, (20, 20), interpolation=cv2.INTER_AREA)
+            hsv = cv2.cvtColor(patch, cv2.COLOR_BGR2HSV)
+            h_c, s_c, v_c = hsv[:, :, 0], hsv[:, :, 1], hsv[:, :, 2]
+            green = float(((h_c >= 34) & (h_c <= 84) & (s_c >= 85) & (v_c >= 110)).mean())
+            if green >= 0.22:
+                alive += 1
+            else:
+                ring_gray = float(((s_c[_BALL_RING_20] <= 65) & (v_c[_BALL_RING_20] >= 70) & (v_c[_BALL_RING_20] <= 195)).mean())
+                if ring_gray >= 0.16:
+                    fainted += 1
+        if alive == 0 and fainted == 0:
+            return None
+        return alive
+
+    return _count_side(layout.POKEBALL_MINE_SLOTS), _count_side(layout.POKEBALL_FOE_SLOTS)
+
+
+def detect_active_mine_move_slot(frame: np.ndarray, fmt: str) -> str | None:
+    """Identify which mine slot (`mine_a` / `mine_b`) currently owns the open 4-move submenu."""
+    if fmt == "single":
+        return "mine_a"
+    scores: dict[str, float] = {}
+    for sl, rect in layout.MINE_ACTIVE_BORDER_TOP.items():
+        roi = rect.slice_frame(frame)
+        if roi is None or roi.size == 0:
+            scores[sl] = 0.0
+            continue
+        hsv = cv2.cvtColor(roi, cv2.COLOR_BGR2HSV)
+        scores[sl] = float(
+            ((hsv[:, :, 0] >= 24) & (hsv[:, :, 0] <= 56) & (hsv[:, :, 1] >= 120) & (hsv[:, :, 2] >= 165)).mean()
+        )
+    a_sc, b_sc = scores.get("mine_a", 0.0), scores.get("mine_b", 0.0)
+    if max(a_sc, b_sc) < 0.08 or abs(a_sc - b_sc) < 0.05:
+        return None
+    return "mine_a" if a_sc > b_sc else "mine_b"
+
+
+def read_move_menu_pp(
+    frame: np.ndarray,
+    fmt: str,
+    *,
+    bank: HudTemplateBank | None = None,
+    min_conf: float = 0.66,
+) -> tuple[str | None, list[tuple[int, int] | None]]:
+    """Deterministically read `(active_mine_slot, [(cur_pp, max_pp) | None, ...])` from the 4-move submenu.
+
+    Reuses the exact italic digit templates already compiled in `hud_templates.npz` (~1.2 ms, zero OCR).
+    Returns `(None, [])` when the top-level 战斗/宝可梦 wheel (rather than the 4-move submenu) is showing.
+    """
+    bank = bank or load_hud_template_bank()
+    if bank is None:
+        return None, []
+    # Gate: 4-move submenu has high purple fill (>0.22) in COMMAND_RIGHT_MENU; top-level wheel is ~0.10..0.14.
+    rm = layout.COMMAND_RIGHT_MENU.slice_frame(frame)[::4, ::4]
+    hsv_r = cv2.cvtColor(rm, cv2.COLOR_BGR2HSV)
+    purple = float(
+        ((hsv_r[:, :, 0] >= 102) & (hsv_r[:, :, 0] <= 148) & (hsv_r[:, :, 1] > 75) & (hsv_r[:, :, 2] > 75)).mean()
+    )
+    if purple < 0.20:
+        return None, []
+
+    active_slot = detect_active_mine_move_slot(frame, fmt)
+    if active_slot is None:
+        return None, []
+
+    out: list[tuple[int, int] | None] = []
+    valid_cnt = 0
+    for cur_rect, max_rect in layout.MOVE_PP_ROWS:
+        cur_roi = cur_rect.slice_frame(frame)
+        max_roi = max_rect.slice_frame(frame)
+        if cur_roi is None or cur_roi.size == 0 or max_roi is None or max_roi.size == 0:
+            out.append(None)
+            continue
+        if (cur_roi.shape[1], cur_roi.shape[0]) != (72, 36):
+            cur_roi = cv2.resize(cur_roi, (72, 36), interpolation=cv2.INTER_AREA)
+        if (max_roi.shape[1], max_roi.shape[0]) != (65, 30):
+            max_roi = cv2.resize(max_roi, (65, 30), interpolation=cv2.INTER_AREA)
+
+        fc, wc = _hp_feat_map(cur_roi)
+        fm, wm = _hp_feat_map(max_roi)
+        if wc < 10 or wm < 10:
+            out.append(None)
+            continue
+        pc = _match_band_peaks(fc, bank.large_digits, 0, fc.shape[0], min_score=0.62, min_dx=9.0)
+        ps = _match_band_peaks(fm, {"/": bank.slash_tmpl}, 0, fm.shape[0], min_score=0.58, min_dx=5.0)
+        if not pc or not ps:
+            out.append(None)
+            continue
+        sp = max(ps, key=lambda p: p[0])
+        s_xc = sp[1]
+        pm_all = _match_band_peaks(fm, bank.small_digits, 0, fm.shape[0], min_score=0.62, min_dx=5.5)
+        pm = [p for p in pm_all if p[1] > s_xc + 3.5]
+        if not (1 <= len(pc) <= 2 and 1 <= len(pm) <= 2):
+            out.append(None)
+            continue
+        cur_v = int("".join(p[4] for p in pc))
+        max_v = int("".join(p[4] for p in pm))
+        conf = min([sp[0]] + [p[0] for p in pc] + [p[0] for p in pm])
+        if conf >= min_conf and 0 <= cur_v <= max_v <= 64 and max_v >= 1:
+            out.append((cur_v, max_v))
+            valid_cnt += 1
+        else:
+            out.append(None)
+
+    if valid_cnt < 2:
+        return None, []
+    return active_slot, out

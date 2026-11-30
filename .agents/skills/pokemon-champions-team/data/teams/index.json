@@ -63,13 +63,13 @@
     "season": "M-6",
     "rule": "M-C",
     "format": "double",
-    "count": 6901
+    "count": 7251
   },
   "M-6_single": {
     "season": "M-6",
     "rule": "M-C",
     "format": "single",
-    "count": 2161
+    "count": 2166
   },
   "M-7_double": {
     "season": "M-7",

@@ -1028,6 +1028,214 @@ def cmd_tune_cell(path: Any) -> int:
     return 0
 
 
+def cmd_tune_frontier(path: Any, fmt: str = "json", *,
+                      context_path: Any = None,
+                      top_k: int | None = None,
+                      opponents_path: Any = None,
+                      conditions_path: Any = None) -> int:
+    import spread_frontier
+    import speedlink
+
+    raw, _ = _raw_json(path, json_only=True)
+    if not isinstance(raw, dict):
+        emit_json({"ok": False, "query": "tune.frontier", "error": {"code": "bad_input", "message": "frontier input must be a JSON object"}})
+        return 2
+
+    # Accept either a dedicated frontier spec ({team, member, ...}) or a bare team-json ({pokemon, ...}).
+    if "team" in raw and isinstance(raw["team"], dict):
+        spec = raw
+        team_raw = deepcopy(spec["team"])
+        allowed_spec_keys = {
+            "team", "format", "member", "opponents", "top_k", "ko_tier",
+            "survive_hits", "probability", "conditions", "speed_anchor",
+            "scenarios", "include_multi_scenarios", "include_nature_branches",
+            "locked", "all_opponent_moves",
+        }
+        unknown_spec = sorted(set(spec) - allowed_spec_keys)
+        if unknown_spec:
+            emit_json({"ok": False, "query": "tune.frontier", "error": {
+                "code": "bad_input",
+                "message": f"frontier spec has unsupported key(s): {', '.join(unknown_spec)}",
+            }})
+            return 2
+    elif "pokemon" in raw:
+        spec = {}
+        team_raw = deepcopy(raw)
+    else:
+        emit_json({"ok": False, "query": "tune.frontier",
+                   "error": {"code": "bad_input", "message": "frontier input must provide team or pokemon"}})
+        return 2
+
+    team_errs = contracts.check_team(team_raw)
+    if contracts.fatal(team_errs):
+        emit_json({"ok": False, "query": "tune.frontier",
+                   "error": {"code": "bad_input", "message": "; ".join(str(e.message) for e in team_errs)}})
+        return 2
+
+    context = _load_context(context_path) if context_path else None
+    team_obj = team_from_dict(team_raw)
+    name_flags = canonicalize_species(team_obj)
+    _emit_name_flags(name_flags)
+    team_dict = team_obj.to_dict()
+
+    fmt_battle = str(spec.get("format") or (context.format if context else None) or team_dict.get("format") or "double").lower()
+    if fmt_battle not in ("single", "double"):
+        emit_json({"ok": False, "query": "tune.frontier",
+                   "error": {"code": "unknown_format", "message": f"unsupported format: {fmt_battle}"}})
+        return 2
+    team_dict["format"] = fmt_battle
+    stamp, env_warn = _stamp(context, team_obj)
+    rule_scope = stamp.get("rule")
+
+    # Conditions: strictly validate spec.conditions and optional --conditions override
+    raw_spec_conds = spec.get("conditions")
+    if raw_spec_conds is not None and not isinstance(raw_spec_conds, dict):
+        emit_json({"ok": False, "query": "tune.frontier.conditions",
+                   "error": {"code": "bad_input", "message": "conditions must be a JSON object"}})
+        return 2
+    try:
+        base_conds = spread_frontier.validate_frontier_conditions(raw_spec_conds, fmt_battle, path="conditions")
+        if conditions_path is not None:
+            raw_conds, _ = _raw_json(conditions_path, json_only=True)
+            if not isinstance(raw_conds, dict):
+                raise ValueError("conditions must be a JSON object")
+            conds = spread_frontier._merge_scenario_conditions(base_conds, raw_conds, fmt_battle, path="conditions")
+        else:
+            conds = base_conds
+        conds = {k: v for k, v in conds.items() if k != "format"}
+    except ValueError as exc:
+        emit_json({"ok": False, "query": "tune.frontier.conditions",
+                   "error": {"code": "bad_input", "message": str(exc)}})
+        return 2
+
+    # Opponents: explicit spec.opponents / --opponents, or Top-K retained builds from opponent_cache
+    raw_opps = spec.get("opponents")
+    if opponents_path is not None:
+        opp_doc, _ = _raw_json(opponents_path, json_only=True)
+        if isinstance(opp_doc, dict) and isinstance(opp_doc.get("pokemon"), list):
+            raw_opps = opp_doc["pokemon"]
+        elif isinstance(opp_doc, list):
+            raw_opps = opp_doc
+        else:
+            emit_json({"ok": False, "query": "tune.frontier.opponents",
+                       "error": {"code": "bad_input", "message": "opponents must be a team-json object or member list"}})
+            return 2
+
+    try:
+        for bkey in ("include_multi_scenarios", "include_nature_branches", "all_opponent_moves"):
+            bval = spec.get(bkey)
+            if bval is not None and type(bval) is not bool:
+                raise ValueError(f"{bkey} must be a boolean")
+        raw_hits = spec.get("survive_hits", 1)
+        if type(raw_hits) is not int or raw_hits not in (1, 2):
+            raise ValueError("survive_hits must be 1 or 2")
+        raw_ko_tier = spec.get("ko_tier", "ohko")
+        if not isinstance(raw_ko_tier, str):
+            raise ValueError("ko_tier must be 'ohko' or '2hko'")
+        raw_prob = spec.get("probability", "guaranteed")
+        if not isinstance(raw_prob, str):
+            raise ValueError("probability must be a string")
+
+        if raw_opps is not None:
+            if not isinstance(raw_opps, list) or not raw_opps:
+                raise ValueError("opponents must be a non-empty list")
+            if not all(isinstance(o, dict) for o in raw_opps):
+                raise ValueError("every opponent must be a JSON object")
+            opp_team = team_from_dict({"format": fmt_battle, "pokemon": deepcopy(raw_opps)})
+            canonicalize_species(opp_team)
+            canon_opps = opp_team.to_dict()["pokemon"]
+            # Preserve omitted fields so species-only vs partial sets stay distinct (same as _load_battle_scope).
+            for supplied, member in zip(raw_opps, canon_opps):
+                if "spread" not in supplied and "sps" not in supplied:
+                    member.pop("spread", None)
+                    member.pop("sps", None)
+                elif "sps" in supplied and "spread" not in supplied:
+                    member["sps"] = supplied["sps"]
+                    member.pop("spread", None)
+                for key in ("item", "ability", "nature", "moves"):
+                    if key not in supplied:
+                        member.pop(key, None)
+                if "completeness" in supplied:
+                    member["completeness"] = supplied["completeness"]
+            needs_cache = any(
+                not any(k in o and o[k] not in (None, "", []) for k in ("moves", "ability", "nature", "spread", "sps", "item"))
+                for o in canon_opps
+            )
+            opp_cache = oppcache.load_cache(fmt_battle, rule_scope) if needs_cache else None
+            pool, pool_summary = spread_frontier.pool_from_explicit_opponents(
+                canon_opps, dex_fn=lookup_pokemon, item_fn=lookup_items, cache=opp_cache,
+            )
+        else:
+            req_top_k = top_k if top_k is not None else spec.get("top_k", 15)
+            eff_top_k = normalize_top_k(req_top_k)
+            cache = oppcache.load_cache(fmt_battle, rule_scope)
+            if cache is None:
+                raise counters.QueryError("no current opponent cache for this format", code="not_found", query="tune.frontier")
+            pool, pool_summary = spread_frontier.pool_from_cache(cache, top_k=eff_top_k)
+
+        member_sel = spec.get("member")
+        if isinstance(member_sel, str) and member_sel.strip():
+            res = resolve_names([member_sel], "pokemon", fuzzy=False).get(member_sel) or {}
+            if res.get("ok") and res.get("canonical"):
+                member_sel = res["canonical"]
+
+        raw_locked = spec.get("locked")
+        if raw_locked is not None and (not isinstance(raw_locked, list) or not all(isinstance(x, str) for x in raw_locked)):
+            raise ValueError("locked must be a list of species names")
+        locked = list(raw_locked or [])
+        if context and context.locked:
+            locked.extend(context.locked)
+
+        out = spread_frontier.scan_frontier(
+            team_dict,
+            member_sel,
+            fmt=fmt_battle,
+            opponent_pool=pool,
+            pool_summary=pool_summary,
+            conditions=conds,
+            ko_tier=raw_ko_tier,
+            survive_hits=raw_hits,
+            probability=raw_prob,
+            speed_anchor=spec.get("speed_anchor"),
+            scenarios=spec.get("scenarios"),
+            include_multi_scenarios=bool(spec.get("include_multi_scenarios", False)),
+            include_nature_branches=bool(spec.get("include_nature_branches", False)),
+            nature_dist_fn=nature_distribution,
+            locked=locked,
+            dex_fn=lookup_pokemon,
+            move_fn=lookup_moves,
+            item_fn=lookup_items,
+            damage_batch_fn=damage_batch,
+            speed_batch_fn=speedlink.speed_batch,
+            all_opponent_moves=bool(spec.get("all_opponent_moves", False)),
+        )
+    except counters.QueryError as exc:
+        emit_json({"ok": False, "query": exc.query, "error": {"code": exc.code, "message": str(exc)}})
+        return 1
+    except oppcache.StaleCacheError as exc:
+        emit_json({"ok": False, "query": "tune.frontier", "error": {"code": "authority_mismatch", "message": str(exc)}})
+        return 1
+    except (ValueError, TypeError, KeyError, NcpInputError) as exc:
+        emit_json({"ok": False, "query": "tune.frontier", "error": {"code": "bad_input", "message": str(exc)}})
+        return 2
+    except (DexUnavailable, NcpUnavailable) as exc:
+        emit_json({"ok": False, "query": "tune.frontier", "error": {"code": "engine_unavailable", "message": str(exc)}})
+        return 2
+
+    out["environment"] = stamp
+    if name_flags:
+        out["name_resolution"] = name_flags
+    if env_warn:
+        out["warnings"] = (out.get("warnings") or []) + env_warn
+    cleaned = canonical_spreads(out)
+    if fmt == "json":
+        emit_json(cleaned)
+    else:
+        print(_env_header(stamp, env_warn) + "\n")
+        print(spread_frontier.format_frontier_md(cleaned))
+    return 0
+
+
 def cmd_review(path: Any, context_path: Any = None, *, top_k: int = 8,
                changes_path: Any = None, trial: bool = False,
                view: str = "summary", fail_on_verdict: bool = False, focus_path: Any = None,
@@ -1605,7 +1813,7 @@ def cmd_observed(fmt: str, game_format: str | None, season: str | None, context_
         emit_json({"ok": False, "query": "observed", "error": {"code": "bad_diversity_input", "message": str(exc)}})
         return 2
     if game_format not in ("single", "double"):
-        # Same enum-gate as cmd_landscape/cmd_intake: the session path has no argparse `choices=`, so
+        # Same enum-gate as cmd_landscape: the session path has no argparse `choices=`, so
         # an off-vocabulary game_format must refuse loudly, not return a silent rc=0 empty page that
         # reads as "no observed teams" (audit 2026-07-06).
         print(i18n.t('team_observed_needs_format'), file=sys.stderr)
@@ -1979,7 +2187,7 @@ def _dispatch_session_op(cmd: dict) -> int:
     bad = sorted(set(cmd) - allowed)
     if bad:
         raise ValueError(f"{op} does not consume session fields: {', '.join(bad)}; see team.py schema")
-    for field in ("fail_on_verdict", "no_cache", "opponent_ranges", "from_cell", "cache_only"):
+    for field in ("fail_on_verdict", "no_cache", "opponent_ranges", "from_cell", "frontier", "cache_only"):
         if field in cmd and not isinstance(cmd[field], bool):
             raise ValueError(f"{field} must be a boolean")
     if op in {"diagnose", "select"} and "top_k" in cmd and not any(cmd.get(k) for k in ("with_check", "focus", "opponents", "conditions")):
@@ -2021,10 +2229,19 @@ def _dispatch_session_op(cmd: dict) -> int:
                             with_check=bool(cmd.get("with_check")),
                             top_k=normalize_top_k(cmd.get("top_k")), focus_path=cmd.get("focus"))
     if op == "tune":
+        if cmd.get("from_cell") and cmd.get("frontier"):
+            raise ValueError("tune accepts from_cell OR frontier, not both")
         if cmd.get("from_cell"):
             if ctx:
                 raise ValueError("tune from_cell reads context from its bound report; omit context")
             return cmd_tune_cell(f)
+        if cmd.get("frontier"):
+            tk = normalize_top_k(cmd.get("top_k")) if "top_k" in cmd and cmd.get("top_k") is not None else None
+            return cmd_tune_frontier(f, "json", context_path=ctx, top_k=tk,
+                                     opponents_path=cmd.get("opponents"),
+                                     conditions_path=cmd.get("conditions"))
+        if any(k in cmd for k in ("top_k", "opponents", "conditions")):
+            raise ValueError("top_k/opponents/conditions on tune require frontier:true")
         return cmd_tune(f, "json", ctx)
     if op == "type-matchup":
         return cmd_type_matchup(cmd.get("attack_type"), cmd.get("pokemon"),
@@ -2798,7 +3015,7 @@ TEAM_SCHEMA = {
         "diagnose": "<file> [--aspect defense|offense|speed|roles|all] [--context ctx.json] [--with-check [--top-k N]]",
         "matchup": "<file> [--context ctx.json] [--top-k 1..60] [--opponents roster.json --conditions field.json] [--as-checks] [--view full|summary]",
         "select": "<file> [--context ctx.json] [--with-check [--top-k N]] [--opponents roster.json --conditions field.json]",
-        "tune": "<file> --context benchmarks.json | <cell-spec.json> --from-cell",
+        "tune": "<file> --context benchmarks.json | <cell-spec.json> --from-cell | <frontier-spec.json|team.json> --frontier [--top-k N] [--opponents roster.json] [--conditions field.json]",
         "threshold": "<threshold.json> -> legal SP cliffs across nature/item lanes",
         "scenario": "<scenario.json> -> single interaction calc over cached builds + overrides",
         "speed-ladder": "<species> --game-format single|double [--set JSON] [--conditions JSON] [--limit N] [--opponent-ranges]",
@@ -2885,7 +3102,7 @@ COMMAND_OPTIONS = {
     "parse": {"game_format"},
     "validate": {"context"},
     "diagnose": {"context", "aspect", "with_check", "top_k", "focus"},
-    "tune": {"context", "from_cell"},
+    "tune": {"context", "from_cell", "frontier", "top_k", "opponents", "conditions"},
     "select": {"context", "with_check", "top_k", "opponents", "conditions"},
     "matchup": {"context", "top_k", "as_checks", "matchup_view", "opponents", "conditions"},
     "fill": {"context", "slot"},
@@ -2942,6 +3159,7 @@ def main() -> int:
     p.add_argument("--slot", type=int, help="fill: zero-based replacement slot")
     p.add_argument("--opponents", help="matchup/select/review/try: team-json roster of 1..6 opponents")
     p.add_argument("--from-cell", action="store_true", help="tune: derive threshold lanes and trial changes from a review cell")
+    p.add_argument("--frontier", action="store_true", help="tune: 66-SP speed-conditioned decomposable Pareto frontier scan and flip ledger")
     p.add_argument("--attack-type", help="type-matchup: attacking type")
     p.add_argument("--pokemon", help="type-matchup: defending Pokemon")
     p.add_argument("--types", nargs="+", help="type-matchup: one or two defending types")
@@ -2986,10 +3204,13 @@ def main() -> int:
             p.error(f"unrecognized extra positional arguments: {' '.join(ns.extra_files)}")
     supplied = {p._option_string_actions[token.split("=", 1)[0]].dest
                 for token in sys.argv[1:] if token.split("=", 1)[0] in p._option_string_actions}
+    ns._supplied = supplied
     unused = supplied - COMMAND_OPTIONS[ns.command] - {"lang", "format", "out"}
     if unused:
         p.error(f"{ns.command} does not consume: " + ", ".join("--" + k.replace("_", "-") for k in sorted(unused))
                 + "; see team.py schema for supported options")
+    if ns.command == "tune" and not ns.frontier and (supplied & {"top_k", "opponents", "conditions"}):
+        p.error("--top-k/--opponents/--conditions on tune require --frontier")
     json_only = {"review", "try", "type-matchup", "rules-facts", "scenario", "threshold", "topmeta",
                  "observed", "slate-evaluate", "session", "schema", "code", "team-code", "code-status", "image-ocr"}
     if ns.command == "tune" and ns.from_cell:
@@ -3072,10 +3293,16 @@ def _dispatch_cli(ns, p) -> int:
         return cmd_diagnose(ns.file, ns.format, ns.aspect, ns.context, with_check=ns.with_check,
                             top_k=ns.top_k, focus_path=ns.focus)
     if ns.command == "tune":
+        if ns.from_cell and ns.frontier:
+            p.error("tune accepts --from-cell OR --frontier, not both")
         if ns.from_cell:
             if ns.context:
                 p.error("tune --from-cell reads its bound report context; omit --context")
             return cmd_tune_cell(ns.file)
+        if ns.frontier:
+            tk = ns.top_k if "top_k" in getattr(ns, "_supplied", set()) else None
+            return cmd_tune_frontier(ns.file, ns.format, context_path=ns.context, top_k=tk,
+                                     opponents_path=ns.opponents, conditions_path=ns.conditions)
         return cmd_tune(ns.file, ns.format, ns.context)
     if ns.command == "type-matchup":
         return cmd_type_matchup(ns.attack_type, ns.pokemon, ns.types, ns.ability)

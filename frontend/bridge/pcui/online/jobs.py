@@ -20,8 +20,8 @@ from .database import connect
 
 JOB_TTL_SECONDS = 15 * 60
 
-# The wizard's gate timeline (§7.3 orchestration order). "context" covers context-audit +
-# the intake done:true verification; "audit" covers checkpoint + draft + answer-audit.
+# The wizard's gate timeline (§7.3 orchestration order). "context" covers form normalization
+# and build-context assembly; "audit" covers rationale cleanup and prose/fact verification.
 GATES = ("context", "frame", "ground", "generate", "evaluate", "audit")
 
 TERMINAL = ("done", "failed")

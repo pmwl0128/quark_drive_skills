@@ -274,8 +274,63 @@ export const ReplayEventSchema = z.discriminatedUnion("type", [
     action: z.enum(["start", "end"]).default("start"),
     value: z.union([z.boolean(), z.string(), z.number()]).optional(),
   }).strict(),
+  z.object({
+    type: z.literal("slot_swap"),
+    side: ReplaySideSchema,
+    slotA: ReplaySlotSchema,
+    slotB: ReplaySlotSchema,
+    move: z.string().min(1).max(100).optional(),
+  }).strict(),
+  z.object({
+    type: z.literal("reconciled_gap"),
+    slot: ReplaySlotSchema,
+    hpBefore: ReplayHpReadingSchema.optional(),
+    hpAfter: ReplayHpReadingSchema.optional(),
+    speciesAfter: z.string().min(1).max(100).optional(),
+    statusAfter: ReplayStatusSchema.optional(),
+    reason: z.string().min(1).max(200),
+  }).strict(),
 ]);
 export type ReplayEvent = z.infer<typeof ReplayEventSchema>;
+
+export const ReplayAuditFindingSchema = z.object({
+  code: z.string().min(1).max(80),
+  slots: z.array(ReplaySlotSchema).max(4).default([]),
+  eventIndex: z.number().int().nonnegative().nullable().optional(),
+  sticky: z.boolean().default(false),
+  note: z.string().max(300).optional(),
+}).strict();
+export type ReplayAuditFinding = z.infer<typeof ReplayAuditFindingSchema>;
+
+export const ReplayTurnIntegrityStatusSchema = z.enum(["clean", "healed", "tainted"]);
+export type ReplayTurnIntegrityStatus = z.infer<typeof ReplayTurnIntegrityStatusSchema>;
+
+export const ReplayTurnIntegritySchema = z.object({
+  status: ReplayTurnIntegrityStatusSchema,
+  findings: z.array(ReplayAuditFindingSchema).default([]),
+}).strict();
+export type ReplayTurnIntegrity = z.infer<typeof ReplayTurnIntegritySchema>;
+
+export const ReplayIntegrityTurnEntrySchema = z.object({
+  turn: z.number().int().nonnegative(),
+  status: ReplayTurnIntegrityStatusSchema,
+  warningsCount: z.number().int().nonnegative(),
+  findingsCount: z.number().int().nonnegative(),
+  findings: z.array(ReplayAuditFindingSchema).default([]),
+}).strict();
+export type ReplayIntegrityTurnEntry = z.infer<typeof ReplayIntegrityTurnEntrySchema>;
+
+export const ReplayIntegritySummarySchema = z.object({
+  status: ReplayTurnIntegrityStatusSchema,
+  totalTurns: z.number().int().nonnegative(),
+  cleanTurns: z.number().int().nonnegative(),
+  healedTurns: z.number().int().nonnegative(),
+  taintedTurns: z.number().int().nonnegative(),
+  warningsCount: z.number().int().nonnegative(),
+  findingsCount: z.number().int().nonnegative(),
+  perTurn: z.array(ReplayIntegrityTurnEntrySchema).default([]),
+}).strict();
+export type ReplayIntegritySummary = z.infer<typeof ReplayIntegritySummarySchema>;
 
 export const ReplayEndOfTurnSlotHudSchema = z.object({
   slot: ReplaySlotSchema,
@@ -285,11 +340,21 @@ export const ReplayEndOfTurnSlotHudSchema = z.object({
   fainted: z.boolean().optional(),
 }).strict();
 
+export const ReplayEndOfTurnConditionSchema = z.object({
+  kind: z.enum(["weather", "terrain", "side_condition", "field_condition"]),
+  value: z.string().min(1).max(60),
+  side: ReplaySideSchema.optional(),
+  remaining: z.number().int().min(0).max(8).nullable().optional(),
+  total: z.number().int().min(1).max(8).nullable().optional(),
+}).strict();
+export type ReplayEndOfTurnCondition = z.infer<typeof ReplayEndOfTurnConditionSchema>;
+
 export const ReplayEndOfTurnHudSchema = z.object({
   slots: z.array(ReplayEndOfTurnSlotHudSchema).max(4).default([]),
   weather: ReplayWeatherSchema.optional(),
   terrain: ReplayTerrainSchema.optional(),
   trickRoom: z.boolean().optional(),
+  conditions: z.array(ReplayEndOfTurnConditionSchema).max(16).optional(),
 }).strict();
 
 /** POST /api/replay/v1/sessions */
@@ -316,6 +381,7 @@ export const ReplayTurnRequestDtoSchema = z.object({
   /** Optional Showdown protocol-line compatibility input (subordinate adapter). */
   protocolLines: z.array(z.string().max(400)).max(300).optional(),
   endOfTurnHud: ReplayEndOfTurnHudSchema.optional(),
+  integrity: ReplayTurnIntegritySchema.optional(),
   detailLevel: ReplayDetailLevelSchema.optional(),
   matchupScope: ReplayMatchupScopeSchema.optional(),
   topKSets: z.number().int().min(1).max(5).optional(),
@@ -345,6 +411,7 @@ export const ReplayPortableSnapshotDtoSchema = z.object({
     events: z.array(ReplayEventSchema).optional(),
     protocolLines: z.array(z.string().max(400)).optional(),
     endOfTurnHud: ReplayEndOfTurnHudSchema.optional(),
+    integrity: ReplayTurnIntegritySchema.optional(),
   }).strict()).max(150),
   environment: z.object({
     season: z.string(),
@@ -406,6 +473,7 @@ export const ReplayResponseDtoSchema = z.object({
   teamPriors: z.record(z.string(), z.unknown()),
   matchups: z.record(z.string(), z.unknown()).nullable().optional(),
   deductions: z.array(ReplayDeductionNoteDtoSchema),
+  integrity: ReplayTurnIntegritySchema.optional(),
   warnings: z.array(z.string()),
   localizedNames: z.record(z.string(), z.string()).optional(),
 }).strict();
@@ -428,6 +496,7 @@ export const ReplayEndResponseDtoSchema = z.object({
     errorCode: z.string().nullable().optional(),
     model: z.string().nullable().optional(),
   }).strict(),
+  integritySummary: ReplayIntegritySummarySchema.optional(),
   warnings: z.array(z.string()),
   localizedNames: z.record(z.string(), z.string()).optional(),
 }).strict();
@@ -441,6 +510,7 @@ export const ReplayImportResponseDtoSchema = z.object({
   latest: ReplayResponseDtoSchema,
   timeline: z.array(ReplayResponseDtoSchema).optional(),
   detectedWinner: z.enum(["mine", "foe", "tie", "unknown"]).optional(),
+  integritySummary: ReplayIntegritySummarySchema.optional(),
   warnings: z.array(z.string()),
 }).strict();
 export type ReplayImportResponseDto = z.infer<typeof ReplayImportResponseDtoSchema>;

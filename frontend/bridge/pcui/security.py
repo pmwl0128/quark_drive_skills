@@ -14,6 +14,7 @@ import os
 import secrets
 import tempfile
 from pathlib import Path
+from urllib.parse import urlsplit
 
 from .paths import data_dir
 
@@ -21,12 +22,16 @@ COOKIE_NAME = "pcui_session"
 _ALLOWED_HOSTNAMES = {"127.0.0.1", "localhost", "::1"}
 
 
+def _authority(raw: str | None) -> tuple[str, int | None]:
+    try:
+        parsed = urlsplit(f"//{(raw or '').strip()}")
+        return (parsed.hostname or "").lower(), parsed.port
+    except ValueError:
+        return "", -1
+
+
 def _host_only(host: str | None) -> str:
-    """Hostname from a Host/authority string, port stripped, IPv6 brackets removed."""
-    h = (host or "").strip()
-    if h.startswith("["):
-        return h[1:].split("]", 1)[0].lower()
-    return h.split(":", 1)[0].lower()
+    return _authority(host)[0]
 
 
 def _same(left: str, right: str) -> bool:
@@ -51,7 +56,7 @@ class Security:
         return _host_only(host) in _ALLOWED_HOSTNAMES
 
     @staticmethod
-    def origin_allowed(origin: str | None) -> bool:
+    def origin_allowed(origin: str | None, host: str | None = None) -> bool:
         if not origin:
             return True
         if origin.strip().lower() == "null":
@@ -59,7 +64,20 @@ class Security:
         scheme, sep, hostpart = origin.strip().partition("://")
         if not sep or scheme.lower() not in ("http", "https") or "/" in hostpart:
             return False
-        return Security.host_allowed(hostpart)
+        if not Security.host_allowed(hostpart):
+            return False
+        if host:
+            _, origin_port = _authority(hostpart)
+            _, req_port = _authority(host)
+            if req_port is not None and origin_port != req_port:
+                return False
+        return True
+
+    @staticmethod
+    def fetch_site_allowed(sec_fetch_site: str | None) -> bool:
+        if not sec_fetch_site:
+            return True
+        return sec_fetch_site.strip().lower() in ("same-origin", "none")
 
 
 def claim_daemon_file(port: int, secret: str) -> bool:

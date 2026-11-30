@@ -62,6 +62,8 @@ class IndexedMember:
     spread: dict[str, int] | None
     completeness: str | None
     template_eligible: bool
+    moves_set: frozenset[str] = frozenset()
+    is_mega: bool = False
 
 
 @dataclass(frozen=True)
@@ -356,6 +358,8 @@ def build_format_index(fmt: str, *, dex: DexRuntime | None = None) -> FormatRepl
                 spread=spread,
                 completeness=comp,
                 template_eligible=eligible,
+                moves_set=frozenset(moves),
+                is_mega=bool(bf_fact and bf_fact.is_mega),
             ))
             bases.add(base_sp)
             forms.add(battle_form)

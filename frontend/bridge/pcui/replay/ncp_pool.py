@@ -27,6 +27,7 @@ from ..paths import SKILLS_ROOT
 
 _REPLAY_DIR = Path(__file__).resolve().parent
 SHOWDOWN_BUNDLE = _REPLAY_DIR / "showdown_sim.bundle.js"
+SHOWDOWN_MECHANICS = _REPLAY_DIR / "dex_mechanics.json"
 SHOWDOWN_MANIFEST = _REPLAY_DIR / "showdown_sim.manifest.json"
 SMOGON_BUNDLE = _REPLAY_DIR / "smogon_calc.bundle.js"
 SMOGON_MANIFEST = _REPLAY_DIR / "smogon_calc.manifest.json"
@@ -72,6 +73,9 @@ class _ShowdownThreadRuntime:
         self._verify_batch = self.ctx.eval(
             "(function(raw){ return JSON.stringify(ShowdownChampionsSim.verifyCandidateBatch(JSON.parse(raw))); })"
         )
+        self._inspect_hydrated = self.ctx.eval(
+            "(function(raw){ return JSON.stringify(ShowdownChampionsSim.inspectHydratedState(JSON.parse(raw))); })"
+        )
         self._max_hp = self.ctx.eval(
             "(function(sp, hpSp){ return ShowdownChampionsSim.maxHP(sp, hpSp); })"
         )
@@ -105,6 +109,9 @@ class _ShowdownThreadRuntime:
 
     def verify_batch(self, payload_json: str) -> list[dict[str, Any]]:
         return json.loads(self._verify_batch(payload_json))
+
+    def inspect_hydrated(self, payload_json: str) -> dict[str, Any]:
+        return json.loads(self._inspect_hydrated(payload_json))
 
     def max_hp(self, species: str, hp_sp: int) -> int:
         res = self._max_hp(species, int(hp_sp))
@@ -254,6 +261,9 @@ class NcpEnginePool:
                 h.update(SHOWDOWN_BUNDLE.read_bytes())
                 h.update(b"\0")
                 h.update(_INFERENCE_CORE.read_bytes())
+                if SHOWDOWN_MECHANICS.is_file():
+                    h.update(b"\0")
+                    h.update(SHOWDOWN_MECHANICS.read_bytes())
                 self._digest = f"showdown:{h.hexdigest()}"
             elif self.backend == "smogon":
                 h = hashlib.sha256()
@@ -385,6 +395,11 @@ class NcpEnginePool:
             return []
         raw_in = json.dumps(payloads, ensure_ascii=False, separators=(",", ":"))
         return self._showdown_runtime().verify_batch(raw_in)
+
+    def inspect_hydrated_state(self, payload: dict[str, Any]) -> dict[str, Any]:
+        """Inspect a hydrated Showdown Champions mid-battle state (for round-trip consistency verification)."""
+        raw_in = json.dumps(payload, ensure_ascii=False, separators=(",", ":"))
+        return self._showdown_runtime().inspect_hydrated(raw_in)
 
     def run_inference(self, payload: dict[str, Any]) -> Any:
         rt = self._runtime()

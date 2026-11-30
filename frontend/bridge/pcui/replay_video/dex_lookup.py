@@ -57,6 +57,7 @@ class DexMove:
     priority: int
     is_spread: bool
     is_multihit: bool
+    pp: int | None = None
 
 
 class VideoDex:
@@ -132,6 +133,9 @@ class VideoDex:
                 zh = str(r["display_name"] or canon)
                 ja = str(r["display_name_ja"] or canon)
                 raw = json.loads(r["raw_json"] or "{}")
+                raw_pp = r["pp"]
+                pp_str = str(raw_pp).strip() if raw_pp is not None else ""
+                pp_val = int(pp_str) if pp_str.isdigit() else None
                 m = DexMove(
                     canonical=canon,
                     display_zh=zh,
@@ -140,6 +144,7 @@ class VideoDex:
                     priority=int(r["priority"]) if r["priority"] is not None else 0,
                     is_spread=bool(raw.get("isSpread")),
                     is_multihit=bool(raw.get("isMultiHit") or raw.get("multihit") or raw.get("hits")),
+                    pp=pp_val,
                 )
                 self.moves[canon] = m
                 for alias in (canon, zh, ja):
@@ -222,6 +227,7 @@ class VideoDex:
         nicknames: dict[str, str] | None = None,
         prefer_mega: bool = False,
         min_fuzzy: float = 0.68,
+        strict_roster: bool = False,
     ) -> str | None:
         """Resolve a raw OCR species/nickname/mark-prefixed name into a canonical species."""
         q = _norm(raw)
@@ -244,7 +250,12 @@ class VideoDex:
         #    and Paldea/Champions marks such as "想睡觉的幽尾玄鱼" -> "Basculegion"!)
         if roster:
             roster_cands: list[tuple[float, str]] = []
-            for sp in roster:
+            expanded_roster = list(roster)
+            if "Rotom" in expanded_roster:
+                for rf in ("Rotom-Heat", "Rotom-Wash", "Rotom-Mow", "Rotom-Frost", "Rotom-Fan"):
+                    if rf not in expanded_roster:
+                        expanded_roster.append(rf)
+            for sp in expanded_roster:
                 p = self.pokemon.get(sp)
                 labels = [sp]
                 if p:
@@ -273,6 +284,19 @@ class VideoDex:
             if roster_cands:
                 roster_cands.sort(key=lambda x: -x[0])
                 return roster_cands[0][1]
+            if strict_roster:
+                if "的" in (raw or ""):
+                    tail = raw.rsplit("的", 1)[-1].strip()
+                    if tail and tail != raw:
+                        return self.resolve_pokemon(
+                            tail,
+                            roster=roster,
+                            nicknames=nicknames,
+                            prefer_mega=prefer_mega,
+                            min_fuzzy=min_fuzzy,
+                            strict_roster=True,
+                        )
+                return None
 
         # 3. Closed dex exact lookup
         hits = self._poke_exact.get(q)
@@ -402,12 +426,13 @@ class VideoDex:
         *,
         roster: list[str] | None = None,
         exclude: set[str] | None = None,
+        strict_roster: bool = False,
     ) -> list[str]:
         """Return non-Mega Champions species capable of learning all given `moves`.
 
         Checks `roster` first (expanding base `Rotom` to its appliance forms if needed). If no
-        roster member matches (e.g. a VLM preview misread), falls back to the full Champions dex,
-        ranking candidates that share type(s) with remaining unseen roster members first.
+        roster member matches (e.g. a VLM preview misread), falls back to the full Champions dex
+        unless `strict_roster=True` (deterministic 6-member preview locked).
         """
         mv_set = {m for m in moves if m in self.moves}
         if not mv_set:
@@ -428,6 +453,8 @@ class VideoDex:
                             roster_hits.append(rf)
             if roster_hits:
                 return roster_hits
+            if strict_roster:
+                return []
 
         # 2. Full Champions dex fallback (non-Mega base/regional forms)
         unseen_types: list[set[str]] = []

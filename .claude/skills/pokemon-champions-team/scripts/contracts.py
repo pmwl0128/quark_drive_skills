@@ -30,7 +30,7 @@ COMPLETENESS = {"observed_full_set", "observed_species_only", "extracted_set", "
 BENCHMARK_KINDS = {"survive", "outspeed", "ohko", "2hko"}
 PROBABILITIES = {"guaranteed", "near_guaranteed", "likely", "three_quarters", "half", "any"}
 CONFIDENCE = {"high", "medium", "low"}
-CONDITION_KEYS = {"stealth_rock", "spikes", "tailwind", "opponent_tailwind", "trickroom",
+CONDITION_KEYS = {"stealth_rock", "spikes", "tailwind", "opponent_tailwind", "trickroom", "trick_room",
                   "weather", "terrain", "screens"}
 SCREEN_VALUES = {"reflect", "light_screen", "aurora_veil"}    # plus bare boolean true
 # A survive benchmark's `member_state`: OUR member's stated battle state, in the calc's input
@@ -443,14 +443,14 @@ def check_benchmark(b: Any, path: str = "benchmark") -> list[ContractError]:
                 elif k == "screens" and not (isinstance(v, bool) or (_is_str(v) and v in SCREEN_VALUES)):
                     _err(out, Code.ENUM, f"{path}.conditions.screens",
                          i18n.Msg('ct_screens_enum', allowed=sorted(SCREEN_VALUES)))
-                elif k in ("stealth_rock", "tailwind", "opponent_tailwind", "trickroom") and not isinstance(v, bool):
+                elif k in ("stealth_rock", "tailwind", "opponent_tailwind", "trickroom", "trick_room") and not isinstance(v, bool):
                     _err(out, Code.TYPE, f"{path}.conditions.{k}", i18n.Msg('ct_bool', k=k))
                 elif k == "spikes" and not (
                     isinstance(v, bool) or (isinstance(v, int) and not isinstance(v, bool) and 0 <= v <= 3)
                 ):
                     _err(out, Code.TYPE, f"{path}.conditions.spikes", i18n.Msg('ct_spikes_type'))
             if _is_str(kind):
-                speed_only = {"tailwind", "opponent_tailwind", "trickroom"}
+                speed_only = {"tailwind", "opponent_tailwind", "trickroom", "trick_room"}
                 damage_only = {"stealth_rock", "spikes", "screens"}
                 ignored = (speed_only if kind in ("survive", "ohko", "2hko") else
                            damage_only if kind == "outspeed" else set()) & set(conds)

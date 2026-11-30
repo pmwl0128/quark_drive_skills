@@ -12,13 +12,18 @@ while adding:
 """
 from __future__ import annotations
 
+import hashlib
+import json
 from copy import deepcopy
 from dataclasses import dataclass
 from typing import Any
 
+import numpy as np
+
 from .dex_runtime import DexRuntime, get_dex_runtime
 from .hp_clue_infer import HpClueResult, evaluate_hp_clues
 from .hp_reading import HpReading, hp_interval, reading_matches
+from .mechanics import get_dex_mechanics
 from .ncp_pool import NcpEnginePool, get_ncp_pool
 from .speed_infer import SpeedInferResult, evaluate_speed_orders, project_current_speed_bounds
 from .state import DamageObservation, HpClueObservation, MemberState, SpeedOrderObservation
@@ -28,6 +33,11 @@ SP_MAX = 32
 SP_W = 33
 SP_BUDGET = 66
 DAMAGE_STATS = ("hp", "atk", "def", "spa", "spd")
+
+# Process-wide pure-function cache for survival mechanics (Focus Sash / Sturdy / Klutz / Mold Breaker)
+_SURVIVAL_CACHE: dict[tuple[str, bool, str, str, bool, str], bool] = {}
+_ESCALATING_HIT_MOVES = frozenset(("Triple Axel", "Triple Kick"))
+_VARIABLE_HIT_MOVES = frozenset(("Population Bomb",))
 
 # Passive partner abilities that silently modify an ally's damage without announcing on switch-in.
 _SILENT_PARTNER_BULK_ABILITIES = ("Friend Guard", "Flower Gift")
@@ -187,7 +197,8 @@ def _build_foe_space(
                     continue
                 if r["name"] in foe.excluded_items:
                     continue
-                filtered_items.append(r)
+                soft_m = max(0.005, float(foe.soft_item_factors.get(r["name"], 1.0)))
+                filtered_items.append({"name": r["name"], "prior": r["prior"] * soft_m})
             if not filtered_items:
                 filtered_items = [{"name": "", "prior": 1.0}]
             items = filtered_items
@@ -197,12 +208,22 @@ def _build_foe_space(
         else:
             raw_abs = [{"name": r["name"], "prior": r["percentage"] / 100.0} for r in panels.get("abilities") or []]
             filtered_abs = [
-                r for r in raw_abs
+                {
+                    "name": r["name"],
+                    "prior": r["prior"] * max(0.005, float(foe.soft_ability_factors.get(r["name"], 1.0))),
+                }
+                for r in raw_abs
                 if r["name"] in fact.abilities and r["name"] not in foe.excluded_abilities
             ]
             if not filtered_abs:
                 legal = [a for a in fact.abilities if a not in foe.excluded_abilities] or list(fact.abilities)
-                filtered_abs = [{"name": a, "prior": 1.0 / max(1, len(legal))} for a in legal]
+                filtered_abs = [
+                    {
+                        "name": a,
+                        "prior": (1.0 / max(1, len(legal))) * max(0.005, float(foe.soft_ability_factors.get(a, 1.0))),
+                    }
+                    for a in legal
+                ]
             abilities = filtered_abs
 
     return {
@@ -558,6 +579,65 @@ class FoeInferenceReport:
         return out
 
 
+def _damage_obs_digest(
+    rec: DamageObservation,
+    *,
+    eval_form: str,
+    stat_key: str,
+    backend: str,
+    fmt: str,
+    partner_hyps: list[tuple[str | None, float]],
+) -> str:
+    """Content-addressed digest of a single damage observation (independent of session obs_id)."""
+    payload = {
+        "b": backend,
+        "fmt": fmt,
+        "k": rec.kind,
+        "sk": stat_key,
+        "ef": eval_form,
+        "mv": rec.move,
+        "cr": bool(rec.crit),
+        "st": bool(rec.single_target),
+        "hc": rec.hit_count,
+        "bef": rec.before.to_dict(),
+        "aft": rec.after.to_dict(),
+        "ms": rec.mine_snapshot,
+        "fs": rec.foe_snapshot,
+        "fld": rec.field,
+        "mp": rec.mine_partner_snapshot,
+        "fp": rec.foe_partner_snapshot,
+        "ph": [[p, round(w, 6)] for p, w in partner_hyps],
+    }
+    raw = json.dumps(payload, sort_keys=True, ensure_ascii=False, separators=(",", ":")).encode("utf-8")
+    return hashlib.sha1(raw).hexdigest()
+
+
+def reproject_foe_live_speed(
+    *,
+    report: FoeInferenceReport,
+    foe: MemberState,
+    field_state: dict[str, Any],
+    dex: DexRuntime | None = None,
+    ncp: NcpEnginePool | None = None,
+) -> FoeInferenceReport:
+    """Fast §7.2 Measure 2 projection-only update when only field/status/boost/ability_on changed."""
+    if report.state != "ready":
+        return report
+    dex = dex or get_dex_runtime()
+    ncp = ncp or get_ncp_pool()
+    report.live_speed = project_current_speed_bounds(
+        foe_member=foe,
+        space_natures=report.space["natures"],
+        space_items=report.space["items"],
+        space_abilities=report.space["abilities"],
+        effective_spe_bounds=report.effective_spe_bounds,
+        field_state=field_state,
+        dex=dex,
+        ncp=ncp,
+    )
+    return report
+
+
 def infer_foe_member(
     *,
     foe: MemberState,
@@ -599,9 +679,9 @@ def infer_foe_member(
     )
     combo_spe_bounds = speed_res.combo_bounds if speed_res.state != "conflict" else tuple([None] * (N * I * A))
 
-    # Channel 3: Direct damage observations (reusing calc rolls + survival/frame-support rules)
-    bulk_tables: dict[str, dict[tuple[str, str, float], list[list[float]]]] = {"def": {}, "spd": {}}
-    off_tables: dict[str, dict[tuple[str, str, float], list[float]]] = {"atk": {}, "spa": {}}
+    # Channel 3: Direct damage observations with content-addressed atomic likelihood cache (§7.2 Measure 1 & 6)
+    bulk_tables_np: dict[str, dict[tuple[str, str, float], np.ndarray | None]] = {"def": {}, "spd": {}}
+    off_tables_np: dict[str, dict[tuple[str, str, float], np.ndarray | None]] = {"atk": {}, "spa": {}}
     observed_axes: set[str] = set()
     if hp_clue_res.state == "ready":
         observed_axes.add("hp")
@@ -611,23 +691,33 @@ def infer_foe_member(
     dmg_accepted: list[str] = []
     dmg_impossible: list[dict[str, Any]] = []
     dmg_unsupported: list[dict[str, Any]] = []
+    mechanics = get_dex_mechanics()
 
-    item_names_key = tuple(it["name"] for it in items)
-    ab_names_key = tuple(ab["name"] for ab in abilities)
-    surv_cache: dict[tuple[str, bool, str, str, bool, str], bool] = {}
+    hp_arr = np.asarray(hp_table, dtype=np.int32).reshape(SP_W, 1)
 
     for rec in damage_obs:
         if rec.foe_snapshot.get("name") != foe.battle_form:
             dmg_unsupported.append({"id": rec.obs_id, "reason": "recorded opponent battle form differs from current form"})
             continue
+        if rec.kind == "bulk" and rec.foe_snapshot.get("typeChanged"):
+            dmg_unsupported.append({"id": rec.obs_id, "reason": "protean/libero type changed"})
+            continue
         mv_fact = dex.move(rec.move)
         if mv_fact is None:
             dmg_unsupported.append({"id": rec.obs_id, "reason": f"unknown move: {rec.move}"})
             continue
+        mv_mech = mechanics.move_info(rec.move)
+        mv_mh = mv_mech.get("multihit")
+        is_escalating_unknown = (rec.move in _ESCALATING_HIT_MOVES and rec.hit_count is None)
+        if (
+            rec.hit_count is None
+            and not is_escalating_unknown
+            and (isinstance(mv_mh, list) or rec.move in _VARIABLE_HIT_MOVES)
+        ):
+            dmg_unsupported.append({"id": rec.obs_id, "reason": "variable multi-hit count unknown"})
+            continue
         cls = ncp.run_inference({"op": "classify", "kind": rec.kind, "move": rec.move, "category": mv_fact.category})
         if "key" not in cls:
-            # Under the full Pokémon Showdown Champions engine, multi-hit moves with a known hit count
-            # (or fixed-hit moves like Surging Strikes / Triple Dive) are solved accurately via calc_sweep.
             if (
                 ncp.backend == "showdown"
                 and cls.get("reason") in ("multi_hit", "multihit")
@@ -661,269 +751,365 @@ def infer_foe_member(
             continue
 
         mults = tuple(sorted({float(n["mult"][key]) for n in natures}))
-        cache_key = (rec.obs_id, foe.battle_form, item_names_key, ab_names_key, mults)
-        cached_obs = obs_cache.get(cache_key) if obs_cache is not None else None
+        partner_hyps = (
+            _partner_ability_hyps(rec.foe_partner_snapshot, rec.kind, dex, index)
+            if ncp.backend == "showdown"
+            else [(None, 1.0)]
+        )
+        obs_digest = _damage_obs_digest(
+            rec,
+            eval_form=foe.battle_form,
+            stat_key=key,
+            backend=ncp.backend,
+            fmt=index.format,
+            partner_hyps=partner_hyps,
+        )
 
-        if cached_obs is not None:
-            status, payload = cached_obs
-            if status == "unsupported":
-                dmg_unsupported.append({"id": rec.obs_id, "reason": payload})
-                continue
-            if status == "impossible":
-                dmg_impossible.append({"id": rec.obs_id, "turn": rec.turn, "move": rec.move, "kind": rec.kind})
-                continue
-            dmg_accepted.append(rec.obs_id)
-            if rec.kind == "bulk":
-                observed_axes.update(("hp", key))
-                target_map = bulk_tables[key]
-                for tkey, mat in payload.items():
-                    if tkey not in target_map:
-                        target_map[tkey] = [list(row) for row in mat]
-                    else:
-                        prev = target_map[tkey]
-                        for h in range(SP_W):
+        refused_cached = obs_cache.get((obs_digest, "__refused__")) if obs_cache is not None else None
+        if refused_cached is not None:
+            dmg_unsupported.append({"id": rec.obs_id, "reason": refused_cached})
+            continue
+
+        item_gone_obs = bool(rec.foe_snapshot.get("itemGone"))
+        desired_triples = [
+            (it["name"], ab["name"], mult)
+            for it in items
+            for ab in abilities
+            for mult in mults
+        ]
+        if obs_cache is not None:
+            missing_triples = [
+                tk for tk in desired_triples
+                if (obs_digest, tk[0], tk[1], tk[2]) not in obs_cache
+            ]
+        else:
+            missing_triples = list(desired_triples)
+
+        local_computed: dict[tuple[str, str, float], np.ndarray | None] = {}
+        if missing_triples:
+            miss_items = list(dict.fromkeys(tk[0] for tk in missing_triples))
+            sweep_items = [""] if item_gone_obs else miss_items
+            miss_abs = list(dict.fromkeys(tk[1] for tk in missing_triples))
+            miss_mults = sorted({tk[2] for tk in missing_triples})
+            mine_snap = deepcopy(rec.mine_snapshot)
+            mine_max_hp = rec.before.max_hp if (rec.kind == "offense" and rec.before.max_hp) else None
+
+            stop_map: dict[tuple[str, str], bool] = {}
+            for ab_name in miss_abs:
+                for it_name in sweep_items:
+                    foe_actor_base = {**rec.foe_snapshot, "ability": ab_name, "item": it_name}
+                    atk_a, def_a = (mine_snap, foe_actor_base) if rec.kind == "bulk" else (foe_actor_base, mine_snap)
+                    skey = (
+                        str(atk_a.get("ability", "")),
+                        bool(atk_a.get("abilityOn", True)),
+                        str(def_a.get("item", "")),
+                        str(def_a.get("ability", "")),
+                        bool(def_a.get("abilityOn", True)),
+                        rec.move,
+                    )
+                    if skey not in _SURVIVAL_CACHE:
+                        _SURVIVAL_CACHE[skey] = bool(ncp.run_inference({
+                            "op": "survival",
+                            "attackerAbility": skey[0],
+                            "attackerAbilityOn": skey[1],
+                            "defenderItem": skey[2],
+                            "defenderAbility": skey[3],
+                            "defenderAbilityOn": skey[4],
+                            "move": skey[5],
+                        })["stopAtOne"])
+                    surv = _SURVIVAL_CACHE[skey]
+                    if rec.kind == "offense" and mine_max_hp is not None:
+                        surv = surv and (rec.before.current == mine_max_hp)
+                    stop_map[(it_name, ab_name)] = surv
+
+            hit_count_list = (1, 2, 3) if (is_escalating_unknown and ncp.backend == "showdown") else (rec.hit_count,)
+            weighted_batches_by_hc: list[list[tuple[float, list[tuple[str, str, float, int]], list[dict[str, Any]]]]] = []
+            refused_reason: str | None = None
+
+            if ncp.backend == "showdown":
+                foe_base_sweep = dict(rec.foe_snapshot)
+                mine_sweep = dict(mine_snap)
+                if rec.kind == "bulk":
+                    foe_base_sweep.pop("curHP", None)
+                    if not rec.before.is_full:
+                        foe_base_sweep["curHP"] = max(1, hp_table[0] - 1)
+                else:
+                    if rec.before.current is not None:
+                        mine_sweep["curHP"] = rec.before.current
+                nat_specs = [
+                    {"mult": mult, "name": next(n["name"] for n in natures if float(n["mult"][key]) == mult)}
+                    for mult in miss_mults
+                ]
+                fld_spec = {
+                    "format": rec.field.get("format", index.format),
+                    "weather": rec.field.get("weather", ""),
+                    "terrain": rec.field.get("terrain", ""),
+                    "trickRoom": bool(rec.field.get("trickRoom", False)),
+                    "gravity": bool(rec.field.get("gravity", False)),
+                    "magicRoom": bool(rec.field.get("magicRoom", False)),
+                    "wonderRoom": bool(rec.field.get("wonderRoom", False)),
+                    "mineSide": rec.field.get("mineSide", {}),
+                    "foeSide": rec.field.get("foeSide", {}),
+                }
+                for hc_val in hit_count_list:
+                    hc_batches: list[tuple[float, list[tuple[str, str, float, int]], list[dict[str, Any]]]] = []
+                    for p_ab_override, p_weight in partner_hyps:
+                        fp_snap = rec.foe_partner_snapshot
+                        if fp_snap is not None and p_ab_override is not None:
+                            fp_snap = {**fp_snap, "ability": p_ab_override}
+                        sweep_out = ncp.calc_sweep({
+                            "kind": rec.kind,
+                            "statKey": key,
+                            "move": rec.move,
+                            "mine": mine_sweep,
+                            "foe": foe_base_sweep,
+                            "minePartner": rec.mine_partner_snapshot,
+                            "foePartner": fp_snap,
+                            "isCrit": rec.crit,
+                            "singleTarget": rec.single_target,
+                            "hitCount": hc_val,
+                            "field": fld_spec,
+                            "abilities": miss_abs,
+                            "items": sweep_items,
+                            "natures": nat_specs,
+                        })
+                        if not isinstance(sweep_out, dict) or not sweep_out.get("ok"):
+                            refused_reason = str((sweep_out or {}).get("error") or "showdown sweep refused frame")
+                            break
+                        b_meta: list[tuple[str, str, float, int]] = []
+                        b_out: list[dict[str, Any]] = []
+                        if sweep_out.get("compact"):
+                            u_recs = sweep_out.get("unique") or []
+                            for it_i, ab_i, nat_i, sp_v, u_i in (sweep_out.get("entries") or []):
+                                b_meta.append((sweep_items[it_i], miss_abs[ab_i], float(nat_specs[nat_i]["mult"]), int(sp_v)))
+                                b_out.append(u_recs[u_i])
+                        else:
+                            for ent in sweep_out.get("entries") or []:
+                                b_meta.append((ent["item"], ent["ability"], float(ent["mult"]), int(ent["sp"])))
+                                b_out.append({"damage": ent["damage"], "hits": ent.get("hits", 1)})
+                        hc_batches.append((p_weight, b_meta, b_out))
+                    if refused_reason:
+                        break
+                    weighted_batches_by_hc.append(hc_batches)
+            else:
+                batch_meta: list[tuple[str, str, float, int]] = []
+                batch_reqs: list[dict[str, Any]] = []
+                for ab_name in miss_abs:
+                    for it_name in sweep_items:
+                        foe_actor_base = {**rec.foe_snapshot, "ability": ab_name, "item": it_name}
+                        for mult in miss_mults:
+                            rep_nature = next(n["name"] for n in natures if float(n["mult"][key]) == mult)
                             for sp in range(SP_W):
-                                prev[h][sp] *= mat[h][sp]
-            else:
-                observed_axes.add(key)
-                target_map = off_tables[key]
-                for tkey, vec in payload.items():
-                    if tkey not in target_map:
-                        target_map[tkey] = list(vec)
-                    else:
-                        prev = target_map[tkey]
-                        for sp in range(SP_W):
-                            prev[sp] *= vec[sp]
-            continue
+                                target = {**foe_actor_base, "nature": rep_nature, "sps": {key: sp}}
+                                known = dict(mine_snap)
+                                if rec.kind == "bulk":
+                                    target.pop("curHP", None)
+                                    if not rec.before.is_full:
+                                        target["curHP"] = max(1, hp_table[0] - 1)
+                                else:
+                                    if rec.before.current is not None:
+                                        known["curHP"] = rec.before.current
+                                attacker, defender = (known, target) if rec.kind == "bulk" else (target, known)
+                                mv_obj: dict[str, Any] = {"name": rec.move, "isCrit": rec.crit}
+                                if rec.single_target:
+                                    mv_obj["isSpread"] = False
+                                attacker = {**attacker, "moves": [mv_obj]}
+                                attack_side, defend_side = ("mineSide", "foeSide") if rec.kind == "bulk" else ("foeSide", "mineSide")
+                                batch_reqs.append({
+                                    "attacker": attacker,
+                                    "defender": defender,
+                                    "move": rec.move,
+                                    "switch_in_drops": False,
+                                    "field": {
+                                        "format": rec.field.get("format", index.format),
+                                        "weather": rec.field.get("weather", ""),
+                                        "terrain": rec.field.get("terrain", ""),
+                                        "gravity": bool(rec.field.get("gravity", False)),
+                                        "foresight": bool(rec.field.get("foresight", False)),
+                                        "attackerSide": rec.field.get(attack_side, {}),
+                                        "defenderSide": rec.field.get(defend_side, {}),
+                                    },
+                                })
+                                batch_meta.append((it_name, ab_name, mult, sp))
 
-        mine_snap = deepcopy(rec.mine_snapshot)
-        mine_max_hp = rec.before.max_hp if (rec.kind == "offense" and rec.before.max_hp) else None
+                batch_out = ncp.calc_batch(batch_reqs)
+                for calc in batch_out:
+                    if not isinstance(calc, dict) or calc.get("error"):
+                        refused_reason = "calculator refused frame"
+                        break
+                    if calc.get("hits", 1) != 1 or calc.get("hits_range", [1, 1]) != [1, 1]:
+                        refused_reason = "multi-hit observations are not supported"
+                        break
+                if not refused_reason:
+                    weighted_batches_by_hc.append([(1.0, batch_meta, batch_out)])
 
-        # Precompute survival stopAtOne map once across (ability, item)
-        stop_map: dict[tuple[str, str], bool] = {}
-        for ab in abilities:
-            for it in items:
-                foe_actor_base = {**rec.foe_snapshot, "ability": ab["name"], "item": it["name"]}
-                atk_a, def_a = (mine_snap, foe_actor_base) if rec.kind == "bulk" else (foe_actor_base, mine_snap)
-                skey = (
-                    str(atk_a.get("ability", "")),
-                    bool(atk_a.get("abilityOn", True)),
-                    str(def_a.get("item", "")),
-                    str(def_a.get("ability", "")),
-                    bool(def_a.get("abilityOn", True)),
-                    rec.move,
-                )
-                if skey not in surv_cache:
-                    surv_cache[skey] = bool(ncp.run_inference({
-                        "op": "survival",
-                        "attackerAbility": skey[0],
-                        "attackerAbilityOn": skey[1],
-                        "defenderItem": skey[2],
-                        "defenderAbility": skey[3],
-                        "defenderAbilityOn": skey[4],
-                        "move": skey[5],
-                    })["stopAtOne"])
-                surv = surv_cache[skey]
-                if rec.kind == "offense" and mine_max_hp is not None:
-                    surv = surv and (rec.before.current == mine_max_hp)
-                stop_map[(it["name"], ab["name"])] = surv
+            if refused_reason:
+                if obs_cache is not None:
+                    obs_cache[(obs_digest, "__refused__")] = refused_reason
+                dmg_unsupported.append({"id": rec.obs_id, "reason": refused_reason})
+                continue
 
-        weighted_batches: list[tuple[float, list[tuple[str, str, float, int]], list[dict[str, Any]]]] = []
-        refused_reason: str | None = None
-
-        if ncp.backend == "showdown":
-            # Showdown Champions single-Battle SP sweep: preserves doubles partner abilities
-            # (Friend Guard, Ruin, Power Spot, Neutralizing Gas), volatiles (Helping Hand),
-            # Parental Bond, and multi-hit counts natively! When a foe partner's ability is
-            # still unrevealed and can silently modify damage (e.g. Maushold Friend Guard),
-            # marginalize over its ability prior instead of hard-assuming no modifier.
-            foe_base_sweep = dict(rec.foe_snapshot)
-            mine_sweep = dict(mine_snap)
+            swept_keys = [
+                (it_name, ab_name, mult)
+                for it_name in miss_items
+                for ab_name in miss_abs
+                for mult in miss_mults
+            ]
             if rec.kind == "bulk":
-                foe_base_sweep.pop("curHP", None)
-                if not rec.before.is_full:
-                    foe_base_sweep["curHP"] = max(1, hp_table[0] - 1)
+                before_ivs = _precompute_reading_intervals(rec.before, hp_table)
+                after_ivs = _precompute_reading_intervals(rec.after, hp_table)
+                blo_arr = np.asarray([iv[0] if iv is not None else 0 for iv in before_ivs], dtype=np.int32).reshape(SP_W, 1)
+                bhi_arr = np.asarray([iv[1] if iv is not None else 0 for iv in before_ivs], dtype=np.int32).reshape(SP_W, 1)
+                alo_arr = np.asarray([iv[0] if iv is not None else 0 for iv in after_ivs], dtype=np.int32).reshape(SP_W, 1)
+                ahi_arr = np.asarray([iv[1] if iv is not None else 0 for iv in after_ivs], dtype=np.int32).reshape(SP_W, 1)
+                valid_arr = np.asarray([(b is not None and a is not None) for b, a in zip(before_ivs, after_ivs)], dtype=bool).reshape(SP_W, 1)
+                not_full_arr = bhi_arr < hp_arr
+                blo_lt_mhp_arr = blo_arr < hp_arr
+                rolls_col_memo: dict[tuple[tuple[int, ...], bool], np.ndarray | None] = {}
+
+                def _bulk_col(rolls_t: tuple[int, ...], stop1: bool) -> np.ndarray | None:
+                    ck = (rolls_t, stop1)
+                    if ck in rolls_col_memo:
+                        return rolls_col_memo[ck]
+                    r_len = len(rolls_t)
+                    if r_len == 0:
+                        rolls_col_memo[ck] = None
+                        return None
+                    r_arr = np.asarray(rolls_t, dtype=np.int32).reshape(1, r_len)
+                    p_lo = np.maximum(0, blo_arr - r_arr)
+                    if not stop1:
+                        p_hi = np.maximum(0, bhi_arr - r_arr)
+                        fits = valid_arr & (p_lo <= ahi_arr) & (p_hi >= alo_arr)
+                    else:
+                        p_hi_nf = np.maximum(0, bhi_arr - r_arr)
+                        fits_nf = (p_lo <= ahi_arr) & (p_hi_nf >= alo_arr)
+                        post_full = np.maximum(1, hp_arr - r_arr)
+                        fits_f1 = (alo_arr <= post_full) & (post_full <= ahi_arr)
+                        p_hi_f2 = np.maximum(0, (hp_arr - 1) - r_arr)
+                        fits_f2 = blo_lt_mhp_arr & (p_lo <= ahi_arr) & (p_hi_f2 >= alo_arr)
+                        fits = valid_arr & np.where(not_full_arr, fits_nf, fits_f1 | fits_f2)
+                    counts = fits.sum(axis=1)
+                    if not counts.any():
+                        rolls_col_memo[ck] = None
+                        return None
+                    col = counts.astype(np.float64) * (1.0 / r_len)
+                    rolls_col_memo[ck] = col
+                    return col
+
+                merged_mats: dict[tuple[str, str, float], np.ndarray] = {}
+                for hc_batches in weighted_batches_by_hc:
+                    hc_mats: dict[tuple[str, str, float], np.ndarray] = {}
+                    for p_weight, b_meta, b_out in hc_batches:
+                        for (it_name, ab_name, mult, sp), calc in zip(b_meta, b_out):
+                            rolls_t = tuple(int(x) for x in (calc.get("damage") or ()))
+                            col = _bulk_col(rolls_t, stop_map[(it_name, ab_name)])
+                            if col is None:
+                                continue
+                            tkey = (it_name, ab_name, mult)
+                            mat = hc_mats.get(tkey)
+                            if mat is None:
+                                mat = np.zeros((SP_W, SP_W), dtype=np.float64)
+                                hc_mats[tkey] = mat
+                            mat[:, sp] += p_weight * col
+                    for tkey, mat in hc_mats.items():
+                        prev_m = merged_mats.get(tkey)
+                        if prev_m is None:
+                            merged_mats[tkey] = mat
+                        else:
+                            np.maximum(prev_m, mat, out=prev_m)
+
+                for tk in swept_keys:
+                    src_tk = ("", tk[1], tk[2]) if item_gone_obs else tk
+                    val = merged_mats.get(src_tk)
+                    local_computed[tk] = val
+                    if obs_cache is not None:
+                        obs_cache[(obs_digest, tk[0], tk[1], tk[2])] = val
             else:
-                if rec.before.current is not None:
-                    mine_sweep["curHP"] = rec.before.current
-            partner_hyps = _partner_ability_hyps(rec.foe_partner_snapshot, rec.kind, dex, index)
-            for p_ab_override, p_weight in partner_hyps:
-                fp_snap = rec.foe_partner_snapshot
-                if fp_snap is not None and p_ab_override is not None:
-                    fp_snap = {**fp_snap, "ability": p_ab_override}
-                sweep_out = ncp.calc_sweep({
-                    "kind": rec.kind,
-                    "statKey": key,
-                    "move": rec.move,
-                    "mine": mine_sweep,
-                    "foe": foe_base_sweep,
-                    "minePartner": rec.mine_partner_snapshot,
-                    "foePartner": fp_snap,
-                    "isCrit": rec.crit,
-                    "singleTarget": rec.single_target,
-                    "hitCount": rec.hit_count,
-                    "field": {
-                        "format": rec.field.get("format", index.format),
-                        "weather": rec.field.get("weather", ""),
-                        "terrain": rec.field.get("terrain", ""),
-                        "trickRoom": bool(rec.field.get("trickRoom", False)),
-                        "gravity": bool(rec.field.get("gravity", False)),
-                        "magicRoom": bool(rec.field.get("magicRoom", False)),
-                        "wonderRoom": bool(rec.field.get("wonderRoom", False)),
-                        "mineSide": rec.field.get("mineSide", {}),
-                        "foeSide": rec.field.get("foeSide", {}),
-                    },
-                    "abilities": [ab["name"] for ab in abilities],
-                    "items": [it["name"] for it in items],
-                    "natures": [
-                        {"mult": mult, "name": next(n["name"] for n in natures if float(n["mult"][key]) == mult)}
-                        for mult in mults
-                    ],
-                })
-                if not isinstance(sweep_out, dict) or not sweep_out.get("ok"):
-                    refused_reason = str((sweep_out or {}).get("error") or "showdown sweep refused frame")
-                    break
-                b_meta: list[tuple[str, str, float, int]] = []
-                b_out: list[dict[str, Any]] = []
-                for ent in sweep_out.get("entries") or []:
-                    b_meta.append((ent["item"], ent["ability"], float(ent["mult"]), int(ent["sp"])))
-                    b_out.append({"damage": ent["damage"], "hits": ent.get("hits", 1)})
-                weighted_batches.append((p_weight, b_meta, b_out))
+                off_share_memo: dict[tuple[tuple[int, ...], bool], float] = {}
+                merged_vecs: dict[tuple[str, str, float], np.ndarray] = {}
+                for hc_batches in weighted_batches_by_hc:
+                    hc_vecs: dict[tuple[str, str, float], np.ndarray] = {}
+                    for p_weight, b_meta, b_out in hc_batches:
+                        for (it_name, ab_name, mult, sp), calc in zip(b_meta, b_out):
+                            rolls_t = tuple(int(x) for x in (calc.get("damage") or ()))
+                            stop1 = stop_map[(it_name, ab_name)]
+                            mk = (rolls_t, stop1)
+                            sh = off_share_memo.get(mk)
+                            if sh is None:
+                                sh = _share_fit(rolls_t, lambda dmg, s1=stop1: _mine_roll_fits(dmg, rec.before, rec.after, s1))
+                                off_share_memo[mk] = sh
+                            if sh > 0.0:
+                                tkey = (it_name, ab_name, mult)
+                                vec = hc_vecs.get(tkey)
+                                if vec is None:
+                                    vec = np.zeros(SP_W, dtype=np.float64)
+                                    hc_vecs[tkey] = vec
+                                vec[sp] += p_weight * sh
+                    for tkey, vec in hc_vecs.items():
+                        prev_v = merged_vecs.get(tkey)
+                        if prev_v is None:
+                            merged_vecs[tkey] = vec
+                        else:
+                            np.maximum(prev_v, vec, out=prev_v)
+
+                for tk in swept_keys:
+                    src_tk = ("", tk[1], tk[2]) if item_gone_obs else tk
+                    val = merged_vecs.get(src_tk)
+                    local_computed[tk] = val
+                    if obs_cache is not None:
+                        obs_cache[(obs_digest, tk[0], tk[1], tk[2])] = val
+
+        # Assemble current space's atomic likelihoods from cache/local results (vectorized numpy accumulation!)
+        if obs_cache is not None:
+            hit_vals = {tk: obs_cache[(obs_digest, tk[0], tk[1], tk[2])] for tk in desired_triples}
         else:
-            # Calculator fallback path (`backend="smogon"` or `"ncp"`)
-            batch_meta: list[tuple[str, str, float, int]] = []
-            batch_reqs: list[dict[str, Any]] = []
-            for ab in abilities:
-                for it in items:
-                    foe_actor_base = {**rec.foe_snapshot, "ability": ab["name"], "item": it["name"]}
-                    for mult in mults:
-                        rep_nature = next(n["name"] for n in natures if float(n["mult"][key]) == mult)
-                        for sp in range(SP_W):
-                            target = {**foe_actor_base, "nature": rep_nature, "sps": {key: sp}}
-                            known = dict(mine_snap)
-                            if rec.kind == "bulk":
-                                target.pop("curHP", None)
-                                if not rec.before.is_full:
-                                    target["curHP"] = max(1, hp_table[0] - 1)
-                            else:
-                                if rec.before.current is not None:
-                                    known["curHP"] = rec.before.current
-                            attacker, defender = (known, target) if rec.kind == "bulk" else (target, known)
-                            mv_obj: dict[str, Any] = {"name": rec.move, "isCrit": rec.crit}
-                            if rec.single_target:
-                                mv_obj["isSpread"] = False
-                            attacker = {**attacker, "moves": [mv_obj]}
-                            attack_side, defend_side = ("mineSide", "foeSide") if rec.kind == "bulk" else ("foeSide", "mineSide")
-                            batch_reqs.append({
-                                "attacker": attacker,
-                                "defender": defender,
-                                "move": rec.move,
-                                "switch_in_drops": False,
-                                "field": {
-                                    "format": rec.field.get("format", index.format),
-                                    "weather": rec.field.get("weather", ""),
-                                    "terrain": rec.field.get("terrain", ""),
-                                    "gravity": bool(rec.field.get("gravity", False)),
-                                    "foresight": bool(rec.field.get("foresight", False)),
-                                    "attackerSide": rec.field.get(attack_side, {}),
-                                    "defenderSide": rec.field.get(defend_side, {}),
-                                },
-                            })
-                            batch_meta.append((it["name"], ab["name"], mult, sp))
+            hit_vals = {tk: local_computed.get(tk) for tk in desired_triples}
 
-            batch_out = ncp.calc_batch(batch_reqs)
-            for calc in batch_out:
-                if not isinstance(calc, dict) or calc.get("error"):
-                    refused_reason = "calculator refused frame"
-                    break
-                if calc.get("hits", 1) != 1 or calc.get("hits_range", [1, 1]) != [1, 1]:
-                    refused_reason = "multi-hit observations are not supported"
-                    break
-            if not refused_reason:
-                weighted_batches.append((1.0, batch_meta, batch_out))
-
-        if refused_reason:
-            if obs_cache is not None:
-                obs_cache[cache_key] = ("unsupported", refused_reason)
-            dmg_unsupported.append({"id": rec.obs_id, "reason": refused_reason})
+        if not any(v is not None for v in hit_vals.values()):
+            dmg_impossible.append({"id": rec.obs_id, "turn": rec.turn, "move": rec.move, "kind": rec.kind})
             continue
 
-        # Convert rolls into likelihood tables for this single observation and test feasibility.
+        dmg_accepted.append(rec.obs_id)
         if rec.kind == "bulk":
-            before_ivs = _precompute_reading_intervals(rec.before, hp_table)
-            after_ivs = _precompute_reading_intervals(rec.after, hp_table)
-            hit_tables: dict[tuple[str, str, float], list[list[float]]] = {}
-            any_fit = False
-            for p_weight, b_meta, b_out in weighted_batches:
-                for (it_name, ab_name, mult, sp), calc in zip(b_meta, b_out):
-                    tkey = (it_name, ab_name, mult)
-                    mat = hit_tables.setdefault(tkey, [[0.0] * SP_W for _ in range(SP_W)])
-                    rolls = [int(x) for x in (calc.get("damage") or [])]
-                    n_rolls = len(rolls)
-                    if n_rolls == 0:
-                        continue
-                    stop1 = stop_map[(it_name, ab_name)]
-                    for hp_sp in range(SP_W):
-                        biv = before_ivs[hp_sp]
-                        aiv = after_ivs[hp_sp]
-                        if biv is None or aiv is None:
-                            continue
-                        mhp = hp_table[hp_sp]
-                        hits = 0
-                        for dmg in rolls:
-                            if _foe_roll_fits_iv(dmg, mhp, biv, aiv, stop1):
-                                hits += 1
-                        if hits:
-                            mat[hp_sp][sp] += p_weight * (hits / n_rolls)
-                            any_fit = True
-            if not any_fit:
-                if obs_cache is not None:
-                    obs_cache[cache_key] = ("impossible", None)
-                dmg_impossible.append({"id": rec.obs_id, "turn": rec.turn, "move": rec.move, "kind": "bulk"})
-                continue
-            if obs_cache is not None:
-                obs_cache[cache_key] = ("ok", {k: [list(r) for r in m] for k, m in hit_tables.items()})
-            dmg_accepted.append(rec.obs_id)
             observed_axes.update(("hp", key))
-            target_map = bulk_tables[key]
-            for tkey, mat in hit_tables.items():
-                if tkey not in target_map:
-                    target_map[tkey] = mat
+            target_map = bulk_tables_np[key]
+            first_obs = not target_map
+            for tkey, mat in hit_vals.items():
+                if first_obs:
+                    target_map[tkey] = mat.copy() if mat is not None else None
                 else:
-                    prev = target_map[tkey]
-                    for h in range(SP_W):
-                        for sp in range(SP_W):
-                            prev[h][sp] *= mat[h][sp]
+                    prev = target_map.get(tkey)
+                    if prev is None or mat is None:
+                        target_map[tkey] = None
+                    else:
+                        prev *= mat
+                        if not prev.any():
+                            target_map[tkey] = None
         else:
-            hit_vec: dict[tuple[str, str, float], list[float]] = {}
-            any_fit = False
-            for p_weight, b_meta, b_out in weighted_batches:
-                for (it_name, ab_name, mult, sp), calc in zip(b_meta, b_out):
-                    tkey = (it_name, ab_name, mult)
-                    vec = hit_vec.setdefault(tkey, [0.0] * SP_W)
-                    rolls = [int(x) for x in (calc.get("damage") or [])]
-                    stop1 = stop_map[(it_name, ab_name)]
-                    sh = _share_fit(rolls, lambda dmg, s1=stop1: _mine_roll_fits(dmg, rec.before, rec.after, s1))
-                    if sh > 0.0:
-                        vec[sp] += p_weight * sh
-                        any_fit = True
-            if not any_fit:
-                if obs_cache is not None:
-                    obs_cache[cache_key] = ("impossible", None)
-                dmg_impossible.append({"id": rec.obs_id, "turn": rec.turn, "move": rec.move, "kind": "offense"})
-                continue
-            if obs_cache is not None:
-                obs_cache[cache_key] = ("ok", {k: list(v) for k, v in hit_vec.items()})
-            dmg_accepted.append(rec.obs_id)
             observed_axes.add(key)
-            target_map = off_tables[key]
-            for tkey, vec in hit_vec.items():
-                if tkey not in target_map:
-                    target_map[tkey] = vec
+            target_map_o = off_tables_np[key]
+            first_obs = not target_map_o
+            for tkey, vec in hit_vals.items():
+                if first_obs:
+                    target_map_o[tkey] = vec.copy() if vec is not None else None
                 else:
-                    prev = target_map[tkey]
-                    for sp in range(SP_W):
-                        prev[sp] *= vec[sp]
+                    prev_o = target_map_o.get(tkey)
+                    if prev_o is None or vec is None:
+                        target_map_o[tkey] = None
+                    else:
+                        prev_o *= vec
+                        if not prev_o.any():
+                            target_map_o[tkey] = None
+
+    # Convert surviving numpy tables to compact Python lists once for fast inner scalar indexing in DP
+    bulk_tables: dict[str, dict[tuple[str, str, float], list[list[float]] | None]] = {
+        k: {tk: (arr.tolist() if arr is not None else None) for tk, arr in tbl.items()}
+        for k, tbl in bulk_tables_np.items()
+    }
+    off_tables: dict[str, dict[tuple[str, str, float], list[float] | None]] = {
+        k: {tk: (arr.tolist() if arr is not None else None) for tk, arr in tbl.items()}
+        for k, tbl in off_tables_np.items()
+    }
 
     # Channel 4: Joint 6-axis DP across all (nature, item, ability) combinations with unit-prior memoization
     total_count = 0
@@ -948,13 +1134,21 @@ def infer_foe_member(
                 sbound = combo_spe_bounds[flat]
                 if sbound is None or hp_clue_res.state == "conflict":
                     continue
+                b_def = bulk_tables["def"].get((it["name"], ab["name"], float(nat["mult"]["def"]))) if has_def else None
+                if has_def and b_def is None:
+                    continue
+                b_spd = bulk_tables["spd"].get((it["name"], ab["name"], float(nat["mult"]["spd"]))) if has_spd else None
+                if has_spd and b_spd is None:
+                    continue
+                o_atk = off_tables["atk"].get((it["name"], ab["name"], float(nat["mult"]["atk"]))) if has_atk else None
+                if has_atk and o_atk is None:
+                    continue
+                o_spa = off_tables["spa"].get((it["name"], ab["name"], float(nat["mult"]["spa"]))) if has_spa else None
+                if has_spa and o_spa is None:
+                    continue
                 prior_w = float(nat["prior"]) * float(it["prior"]) * float(ab["prior"])
                 if prior_w <= 0.0:
                     prior_w = 1e-6
-                b_def = bulk_tables["def"].get((it["name"], ab["name"], float(nat["mult"]["def"]))) if has_def else None
-                b_spd = bulk_tables["spd"].get((it["name"], ab["name"], float(nat["mult"]["spd"]))) if has_spd else None
-                o_atk = off_tables["atk"].get((it["name"], ab["name"], float(nat["mult"]["atk"]))) if has_atk else None
-                o_spa = off_tables["spa"].get((it["name"], ab["name"], float(nat["mult"]["spa"]))) if has_spa else None
 
                 dkey = (id(b_def), id(b_spd), id(o_atk), id(o_spa), sbound[0], sbound[1])
                 if dkey not in dp_memo:

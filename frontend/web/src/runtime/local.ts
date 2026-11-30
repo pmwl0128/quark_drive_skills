@@ -9,11 +9,12 @@ import {
   PokemonCardDtoSchema,
   RankingDtoSchema, ResolveEntryDtoSchema, SessionDtoSchema, SessionWithLedgerDtoSchema, SessionOverviewDtoSchema,
   LearnersDtoSchema, MetaFacetsDtoSchema, MetaKoDtoSchema,
-  MetaKoTrendDtoSchema, SpeedBatchResultDtoSchema, TrendDtoSchema, TuneResultDtoSchema,
+  MetaKoTrendDtoSchema, SpeedBatchResultDtoSchema, TrendDtoSchema,
+  TuneFrontierResultDtoSchema, TuneResultDtoSchema,
   TopMetaDetailDtoSchema, TopMetaRankingDtoSchema, UsageTrendDtoSchema,
   WorkspaceInfoDtoSchema, WorkspaceLibraryDtoSchema, WorkspaceRecordsDtoSchema, WorkspacePickerResultDtoSchema,
   type ActualMatchupRequestDto, type Capabilities, type DamageRequestDto, type FormatId,
-  type SpeedInputDto, type TopMetaScopeId,
+  type SpeedInputDto, type TopMetaScopeId, type TuneFrontierRequestDto,
 } from "@pokemon-champions/protocol";
 import { z } from "zod";
 import { TeamCodeResultDtoSchema, TeamOcrResultDtoSchema } from "@pokemon-champions/protocol";
@@ -242,5 +243,10 @@ export class LocalAdapter implements RuntimeAdapter {
   async tune(team: unknown, benchmarks: unknown[]) {
     return TuneResultDtoSchema.parse(
       await this.post("/team/tune", { team, benchmarks }));
+  }
+
+  async tuneFrontier(req: TuneFrontierRequestDto) {
+    return TuneFrontierResultDtoSchema.parse(
+      await this.post("/team/tune/frontier", req));
   }
 }

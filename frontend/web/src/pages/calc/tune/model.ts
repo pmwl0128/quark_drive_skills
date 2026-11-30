@@ -1,6 +1,6 @@
 /** Pure durability model: loaded spreads, survival targets, arithmetic over the engine's rolls
  * and request identities. The React request cache lives in useDamageStore.ts. */
-import type { DamageRequestDto, TuneCardDto } from "@pokemon-champions/protocol";
+import type { DamageRequestDto, FlipLedgerDto, TuneCardDto } from "@pokemon-champions/protocol";
 import type { MonState } from "../duel/state.ts";
 
 export type TuneSide = "mine" | "foe";
@@ -201,3 +201,39 @@ export function lanesOf(card: TuneCardDto, base: Spread): Lane[] {
 }
 
 export const requestKey = (request: DamageRequestDto): string => JSON.stringify(request);
+
+/** Convert a frontier representative's canonical spread map into a complete 6-stat MonState spread. */
+export function frontierSpreadToMonSps(spread: Record<string, number>): Spread {
+  return {
+    hp: spread.hp ?? 0,
+    atk: spread.atk ?? 0,
+    def: spread.def ?? 0,
+    spa: spread.spa ?? 0,
+    spd: spread.spd ?? 0,
+    spe: spread.spe ?? 0,
+  };
+}
+
+/** Compact counts across the seven flip-ledger buckets (speed ties separated from first-action flips). */
+export function flipLedgerSummary(ledger: FlipLedgerDto): {
+  gainedSurvive: number;
+  lostSurvive: number;
+  gainedKo: number;
+  lostKo: number;
+  gainedFirstAction: number;
+  lostFirstAction: number;
+  speedTies: number;
+  total: number;
+} {
+  const gainedSurvive = ledger.gained_survive.length;
+  const lostSurvive = ledger.lost_survive.length;
+  const gainedKo = ledger.gained_ko.length;
+  const lostKo = ledger.lost_ko.length;
+  const gainedFirstAction = ledger.gained_first_action.length;
+  const lostFirstAction = ledger.lost_first_action.length;
+  const speedTies = ledger.speed_ties?.length ?? 0;
+  return {
+    gainedSurvive, lostSurvive, gainedKo, lostKo, gainedFirstAction, lostFirstAction, speedTies,
+    total: gainedSurvive + lostSurvive + gainedKo + lostKo + gainedFirstAction + lostFirstAction + speedTies,
+  };
+}

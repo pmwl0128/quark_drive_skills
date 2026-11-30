@@ -103,7 +103,14 @@ function TuneCardBody({ card }: { card: TuneCardDto }) {
         <span className={`tc-result ${tone}`}>
           {resultLabel(card.result)}
         </span>
-        {card.result === "cliff" && card.delta_sp != null && (
+        {card.result === "cliff" && card.trickroom && card.max_speed_sp != null && card.pull_sp != null && (
+          <span className="tc-need num">
+            {t("tune.card.trPull")
+              .replace("{max}", String(card.max_speed_sp))
+              .replace("{pull}", String(card.pull_sp))}
+          </span>
+        )}
+        {card.result === "cliff" && !card.trickroom && card.delta_sp != null && (
           <span className="tc-need num">{t("tune.card.needs")} +{card.delta_sp} SP
             {card.need_total != null ? ` → ${card.need_total}` : ""}{card.stat ? ` ${statLabel(card.stat)}` : ""}</span>
         )}

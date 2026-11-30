@@ -91,19 +91,19 @@ TOOLS = [
     _tool("tune_member", "Calculate native SP thresholds for ONE unlocked member against 1-3 exact observed "
           "member-cell refs. The referenced cell supplies the move for survive/ohko/2hko and the joint "
           "opponent set. For outspeed OMIT probability and hits. For damage probability is optional. The "
-          "host permits no opponent overrides, donor selection or team edits. Defaults explicitly disable "
-          "Trick Room; single opponent Tailwind and double Stealth Rock are unsupported. Other defaults disable "
-          "hazards/Tailwind/screens; provide only conditions actually requested. Damage thresholds are raw "
-          "damage, not proven KO/survival/turn outcomes. Returns a host tuningId. If proposing a complete "
-          "SP/nature change, include that tuningId in test_change to recheck thresholds and team tradeoffs.",
+          "host permits no opponent overrides, donor selection or team edits. Supports Trick Room (reversing "
+          "equal-priority action order without changing Speed values); single opponent Tailwind and double "
+          "Stealth Rock remain unsupported. Other defaults disable hazards/Tailwind/screens/Trick Room; "
+          "provide only conditions actually requested. Damage thresholds are raw damage, not proven KO/survival/turn "
+          "outcomes. Returns a host tuningId. If proposing a complete SP/nature change, include that tuningId in "
+          "test_change to recheck thresholds and team tradeoffs.",
           {"slot": {"type": "integer", "minimum": 0, "maximum": 5},
            "targets": {"type": "array", "minItems": 1, "maxItems": 3, "items": {"type": "object",
              "properties": {"ref": _CELL_REF, "kind": {"type": "string", "enum": ["outspeed", "survive", "ohko", "2hko"]},
                "probability": {"type": "string", "enum": ["guaranteed", "near_guaranteed", "likely", "three_quarters", "half", "any"]},
                "hits": {"type": "integer", "enum": [1, 2]},
                "conditions": {"type": "object", "properties": {
-                   **{key: {"type": "boolean"} for key in ("stealth_rock", "tailwind", "opponent_tailwind")},
-                   "trickroom": {"type": "boolean", "enum": [False]},
+                   **{key: {"type": "boolean"} for key in ("stealth_rock", "tailwind", "opponent_tailwind", "trickroom")},
                    "spikes": {"type": "integer", "minimum": 0, "maximum": 3},
                    "weather": {"type": "string", "minLength": 1, "maxLength": 30},
                    "terrain": {"type": "string", "minLength": 1, "maxLength": 30},

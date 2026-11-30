@@ -41,7 +41,7 @@ from ..team_evidence import DiagnosisInputError, diagnosis_intent
 from ..team_assist import TeamAssist, AssistToolError, _digest
 from ..team_evidence import data_snapshot
 from ..team_matchup import MatchupInputError, run_actual_matchup
-from ..team_tune import TuneInputError, run_team_tune
+from ..team_tune import TuneInputError, run_team_tune, run_team_tune_frontier
 
 QA_COOKIE = "pcqa_device"
 MAX_BODY = 32 * 1024            # /api/qa and /api/builder bodies are small
@@ -62,7 +62,8 @@ MATCHUP_WORK_UNIT_PAIRS = 30     # ceil(member_count * top_k / 30); max 6x60 cos
 TUNE_QUEUE_WAIT = 20.0           # shares the heavy deterministic lane with actual matchup
 _DEPLOYMENT_ID_RE = re.compile(r"[A-Za-z0-9][A-Za-z0-9._-]{2,80}\Z")
 _ACCESS_PATHS = frozenset(("/api/qa", "/api/builder", "/api/team/diagnose",
-                           "/api/team/matchup", "/api/team/tune", "/api/team/code", "/api/team/ocr", "/api/quota"))
+                           "/api/team/matchup", "/api/team/tune", "/api/team/tune/frontier",
+                           "/api/team/code", "/api/team/ocr", "/api/quota"))
 # What the access log records: the metered entry points. The quota read every page load makes is
 # not a use of anything, and logging it would bury the uses.
 _LOGGED_PATHS = _ACCESS_PATHS - {"/api/quota"}
@@ -1110,6 +1111,57 @@ def create_online_app(pool, provider: LlmProvider | None, limits: OnlineLimits, 
         if not _wants_ndjson(request):
             return await _execute_team_tune(request, body)
         return _ndjson_stream(lambda _emit: _execute_team_tune(request, body), request)
+
+    async def _execute_team_tune_frontier(request: Request, body: dict):
+        """66-SP decomposable Pareto frontier scan, metered on the deterministic tune lane."""
+        acquire = asyncio.ensure_future(matchup_slots.acquire())
+        done, _pending = await asyncio.wait({acquire}, timeout=TUNE_QUEUE_WAIT)
+        if acquire not in done:
+            acquire.add_done_callback(
+                lambda task: matchup_slots.release()
+                if not task.cancelled() and task.exception() is None else None)
+            raise HTTPException(429, _err("busy", "tune calculator is busy — retry"))
+        device_id = getattr(request.state, "device_id", None) or limits.device_cookie(None)[0]
+        client_ip = request.client.host if request.client else "unknown"
+        ids = [f"ud:{device_id}", f"ui:{limits.ip_hash(client_ip)}"]
+        bypass_limits = _authorized(request) or unmetered
+        quota_day: str | None = None
+        quota_cost = 0
+
+        def consume_workload(units: int) -> None:
+            nonlocal quota_day, quota_cost
+            quota_cost = units
+            _used, _limit, quota_day = limits.check_and_consume(
+                ids, limits.cfg.tune_daily_limit, cost=quota_cost)
+
+        try:
+            try:
+                result = await _in(
+                    det_pool, run_team_tune_frontier, pool, body,
+                    None if bypass_limits else consume_workload)
+                used, limit = ((0, 0) if bypass_limits else
+                               limits.usage(ids[0], limits.cfg.tune_daily_limit))
+                return {**result, "quota": {"used": used, "limit": limit}}
+            except RateLimited:
+                raise HTTPException(429, _err("rate_limited",
+                                              "daily tune workload limit reached"))
+            except TuneInputError as exc:
+                if not bypass_limits and quota_cost:
+                    limits.refund(ids, quota_day, cost=quota_cost)
+                raise HTTPException(400, _err("bad_input", str(exc))) from exc
+            except Exception as exc:
+                if not bypass_limits and quota_cost:
+                    limits.refund(ids, quota_day, cost=quota_cost)
+                raise HTTPException(500, _err("calculation_failed",
+                                              "team tune frontier calculation failed")) from exc
+        finally:
+            matchup_slots.release()
+
+    @app.post("/api/team/tune/frontier")
+    async def team_tune_frontier(request: Request, body: dict):
+        if not _wants_ndjson(request):
+            return await _execute_team_tune_frontier(request, body)
+        return _ndjson_stream(lambda _emit: _execute_team_tune_frontier(request, body), request)
 
     # -- builder wizard (llm.builder, design §7.3) -----------------------------------------
 

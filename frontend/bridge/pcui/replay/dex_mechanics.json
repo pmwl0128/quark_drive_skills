@@ -1,0 +1,6747 @@
+{
+  "schema": "quark_drive_dex_mechanics.v1",
+  "engine": "pokemon-showdown-champions",
+  "upstreamCommit": "c7fa6f16503de510c319239b5b2d29d4f7abd8c4",
+  "mod": "champions",
+  "counts": {
+    "moves": 511,
+    "items": 166,
+    "abilities": 216
+  },
+  "conditionDurations": {
+    "side_condition": {
+      "tailwind": {
+        "default": 4,
+        "max": 4
+      },
+      "reflect": {
+        "default": 5,
+        "extended": 8,
+        "max": 8,
+        "extenderItem": "Light Clay"
+      },
+      "light_screen": {
+        "default": 5,
+        "extended": 8,
+        "max": 8,
+        "extenderItem": "Light Clay"
+      },
+      "aurora_veil": {
+        "default": 5,
+        "extended": 8,
+        "max": 8,
+        "extenderItem": "Light Clay"
+      },
+      "safeguard": {
+        "default": 5,
+        "max": 5
+      },
+      "mist": {
+        "default": 5,
+        "max": 5
+      }
+    },
+    "field_condition": {
+      "trick_room": {
+        "default": 5,
+        "max": 5
+      },
+      "gravity": {
+        "default": 5,
+        "max": 5
+      },
+      "magic_room": {
+        "default": 5,
+        "max": 5
+      },
+      "wonder_room": {
+        "default": 5,
+        "max": 5
+      }
+    },
+    "weather": {
+      "Sun": {
+        "default": 5,
+        "extended": 8,
+        "max": 8,
+        "extenderItem": "Heat Rock"
+      },
+      "Rain": {
+        "default": 5,
+        "extended": 8,
+        "max": 8,
+        "extenderItem": "Damp Rock"
+      },
+      "Sand": {
+        "default": 5,
+        "extended": 8,
+        "max": 8,
+        "extenderItem": "Smooth Rock"
+      },
+      "Snow": {
+        "default": 5,
+        "extended": 8,
+        "max": 8,
+        "extenderItem": "Icy Rock"
+      }
+    },
+    "terrain": {
+      "Electric": {
+        "default": 5,
+        "extended": 8,
+        "max": 8,
+        "extenderItem": "Terrain Extender"
+      },
+      "Grassy": {
+        "default": 5,
+        "extended": 8,
+        "max": 8,
+        "extenderItem": "Terrain Extender"
+      },
+      "Psychic": {
+        "default": 5,
+        "extended": 8,
+        "max": 8,
+        "extenderItem": "Terrain Extender"
+      },
+      "Misty": {
+        "default": 5,
+        "extended": 8,
+        "max": 8,
+        "extenderItem": "Terrain Extender"
+      }
+    }
+  },
+  "rules": {
+    "entryAbilities": {
+      "Anticipation": {
+        "triggersOnEntry": true
+      },
+      "Cloud Nine": {
+        "triggersOnEntry": true,
+        "suppressesWeather": true
+      },
+      "Curious Medicine": {
+        "triggersOnEntry": true
+      },
+      "Drizzle": {
+        "triggersOnEntry": true,
+        "weather": "Rain"
+      },
+      "Drought": {
+        "triggersOnEntry": true,
+        "weather": "Sun"
+      },
+      "Electric Surge": {
+        "triggersOnEntry": true,
+        "terrain": "Electric"
+      },
+      "Fairy Aura": {
+        "triggersOnEntry": true
+      },
+      "Forewarn": {
+        "triggersOnEntry": true
+      },
+      "Frisk": {
+        "triggersOnEntry": true
+      },
+      "Grassy Surge": {
+        "triggersOnEntry": true,
+        "terrain": "Grassy"
+      },
+      "Hospitality": {
+        "triggersOnEntry": true
+      },
+      "Imposter": {
+        "triggersOnEntry": true
+      },
+      "Intimidate": {
+        "triggersOnEntry": true
+      },
+      "Mold Breaker": {
+        "triggersOnEntry": true
+      },
+      "Pressure": {
+        "triggersOnEntry": true
+      },
+      "Psychic Surge": {
+        "triggersOnEntry": true,
+        "terrain": "Psychic"
+      },
+      "Sand Stream": {
+        "triggersOnEntry": true,
+        "weather": "Sand"
+      },
+      "Screen Cleaner": {
+        "triggersOnEntry": true
+      },
+      "Snow Warning": {
+        "triggersOnEntry": true,
+        "weather": "Snow"
+      },
+      "Supersweet Syrup": {
+        "triggersOnEntry": true
+      },
+      "Supreme Overlord": {
+        "triggersOnEntry": true
+      },
+      "Trace": {
+        "triggersOnEntry": true
+      },
+      "Unnerve": {
+        "triggersOnEntry": true
+      },
+      "Zero to Hero": {
+        "triggersOnEntry": true
+      }
+    },
+    "entryItems": [
+      "Air Balloon",
+      "Electric Seed",
+      "Grassy Seed",
+      "Misty Seed",
+      "Psychic Seed"
+    ],
+    "weatherAbilities": {
+      "Drizzle": "Rain",
+      "Drought": "Sun",
+      "Sand Spit": "Sand",
+      "Sand Stream": "Sand",
+      "Snow Warning": "Snow"
+    },
+    "terrainAbilities": {
+      "Electric Surge": "Electric",
+      "Grassy Surge": "Grassy",
+      "Psychic Surge": "Psychic",
+      "Seed Sower": "Grassy"
+    },
+    "weatherSuppressAbilities": [
+      "Cloud Nine"
+    ],
+    "moldBreakerAbilities": [
+      "Mold Breaker"
+    ],
+    "contactDamageAbilities": [
+      "Aftermath",
+      "Rough Skin"
+    ],
+    "contactDamageItems": [
+      "Rocky Helmet"
+    ],
+    "contactStatusAbilities": {
+      "Effect Spore": [
+        "Asleep",
+        "Paralyzed",
+        "Poisoned"
+      ],
+      "Flame Body": [
+        "Burned"
+      ],
+      "Poison Point": [
+        "Poisoned"
+      ],
+      "Static": [
+        "Paralyzed"
+      ]
+    },
+    "attackerStatusAbilities": {
+      "Poison Touch": [
+        "Poisoned"
+      ],
+      "Synchronize": [
+        "Burned",
+        "Paralyzed",
+        "Poisoned"
+      ]
+    },
+    "endOfTurnStatusItems": {},
+    "statDropBlockAbilities": [
+      "Big Pecks",
+      "Clear Body",
+      "Flower Veil",
+      "Guard Dog",
+      "Hyper Cutter",
+      "Illuminate",
+      "Inner Focus",
+      "Keen Eye",
+      "Mirror Armor",
+      "Oblivious",
+      "Own Tempo",
+      "Scrappy",
+      "White Smoke"
+    ],
+    "statDropBlockItems": [],
+    "powderBlockAbilities": [
+      "Good as Gold",
+      "Overcoat"
+    ],
+    "powderBlockItems": [],
+    "priorityBlockAbilities": [
+      "Armor Tail",
+      "Queenly Majesty"
+    ],
+    "groundImmuneAbilities": [
+      "Earth Eater",
+      "Levitate"
+    ],
+    "groundImmuneItems": [
+      "Air Balloon"
+    ],
+    "sandImmuneAbilities": [
+      "Magic Guard",
+      "Overcoat",
+      "Sand Force",
+      "Sand Rush",
+      "Sand Veil"
+    ],
+    "sandImmuneItems": [],
+    "choiceItems": [
+      "Choice Scarf"
+    ],
+    "assaultVestLegal": false,
+    "priorityModifyAbilities": [
+      "Gale Wings",
+      "Prankster"
+    ],
+    "healingMoves": [
+      "Bitter Blade",
+      "Drain Punch",
+      "Draining Kiss",
+      "Giga Drain",
+      "Heal Pulse",
+      "Healing Wish",
+      "Horn Leech",
+      "Leech Life",
+      "Life Dew",
+      "Matcha Gotcha",
+      "Milk Drink",
+      "Moonlight",
+      "Morning Sun",
+      "Parabolic Charge",
+      "Pollen Puff",
+      "Recover",
+      "Rest",
+      "Revival Blessing",
+      "Roost",
+      "Slack Off",
+      "Strength Sap",
+      "Swallow",
+      "Synthesis",
+      "Wish"
+    ],
+    "healAbilities": [
+      "Cheek Pouch",
+      "Dry Skin",
+      "Earth Eater",
+      "Hospitality",
+      "Ice Body",
+      "Poison Heal",
+      "Rain Dish",
+      "Regenerator",
+      "Volt Absorb",
+      "Water Absorb"
+    ],
+    "consumableItems": [
+      "Air Balloon",
+      "Aspear Berry",
+      "Babiri Berry",
+      "Charti Berry",
+      "Cheri Berry",
+      "Chesto Berry",
+      "Chilan Berry",
+      "Chople Berry",
+      "Coba Berry",
+      "Colbur Berry",
+      "Eject Button",
+      "Electric Seed",
+      "Focus Sash",
+      "Grassy Seed",
+      "Haban Berry",
+      "Kasib Berry",
+      "Kebia Berry",
+      "Leppa Berry",
+      "Lum Berry",
+      "Mental Herb",
+      "Misty Seed",
+      "Normal Gem",
+      "Occa Berry",
+      "Oran Berry",
+      "Passho Berry",
+      "Payapa Berry",
+      "Pecha Berry",
+      "Persim Berry",
+      "Psychic Seed",
+      "Rawst Berry",
+      "Red Card",
+      "Rindo Berry",
+      "Roseli Berry",
+      "Shuca Berry",
+      "Sitrus Berry",
+      "Tanga Berry",
+      "Wacan Berry",
+      "White Herb",
+      "Yache Berry"
+    ]
+  },
+  "moves": {
+    "Accelerock": {
+      "type": "Rock",
+      "category": "Physical",
+      "priority": 1,
+      "target": "normal",
+      "flags": [
+        "contact",
+        "protect"
+      ]
+    },
+    "Acid Armor": {
+      "type": "Poison",
+      "category": "Status",
+      "priority": 0,
+      "target": "self",
+      "selfBoosts": {
+        "def": 2
+      }
+    },
+    "Acid Spray": {
+      "type": "Poison",
+      "category": "Special",
+      "priority": 0,
+      "target": "normal",
+      "secondaries": [
+        {
+          "chance": 100,
+          "boosts": {
+            "spd": -2
+          }
+        }
+      ],
+      "targetBoosts": {
+        "spd": -2
+      },
+      "flags": [
+        "bullet",
+        "protect"
+      ]
+    },
+    "Acrobatics": {
+      "type": "Flying",
+      "category": "Physical",
+      "priority": 0,
+      "target": "any",
+      "flags": [
+        "contact",
+        "protect"
+      ]
+    },
+    "Acupressure": {
+      "type": "Normal",
+      "category": "Status",
+      "priority": 0,
+      "target": "adjacentAllyOrSelf"
+    },
+    "Aerial Ace": {
+      "type": "Flying",
+      "category": "Physical",
+      "priority": 0,
+      "target": "any",
+      "flags": [
+        "contact",
+        "slicing",
+        "protect"
+      ]
+    },
+    "After You": {
+      "type": "Normal",
+      "category": "Status",
+      "priority": 0,
+      "target": "normal"
+    },
+    "Agility": {
+      "type": "Psychic",
+      "category": "Status",
+      "priority": 0,
+      "target": "self",
+      "selfBoosts": {
+        "spe": 2
+      }
+    },
+    "Air Cutter": {
+      "type": "Flying",
+      "category": "Special",
+      "priority": 0,
+      "target": "allAdjacentFoes",
+      "flags": [
+        "slicing",
+        "wind",
+        "protect"
+      ]
+    },
+    "Air Slash": {
+      "type": "Flying",
+      "category": "Special",
+      "priority": 0,
+      "target": "any",
+      "secondaries": [
+        {
+          "chance": 30,
+          "volatileStatus": "flinch"
+        }
+      ],
+      "volatileStatus": [
+        "flinch"
+      ],
+      "flags": [
+        "slicing",
+        "protect"
+      ]
+    },
+    "Alluring Voice": {
+      "type": "Fairy",
+      "category": "Special",
+      "priority": 0,
+      "target": "normal",
+      "flags": [
+        "sound",
+        "protect"
+      ]
+    },
+    "Ally Switch": {
+      "type": "Psychic",
+      "category": "Status",
+      "priority": 2,
+      "target": "self"
+    },
+    "Amnesia": {
+      "type": "Psychic",
+      "category": "Status",
+      "priority": 0,
+      "target": "self",
+      "selfBoosts": {
+        "spd": 2
+      }
+    },
+    "Ancient Power": {
+      "type": "Rock",
+      "category": "Special",
+      "priority": 0,
+      "target": "normal",
+      "secondaries": [
+        {
+          "chance": 10,
+          "selfBoosts": {
+            "atk": 1,
+            "def": 1,
+            "spa": 1,
+            "spd": 1,
+            "spe": 1
+          }
+        }
+      ],
+      "flags": [
+        "protect"
+      ]
+    },
+    "Apple Acid": {
+      "type": "Grass",
+      "category": "Special",
+      "priority": 0,
+      "target": "normal",
+      "secondaries": [
+        {
+          "chance": 100,
+          "boosts": {
+            "spd": -1
+          }
+        }
+      ],
+      "targetBoosts": {
+        "spd": -1
+      },
+      "flags": [
+        "protect"
+      ]
+    },
+    "Aqua Cutter": {
+      "type": "Water",
+      "category": "Physical",
+      "priority": 0,
+      "target": "normal",
+      "flags": [
+        "slicing",
+        "protect"
+      ]
+    },
+    "Aqua Jet": {
+      "type": "Water",
+      "category": "Physical",
+      "priority": 1,
+      "target": "normal",
+      "flags": [
+        "contact",
+        "protect"
+      ]
+    },
+    "Aqua Ring": {
+      "type": "Water",
+      "category": "Status",
+      "priority": 0,
+      "target": "self",
+      "volatileStatus": [
+        "aquaring"
+      ]
+    },
+    "Aqua Step": {
+      "type": "Water",
+      "category": "Physical",
+      "priority": 0,
+      "target": "normal",
+      "secondaries": [
+        {
+          "chance": 100,
+          "selfBoosts": {
+            "spe": 1
+          }
+        }
+      ],
+      "selfBoosts": {
+        "spe": 1
+      },
+      "flags": [
+        "contact",
+        "protect"
+      ]
+    },
+    "Aqua Tail": {
+      "type": "Water",
+      "category": "Physical",
+      "priority": 0,
+      "target": "normal",
+      "flags": [
+        "contact",
+        "protect"
+      ]
+    },
+    "Armor Cannon": {
+      "type": "Fire",
+      "category": "Special",
+      "priority": 0,
+      "target": "normal",
+      "selfBoosts": {
+        "def": -1,
+        "spd": -1
+      },
+      "flags": [
+        "protect"
+      ]
+    },
+    "Aromatic Mist": {
+      "type": "Fairy",
+      "category": "Status",
+      "priority": 0,
+      "target": "adjacentAlly",
+      "targetBoosts": {
+        "spd": 1
+      }
+    },
+    "Assurance": {
+      "type": "Dark",
+      "category": "Physical",
+      "priority": 0,
+      "target": "normal",
+      "flags": [
+        "contact",
+        "protect"
+      ]
+    },
+    "Attract": {
+      "type": "Normal",
+      "category": "Status",
+      "priority": 0,
+      "target": "normal",
+      "volatileStatus": [
+        "attract"
+      ],
+      "flags": [
+        "protect"
+      ]
+    },
+    "Aura Sphere": {
+      "type": "Fighting",
+      "category": "Special",
+      "priority": 0,
+      "target": "any",
+      "flags": [
+        "bullet",
+        "protect"
+      ]
+    },
+    "Aura Wheel": {
+      "type": "Electric",
+      "category": "Physical",
+      "priority": 0,
+      "target": "normal",
+      "secondaries": [
+        {
+          "chance": 100,
+          "selfBoosts": {
+            "spe": 1
+          }
+        }
+      ],
+      "selfBoosts": {
+        "spe": 1
+      },
+      "flags": [
+        "protect"
+      ]
+    },
+    "Aurora Veil": {
+      "type": "Ice",
+      "category": "Status",
+      "priority": 0,
+      "target": "allySide",
+      "sideCondition": "aurora_veil"
+    },
+    "Avalanche": {
+      "type": "Ice",
+      "category": "Physical",
+      "priority": -4,
+      "target": "normal",
+      "flags": [
+        "contact",
+        "protect"
+      ]
+    },
+    "Axe Kick": {
+      "type": "Fighting",
+      "category": "Physical",
+      "priority": 0,
+      "target": "normal",
+      "secondaries": [
+        {
+          "chance": 30,
+          "volatileStatus": "confusion"
+        }
+      ],
+      "volatileStatus": [
+        "confusion"
+      ],
+      "hasCrashDamage": true,
+      "flags": [
+        "contact",
+        "protect"
+      ]
+    },
+    "Baby-Doll Eyes": {
+      "type": "Fairy",
+      "category": "Status",
+      "priority": 1,
+      "target": "normal",
+      "targetBoosts": {
+        "atk": -1
+      },
+      "flags": [
+        "protect"
+      ]
+    },
+    "Baneful Bunker": {
+      "type": "Poison",
+      "category": "Status",
+      "priority": 4,
+      "target": "self",
+      "statuses": [
+        "Poisoned"
+      ],
+      "volatileStatus": [
+        "banefulbunker"
+      ]
+    },
+    "Barb Barrage": {
+      "type": "Poison",
+      "category": "Physical",
+      "priority": 0,
+      "target": "normal",
+      "statuses": [
+        "Poisoned"
+      ],
+      "secondaries": [
+        {
+          "chance": 50,
+          "status": "Poisoned"
+        }
+      ],
+      "flags": [
+        "protect"
+      ]
+    },
+    "Baton Pass": {
+      "type": "Normal",
+      "category": "Status",
+      "priority": 0,
+      "target": "self"
+    },
+    "Beak Blast": {
+      "type": "Flying",
+      "category": "Physical",
+      "priority": -3,
+      "target": "normal",
+      "statuses": [
+        "Burned"
+      ],
+      "flags": [
+        "bullet",
+        "protect"
+      ]
+    },
+    "Beat Up": {
+      "type": "Dark",
+      "category": "Physical",
+      "priority": 0,
+      "target": "normal",
+      "flags": [
+        "protect"
+      ]
+    },
+    "Belch": {
+      "type": "Poison",
+      "category": "Special",
+      "priority": 0,
+      "target": "normal",
+      "flags": [
+        "protect"
+      ]
+    },
+    "Belly Drum": {
+      "type": "Normal",
+      "category": "Status",
+      "priority": 0,
+      "target": "self"
+    },
+    "Bind": {
+      "type": "Normal",
+      "category": "Physical",
+      "priority": 0,
+      "target": "normal",
+      "volatileStatus": [
+        "partiallytrapped"
+      ],
+      "flags": [
+        "contact",
+        "protect"
+      ]
+    },
+    "Bite": {
+      "type": "Dark",
+      "category": "Physical",
+      "priority": 0,
+      "target": "normal",
+      "secondaries": [
+        {
+          "chance": 30,
+          "volatileStatus": "flinch"
+        }
+      ],
+      "volatileStatus": [
+        "flinch"
+      ],
+      "flags": [
+        "contact",
+        "bite",
+        "protect"
+      ]
+    },
+    "Bitter Blade": {
+      "type": "Fire",
+      "category": "Physical",
+      "priority": 0,
+      "target": "normal",
+      "drain": [
+        1,
+        2
+      ],
+      "flags": [
+        "contact",
+        "slicing",
+        "protect",
+        "heal"
+      ]
+    },
+    "Bitter Malice": {
+      "type": "Ghost",
+      "category": "Special",
+      "priority": 0,
+      "target": "normal",
+      "secondaries": [
+        {
+          "chance": 100,
+          "boosts": {
+            "atk": -1
+          }
+        }
+      ],
+      "targetBoosts": {
+        "atk": -1
+      },
+      "flags": [
+        "protect"
+      ]
+    },
+    "Blast Burn": {
+      "type": "Fire",
+      "category": "Special",
+      "priority": 0,
+      "target": "normal",
+      "volatileStatus": [
+        "mustrecharge"
+      ],
+      "flags": [
+        "protect"
+      ]
+    },
+    "Blaze Kick": {
+      "type": "Fire",
+      "category": "Physical",
+      "priority": 0,
+      "target": "normal",
+      "statuses": [
+        "Burned"
+      ],
+      "secondaries": [
+        {
+          "chance": 10,
+          "status": "Burned"
+        }
+      ],
+      "flags": [
+        "contact",
+        "protect"
+      ]
+    },
+    "Blizzard": {
+      "type": "Ice",
+      "category": "Special",
+      "priority": 0,
+      "target": "allAdjacentFoes",
+      "statuses": [
+        "Frozen"
+      ],
+      "secondaries": [
+        {
+          "chance": 10,
+          "status": "Frozen"
+        }
+      ],
+      "flags": [
+        "wind",
+        "protect"
+      ]
+    },
+    "Block": {
+      "type": "Normal",
+      "category": "Status",
+      "priority": 0,
+      "target": "normal"
+    },
+    "Body Press": {
+      "type": "Fighting",
+      "category": "Physical",
+      "priority": 0,
+      "target": "normal",
+      "flags": [
+        "contact",
+        "protect"
+      ]
+    },
+    "Body Slam": {
+      "type": "Normal",
+      "category": "Physical",
+      "priority": 0,
+      "target": "normal",
+      "statuses": [
+        "Paralyzed"
+      ],
+      "secondaries": [
+        {
+          "chance": 30,
+          "status": "Paralyzed"
+        }
+      ],
+      "flags": [
+        "contact",
+        "protect"
+      ]
+    },
+    "Bone Rush": {
+      "type": "Ground",
+      "category": "Physical",
+      "priority": 0,
+      "target": "normal",
+      "flags": [
+        "protect"
+      ],
+      "multihit": [
+        2,
+        5
+      ]
+    },
+    "Boomburst": {
+      "type": "Normal",
+      "category": "Special",
+      "priority": 0,
+      "target": "allAdjacent",
+      "flags": [
+        "sound",
+        "protect"
+      ]
+    },
+    "Bounce": {
+      "type": "Flying",
+      "category": "Physical",
+      "priority": 0,
+      "target": "any",
+      "statuses": [
+        "Paralyzed"
+      ],
+      "secondaries": [
+        {
+          "chance": 30,
+          "status": "Paralyzed"
+        }
+      ],
+      "flags": [
+        "contact",
+        "protect",
+        "charge"
+      ]
+    },
+    "Brave Bird": {
+      "type": "Flying",
+      "category": "Physical",
+      "priority": 0,
+      "target": "any",
+      "recoil": [
+        33,
+        100
+      ],
+      "flags": [
+        "contact",
+        "protect"
+      ]
+    },
+    "Breaking Swipe": {
+      "type": "Dragon",
+      "category": "Physical",
+      "priority": 0,
+      "target": "allAdjacentFoes",
+      "secondaries": [
+        {
+          "chance": 100,
+          "boosts": {
+            "atk": -1
+          }
+        }
+      ],
+      "targetBoosts": {
+        "atk": -1
+      },
+      "flags": [
+        "contact",
+        "protect"
+      ]
+    },
+    "Brick Break": {
+      "type": "Fighting",
+      "category": "Physical",
+      "priority": 0,
+      "target": "normal",
+      "flags": [
+        "contact",
+        "protect"
+      ],
+      "clears": [
+        "screens"
+      ]
+    },
+    "Brutal Swing": {
+      "type": "Dark",
+      "category": "Physical",
+      "priority": 0,
+      "target": "allAdjacent",
+      "flags": [
+        "contact",
+        "protect"
+      ]
+    },
+    "Bug Bite": {
+      "type": "Bug",
+      "category": "Physical",
+      "priority": 0,
+      "target": "normal",
+      "flags": [
+        "contact",
+        "protect"
+      ]
+    },
+    "Bug Buzz": {
+      "type": "Bug",
+      "category": "Special",
+      "priority": 0,
+      "target": "normal",
+      "secondaries": [
+        {
+          "chance": 10,
+          "boosts": {
+            "spd": -1
+          }
+        }
+      ],
+      "flags": [
+        "sound",
+        "protect"
+      ]
+    },
+    "Bulk Up": {
+      "type": "Fighting",
+      "category": "Status",
+      "priority": 0,
+      "target": "self",
+      "selfBoosts": {
+        "atk": 1,
+        "def": 1
+      }
+    },
+    "Bulldoze": {
+      "type": "Ground",
+      "category": "Physical",
+      "priority": 0,
+      "target": "allAdjacent",
+      "secondaries": [
+        {
+          "chance": 100,
+          "boosts": {
+            "spe": -1
+          }
+        }
+      ],
+      "targetBoosts": {
+        "spe": -1
+      },
+      "flags": [
+        "protect"
+      ]
+    },
+    "Bullet Punch": {
+      "type": "Steel",
+      "category": "Physical",
+      "priority": 1,
+      "target": "normal",
+      "flags": [
+        "contact",
+        "punch",
+        "protect"
+      ]
+    },
+    "Bullet Seed": {
+      "type": "Grass",
+      "category": "Physical",
+      "priority": 0,
+      "target": "normal",
+      "flags": [
+        "bullet",
+        "protect"
+      ],
+      "multihit": [
+        2,
+        5
+      ]
+    },
+    "Burn Up": {
+      "type": "Fire",
+      "category": "Special",
+      "priority": 0,
+      "target": "normal",
+      "flags": [
+        "protect"
+      ]
+    },
+    "Burning Jealousy": {
+      "type": "Fire",
+      "category": "Special",
+      "priority": 0,
+      "target": "allAdjacentFoes",
+      "statuses": [
+        "Burned"
+      ],
+      "flags": [
+        "protect"
+      ]
+    },
+    "Calm Mind": {
+      "type": "Psychic",
+      "category": "Status",
+      "priority": 0,
+      "target": "self",
+      "selfBoosts": {
+        "spa": 1,
+        "spd": 1
+      }
+    },
+    "Ceaseless Edge": {
+      "type": "Dark",
+      "category": "Physical",
+      "priority": 0,
+      "target": "normal",
+      "flags": [
+        "contact",
+        "slicing",
+        "protect"
+      ],
+      "sideCondition": "spikes"
+    },
+    "Charge": {
+      "type": "Electric",
+      "category": "Status",
+      "priority": 0,
+      "target": "self",
+      "volatileStatus": [
+        "charge"
+      ],
+      "selfBoosts": {
+        "spd": 1
+      }
+    },
+    "Charge Beam": {
+      "type": "Electric",
+      "category": "Special",
+      "priority": 0,
+      "target": "normal",
+      "secondaries": [
+        {
+          "chance": 70,
+          "selfBoosts": {
+            "spa": 1
+          }
+        }
+      ],
+      "flags": [
+        "protect"
+      ]
+    },
+    "Charm": {
+      "type": "Fairy",
+      "category": "Status",
+      "priority": 0,
+      "target": "normal",
+      "targetBoosts": {
+        "atk": -2
+      },
+      "flags": [
+        "protect"
+      ]
+    },
+    "Chilling Water": {
+      "type": "Water",
+      "category": "Special",
+      "priority": 0,
+      "target": "normal",
+      "secondaries": [
+        {
+          "chance": 100,
+          "boosts": {
+            "atk": -1
+          }
+        }
+      ],
+      "targetBoosts": {
+        "atk": -1
+      },
+      "flags": [
+        "protect"
+      ]
+    },
+    "Chilly Reception": {
+      "type": "Ice",
+      "category": "Status",
+      "priority": 0,
+      "target": "all",
+      "weather": "Snow"
+    },
+    "Circle Throw": {
+      "type": "Fighting",
+      "category": "Physical",
+      "priority": -6,
+      "target": "normal",
+      "flags": [
+        "contact",
+        "protect"
+      ]
+    },
+    "Clanging Scales": {
+      "type": "Dragon",
+      "category": "Special",
+      "priority": 0,
+      "target": "allAdjacentFoes",
+      "flags": [
+        "sound",
+        "protect"
+      ]
+    },
+    "Clangorous Soul": {
+      "type": "Dragon",
+      "category": "Status",
+      "priority": 0,
+      "target": "self",
+      "selfBoosts": {
+        "atk": 1,
+        "def": 1,
+        "spa": 1,
+        "spd": 1,
+        "spe": 1
+      },
+      "flags": [
+        "sound"
+      ]
+    },
+    "Clear Smog": {
+      "type": "Poison",
+      "category": "Special",
+      "priority": 0,
+      "target": "normal",
+      "flags": [
+        "protect"
+      ]
+    },
+    "Close Combat": {
+      "type": "Fighting",
+      "category": "Physical",
+      "priority": 0,
+      "target": "normal",
+      "selfBoosts": {
+        "def": -1,
+        "spd": -1
+      },
+      "flags": [
+        "contact",
+        "protect"
+      ]
+    },
+    "Coaching": {
+      "type": "Fighting",
+      "category": "Status",
+      "priority": 0,
+      "target": "adjacentAlly",
+      "targetBoosts": {
+        "atk": 1,
+        "def": 1
+      }
+    },
+    "Coil": {
+      "type": "Poison",
+      "category": "Status",
+      "priority": 0,
+      "target": "self",
+      "selfBoosts": {
+        "atk": 1,
+        "def": 1,
+        "accuracy": 1
+      }
+    },
+    "Comeuppance": {
+      "type": "Dark",
+      "category": "Physical",
+      "priority": 0,
+      "target": "scripted",
+      "flags": [
+        "contact",
+        "protect"
+      ]
+    },
+    "Confuse Ray": {
+      "type": "Ghost",
+      "category": "Status",
+      "priority": 0,
+      "target": "normal",
+      "volatileStatus": [
+        "confusion"
+      ],
+      "flags": [
+        "protect"
+      ]
+    },
+    "Copycat": {
+      "type": "Normal",
+      "category": "Status",
+      "priority": 0,
+      "target": "self"
+    },
+    "Corrosive Gas": {
+      "type": "Poison",
+      "category": "Status",
+      "priority": 0,
+      "target": "allAdjacent",
+      "flags": [
+        "protect"
+      ]
+    },
+    "Cosmic Power": {
+      "type": "Psychic",
+      "category": "Status",
+      "priority": 0,
+      "target": "self",
+      "selfBoosts": {
+        "def": 1,
+        "spd": 1
+      }
+    },
+    "Cotton Guard": {
+      "type": "Grass",
+      "category": "Status",
+      "priority": 0,
+      "target": "self",
+      "selfBoosts": {
+        "def": 3
+      }
+    },
+    "Cotton Spore": {
+      "type": "Grass",
+      "category": "Status",
+      "priority": 0,
+      "target": "allAdjacentFoes",
+      "targetBoosts": {
+        "spe": -2
+      },
+      "flags": [
+        "powder",
+        "protect"
+      ]
+    },
+    "Counter": {
+      "type": "Fighting",
+      "category": "Physical",
+      "priority": -5,
+      "target": "scripted",
+      "flags": [
+        "contact",
+        "protect"
+      ]
+    },
+    "Court Change": {
+      "type": "Normal",
+      "category": "Status",
+      "priority": 0,
+      "target": "all",
+      "clears": [
+        "swap_sides"
+      ]
+    },
+    "Covet": {
+      "type": "Normal",
+      "category": "Physical",
+      "priority": 0,
+      "target": "normal",
+      "flags": [
+        "contact",
+        "protect"
+      ]
+    },
+    "Crabhammer": {
+      "type": "Water",
+      "category": "Physical",
+      "priority": 0,
+      "target": "normal",
+      "flags": [
+        "contact",
+        "protect"
+      ]
+    },
+    "Cross Chop": {
+      "type": "Fighting",
+      "category": "Physical",
+      "priority": 0,
+      "target": "normal",
+      "flags": [
+        "contact",
+        "protect"
+      ]
+    },
+    "Cross Poison": {
+      "type": "Poison",
+      "category": "Physical",
+      "priority": 0,
+      "target": "normal",
+      "statuses": [
+        "Poisoned"
+      ],
+      "secondaries": [
+        {
+          "chance": 10,
+          "status": "Poisoned"
+        }
+      ],
+      "flags": [
+        "contact",
+        "slicing",
+        "protect"
+      ]
+    },
+    "Crunch": {
+      "type": "Dark",
+      "category": "Physical",
+      "priority": 0,
+      "target": "normal",
+      "secondaries": [
+        {
+          "chance": 20,
+          "boosts": {
+            "def": -1
+          }
+        }
+      ],
+      "flags": [
+        "contact",
+        "bite",
+        "protect"
+      ]
+    },
+    "Crush Claw": {
+      "type": "Normal",
+      "category": "Physical",
+      "priority": 0,
+      "target": "normal",
+      "secondaries": [
+        {
+          "chance": 50,
+          "boosts": {
+            "def": -1
+          }
+        }
+      ],
+      "flags": [
+        "contact",
+        "slicing",
+        "protect"
+      ]
+    },
+    "Curse": {
+      "type": "Ghost",
+      "category": "Status",
+      "priority": 0,
+      "target": "normal"
+    },
+    "Dark Pulse": {
+      "type": "Dark",
+      "category": "Special",
+      "priority": 0,
+      "target": "any",
+      "secondaries": [
+        {
+          "chance": 20,
+          "volatileStatus": "flinch"
+        }
+      ],
+      "volatileStatus": [
+        "flinch"
+      ],
+      "flags": [
+        "protect"
+      ]
+    },
+    "Darkest Lariat": {
+      "type": "Dark",
+      "category": "Physical",
+      "priority": 0,
+      "target": "normal",
+      "flags": [
+        "contact",
+        "protect"
+      ]
+    },
+    "Dazzling Gleam": {
+      "type": "Fairy",
+      "category": "Special",
+      "priority": 0,
+      "target": "allAdjacentFoes",
+      "flags": [
+        "protect"
+      ]
+    },
+    "Decorate": {
+      "type": "Fairy",
+      "category": "Status",
+      "priority": 0,
+      "target": "normal",
+      "targetBoosts": {
+        "atk": 2,
+        "spa": 2
+      }
+    },
+    "Defog": {
+      "type": "Flying",
+      "category": "Status",
+      "priority": 0,
+      "target": "normal",
+      "flags": [
+        "protect"
+      ],
+      "clears": [
+        "hazards_all",
+        "screens",
+        "terrain"
+      ]
+    },
+    "Destiny Bond": {
+      "type": "Ghost",
+      "category": "Status",
+      "priority": 0,
+      "target": "self",
+      "volatileStatus": [
+        "destinybond"
+      ]
+    },
+    "Detect": {
+      "type": "Fighting",
+      "category": "Status",
+      "priority": 4,
+      "target": "self",
+      "volatileStatus": [
+        "protect"
+      ]
+    },
+    "Dig": {
+      "type": "Ground",
+      "category": "Physical",
+      "priority": 0,
+      "target": "normal",
+      "flags": [
+        "contact",
+        "protect",
+        "charge"
+      ]
+    },
+    "Dire Claw": {
+      "type": "Poison",
+      "category": "Physical",
+      "priority": 0,
+      "target": "normal",
+      "statuses": [
+        "Asleep",
+        "Paralyzed",
+        "Poisoned"
+      ],
+      "flags": [
+        "contact",
+        "slicing",
+        "protect"
+      ]
+    },
+    "Disable": {
+      "type": "Normal",
+      "category": "Status",
+      "priority": 0,
+      "target": "normal",
+      "volatileStatus": [
+        "disable"
+      ],
+      "flags": [
+        "protect"
+      ]
+    },
+    "Discharge": {
+      "type": "Electric",
+      "category": "Special",
+      "priority": 0,
+      "target": "allAdjacent",
+      "statuses": [
+        "Paralyzed"
+      ],
+      "secondaries": [
+        {
+          "chance": 30,
+          "status": "Paralyzed"
+        }
+      ],
+      "flags": [
+        "protect"
+      ]
+    },
+    "Dive": {
+      "type": "Water",
+      "category": "Physical",
+      "priority": 0,
+      "target": "normal",
+      "flags": [
+        "contact",
+        "protect",
+        "charge"
+      ]
+    },
+    "Double Hit": {
+      "type": "Normal",
+      "category": "Physical",
+      "priority": 0,
+      "target": "normal",
+      "flags": [
+        "contact",
+        "protect"
+      ],
+      "multihit": 2
+    },
+    "Double Shock": {
+      "type": "Electric",
+      "category": "Physical",
+      "priority": 0,
+      "target": "normal",
+      "flags": [
+        "contact",
+        "punch",
+        "protect"
+      ]
+    },
+    "Double Team": {
+      "type": "Normal",
+      "category": "Status",
+      "priority": 0,
+      "target": "self",
+      "selfBoosts": {
+        "evasion": 1
+      }
+    },
+    "Double-Edge": {
+      "type": "Normal",
+      "category": "Physical",
+      "priority": 0,
+      "target": "normal",
+      "recoil": [
+        33,
+        100
+      ],
+      "flags": [
+        "contact",
+        "protect"
+      ]
+    },
+    "Draco Meteor": {
+      "type": "Dragon",
+      "category": "Special",
+      "priority": 0,
+      "target": "normal",
+      "selfBoosts": {
+        "spa": -2
+      },
+      "flags": [
+        "protect"
+      ]
+    },
+    "Dragon Cheer": {
+      "type": "Dragon",
+      "category": "Status",
+      "priority": 0,
+      "target": "adjacentAlly",
+      "volatileStatus": [
+        "dragoncheer"
+      ],
+      "flags": [
+        "sound"
+      ]
+    },
+    "Dragon Claw": {
+      "type": "Dragon",
+      "category": "Physical",
+      "priority": 0,
+      "target": "normal",
+      "flags": [
+        "contact",
+        "slicing",
+        "protect"
+      ]
+    },
+    "Dragon Dance": {
+      "type": "Dragon",
+      "category": "Status",
+      "priority": 0,
+      "target": "self",
+      "selfBoosts": {
+        "atk": 1,
+        "spe": 1
+      }
+    },
+    "Dragon Darts": {
+      "type": "Dragon",
+      "category": "Physical",
+      "priority": 0,
+      "target": "normal",
+      "flags": [
+        "protect"
+      ],
+      "multihit": 2
+    },
+    "Dragon Pulse": {
+      "type": "Dragon",
+      "category": "Special",
+      "priority": 0,
+      "target": "any",
+      "flags": [
+        "protect"
+      ]
+    },
+    "Dragon Rush": {
+      "type": "Dragon",
+      "category": "Physical",
+      "priority": 0,
+      "target": "normal",
+      "secondaries": [
+        {
+          "chance": 20,
+          "volatileStatus": "flinch"
+        }
+      ],
+      "volatileStatus": [
+        "flinch"
+      ],
+      "flags": [
+        "contact",
+        "protect"
+      ]
+    },
+    "Dragon Tail": {
+      "type": "Dragon",
+      "category": "Physical",
+      "priority": -6,
+      "target": "normal",
+      "flags": [
+        "contact",
+        "protect"
+      ]
+    },
+    "Drain Punch": {
+      "type": "Fighting",
+      "category": "Physical",
+      "priority": 0,
+      "target": "normal",
+      "drain": [
+        1,
+        2
+      ],
+      "flags": [
+        "contact",
+        "punch",
+        "protect",
+        "heal"
+      ]
+    },
+    "Draining Kiss": {
+      "type": "Fairy",
+      "category": "Special",
+      "priority": 0,
+      "target": "normal",
+      "drain": [
+        3,
+        4
+      ],
+      "flags": [
+        "contact",
+        "protect",
+        "heal"
+      ]
+    },
+    "Drill Peck": {
+      "type": "Flying",
+      "category": "Physical",
+      "priority": 0,
+      "target": "any",
+      "flags": [
+        "contact",
+        "protect"
+      ]
+    },
+    "Drill Run": {
+      "type": "Ground",
+      "category": "Physical",
+      "priority": 0,
+      "target": "normal",
+      "flags": [
+        "contact",
+        "protect"
+      ]
+    },
+    "Drum Beating": {
+      "type": "Grass",
+      "category": "Physical",
+      "priority": 0,
+      "target": "normal",
+      "secondaries": [
+        {
+          "chance": 100,
+          "boosts": {
+            "spe": -1
+          }
+        }
+      ],
+      "targetBoosts": {
+        "spe": -1
+      },
+      "flags": [
+        "protect"
+      ]
+    },
+    "Dual Wingbeat": {
+      "type": "Flying",
+      "category": "Physical",
+      "priority": 0,
+      "target": "normal",
+      "flags": [
+        "contact",
+        "protect"
+      ],
+      "multihit": 2
+    },
+    "Dynamic Punch": {
+      "type": "Fighting",
+      "category": "Physical",
+      "priority": 0,
+      "target": "normal",
+      "secondaries": [
+        {
+          "chance": 100,
+          "volatileStatus": "confusion"
+        }
+      ],
+      "volatileStatus": [
+        "confusion"
+      ],
+      "flags": [
+        "contact",
+        "punch",
+        "protect"
+      ]
+    },
+    "Earth Power": {
+      "type": "Ground",
+      "category": "Special",
+      "priority": 0,
+      "target": "normal",
+      "secondaries": [
+        {
+          "chance": 10,
+          "boosts": {
+            "spd": -1
+          }
+        }
+      ],
+      "flags": [
+        "protect"
+      ]
+    },
+    "Earthquake": {
+      "type": "Ground",
+      "category": "Physical",
+      "priority": 0,
+      "target": "allAdjacent",
+      "flags": [
+        "protect"
+      ]
+    },
+    "Eerie Impulse": {
+      "type": "Electric",
+      "category": "Status",
+      "priority": 0,
+      "target": "normal",
+      "targetBoosts": {
+        "spa": -2
+      },
+      "flags": [
+        "protect"
+      ]
+    },
+    "Eerie Spell": {
+      "type": "Psychic",
+      "category": "Special",
+      "priority": 0,
+      "target": "normal",
+      "flags": [
+        "sound",
+        "protect"
+      ]
+    },
+    "Electric Terrain": {
+      "type": "Electric",
+      "category": "Status",
+      "priority": 0,
+      "target": "all",
+      "terrain": "Electric"
+    },
+    "Electrify": {
+      "type": "Electric",
+      "category": "Status",
+      "priority": 0,
+      "target": "normal",
+      "volatileStatus": [
+        "electrify"
+      ],
+      "flags": [
+        "protect"
+      ]
+    },
+    "Electro Ball": {
+      "type": "Electric",
+      "category": "Special",
+      "priority": 0,
+      "target": "normal",
+      "flags": [
+        "bullet",
+        "protect"
+      ]
+    },
+    "Electro Shot": {
+      "type": "Electric",
+      "category": "Special",
+      "priority": 0,
+      "target": "normal",
+      "flags": [
+        "protect",
+        "charge"
+      ]
+    },
+    "Electroweb": {
+      "type": "Electric",
+      "category": "Special",
+      "priority": 0,
+      "target": "allAdjacentFoes",
+      "secondaries": [
+        {
+          "chance": 100,
+          "boosts": {
+            "spe": -1
+          }
+        }
+      ],
+      "targetBoosts": {
+        "spe": -1
+      },
+      "flags": [
+        "protect"
+      ]
+    },
+    "Encore": {
+      "type": "Normal",
+      "category": "Status",
+      "priority": 0,
+      "target": "normal",
+      "volatileStatus": [
+        "encore"
+      ],
+      "flags": [
+        "protect"
+      ]
+    },
+    "Endeavor": {
+      "type": "Normal",
+      "category": "Physical",
+      "priority": 0,
+      "target": "normal",
+      "flags": [
+        "contact",
+        "protect"
+      ]
+    },
+    "Endure": {
+      "type": "Normal",
+      "category": "Status",
+      "priority": 4,
+      "target": "self",
+      "volatileStatus": [
+        "endure"
+      ]
+    },
+    "Energy Ball": {
+      "type": "Grass",
+      "category": "Special",
+      "priority": 0,
+      "target": "normal",
+      "secondaries": [
+        {
+          "chance": 10,
+          "boosts": {
+            "spd": -1
+          }
+        }
+      ],
+      "flags": [
+        "bullet",
+        "protect"
+      ]
+    },
+    "Entrainment": {
+      "type": "Normal",
+      "category": "Status",
+      "priority": 0,
+      "target": "normal",
+      "flags": [
+        "protect"
+      ]
+    },
+    "Eruption": {
+      "type": "Fire",
+      "category": "Special",
+      "priority": 0,
+      "target": "allAdjacentFoes",
+      "flags": [
+        "protect"
+      ]
+    },
+    "Expanding Force": {
+      "type": "Psychic",
+      "category": "Special",
+      "priority": 0,
+      "target": "normal",
+      "flags": [
+        "protect"
+      ]
+    },
+    "Explosion": {
+      "type": "Normal",
+      "category": "Physical",
+      "priority": 0,
+      "target": "allAdjacent",
+      "flags": [
+        "protect"
+      ]
+    },
+    "Extrasensory": {
+      "type": "Psychic",
+      "category": "Special",
+      "priority": 0,
+      "target": "normal",
+      "secondaries": [
+        {
+          "chance": 10,
+          "volatileStatus": "flinch"
+        }
+      ],
+      "volatileStatus": [
+        "flinch"
+      ],
+      "flags": [
+        "protect"
+      ]
+    },
+    "Extreme Speed": {
+      "type": "Normal",
+      "category": "Physical",
+      "priority": 2,
+      "target": "normal",
+      "flags": [
+        "contact",
+        "protect"
+      ]
+    },
+    "Facade": {
+      "type": "Normal",
+      "category": "Physical",
+      "priority": 0,
+      "target": "normal",
+      "flags": [
+        "contact",
+        "protect"
+      ]
+    },
+    "Fairy Lock": {
+      "type": "Fairy",
+      "category": "Status",
+      "priority": 0,
+      "target": "all"
+    },
+    "Fake Out": {
+      "type": "Normal",
+      "category": "Physical",
+      "priority": 3,
+      "target": "normal",
+      "secondaries": [
+        {
+          "chance": 100,
+          "volatileStatus": "flinch"
+        }
+      ],
+      "volatileStatus": [
+        "flinch"
+      ],
+      "flags": [
+        "contact",
+        "protect"
+      ]
+    },
+    "Fake Tears": {
+      "type": "Dark",
+      "category": "Status",
+      "priority": 0,
+      "target": "normal",
+      "targetBoosts": {
+        "spd": -2
+      },
+      "flags": [
+        "protect"
+      ]
+    },
+    "Feather Dance": {
+      "type": "Flying",
+      "category": "Status",
+      "priority": 0,
+      "target": "normal",
+      "targetBoosts": {
+        "atk": -2
+      },
+      "flags": [
+        "protect"
+      ]
+    },
+    "Feint": {
+      "type": "Normal",
+      "category": "Physical",
+      "priority": 2,
+      "target": "normal"
+    },
+    "Fell Stinger": {
+      "type": "Bug",
+      "category": "Physical",
+      "priority": 0,
+      "target": "normal",
+      "flags": [
+        "contact",
+        "protect"
+      ]
+    },
+    "Fickle Beam": {
+      "type": "Dragon",
+      "category": "Special",
+      "priority": 0,
+      "target": "normal",
+      "flags": [
+        "protect"
+      ]
+    },
+    "Fiery Dance": {
+      "type": "Fire",
+      "category": "Special",
+      "priority": 0,
+      "target": "normal",
+      "secondaries": [
+        {
+          "chance": 50,
+          "selfBoosts": {
+            "spa": 1
+          }
+        }
+      ],
+      "flags": [
+        "protect"
+      ]
+    },
+    "Final Gambit": {
+      "type": "Fighting",
+      "category": "Special",
+      "priority": 0,
+      "target": "normal",
+      "flags": [
+        "protect"
+      ]
+    },
+    "Fire Blast": {
+      "type": "Fire",
+      "category": "Special",
+      "priority": 0,
+      "target": "normal",
+      "statuses": [
+        "Burned"
+      ],
+      "secondaries": [
+        {
+          "chance": 10,
+          "status": "Burned"
+        }
+      ],
+      "flags": [
+        "protect"
+      ]
+    },
+    "Fire Fang": {
+      "type": "Fire",
+      "category": "Physical",
+      "priority": 0,
+      "target": "normal",
+      "statuses": [
+        "Burned"
+      ],
+      "secondaries": [
+        {
+          "chance": 10,
+          "status": "Burned"
+        },
+        {
+          "chance": 10,
+          "volatileStatus": "flinch"
+        }
+      ],
+      "volatileStatus": [
+        "flinch"
+      ],
+      "flags": [
+        "contact",
+        "bite",
+        "protect"
+      ]
+    },
+    "Fire Lash": {
+      "type": "Fire",
+      "category": "Physical",
+      "priority": 0,
+      "target": "normal",
+      "secondaries": [
+        {
+          "chance": 100,
+          "boosts": {
+            "def": -1
+          }
+        }
+      ],
+      "targetBoosts": {
+        "def": -1
+      },
+      "flags": [
+        "contact",
+        "protect"
+      ]
+    },
+    "Fire Punch": {
+      "type": "Fire",
+      "category": "Physical",
+      "priority": 0,
+      "target": "normal",
+      "statuses": [
+        "Burned"
+      ],
+      "secondaries": [
+        {
+          "chance": 10,
+          "status": "Burned"
+        }
+      ],
+      "flags": [
+        "contact",
+        "punch",
+        "protect"
+      ]
+    },
+    "Fire Spin": {
+      "type": "Fire",
+      "category": "Special",
+      "priority": 0,
+      "target": "normal",
+      "volatileStatus": [
+        "partiallytrapped"
+      ],
+      "flags": [
+        "protect"
+      ]
+    },
+    "First Impression": {
+      "type": "Bug",
+      "category": "Physical",
+      "priority": 2,
+      "target": "normal",
+      "flags": [
+        "contact",
+        "protect"
+      ]
+    },
+    "Fissure": {
+      "type": "Ground",
+      "category": "Physical",
+      "priority": 0,
+      "target": "normal",
+      "flags": [
+        "protect"
+      ]
+    },
+    "Flail": {
+      "type": "Normal",
+      "category": "Physical",
+      "priority": 0,
+      "target": "normal",
+      "flags": [
+        "contact",
+        "protect"
+      ]
+    },
+    "Flame Charge": {
+      "type": "Fire",
+      "category": "Physical",
+      "priority": 0,
+      "target": "normal",
+      "secondaries": [
+        {
+          "chance": 100,
+          "selfBoosts": {
+            "spe": 1
+          }
+        }
+      ],
+      "selfBoosts": {
+        "spe": 1
+      },
+      "flags": [
+        "contact",
+        "protect"
+      ]
+    },
+    "Flamethrower": {
+      "type": "Fire",
+      "category": "Special",
+      "priority": 0,
+      "target": "normal",
+      "statuses": [
+        "Burned"
+      ],
+      "secondaries": [
+        {
+          "chance": 10,
+          "status": "Burned"
+        }
+      ],
+      "flags": [
+        "protect"
+      ]
+    },
+    "Flare Blitz": {
+      "type": "Fire",
+      "category": "Physical",
+      "priority": 0,
+      "target": "normal",
+      "statuses": [
+        "Burned"
+      ],
+      "secondaries": [
+        {
+          "chance": 10,
+          "status": "Burned"
+        }
+      ],
+      "recoil": [
+        33,
+        100
+      ],
+      "flags": [
+        "contact",
+        "protect"
+      ]
+    },
+    "Flash Cannon": {
+      "type": "Steel",
+      "category": "Special",
+      "priority": 0,
+      "target": "normal",
+      "secondaries": [
+        {
+          "chance": 10,
+          "boosts": {
+            "spd": -1
+          }
+        }
+      ],
+      "flags": [
+        "protect"
+      ]
+    },
+    "Flatter": {
+      "type": "Dark",
+      "category": "Status",
+      "priority": 0,
+      "target": "normal",
+      "volatileStatus": [
+        "confusion"
+      ],
+      "targetBoosts": {
+        "spa": 1
+      },
+      "flags": [
+        "protect"
+      ]
+    },
+    "Fling": {
+      "type": "Dark",
+      "category": "Physical",
+      "priority": 0,
+      "target": "normal",
+      "flags": [
+        "protect"
+      ]
+    },
+    "Flip Turn": {
+      "type": "Water",
+      "category": "Physical",
+      "priority": 0,
+      "target": "normal",
+      "flags": [
+        "contact",
+        "protect"
+      ]
+    },
+    "Flower Trick": {
+      "type": "Grass",
+      "category": "Physical",
+      "priority": 0,
+      "target": "normal",
+      "flags": [
+        "protect"
+      ]
+    },
+    "Fly": {
+      "type": "Flying",
+      "category": "Physical",
+      "priority": 0,
+      "target": "any",
+      "flags": [
+        "contact",
+        "protect",
+        "charge"
+      ]
+    },
+    "Flying Press": {
+      "type": "Fighting",
+      "category": "Physical",
+      "priority": 0,
+      "target": "any",
+      "flags": [
+        "contact",
+        "protect"
+      ]
+    },
+    "Focus Blast": {
+      "type": "Fighting",
+      "category": "Special",
+      "priority": 0,
+      "target": "normal",
+      "secondaries": [
+        {
+          "chance": 10,
+          "boosts": {
+            "spd": -1
+          }
+        }
+      ],
+      "flags": [
+        "bullet",
+        "protect"
+      ]
+    },
+    "Focus Energy": {
+      "type": "Normal",
+      "category": "Status",
+      "priority": 0,
+      "target": "self",
+      "volatileStatus": [
+        "focusenergy"
+      ]
+    },
+    "Focus Punch": {
+      "type": "Fighting",
+      "category": "Physical",
+      "priority": -3,
+      "target": "normal",
+      "flags": [
+        "contact",
+        "punch",
+        "protect"
+      ]
+    },
+    "Follow Me": {
+      "type": "Normal",
+      "category": "Status",
+      "priority": 2,
+      "target": "self",
+      "volatileStatus": [
+        "followme"
+      ]
+    },
+    "Forest's Curse": {
+      "type": "Grass",
+      "category": "Status",
+      "priority": 0,
+      "target": "normal",
+      "flags": [
+        "protect"
+      ]
+    },
+    "Foul Play": {
+      "type": "Dark",
+      "category": "Physical",
+      "priority": 0,
+      "target": "normal",
+      "flags": [
+        "contact",
+        "protect"
+      ]
+    },
+    "Freeze-Dry": {
+      "type": "Ice",
+      "category": "Special",
+      "priority": 0,
+      "target": "normal",
+      "flags": [
+        "protect"
+      ]
+    },
+    "Frenzy Plant": {
+      "type": "Grass",
+      "category": "Special",
+      "priority": 0,
+      "target": "normal",
+      "volatileStatus": [
+        "mustrecharge"
+      ],
+      "flags": [
+        "protect"
+      ]
+    },
+    "Frost Breath": {
+      "type": "Ice",
+      "category": "Special",
+      "priority": 0,
+      "target": "normal",
+      "flags": [
+        "protect"
+      ]
+    },
+    "Future Sight": {
+      "type": "Psychic",
+      "category": "Special",
+      "priority": 0,
+      "target": "normal"
+    },
+    "Gastro Acid": {
+      "type": "Poison",
+      "category": "Status",
+      "priority": 0,
+      "target": "normal",
+      "volatileStatus": [
+        "gastroacid"
+      ],
+      "flags": [
+        "protect"
+      ]
+    },
+    "Giga Drain": {
+      "type": "Grass",
+      "category": "Special",
+      "priority": 0,
+      "target": "normal",
+      "drain": [
+        1,
+        2
+      ],
+      "flags": [
+        "protect",
+        "heal"
+      ]
+    },
+    "Giga Impact": {
+      "type": "Normal",
+      "category": "Physical",
+      "priority": 0,
+      "target": "normal",
+      "volatileStatus": [
+        "mustrecharge"
+      ],
+      "flags": [
+        "contact",
+        "protect"
+      ]
+    },
+    "Gigaton Hammer": {
+      "type": "Steel",
+      "category": "Physical",
+      "priority": 0,
+      "target": "normal",
+      "flags": [
+        "protect"
+      ]
+    },
+    "Glaive Rush": {
+      "type": "Dragon",
+      "category": "Physical",
+      "priority": 0,
+      "target": "normal",
+      "volatileStatus": [
+        "glaiverush"
+      ],
+      "flags": [
+        "contact",
+        "protect"
+      ]
+    },
+    "Glare": {
+      "type": "Normal",
+      "category": "Status",
+      "priority": 0,
+      "target": "normal",
+      "statuses": [
+        "Paralyzed"
+      ],
+      "flags": [
+        "protect"
+      ]
+    },
+    "Grass Knot": {
+      "type": "Grass",
+      "category": "Special",
+      "priority": 0,
+      "target": "normal",
+      "flags": [
+        "contact",
+        "protect"
+      ]
+    },
+    "Grassy Glide": {
+      "type": "Grass",
+      "category": "Physical",
+      "priority": 0,
+      "target": "normal",
+      "flags": [
+        "contact",
+        "protect"
+      ]
+    },
+    "Grassy Terrain": {
+      "type": "Grass",
+      "category": "Status",
+      "priority": 0,
+      "target": "all",
+      "terrain": "Grassy"
+    },
+    "Grav Apple": {
+      "type": "Grass",
+      "category": "Physical",
+      "priority": 0,
+      "target": "normal",
+      "secondaries": [
+        {
+          "chance": 100,
+          "boosts": {
+            "def": -1
+          }
+        }
+      ],
+      "targetBoosts": {
+        "def": -1
+      },
+      "flags": [
+        "protect"
+      ]
+    },
+    "Gravity": {
+      "type": "Psychic",
+      "category": "Status",
+      "priority": 0,
+      "target": "all",
+      "fieldCondition": "gravity"
+    },
+    "Growth": {
+      "type": "Grass",
+      "category": "Status",
+      "priority": 0,
+      "target": "self",
+      "selfBoosts": {
+        "atk": 1,
+        "spa": 1
+      }
+    },
+    "Guard Split": {
+      "type": "Psychic",
+      "category": "Status",
+      "priority": 0,
+      "target": "normal",
+      "flags": [
+        "protect"
+      ]
+    },
+    "Guard Swap": {
+      "type": "Psychic",
+      "category": "Status",
+      "priority": 0,
+      "target": "normal",
+      "flags": [
+        "protect"
+      ]
+    },
+    "Guillotine": {
+      "type": "Normal",
+      "category": "Physical",
+      "priority": 0,
+      "target": "normal",
+      "flags": [
+        "contact",
+        "protect"
+      ]
+    },
+    "Gunk Shot": {
+      "type": "Poison",
+      "category": "Physical",
+      "priority": 0,
+      "target": "normal",
+      "statuses": [
+        "Poisoned"
+      ],
+      "secondaries": [
+        {
+          "chance": 30,
+          "status": "Poisoned"
+        }
+      ],
+      "flags": [
+        "protect"
+      ]
+    },
+    "Gyro Ball": {
+      "type": "Steel",
+      "category": "Physical",
+      "priority": 0,
+      "target": "normal",
+      "flags": [
+        "contact",
+        "bullet",
+        "protect"
+      ]
+    },
+    "Hammer Arm": {
+      "type": "Fighting",
+      "category": "Physical",
+      "priority": 0,
+      "target": "normal",
+      "selfBoosts": {
+        "spe": -1
+      },
+      "flags": [
+        "contact",
+        "punch",
+        "protect"
+      ]
+    },
+    "Hard Press": {
+      "type": "Steel",
+      "category": "Physical",
+      "priority": 0,
+      "target": "normal",
+      "flags": [
+        "contact",
+        "protect"
+      ]
+    },
+    "Haze": {
+      "type": "Ice",
+      "category": "Status",
+      "priority": 0,
+      "target": "all"
+    },
+    "Head Smash": {
+      "type": "Rock",
+      "category": "Physical",
+      "priority": 0,
+      "target": "normal",
+      "recoil": [
+        1,
+        2
+      ],
+      "flags": [
+        "contact",
+        "protect"
+      ]
+    },
+    "Headlong Rush": {
+      "type": "Ground",
+      "category": "Physical",
+      "priority": 0,
+      "target": "normal",
+      "selfBoosts": {
+        "def": -1,
+        "spd": -1
+      },
+      "flags": [
+        "contact",
+        "punch",
+        "protect"
+      ]
+    },
+    "Heal Bell": {
+      "type": "Normal",
+      "category": "Status",
+      "priority": 0,
+      "target": "allyTeam",
+      "flags": [
+        "sound"
+      ]
+    },
+    "Heal Pulse": {
+      "type": "Psychic",
+      "category": "Status",
+      "priority": 0,
+      "target": "any",
+      "isRecoveryMove": true,
+      "flags": [
+        "protect",
+        "heal"
+      ]
+    },
+    "Healing Wish": {
+      "type": "Psychic",
+      "category": "Status",
+      "priority": 0,
+      "target": "self",
+      "isRecoveryMove": true,
+      "flags": [
+        "heal"
+      ]
+    },
+    "Heat Crash": {
+      "type": "Fire",
+      "category": "Physical",
+      "priority": 0,
+      "target": "normal",
+      "flags": [
+        "contact",
+        "protect"
+      ]
+    },
+    "Heat Wave": {
+      "type": "Fire",
+      "category": "Special",
+      "priority": 0,
+      "target": "allAdjacentFoes",
+      "statuses": [
+        "Burned"
+      ],
+      "secondaries": [
+        {
+          "chance": 10,
+          "status": "Burned"
+        }
+      ],
+      "flags": [
+        "wind",
+        "protect"
+      ]
+    },
+    "Heavy Slam": {
+      "type": "Steel",
+      "category": "Physical",
+      "priority": 0,
+      "target": "normal",
+      "flags": [
+        "contact",
+        "protect"
+      ]
+    },
+    "Helping Hand": {
+      "type": "Normal",
+      "category": "Status",
+      "priority": 5,
+      "target": "adjacentAlly",
+      "volatileStatus": [
+        "helpinghand"
+      ],
+      "sideCondition": "helping_hand"
+    },
+    "Hex": {
+      "type": "Ghost",
+      "category": "Special",
+      "priority": 0,
+      "target": "normal",
+      "flags": [
+        "protect"
+      ]
+    },
+    "High Horsepower": {
+      "type": "Ground",
+      "category": "Physical",
+      "priority": 0,
+      "target": "normal",
+      "flags": [
+        "contact",
+        "protect"
+      ]
+    },
+    "High Jump Kick": {
+      "type": "Fighting",
+      "category": "Physical",
+      "priority": 0,
+      "target": "normal",
+      "hasCrashDamage": true,
+      "flags": [
+        "contact",
+        "protect"
+      ]
+    },
+    "Horn Drill": {
+      "type": "Normal",
+      "category": "Physical",
+      "priority": 0,
+      "target": "normal",
+      "flags": [
+        "contact",
+        "protect"
+      ]
+    },
+    "Horn Leech": {
+      "type": "Grass",
+      "category": "Physical",
+      "priority": 0,
+      "target": "normal",
+      "drain": [
+        1,
+        2
+      ],
+      "flags": [
+        "contact",
+        "protect",
+        "heal"
+      ]
+    },
+    "Howl": {
+      "type": "Normal",
+      "category": "Status",
+      "priority": 0,
+      "target": "allies",
+      "selfBoosts": {
+        "atk": 1
+      },
+      "flags": [
+        "sound"
+      ]
+    },
+    "Hurricane": {
+      "type": "Flying",
+      "category": "Special",
+      "priority": 0,
+      "target": "any",
+      "secondaries": [
+        {
+          "chance": 30,
+          "volatileStatus": "confusion"
+        }
+      ],
+      "volatileStatus": [
+        "confusion"
+      ],
+      "flags": [
+        "wind",
+        "protect"
+      ]
+    },
+    "Hydro Cannon": {
+      "type": "Water",
+      "category": "Special",
+      "priority": 0,
+      "target": "normal",
+      "volatileStatus": [
+        "mustrecharge"
+      ],
+      "flags": [
+        "protect"
+      ]
+    },
+    "Hydro Pump": {
+      "type": "Water",
+      "category": "Special",
+      "priority": 0,
+      "target": "normal",
+      "flags": [
+        "protect"
+      ]
+    },
+    "Hyper Beam": {
+      "type": "Normal",
+      "category": "Special",
+      "priority": 0,
+      "target": "normal",
+      "volatileStatus": [
+        "mustrecharge"
+      ],
+      "flags": [
+        "protect"
+      ]
+    },
+    "Hyper Voice": {
+      "type": "Normal",
+      "category": "Special",
+      "priority": 0,
+      "target": "allAdjacentFoes",
+      "flags": [
+        "sound",
+        "protect"
+      ]
+    },
+    "Hypnosis": {
+      "type": "Psychic",
+      "category": "Status",
+      "priority": 0,
+      "target": "normal",
+      "statuses": [
+        "Asleep"
+      ],
+      "flags": [
+        "protect"
+      ]
+    },
+    "Ice Beam": {
+      "type": "Ice",
+      "category": "Special",
+      "priority": 0,
+      "target": "normal",
+      "statuses": [
+        "Frozen"
+      ],
+      "secondaries": [
+        {
+          "chance": 10,
+          "status": "Frozen"
+        }
+      ],
+      "flags": [
+        "protect"
+      ]
+    },
+    "Ice Fang": {
+      "type": "Ice",
+      "category": "Physical",
+      "priority": 0,
+      "target": "normal",
+      "statuses": [
+        "Frozen"
+      ],
+      "secondaries": [
+        {
+          "chance": 10,
+          "status": "Frozen"
+        },
+        {
+          "chance": 10,
+          "volatileStatus": "flinch"
+        }
+      ],
+      "volatileStatus": [
+        "flinch"
+      ],
+      "flags": [
+        "contact",
+        "bite",
+        "protect"
+      ]
+    },
+    "Ice Hammer": {
+      "type": "Ice",
+      "category": "Physical",
+      "priority": 0,
+      "target": "normal",
+      "selfBoosts": {
+        "spe": -1
+      },
+      "flags": [
+        "contact",
+        "punch",
+        "protect"
+      ]
+    },
+    "Ice Punch": {
+      "type": "Ice",
+      "category": "Physical",
+      "priority": 0,
+      "target": "normal",
+      "statuses": [
+        "Frozen"
+      ],
+      "secondaries": [
+        {
+          "chance": 10,
+          "status": "Frozen"
+        }
+      ],
+      "flags": [
+        "contact",
+        "punch",
+        "protect"
+      ]
+    },
+    "Ice Shard": {
+      "type": "Ice",
+      "category": "Physical",
+      "priority": 1,
+      "target": "normal",
+      "flags": [
+        "protect"
+      ]
+    },
+    "Ice Spinner": {
+      "type": "Ice",
+      "category": "Physical",
+      "priority": 0,
+      "target": "normal",
+      "flags": [
+        "contact",
+        "protect"
+      ],
+      "clears": [
+        "terrain"
+      ]
+    },
+    "Icicle Crash": {
+      "type": "Ice",
+      "category": "Physical",
+      "priority": 0,
+      "target": "normal",
+      "secondaries": [
+        {
+          "chance": 30,
+          "volatileStatus": "flinch"
+        }
+      ],
+      "volatileStatus": [
+        "flinch"
+      ],
+      "flags": [
+        "protect"
+      ]
+    },
+    "Icicle Spear": {
+      "type": "Ice",
+      "category": "Physical",
+      "priority": 0,
+      "target": "normal",
+      "flags": [
+        "protect"
+      ],
+      "multihit": [
+        2,
+        5
+      ]
+    },
+    "Icy Wind": {
+      "type": "Ice",
+      "category": "Special",
+      "priority": 0,
+      "target": "allAdjacentFoes",
+      "secondaries": [
+        {
+          "chance": 100,
+          "boosts": {
+            "spe": -1
+          }
+        }
+      ],
+      "targetBoosts": {
+        "spe": -1
+      },
+      "flags": [
+        "wind",
+        "protect"
+      ]
+    },
+    "Imprison": {
+      "type": "Psychic",
+      "category": "Status",
+      "priority": 0,
+      "target": "self",
+      "volatileStatus": [
+        "imprison"
+      ]
+    },
+    "Infernal Parade": {
+      "type": "Ghost",
+      "category": "Special",
+      "priority": 0,
+      "target": "normal",
+      "statuses": [
+        "Burned"
+      ],
+      "secondaries": [
+        {
+          "chance": 30,
+          "status": "Burned"
+        }
+      ],
+      "flags": [
+        "protect"
+      ]
+    },
+    "Inferno": {
+      "type": "Fire",
+      "category": "Special",
+      "priority": 0,
+      "target": "normal",
+      "statuses": [
+        "Burned"
+      ],
+      "secondaries": [
+        {
+          "chance": 100,
+          "status": "Burned"
+        }
+      ],
+      "flags": [
+        "protect"
+      ]
+    },
+    "Infestation": {
+      "type": "Bug",
+      "category": "Special",
+      "priority": 0,
+      "target": "normal",
+      "volatileStatus": [
+        "partiallytrapped"
+      ],
+      "flags": [
+        "contact",
+        "protect"
+      ]
+    },
+    "Ingrain": {
+      "type": "Grass",
+      "category": "Status",
+      "priority": 0,
+      "target": "self",
+      "volatileStatus": [
+        "ingrain"
+      ]
+    },
+    "Instruct": {
+      "type": "Psychic",
+      "category": "Status",
+      "priority": 0,
+      "target": "normal",
+      "flags": [
+        "protect"
+      ]
+    },
+    "Iron Defense": {
+      "type": "Steel",
+      "category": "Status",
+      "priority": 0,
+      "target": "self",
+      "selfBoosts": {
+        "def": 2
+      }
+    },
+    "Iron Head": {
+      "type": "Steel",
+      "category": "Physical",
+      "priority": 0,
+      "target": "normal",
+      "secondaries": [
+        {
+          "chance": 20,
+          "volatileStatus": "flinch"
+        }
+      ],
+      "volatileStatus": [
+        "flinch"
+      ],
+      "flags": [
+        "contact",
+        "protect"
+      ]
+    },
+    "Iron Tail": {
+      "type": "Steel",
+      "category": "Physical",
+      "priority": 0,
+      "target": "normal",
+      "secondaries": [
+        {
+          "chance": 30,
+          "boosts": {
+            "def": -1
+          }
+        }
+      ],
+      "flags": [
+        "contact",
+        "protect"
+      ]
+    },
+    "Jaw Lock": {
+      "type": "Dark",
+      "category": "Physical",
+      "priority": 0,
+      "target": "normal",
+      "flags": [
+        "contact",
+        "bite",
+        "protect"
+      ]
+    },
+    "Jet Punch": {
+      "type": "Water",
+      "category": "Physical",
+      "priority": 1,
+      "target": "normal",
+      "flags": [
+        "contact",
+        "punch",
+        "protect"
+      ]
+    },
+    "King's Shield": {
+      "type": "Steel",
+      "category": "Status",
+      "priority": 4,
+      "target": "self",
+      "volatileStatus": [
+        "kingsshield"
+      ]
+    },
+    "Knock Off": {
+      "type": "Dark",
+      "category": "Physical",
+      "priority": 0,
+      "target": "normal",
+      "flags": [
+        "contact",
+        "protect"
+      ]
+    },
+    "Kowtow Cleave": {
+      "type": "Dark",
+      "category": "Physical",
+      "priority": 0,
+      "target": "normal",
+      "flags": [
+        "contact",
+        "slicing",
+        "protect"
+      ]
+    },
+    "Lash Out": {
+      "type": "Dark",
+      "category": "Physical",
+      "priority": 0,
+      "target": "normal",
+      "flags": [
+        "contact",
+        "protect"
+      ]
+    },
+    "Last Resort": {
+      "type": "Normal",
+      "category": "Physical",
+      "priority": 0,
+      "target": "normal",
+      "flags": [
+        "contact",
+        "protect"
+      ]
+    },
+    "Last Respects": {
+      "type": "Ghost",
+      "category": "Physical",
+      "priority": 0,
+      "target": "normal",
+      "flags": [
+        "protect"
+      ]
+    },
+    "Lava Plume": {
+      "type": "Fire",
+      "category": "Special",
+      "priority": 0,
+      "target": "allAdjacent",
+      "statuses": [
+        "Burned"
+      ],
+      "secondaries": [
+        {
+          "chance": 30,
+          "status": "Burned"
+        }
+      ],
+      "flags": [
+        "protect"
+      ]
+    },
+    "Leaf Blade": {
+      "type": "Grass",
+      "category": "Physical",
+      "priority": 0,
+      "target": "normal",
+      "flags": [
+        "contact",
+        "slicing",
+        "protect"
+      ]
+    },
+    "Leaf Storm": {
+      "type": "Grass",
+      "category": "Special",
+      "priority": 0,
+      "target": "normal",
+      "selfBoosts": {
+        "spa": -2
+      },
+      "flags": [
+        "protect"
+      ]
+    },
+    "Leech Life": {
+      "type": "Bug",
+      "category": "Physical",
+      "priority": 0,
+      "target": "normal",
+      "drain": [
+        1,
+        2
+      ],
+      "flags": [
+        "contact",
+        "protect",
+        "heal"
+      ]
+    },
+    "Leech Seed": {
+      "type": "Grass",
+      "category": "Status",
+      "priority": 0,
+      "target": "normal",
+      "volatileStatus": [
+        "leechseed"
+      ],
+      "flags": [
+        "protect"
+      ]
+    },
+    "Life Dew": {
+      "type": "Water",
+      "category": "Status",
+      "priority": 0,
+      "target": "allies",
+      "heal": [
+        1,
+        4
+      ],
+      "isRecoveryMove": true,
+      "flags": [
+        "heal"
+      ]
+    },
+    "Light Screen": {
+      "type": "Psychic",
+      "category": "Status",
+      "priority": 0,
+      "target": "allySide",
+      "sideCondition": "light_screen"
+    },
+    "Light of Ruin": {
+      "type": "Fairy",
+      "category": "Special",
+      "priority": 0,
+      "target": "normal",
+      "recoil": [
+        1,
+        2
+      ],
+      "flags": [
+        "protect"
+      ]
+    },
+    "Liquidation": {
+      "type": "Water",
+      "category": "Physical",
+      "priority": 0,
+      "target": "normal",
+      "secondaries": [
+        {
+          "chance": 20,
+          "boosts": {
+            "def": -1
+          }
+        }
+      ],
+      "flags": [
+        "contact",
+        "protect"
+      ]
+    },
+    "Lock-On": {
+      "type": "Normal",
+      "category": "Status",
+      "priority": 0,
+      "target": "normal",
+      "flags": [
+        "protect"
+      ]
+    },
+    "Low Kick": {
+      "type": "Fighting",
+      "category": "Physical",
+      "priority": 0,
+      "target": "normal",
+      "flags": [
+        "contact",
+        "protect"
+      ]
+    },
+    "Low Sweep": {
+      "type": "Fighting",
+      "category": "Physical",
+      "priority": 0,
+      "target": "normal",
+      "secondaries": [
+        {
+          "chance": 100,
+          "boosts": {
+            "spe": -1
+          }
+        }
+      ],
+      "targetBoosts": {
+        "spe": -1
+      },
+      "flags": [
+        "contact",
+        "protect"
+      ]
+    },
+    "Lumina Crash": {
+      "type": "Psychic",
+      "category": "Special",
+      "priority": 0,
+      "target": "normal",
+      "secondaries": [
+        {
+          "chance": 100,
+          "boosts": {
+            "spd": -2
+          }
+        }
+      ],
+      "targetBoosts": {
+        "spd": -2
+      },
+      "flags": [
+        "protect"
+      ]
+    },
+    "Lunge": {
+      "type": "Bug",
+      "category": "Physical",
+      "priority": 0,
+      "target": "normal",
+      "secondaries": [
+        {
+          "chance": 100,
+          "boosts": {
+            "atk": -1
+          }
+        }
+      ],
+      "targetBoosts": {
+        "atk": -1
+      },
+      "flags": [
+        "contact",
+        "protect"
+      ]
+    },
+    "Mach Punch": {
+      "type": "Fighting",
+      "category": "Physical",
+      "priority": 1,
+      "target": "normal",
+      "flags": [
+        "contact",
+        "punch",
+        "protect"
+      ]
+    },
+    "Magic Powder": {
+      "type": "Psychic",
+      "category": "Status",
+      "priority": 0,
+      "target": "normal",
+      "flags": [
+        "powder",
+        "protect"
+      ]
+    },
+    "Magic Room": {
+      "type": "Psychic",
+      "category": "Status",
+      "priority": 0,
+      "target": "all",
+      "fieldCondition": "magic_room"
+    },
+    "Magnet Rise": {
+      "type": "Electric",
+      "category": "Status",
+      "priority": 0,
+      "target": "self",
+      "volatileStatus": [
+        "magnetrise"
+      ]
+    },
+    "Magnetic Flux": {
+      "type": "Electric",
+      "category": "Status",
+      "priority": 0,
+      "target": "allySide"
+    },
+    "Make It Rain": {
+      "type": "Steel",
+      "category": "Special",
+      "priority": 0,
+      "target": "allAdjacentFoes",
+      "selfBoosts": {
+        "spa": -2
+      },
+      "flags": [
+        "protect"
+      ]
+    },
+    "Matcha Gotcha": {
+      "type": "Grass",
+      "category": "Special",
+      "priority": 0,
+      "target": "allAdjacentFoes",
+      "statuses": [
+        "Burned"
+      ],
+      "secondaries": [
+        {
+          "chance": 20,
+          "status": "Burned"
+        }
+      ],
+      "drain": [
+        1,
+        2
+      ],
+      "flags": [
+        "protect",
+        "heal"
+      ]
+    },
+    "Mean Look": {
+      "type": "Normal",
+      "category": "Status",
+      "priority": 0,
+      "target": "normal"
+    },
+    "Mega Kick": {
+      "type": "Normal",
+      "category": "Physical",
+      "priority": 0,
+      "target": "normal",
+      "flags": [
+        "contact",
+        "protect"
+      ]
+    },
+    "Megahorn": {
+      "type": "Bug",
+      "category": "Physical",
+      "priority": 0,
+      "target": "normal",
+      "flags": [
+        "contact",
+        "protect"
+      ]
+    },
+    "Memento": {
+      "type": "Dark",
+      "category": "Status",
+      "priority": 0,
+      "target": "normal",
+      "targetBoosts": {
+        "atk": -2,
+        "spa": -2
+      },
+      "flags": [
+        "protect"
+      ]
+    },
+    "Metal Burst": {
+      "type": "Steel",
+      "category": "Physical",
+      "priority": 0,
+      "target": "scripted",
+      "flags": [
+        "protect"
+      ]
+    },
+    "Metal Sound": {
+      "type": "Steel",
+      "category": "Status",
+      "priority": 0,
+      "target": "normal",
+      "targetBoosts": {
+        "spd": -2
+      },
+      "flags": [
+        "sound",
+        "protect"
+      ]
+    },
+    "Meteor Assault": {
+      "type": "Fighting",
+      "category": "Physical",
+      "priority": 0,
+      "target": "normal",
+      "volatileStatus": [
+        "mustrecharge"
+      ],
+      "flags": [
+        "protect"
+      ]
+    },
+    "Meteor Beam": {
+      "type": "Rock",
+      "category": "Special",
+      "priority": 0,
+      "target": "normal",
+      "flags": [
+        "protect",
+        "charge"
+      ]
+    },
+    "Meteor Mash": {
+      "type": "Steel",
+      "category": "Physical",
+      "priority": 0,
+      "target": "normal",
+      "secondaries": [
+        {
+          "chance": 20,
+          "selfBoosts": {
+            "atk": 1
+          }
+        }
+      ],
+      "flags": [
+        "contact",
+        "punch",
+        "protect"
+      ]
+    },
+    "Milk Drink": {
+      "type": "Normal",
+      "category": "Status",
+      "priority": 0,
+      "target": "adjacentAllyOrSelf",
+      "heal": [
+        1,
+        2
+      ],
+      "isRecoveryMove": true,
+      "flags": [
+        "heal"
+      ]
+    },
+    "Minimize": {
+      "type": "Normal",
+      "category": "Status",
+      "priority": 0,
+      "target": "self",
+      "volatileStatus": [
+        "minimize"
+      ],
+      "selfBoosts": {
+        "evasion": 2
+      }
+    },
+    "Mirror Coat": {
+      "type": "Psychic",
+      "category": "Special",
+      "priority": -5,
+      "target": "scripted",
+      "flags": [
+        "protect"
+      ]
+    },
+    "Misty Explosion": {
+      "type": "Fairy",
+      "category": "Special",
+      "priority": 0,
+      "target": "allAdjacent",
+      "flags": [
+        "protect"
+      ]
+    },
+    "Misty Terrain": {
+      "type": "Fairy",
+      "category": "Status",
+      "priority": 0,
+      "target": "all",
+      "terrain": "Misty"
+    },
+    "Moonblast": {
+      "type": "Fairy",
+      "category": "Special",
+      "priority": 0,
+      "target": "normal",
+      "secondaries": [
+        {
+          "chance": 10,
+          "boosts": {
+            "spa": -1
+          }
+        }
+      ],
+      "flags": [
+        "protect"
+      ]
+    },
+    "Moonlight": {
+      "type": "Fairy",
+      "category": "Status",
+      "priority": 0,
+      "target": "self",
+      "isRecoveryMove": true,
+      "flags": [
+        "heal"
+      ]
+    },
+    "Morning Sun": {
+      "type": "Normal",
+      "category": "Status",
+      "priority": 0,
+      "target": "self",
+      "isRecoveryMove": true,
+      "flags": [
+        "heal"
+      ]
+    },
+    "Mortal Spin": {
+      "type": "Poison",
+      "category": "Physical",
+      "priority": 0,
+      "target": "allAdjacentFoes",
+      "statuses": [
+        "Poisoned"
+      ],
+      "secondaries": [
+        {
+          "chance": 100,
+          "status": "Poisoned"
+        }
+      ],
+      "flags": [
+        "contact",
+        "protect"
+      ],
+      "clears": [
+        "hazards_self",
+        "leech_seed"
+      ]
+    },
+    "Mountain Gale": {
+      "type": "Ice",
+      "category": "Physical",
+      "priority": 0,
+      "target": "normal",
+      "secondaries": [
+        {
+          "chance": 30,
+          "volatileStatus": "flinch"
+        }
+      ],
+      "volatileStatus": [
+        "flinch"
+      ],
+      "flags": [
+        "protect"
+      ]
+    },
+    "Mud Shot": {
+      "type": "Ground",
+      "category": "Special",
+      "priority": 0,
+      "target": "normal",
+      "secondaries": [
+        {
+          "chance": 100,
+          "boosts": {
+            "spe": -1
+          }
+        }
+      ],
+      "targetBoosts": {
+        "spe": -1
+      },
+      "flags": [
+        "protect"
+      ]
+    },
+    "Mud-Slap": {
+      "type": "Ground",
+      "category": "Special",
+      "priority": 0,
+      "target": "normal",
+      "secondaries": [
+        {
+          "chance": 100,
+          "boosts": {
+            "accuracy": -1
+          }
+        }
+      ],
+      "targetBoosts": {
+        "accuracy": -1
+      },
+      "flags": [
+        "protect"
+      ]
+    },
+    "Muddy Water": {
+      "type": "Water",
+      "category": "Special",
+      "priority": 0,
+      "target": "allAdjacentFoes",
+      "secondaries": [
+        {
+          "chance": 30,
+          "boosts": {
+            "accuracy": -1
+          }
+        }
+      ],
+      "flags": [
+        "protect"
+      ]
+    },
+    "Mystical Fire": {
+      "type": "Fire",
+      "category": "Special",
+      "priority": 0,
+      "target": "normal",
+      "secondaries": [
+        {
+          "chance": 100,
+          "boosts": {
+            "spa": -1
+          }
+        }
+      ],
+      "targetBoosts": {
+        "spa": -1
+      },
+      "flags": [
+        "protect"
+      ]
+    },
+    "Nasty Plot": {
+      "type": "Dark",
+      "category": "Status",
+      "priority": 0,
+      "target": "self",
+      "selfBoosts": {
+        "spa": 2
+      }
+    },
+    "Night Daze": {
+      "type": "Dark",
+      "category": "Special",
+      "priority": 0,
+      "target": "normal",
+      "secondaries": [
+        {
+          "chance": 40,
+          "boosts": {
+            "accuracy": -1
+          }
+        }
+      ],
+      "flags": [
+        "protect"
+      ]
+    },
+    "Night Shade": {
+      "type": "Ghost",
+      "category": "Special",
+      "priority": 0,
+      "target": "normal",
+      "flags": [
+        "protect"
+      ]
+    },
+    "Night Slash": {
+      "type": "Dark",
+      "category": "Physical",
+      "priority": 0,
+      "target": "normal",
+      "flags": [
+        "contact",
+        "slicing",
+        "protect"
+      ]
+    },
+    "No Retreat": {
+      "type": "Fighting",
+      "category": "Status",
+      "priority": 0,
+      "target": "self",
+      "volatileStatus": [
+        "noretreat"
+      ],
+      "selfBoosts": {
+        "atk": 1,
+        "def": 1,
+        "spa": 1,
+        "spd": 1,
+        "spe": 1
+      }
+    },
+    "Noble Roar": {
+      "type": "Normal",
+      "category": "Status",
+      "priority": 0,
+      "target": "normal",
+      "targetBoosts": {
+        "atk": -1,
+        "spa": -1
+      },
+      "flags": [
+        "sound",
+        "protect"
+      ]
+    },
+    "Nuzzle": {
+      "type": "Electric",
+      "category": "Physical",
+      "priority": 0,
+      "target": "normal",
+      "statuses": [
+        "Paralyzed"
+      ],
+      "secondaries": [
+        {
+          "chance": 100,
+          "status": "Paralyzed"
+        }
+      ],
+      "flags": [
+        "contact",
+        "protect"
+      ]
+    },
+    "Octolock": {
+      "type": "Fighting",
+      "category": "Status",
+      "priority": 0,
+      "target": "normal",
+      "volatileStatus": [
+        "octolock"
+      ],
+      "flags": [
+        "protect"
+      ]
+    },
+    "Outrage": {
+      "type": "Dragon",
+      "category": "Physical",
+      "priority": 0,
+      "target": "randomNormal",
+      "volatileStatus": [
+        "lockedmove"
+      ],
+      "flags": [
+        "contact",
+        "protect"
+      ]
+    },
+    "Overdrive": {
+      "type": "Electric",
+      "category": "Special",
+      "priority": 0,
+      "target": "allAdjacentFoes",
+      "flags": [
+        "sound",
+        "protect"
+      ]
+    },
+    "Overheat": {
+      "type": "Fire",
+      "category": "Special",
+      "priority": 0,
+      "target": "normal",
+      "selfBoosts": {
+        "spa": -2
+      },
+      "flags": [
+        "protect"
+      ]
+    },
+    "Pain Split": {
+      "type": "Normal",
+      "category": "Status",
+      "priority": 0,
+      "target": "normal",
+      "flags": [
+        "protect"
+      ]
+    },
+    "Parabolic Charge": {
+      "type": "Electric",
+      "category": "Special",
+      "priority": 0,
+      "target": "allAdjacent",
+      "drain": [
+        1,
+        2
+      ],
+      "flags": [
+        "protect",
+        "heal"
+      ]
+    },
+    "Parting Shot": {
+      "type": "Dark",
+      "category": "Status",
+      "priority": 0,
+      "target": "normal",
+      "flags": [
+        "sound",
+        "protect"
+      ]
+    },
+    "Payback": {
+      "type": "Dark",
+      "category": "Physical",
+      "priority": 0,
+      "target": "normal",
+      "flags": [
+        "contact",
+        "protect"
+      ]
+    },
+    "Perish Song": {
+      "type": "Normal",
+      "category": "Status",
+      "priority": 0,
+      "target": "all",
+      "flags": [
+        "sound"
+      ]
+    },
+    "Petal Blizzard": {
+      "type": "Grass",
+      "category": "Physical",
+      "priority": 0,
+      "target": "allAdjacent",
+      "flags": [
+        "wind",
+        "protect"
+      ]
+    },
+    "Petal Dance": {
+      "type": "Grass",
+      "category": "Special",
+      "priority": 0,
+      "target": "randomNormal",
+      "volatileStatus": [
+        "lockedmove"
+      ],
+      "flags": [
+        "contact",
+        "protect"
+      ]
+    },
+    "Phantom Force": {
+      "type": "Ghost",
+      "category": "Physical",
+      "priority": 0,
+      "target": "normal",
+      "flags": [
+        "contact",
+        "charge"
+      ]
+    },
+    "Pin Missile": {
+      "type": "Bug",
+      "category": "Physical",
+      "priority": 0,
+      "target": "normal",
+      "flags": [
+        "protect"
+      ],
+      "multihit": [
+        2,
+        5
+      ]
+    },
+    "Play Rough": {
+      "type": "Fairy",
+      "category": "Physical",
+      "priority": 0,
+      "target": "normal",
+      "secondaries": [
+        {
+          "chance": 10,
+          "boosts": {
+            "atk": -1
+          }
+        }
+      ],
+      "flags": [
+        "contact",
+        "protect"
+      ]
+    },
+    "Pluck": {
+      "type": "Flying",
+      "category": "Physical",
+      "priority": 0,
+      "target": "any",
+      "flags": [
+        "contact",
+        "protect"
+      ]
+    },
+    "Poison Fang": {
+      "type": "Poison",
+      "category": "Physical",
+      "priority": 0,
+      "target": "normal",
+      "statuses": [
+        "Badly Poisoned"
+      ],
+      "secondaries": [
+        {
+          "chance": 50,
+          "status": "Badly Poisoned"
+        }
+      ],
+      "flags": [
+        "contact",
+        "bite",
+        "protect"
+      ]
+    },
+    "Poison Jab": {
+      "type": "Poison",
+      "category": "Physical",
+      "priority": 0,
+      "target": "normal",
+      "statuses": [
+        "Poisoned"
+      ],
+      "secondaries": [
+        {
+          "chance": 30,
+          "status": "Poisoned"
+        }
+      ],
+      "flags": [
+        "contact",
+        "protect"
+      ]
+    },
+    "Poison Powder": {
+      "type": "Poison",
+      "category": "Status",
+      "priority": 0,
+      "target": "normal",
+      "statuses": [
+        "Poisoned"
+      ],
+      "flags": [
+        "powder",
+        "protect"
+      ]
+    },
+    "Pollen Puff": {
+      "type": "Bug",
+      "category": "Special",
+      "priority": 0,
+      "target": "normal",
+      "isRecoveryMove": true,
+      "flags": [
+        "bullet",
+        "protect"
+      ]
+    },
+    "Poltergeist": {
+      "type": "Ghost",
+      "category": "Physical",
+      "priority": 0,
+      "target": "normal",
+      "flags": [
+        "protect"
+      ]
+    },
+    "Population Bomb": {
+      "type": "Normal",
+      "category": "Physical",
+      "priority": 0,
+      "target": "normal",
+      "flags": [
+        "contact",
+        "slicing",
+        "protect"
+      ],
+      "multihit": 10
+    },
+    "Pounce": {
+      "type": "Bug",
+      "category": "Physical",
+      "priority": 0,
+      "target": "normal",
+      "secondaries": [
+        {
+          "chance": 100,
+          "boosts": {
+            "spe": -1
+          }
+        }
+      ],
+      "targetBoosts": {
+        "spe": -1
+      },
+      "flags": [
+        "contact",
+        "protect"
+      ]
+    },
+    "Power Gem": {
+      "type": "Rock",
+      "category": "Special",
+      "priority": 0,
+      "target": "normal",
+      "flags": [
+        "protect"
+      ]
+    },
+    "Power Split": {
+      "type": "Psychic",
+      "category": "Status",
+      "priority": 0,
+      "target": "normal",
+      "flags": [
+        "protect"
+      ]
+    },
+    "Power Swap": {
+      "type": "Psychic",
+      "category": "Status",
+      "priority": 0,
+      "target": "normal",
+      "flags": [
+        "protect"
+      ]
+    },
+    "Power Trick": {
+      "type": "Psychic",
+      "category": "Status",
+      "priority": 0,
+      "target": "self",
+      "volatileStatus": [
+        "powertrick"
+      ]
+    },
+    "Power Trip": {
+      "type": "Dark",
+      "category": "Physical",
+      "priority": 0,
+      "target": "normal",
+      "flags": [
+        "contact",
+        "protect"
+      ]
+    },
+    "Power Whip": {
+      "type": "Grass",
+      "category": "Physical",
+      "priority": 0,
+      "target": "normal",
+      "flags": [
+        "contact",
+        "protect"
+      ]
+    },
+    "Protect": {
+      "type": "Normal",
+      "category": "Status",
+      "priority": 4,
+      "target": "self",
+      "volatileStatus": [
+        "protect"
+      ]
+    },
+    "Psych Up": {
+      "type": "Normal",
+      "category": "Status",
+      "priority": 0,
+      "target": "normal"
+    },
+    "Psychic": {
+      "type": "Psychic",
+      "category": "Special",
+      "priority": 0,
+      "target": "normal",
+      "secondaries": [
+        {
+          "chance": 10,
+          "boosts": {
+            "spd": -1
+          }
+        }
+      ],
+      "flags": [
+        "protect"
+      ]
+    },
+    "Psychic Fangs": {
+      "type": "Psychic",
+      "category": "Physical",
+      "priority": 0,
+      "target": "normal",
+      "flags": [
+        "contact",
+        "bite",
+        "protect"
+      ],
+      "clears": [
+        "screens"
+      ]
+    },
+    "Psychic Noise": {
+      "type": "Psychic",
+      "category": "Special",
+      "priority": 0,
+      "target": "normal",
+      "secondaries": [
+        {
+          "chance": 100,
+          "volatileStatus": "healblock"
+        }
+      ],
+      "volatileStatus": [
+        "healblock"
+      ],
+      "flags": [
+        "sound",
+        "protect"
+      ]
+    },
+    "Psychic Terrain": {
+      "type": "Psychic",
+      "category": "Status",
+      "priority": 0,
+      "target": "all",
+      "terrain": "Psychic"
+    },
+    "Psycho Cut": {
+      "type": "Psychic",
+      "category": "Physical",
+      "priority": 0,
+      "target": "normal",
+      "flags": [
+        "slicing",
+        "protect"
+      ]
+    },
+    "Psyshield Bash": {
+      "type": "Psychic",
+      "category": "Physical",
+      "priority": 0,
+      "target": "normal",
+      "secondaries": [
+        {
+          "chance": 100,
+          "selfBoosts": {
+            "def": 1
+          }
+        }
+      ],
+      "selfBoosts": {
+        "def": 1
+      },
+      "flags": [
+        "contact",
+        "protect"
+      ]
+    },
+    "Psyshock": {
+      "type": "Psychic",
+      "category": "Special",
+      "priority": 0,
+      "target": "normal",
+      "flags": [
+        "protect"
+      ]
+    },
+    "Pyro Ball": {
+      "type": "Fire",
+      "category": "Physical",
+      "priority": 0,
+      "target": "normal",
+      "statuses": [
+        "Burned"
+      ],
+      "secondaries": [
+        {
+          "chance": 10,
+          "status": "Burned"
+        }
+      ],
+      "flags": [
+        "bullet",
+        "protect"
+      ]
+    },
+    "Quash": {
+      "type": "Dark",
+      "category": "Status",
+      "priority": 0,
+      "target": "normal",
+      "flags": [
+        "protect"
+      ]
+    },
+    "Quick Attack": {
+      "type": "Normal",
+      "category": "Physical",
+      "priority": 1,
+      "target": "normal",
+      "flags": [
+        "contact",
+        "protect"
+      ]
+    },
+    "Quick Guard": {
+      "type": "Fighting",
+      "category": "Status",
+      "priority": 3,
+      "target": "allySide",
+      "sideCondition": "quick_guard"
+    },
+    "Quiver Dance": {
+      "type": "Bug",
+      "category": "Status",
+      "priority": 0,
+      "target": "self",
+      "selfBoosts": {
+        "spa": 1,
+        "spd": 1,
+        "spe": 1
+      }
+    },
+    "Rage Fist": {
+      "type": "Ghost",
+      "category": "Physical",
+      "priority": 0,
+      "target": "normal",
+      "flags": [
+        "contact",
+        "punch",
+        "protect"
+      ]
+    },
+    "Rage Powder": {
+      "type": "Bug",
+      "category": "Status",
+      "priority": 2,
+      "target": "self",
+      "volatileStatus": [
+        "ragepowder"
+      ],
+      "flags": [
+        "powder"
+      ]
+    },
+    "Raging Bull": {
+      "type": "Normal",
+      "category": "Physical",
+      "priority": 0,
+      "target": "normal",
+      "flags": [
+        "contact",
+        "protect"
+      ],
+      "clears": [
+        "screens"
+      ]
+    },
+    "Raging Fury": {
+      "type": "Fire",
+      "category": "Physical",
+      "priority": 0,
+      "target": "randomNormal",
+      "volatileStatus": [
+        "lockedmove"
+      ],
+      "flags": [
+        "protect"
+      ]
+    },
+    "Rain Dance": {
+      "type": "Water",
+      "category": "Status",
+      "priority": 0,
+      "target": "all",
+      "weather": "Rain"
+    },
+    "Rapid Spin": {
+      "type": "Normal",
+      "category": "Physical",
+      "priority": 0,
+      "target": "normal",
+      "secondaries": [
+        {
+          "chance": 100,
+          "selfBoosts": {
+            "spe": 1
+          }
+        }
+      ],
+      "selfBoosts": {
+        "spe": 1
+      },
+      "flags": [
+        "contact",
+        "protect"
+      ],
+      "clears": [
+        "hazards_self",
+        "leech_seed"
+      ]
+    },
+    "Razor Shell": {
+      "type": "Water",
+      "category": "Physical",
+      "priority": 0,
+      "target": "normal",
+      "secondaries": [
+        {
+          "chance": 50,
+          "boosts": {
+            "def": -1
+          }
+        }
+      ],
+      "flags": [
+        "contact",
+        "slicing",
+        "protect"
+      ]
+    },
+    "Recover": {
+      "type": "Normal",
+      "category": "Status",
+      "priority": 0,
+      "target": "self",
+      "heal": [
+        1,
+        2
+      ],
+      "isRecoveryMove": true,
+      "flags": [
+        "heal"
+      ]
+    },
+    "Recycle": {
+      "type": "Normal",
+      "category": "Status",
+      "priority": 0,
+      "target": "self"
+    },
+    "Reflect": {
+      "type": "Psychic",
+      "category": "Status",
+      "priority": 0,
+      "target": "allySide",
+      "sideCondition": "reflect"
+    },
+    "Reflect Type": {
+      "type": "Normal",
+      "category": "Status",
+      "priority": 0,
+      "target": "normal",
+      "flags": [
+        "protect"
+      ]
+    },
+    "Rest": {
+      "type": "Psychic",
+      "category": "Status",
+      "priority": 0,
+      "target": "self",
+      "statuses": [
+        "Asleep"
+      ],
+      "isRecoveryMove": true,
+      "flags": [
+        "heal"
+      ]
+    },
+    "Reversal": {
+      "type": "Fighting",
+      "category": "Physical",
+      "priority": 0,
+      "target": "normal",
+      "flags": [
+        "contact",
+        "protect"
+      ]
+    },
+    "Revival Blessing": {
+      "type": "Normal",
+      "category": "Status",
+      "priority": 0,
+      "target": "self",
+      "isRecoveryMove": true,
+      "flags": [
+        "heal"
+      ]
+    },
+    "Rising Voltage": {
+      "type": "Electric",
+      "category": "Special",
+      "priority": 0,
+      "target": "normal",
+      "flags": [
+        "protect"
+      ]
+    },
+    "Roar": {
+      "type": "Normal",
+      "category": "Status",
+      "priority": -6,
+      "target": "normal",
+      "flags": [
+        "sound"
+      ]
+    },
+    "Rock Blast": {
+      "type": "Rock",
+      "category": "Physical",
+      "priority": 0,
+      "target": "normal",
+      "flags": [
+        "bullet",
+        "protect"
+      ],
+      "multihit": [
+        2,
+        5
+      ]
+    },
+    "Rock Polish": {
+      "type": "Rock",
+      "category": "Status",
+      "priority": 0,
+      "target": "self",
+      "selfBoosts": {
+        "spe": 2
+      }
+    },
+    "Rock Slide": {
+      "type": "Rock",
+      "category": "Physical",
+      "priority": 0,
+      "target": "allAdjacentFoes",
+      "secondaries": [
+        {
+          "chance": 30,
+          "volatileStatus": "flinch"
+        }
+      ],
+      "volatileStatus": [
+        "flinch"
+      ],
+      "flags": [
+        "protect"
+      ]
+    },
+    "Rock Tomb": {
+      "type": "Rock",
+      "category": "Physical",
+      "priority": 0,
+      "target": "normal",
+      "secondaries": [
+        {
+          "chance": 100,
+          "boosts": {
+            "spe": -1
+          }
+        }
+      ],
+      "targetBoosts": {
+        "spe": -1
+      },
+      "flags": [
+        "protect"
+      ]
+    },
+    "Rock Wrecker": {
+      "type": "Rock",
+      "category": "Physical",
+      "priority": 0,
+      "target": "normal",
+      "volatileStatus": [
+        "mustrecharge"
+      ],
+      "flags": [
+        "bullet",
+        "protect"
+      ]
+    },
+    "Role Play": {
+      "type": "Psychic",
+      "category": "Status",
+      "priority": 0,
+      "target": "normal"
+    },
+    "Roost": {
+      "type": "Flying",
+      "category": "Status",
+      "priority": 0,
+      "target": "self",
+      "volatileStatus": [
+        "roost"
+      ],
+      "heal": [
+        1,
+        2
+      ],
+      "isRecoveryMove": true,
+      "flags": [
+        "heal"
+      ]
+    },
+    "Round": {
+      "type": "Normal",
+      "category": "Special",
+      "priority": 0,
+      "target": "normal",
+      "flags": [
+        "sound",
+        "protect"
+      ]
+    },
+    "Sacred Sword": {
+      "type": "Fighting",
+      "category": "Physical",
+      "priority": 0,
+      "target": "normal",
+      "flags": [
+        "contact",
+        "slicing",
+        "protect"
+      ]
+    },
+    "Safeguard": {
+      "type": "Normal",
+      "category": "Status",
+      "priority": 0,
+      "target": "allySide",
+      "sideCondition": "safeguard"
+    },
+    "Salt Cure": {
+      "type": "Rock",
+      "category": "Physical",
+      "priority": 0,
+      "target": "normal",
+      "secondaries": [
+        {
+          "chance": 100,
+          "volatileStatus": "saltcure"
+        }
+      ],
+      "volatileStatus": [
+        "saltcure"
+      ],
+      "flags": [
+        "protect"
+      ]
+    },
+    "Sand Tomb": {
+      "type": "Ground",
+      "category": "Physical",
+      "priority": 0,
+      "target": "normal",
+      "volatileStatus": [
+        "partiallytrapped"
+      ],
+      "flags": [
+        "protect"
+      ]
+    },
+    "Sandstorm": {
+      "type": "Rock",
+      "category": "Status",
+      "priority": 0,
+      "target": "all",
+      "flags": [
+        "wind"
+      ],
+      "weather": "Sand"
+    },
+    "Scald": {
+      "type": "Water",
+      "category": "Special",
+      "priority": 0,
+      "target": "normal",
+      "statuses": [
+        "Burned"
+      ],
+      "secondaries": [
+        {
+          "chance": 30,
+          "status": "Burned"
+        }
+      ],
+      "flags": [
+        "protect"
+      ]
+    },
+    "Scale Shot": {
+      "type": "Dragon",
+      "category": "Physical",
+      "priority": 0,
+      "target": "normal",
+      "flags": [
+        "protect"
+      ],
+      "multihit": [
+        2,
+        5
+      ]
+    },
+    "Scary Face": {
+      "type": "Normal",
+      "category": "Status",
+      "priority": 0,
+      "target": "normal",
+      "targetBoosts": {
+        "spe": -2
+      },
+      "flags": [
+        "protect"
+      ]
+    },
+    "Scorching Sands": {
+      "type": "Ground",
+      "category": "Special",
+      "priority": 0,
+      "target": "normal",
+      "statuses": [
+        "Burned"
+      ],
+      "secondaries": [
+        {
+          "chance": 30,
+          "status": "Burned"
+        }
+      ],
+      "flags": [
+        "protect"
+      ]
+    },
+    "Screech": {
+      "type": "Normal",
+      "category": "Status",
+      "priority": 0,
+      "target": "normal",
+      "targetBoosts": {
+        "def": -2
+      },
+      "flags": [
+        "sound",
+        "protect"
+      ]
+    },
+    "Seed Bomb": {
+      "type": "Grass",
+      "category": "Physical",
+      "priority": 0,
+      "target": "normal",
+      "flags": [
+        "bullet",
+        "protect"
+      ]
+    },
+    "Seismic Toss": {
+      "type": "Fighting",
+      "category": "Physical",
+      "priority": 0,
+      "target": "normal",
+      "flags": [
+        "contact",
+        "protect"
+      ]
+    },
+    "Self-Destruct": {
+      "type": "Normal",
+      "category": "Physical",
+      "priority": 0,
+      "target": "allAdjacent",
+      "flags": [
+        "protect"
+      ]
+    },
+    "Shadow Ball": {
+      "type": "Ghost",
+      "category": "Special",
+      "priority": 0,
+      "target": "normal",
+      "secondaries": [
+        {
+          "chance": 20,
+          "boosts": {
+            "spd": -1
+          }
+        }
+      ],
+      "flags": [
+        "bullet",
+        "protect"
+      ]
+    },
+    "Shadow Claw": {
+      "type": "Ghost",
+      "category": "Physical",
+      "priority": 0,
+      "target": "normal",
+      "flags": [
+        "contact",
+        "slicing",
+        "protect"
+      ]
+    },
+    "Shadow Punch": {
+      "type": "Ghost",
+      "category": "Physical",
+      "priority": 0,
+      "target": "normal",
+      "flags": [
+        "contact",
+        "punch",
+        "protect"
+      ]
+    },
+    "Shadow Sneak": {
+      "type": "Ghost",
+      "category": "Physical",
+      "priority": 1,
+      "target": "normal",
+      "flags": [
+        "contact",
+        "protect"
+      ]
+    },
+    "Shed Tail": {
+      "type": "Normal",
+      "category": "Status",
+      "priority": 0,
+      "target": "self",
+      "volatileStatus": [
+        "substitute"
+      ]
+    },
+    "Sheer Cold": {
+      "type": "Ice",
+      "category": "Special",
+      "priority": 0,
+      "target": "normal",
+      "flags": [
+        "protect"
+      ]
+    },
+    "Shell Side Arm": {
+      "type": "Poison",
+      "category": "Special",
+      "priority": 0,
+      "target": "normal",
+      "statuses": [
+        "Poisoned"
+      ],
+      "secondaries": [
+        {
+          "chance": 20,
+          "status": "Poisoned"
+        }
+      ],
+      "flags": [
+        "protect"
+      ]
+    },
+    "Shell Smash": {
+      "type": "Normal",
+      "category": "Status",
+      "priority": 0,
+      "target": "self",
+      "selfBoosts": {
+        "atk": 2,
+        "def": -1,
+        "spa": 2,
+        "spd": -1,
+        "spe": 2
+      }
+    },
+    "Shelter": {
+      "type": "Steel",
+      "category": "Status",
+      "priority": 0,
+      "target": "self",
+      "selfBoosts": {
+        "def": 2
+      }
+    },
+    "Shift Gear": {
+      "type": "Steel",
+      "category": "Status",
+      "priority": 0,
+      "target": "self",
+      "selfBoosts": {
+        "atk": 1,
+        "spe": 2
+      }
+    },
+    "Simple Beam": {
+      "type": "Normal",
+      "category": "Status",
+      "priority": 0,
+      "target": "normal",
+      "flags": [
+        "protect"
+      ]
+    },
+    "Sing": {
+      "type": "Normal",
+      "category": "Status",
+      "priority": 0,
+      "target": "normal",
+      "statuses": [
+        "Asleep"
+      ],
+      "flags": [
+        "sound",
+        "protect"
+      ]
+    },
+    "Skill Swap": {
+      "type": "Psychic",
+      "category": "Status",
+      "priority": 0,
+      "target": "normal",
+      "flags": [
+        "protect"
+      ]
+    },
+    "Skitter Smack": {
+      "type": "Bug",
+      "category": "Physical",
+      "priority": 0,
+      "target": "normal",
+      "secondaries": [
+        {
+          "chance": 100,
+          "boosts": {
+            "spa": -1
+          }
+        }
+      ],
+      "targetBoosts": {
+        "spa": -1
+      },
+      "flags": [
+        "contact",
+        "protect"
+      ]
+    },
+    "Sky Attack": {
+      "type": "Flying",
+      "category": "Physical",
+      "priority": 0,
+      "target": "any",
+      "secondaries": [
+        {
+          "chance": 30,
+          "volatileStatus": "flinch"
+        }
+      ],
+      "volatileStatus": [
+        "flinch"
+      ],
+      "flags": [
+        "protect",
+        "charge"
+      ]
+    },
+    "Slack Off": {
+      "type": "Normal",
+      "category": "Status",
+      "priority": 0,
+      "target": "self",
+      "heal": [
+        1,
+        2
+      ],
+      "isRecoveryMove": true,
+      "flags": [
+        "heal"
+      ]
+    },
+    "Slash": {
+      "type": "Normal",
+      "category": "Physical",
+      "priority": 0,
+      "target": "normal",
+      "flags": [
+        "contact",
+        "slicing",
+        "protect"
+      ]
+    },
+    "Sleep Powder": {
+      "type": "Grass",
+      "category": "Status",
+      "priority": 0,
+      "target": "normal",
+      "statuses": [
+        "Asleep"
+      ],
+      "flags": [
+        "powder",
+        "protect"
+      ]
+    },
+    "Sleep Talk": {
+      "type": "Normal",
+      "category": "Status",
+      "priority": 0,
+      "target": "self"
+    },
+    "Sludge Bomb": {
+      "type": "Poison",
+      "category": "Special",
+      "priority": 0,
+      "target": "normal",
+      "statuses": [
+        "Poisoned"
+      ],
+      "secondaries": [
+        {
+          "chance": 30,
+          "status": "Poisoned"
+        }
+      ],
+      "flags": [
+        "bullet",
+        "protect"
+      ]
+    },
+    "Sludge Wave": {
+      "type": "Poison",
+      "category": "Special",
+      "priority": 0,
+      "target": "allAdjacent",
+      "statuses": [
+        "Poisoned"
+      ],
+      "secondaries": [
+        {
+          "chance": 10,
+          "status": "Poisoned"
+        }
+      ],
+      "flags": [
+        "protect"
+      ]
+    },
+    "Smack Down": {
+      "type": "Rock",
+      "category": "Physical",
+      "priority": 0,
+      "target": "normal",
+      "volatileStatus": [
+        "smackdown"
+      ],
+      "flags": [
+        "protect"
+      ]
+    },
+    "Smart Strike": {
+      "type": "Steel",
+      "category": "Physical",
+      "priority": 0,
+      "target": "normal",
+      "flags": [
+        "contact",
+        "protect"
+      ]
+    },
+    "Snap Trap": {
+      "type": "Steel",
+      "category": "Physical",
+      "priority": 0,
+      "target": "normal",
+      "volatileStatus": [
+        "partiallytrapped"
+      ],
+      "flags": [
+        "contact",
+        "protect"
+      ]
+    },
+    "Snarl": {
+      "type": "Dark",
+      "category": "Special",
+      "priority": 0,
+      "target": "allAdjacentFoes",
+      "secondaries": [
+        {
+          "chance": 100,
+          "boosts": {
+            "spa": -1
+          }
+        }
+      ],
+      "targetBoosts": {
+        "spa": -1
+      },
+      "flags": [
+        "sound",
+        "protect"
+      ]
+    },
+    "Snipe Shot": {
+      "type": "Water",
+      "category": "Special",
+      "priority": 0,
+      "target": "normal",
+      "flags": [
+        "protect"
+      ]
+    },
+    "Snore": {
+      "type": "Normal",
+      "category": "Special",
+      "priority": 0,
+      "target": "normal",
+      "secondaries": [
+        {
+          "chance": 30,
+          "volatileStatus": "flinch"
+        }
+      ],
+      "volatileStatus": [
+        "flinch"
+      ],
+      "flags": [
+        "sound",
+        "protect"
+      ]
+    },
+    "Snowscape": {
+      "type": "Ice",
+      "category": "Status",
+      "priority": 0,
+      "target": "all",
+      "weather": "Snow"
+    },
+    "Soak": {
+      "type": "Water",
+      "category": "Status",
+      "priority": 0,
+      "target": "normal",
+      "flags": [
+        "protect"
+      ]
+    },
+    "Solar Beam": {
+      "type": "Grass",
+      "category": "Special",
+      "priority": 0,
+      "target": "normal",
+      "flags": [
+        "protect",
+        "charge"
+      ]
+    },
+    "Solar Blade": {
+      "type": "Grass",
+      "category": "Physical",
+      "priority": 0,
+      "target": "normal",
+      "flags": [
+        "contact",
+        "slicing",
+        "protect",
+        "charge"
+      ]
+    },
+    "Sparkling Aria": {
+      "type": "Water",
+      "category": "Special",
+      "priority": 0,
+      "target": "allAdjacent",
+      "secondaries": [
+        {
+          "chance": 100,
+          "volatileStatus": "sparklingaria"
+        }
+      ],
+      "volatileStatus": [
+        "sparklingaria"
+      ],
+      "flags": [
+        "sound",
+        "protect"
+      ]
+    },
+    "Speed Swap": {
+      "type": "Psychic",
+      "category": "Status",
+      "priority": 0,
+      "target": "normal",
+      "flags": [
+        "protect"
+      ]
+    },
+    "Spicy Extract": {
+      "type": "Grass",
+      "category": "Status",
+      "priority": 0,
+      "target": "normal",
+      "targetBoosts": {
+        "atk": 2,
+        "def": -2
+      },
+      "flags": [
+        "protect"
+      ]
+    },
+    "Spikes": {
+      "type": "Ground",
+      "category": "Status",
+      "priority": 0,
+      "target": "foeSide",
+      "sideCondition": "spikes"
+    },
+    "Spiky Shield": {
+      "type": "Grass",
+      "category": "Status",
+      "priority": 4,
+      "target": "self",
+      "volatileStatus": [
+        "spikyshield"
+      ]
+    },
+    "Spirit Break": {
+      "type": "Fairy",
+      "category": "Physical",
+      "priority": 0,
+      "target": "normal",
+      "secondaries": [
+        {
+          "chance": 100,
+          "boosts": {
+            "spa": -1
+          }
+        }
+      ],
+      "targetBoosts": {
+        "spa": -1
+      },
+      "flags": [
+        "contact",
+        "protect"
+      ]
+    },
+    "Spirit Shackle": {
+      "type": "Ghost",
+      "category": "Physical",
+      "priority": 0,
+      "target": "normal",
+      "flags": [
+        "protect"
+      ]
+    },
+    "Spit Up": {
+      "type": "Normal",
+      "category": "Special",
+      "priority": 0,
+      "target": "normal",
+      "flags": [
+        "protect"
+      ]
+    },
+    "Spite": {
+      "type": "Ghost",
+      "category": "Status",
+      "priority": 0,
+      "target": "normal",
+      "flags": [
+        "protect"
+      ]
+    },
+    "Stealth Rock": {
+      "type": "Rock",
+      "category": "Status",
+      "priority": 0,
+      "target": "foeSide",
+      "sideCondition": "stealth_rock"
+    },
+    "Steel Beam": {
+      "type": "Steel",
+      "category": "Special",
+      "priority": 0,
+      "target": "normal",
+      "flags": [
+        "protect"
+      ]
+    },
+    "Steel Roller": {
+      "type": "Steel",
+      "category": "Physical",
+      "priority": 0,
+      "target": "normal",
+      "flags": [
+        "contact",
+        "protect"
+      ],
+      "clears": [
+        "terrain"
+      ]
+    },
+    "Steel Wing": {
+      "type": "Steel",
+      "category": "Physical",
+      "priority": 0,
+      "target": "normal",
+      "secondaries": [
+        {
+          "chance": 10,
+          "selfBoosts": {
+            "def": 1
+          }
+        }
+      ],
+      "flags": [
+        "contact",
+        "protect"
+      ]
+    },
+    "Sticky Web": {
+      "type": "Bug",
+      "category": "Status",
+      "priority": 0,
+      "target": "foeSide",
+      "sideCondition": "sticky_web"
+    },
+    "Stockpile": {
+      "type": "Normal",
+      "category": "Status",
+      "priority": 0,
+      "target": "self",
+      "volatileStatus": [
+        "stockpile"
+      ]
+    },
+    "Stomping Tantrum": {
+      "type": "Ground",
+      "category": "Physical",
+      "priority": 0,
+      "target": "normal",
+      "flags": [
+        "contact",
+        "protect"
+      ]
+    },
+    "Stone Axe": {
+      "type": "Rock",
+      "category": "Physical",
+      "priority": 0,
+      "target": "normal",
+      "flags": [
+        "contact",
+        "slicing",
+        "protect"
+      ],
+      "sideCondition": "stealth_rock"
+    },
+    "Stone Edge": {
+      "type": "Rock",
+      "category": "Physical",
+      "priority": 0,
+      "target": "normal",
+      "flags": [
+        "protect"
+      ]
+    },
+    "Stored Power": {
+      "type": "Psychic",
+      "category": "Special",
+      "priority": 0,
+      "target": "normal",
+      "flags": [
+        "protect"
+      ]
+    },
+    "Storm Throw": {
+      "type": "Fighting",
+      "category": "Physical",
+      "priority": 0,
+      "target": "normal",
+      "flags": [
+        "contact",
+        "protect"
+      ]
+    },
+    "Strength Sap": {
+      "type": "Grass",
+      "category": "Status",
+      "priority": 0,
+      "target": "normal",
+      "isRecoveryMove": true,
+      "flags": [
+        "protect",
+        "heal"
+      ]
+    },
+    "String Shot": {
+      "type": "Bug",
+      "category": "Status",
+      "priority": 0,
+      "target": "allAdjacentFoes",
+      "targetBoosts": {
+        "spe": -2
+      },
+      "flags": [
+        "protect"
+      ]
+    },
+    "Struggle": {
+      "type": "Normal",
+      "category": "Physical",
+      "priority": 0,
+      "target": "randomNormal",
+      "flags": [
+        "contact",
+        "protect"
+      ]
+    },
+    "Struggle Bug": {
+      "type": "Bug",
+      "category": "Special",
+      "priority": 0,
+      "target": "allAdjacentFoes",
+      "secondaries": [
+        {
+          "chance": 100,
+          "boosts": {
+            "spa": -1
+          }
+        }
+      ],
+      "targetBoosts": {
+        "spa": -1
+      },
+      "flags": [
+        "protect"
+      ]
+    },
+    "Stuff Cheeks": {
+      "type": "Normal",
+      "category": "Status",
+      "priority": 0,
+      "target": "self"
+    },
+    "Stun Spore": {
+      "type": "Grass",
+      "category": "Status",
+      "priority": 0,
+      "target": "normal",
+      "statuses": [
+        "Paralyzed"
+      ],
+      "flags": [
+        "powder",
+        "protect"
+      ]
+    },
+    "Substitute": {
+      "type": "Normal",
+      "category": "Status",
+      "priority": 0,
+      "target": "self",
+      "volatileStatus": [
+        "substitute"
+      ]
+    },
+    "Sucker Punch": {
+      "type": "Dark",
+      "category": "Physical",
+      "priority": 1,
+      "target": "normal",
+      "flags": [
+        "contact",
+        "protect"
+      ]
+    },
+    "Sunny Day": {
+      "type": "Fire",
+      "category": "Status",
+      "priority": 0,
+      "target": "all",
+      "weather": "Sun"
+    },
+    "Super Fang": {
+      "type": "Normal",
+      "category": "Physical",
+      "priority": 0,
+      "target": "normal",
+      "flags": [
+        "contact",
+        "protect"
+      ]
+    },
+    "Supercell Slam": {
+      "type": "Electric",
+      "category": "Physical",
+      "priority": 0,
+      "target": "normal",
+      "hasCrashDamage": true,
+      "flags": [
+        "contact",
+        "protect"
+      ]
+    },
+    "Superpower": {
+      "type": "Fighting",
+      "category": "Physical",
+      "priority": 0,
+      "target": "normal",
+      "selfBoosts": {
+        "atk": -1,
+        "def": -1
+      },
+      "flags": [
+        "contact",
+        "protect"
+      ]
+    },
+    "Surf": {
+      "type": "Water",
+      "category": "Special",
+      "priority": 0,
+      "target": "allAdjacent",
+      "flags": [
+        "protect"
+      ]
+    },
+    "Swagger": {
+      "type": "Normal",
+      "category": "Status",
+      "priority": 0,
+      "target": "normal",
+      "volatileStatus": [
+        "confusion"
+      ],
+      "targetBoosts": {
+        "atk": 2
+      },
+      "flags": [
+        "protect"
+      ]
+    },
+    "Swallow": {
+      "type": "Normal",
+      "category": "Status",
+      "priority": 0,
+      "target": "self",
+      "isRecoveryMove": true,
+      "flags": [
+        "heal"
+      ]
+    },
+    "Sweet Kiss": {
+      "type": "Fairy",
+      "category": "Status",
+      "priority": 0,
+      "target": "normal",
+      "volatileStatus": [
+        "confusion"
+      ],
+      "flags": [
+        "protect"
+      ]
+    },
+    "Sweet Scent": {
+      "type": "Normal",
+      "category": "Status",
+      "priority": 0,
+      "target": "allAdjacentFoes",
+      "targetBoosts": {
+        "evasion": -2
+      },
+      "flags": [
+        "protect"
+      ]
+    },
+    "Switcheroo": {
+      "type": "Dark",
+      "category": "Status",
+      "priority": 0,
+      "target": "normal",
+      "flags": [
+        "protect"
+      ]
+    },
+    "Swords Dance": {
+      "type": "Normal",
+      "category": "Status",
+      "priority": 0,
+      "target": "self",
+      "selfBoosts": {
+        "atk": 2
+      }
+    },
+    "Synthesis": {
+      "type": "Grass",
+      "category": "Status",
+      "priority": 0,
+      "target": "self",
+      "isRecoveryMove": true,
+      "flags": [
+        "heal"
+      ]
+    },
+    "Syrup Bomb": {
+      "type": "Grass",
+      "category": "Special",
+      "priority": 0,
+      "target": "normal",
+      "secondaries": [
+        {
+          "chance": 100,
+          "volatileStatus": "syrupbomb"
+        }
+      ],
+      "volatileStatus": [
+        "syrupbomb"
+      ],
+      "flags": [
+        "bullet",
+        "protect"
+      ]
+    },
+    "Tail Slap": {
+      "type": "Normal",
+      "category": "Physical",
+      "priority": 0,
+      "target": "normal",
+      "flags": [
+        "contact",
+        "protect"
+      ],
+      "multihit": [
+        2,
+        5
+      ]
+    },
+    "Tailwind": {
+      "type": "Flying",
+      "category": "Status",
+      "priority": 0,
+      "target": "allySide",
+      "flags": [
+        "wind"
+      ],
+      "sideCondition": "tailwind"
+    },
+    "Taunt": {
+      "type": "Dark",
+      "category": "Status",
+      "priority": 0,
+      "target": "normal",
+      "volatileStatus": [
+        "taunt"
+      ],
+      "flags": [
+        "protect"
+      ]
+    },
+    "Tearful Look": {
+      "type": "Normal",
+      "category": "Status",
+      "priority": 0,
+      "target": "normal",
+      "targetBoosts": {
+        "atk": -1,
+        "spa": -1
+      }
+    },
+    "Teatime": {
+      "type": "Normal",
+      "category": "Status",
+      "priority": 0,
+      "target": "all"
+    },
+    "Teeter Dance": {
+      "type": "Normal",
+      "category": "Status",
+      "priority": 0,
+      "target": "allAdjacent",
+      "volatileStatus": [
+        "confusion"
+      ],
+      "flags": [
+        "protect"
+      ]
+    },
+    "Temper Flare": {
+      "type": "Fire",
+      "category": "Physical",
+      "priority": 0,
+      "target": "normal",
+      "flags": [
+        "contact",
+        "protect"
+      ]
+    },
+    "Terrain Pulse": {
+      "type": "Normal",
+      "category": "Special",
+      "priority": 0,
+      "target": "normal",
+      "flags": [
+        "protect"
+      ]
+    },
+    "Thief": {
+      "type": "Dark",
+      "category": "Physical",
+      "priority": 0,
+      "target": "normal",
+      "flags": [
+        "contact",
+        "protect"
+      ]
+    },
+    "Thrash": {
+      "type": "Normal",
+      "category": "Physical",
+      "priority": 0,
+      "target": "randomNormal",
+      "volatileStatus": [
+        "lockedmove"
+      ],
+      "flags": [
+        "contact",
+        "protect"
+      ]
+    },
+    "Throat Chop": {
+      "type": "Dark",
+      "category": "Physical",
+      "priority": 0,
+      "target": "normal",
+      "flags": [
+        "contact",
+        "protect"
+      ]
+    },
+    "Thunder": {
+      "type": "Electric",
+      "category": "Special",
+      "priority": 0,
+      "target": "normal",
+      "statuses": [
+        "Paralyzed"
+      ],
+      "secondaries": [
+        {
+          "chance": 30,
+          "status": "Paralyzed"
+        }
+      ],
+      "flags": [
+        "protect"
+      ]
+    },
+    "Thunder Fang": {
+      "type": "Electric",
+      "category": "Physical",
+      "priority": 0,
+      "target": "normal",
+      "statuses": [
+        "Paralyzed"
+      ],
+      "secondaries": [
+        {
+          "chance": 10,
+          "status": "Paralyzed"
+        },
+        {
+          "chance": 10,
+          "volatileStatus": "flinch"
+        }
+      ],
+      "volatileStatus": [
+        "flinch"
+      ],
+      "flags": [
+        "contact",
+        "bite",
+        "protect"
+      ]
+    },
+    "Thunder Punch": {
+      "type": "Electric",
+      "category": "Physical",
+      "priority": 0,
+      "target": "normal",
+      "statuses": [
+        "Paralyzed"
+      ],
+      "secondaries": [
+        {
+          "chance": 10,
+          "status": "Paralyzed"
+        }
+      ],
+      "flags": [
+        "contact",
+        "punch",
+        "protect"
+      ]
+    },
+    "Thunder Wave": {
+      "type": "Electric",
+      "category": "Status",
+      "priority": 0,
+      "target": "normal",
+      "statuses": [
+        "Paralyzed"
+      ],
+      "flags": [
+        "protect"
+      ]
+    },
+    "Thunderbolt": {
+      "type": "Electric",
+      "category": "Special",
+      "priority": 0,
+      "target": "normal",
+      "statuses": [
+        "Paralyzed"
+      ],
+      "secondaries": [
+        {
+          "chance": 10,
+          "status": "Paralyzed"
+        }
+      ],
+      "flags": [
+        "protect"
+      ]
+    },
+    "Tickle": {
+      "type": "Normal",
+      "category": "Status",
+      "priority": 0,
+      "target": "normal",
+      "targetBoosts": {
+        "atk": -1,
+        "def": -1
+      },
+      "flags": [
+        "protect"
+      ]
+    },
+    "Tidy Up": {
+      "type": "Normal",
+      "category": "Status",
+      "priority": 0,
+      "target": "self",
+      "clears": [
+        "hazards_all"
+      ]
+    },
+    "Topsy-Turvy": {
+      "type": "Dark",
+      "category": "Status",
+      "priority": 0,
+      "target": "normal",
+      "flags": [
+        "protect"
+      ]
+    },
+    "Torch Song": {
+      "type": "Fire",
+      "category": "Special",
+      "priority": 0,
+      "target": "normal",
+      "secondaries": [
+        {
+          "chance": 100,
+          "selfBoosts": {
+            "spa": 1
+          }
+        }
+      ],
+      "selfBoosts": {
+        "spa": 1
+      },
+      "flags": [
+        "sound",
+        "protect"
+      ]
+    },
+    "Torment": {
+      "type": "Dark",
+      "category": "Status",
+      "priority": 0,
+      "target": "normal",
+      "volatileStatus": [
+        "torment"
+      ],
+      "flags": [
+        "protect"
+      ]
+    },
+    "Toxic": {
+      "type": "Poison",
+      "category": "Status",
+      "priority": 0,
+      "target": "normal",
+      "statuses": [
+        "Badly Poisoned"
+      ],
+      "flags": [
+        "protect"
+      ]
+    },
+    "Toxic Spikes": {
+      "type": "Poison",
+      "category": "Status",
+      "priority": 0,
+      "target": "foeSide",
+      "statuses": [
+        "Badly Poisoned",
+        "Poisoned"
+      ],
+      "sideCondition": "toxic_spikes"
+    },
+    "Toxic Thread": {
+      "type": "Poison",
+      "category": "Status",
+      "priority": 0,
+      "target": "normal",
+      "statuses": [
+        "Poisoned"
+      ],
+      "targetBoosts": {
+        "spe": -2
+      },
+      "flags": [
+        "protect"
+      ]
+    },
+    "Trailblaze": {
+      "type": "Grass",
+      "category": "Physical",
+      "priority": 0,
+      "target": "normal",
+      "secondaries": [
+        {
+          "chance": 100,
+          "selfBoosts": {
+            "spe": 1
+          }
+        }
+      ],
+      "selfBoosts": {
+        "spe": 1
+      },
+      "flags": [
+        "contact",
+        "protect"
+      ]
+    },
+    "Transform": {
+      "type": "Normal",
+      "category": "Status",
+      "priority": 0,
+      "target": "normal"
+    },
+    "Tri Attack": {
+      "type": "Normal",
+      "category": "Special",
+      "priority": 0,
+      "target": "normal",
+      "statuses": [
+        "Burned",
+        "Frozen",
+        "Paralyzed"
+      ],
+      "flags": [
+        "protect"
+      ]
+    },
+    "Trick": {
+      "type": "Psychic",
+      "category": "Status",
+      "priority": 0,
+      "target": "normal",
+      "flags": [
+        "protect"
+      ]
+    },
+    "Trick Room": {
+      "type": "Psychic",
+      "category": "Status",
+      "priority": -7,
+      "target": "all",
+      "fieldCondition": "trick_room"
+    },
+    "Trick-or-Treat": {
+      "type": "Ghost",
+      "category": "Status",
+      "priority": 0,
+      "target": "normal",
+      "flags": [
+        "protect"
+      ]
+    },
+    "Triple Arrows": {
+      "type": "Fighting",
+      "category": "Physical",
+      "priority": 0,
+      "target": "normal",
+      "secondaries": [
+        {
+          "chance": 50,
+          "boosts": {
+            "def": -1
+          }
+        },
+        {
+          "chance": 30,
+          "volatileStatus": "flinch"
+        }
+      ],
+      "volatileStatus": [
+        "flinch"
+      ],
+      "flags": [
+        "protect"
+      ]
+    },
+    "Triple Axel": {
+      "type": "Ice",
+      "category": "Physical",
+      "priority": 0,
+      "target": "normal",
+      "flags": [
+        "contact",
+        "protect"
+      ],
+      "multihit": 3
+    },
+    "Trop Kick": {
+      "type": "Grass",
+      "category": "Physical",
+      "priority": 0,
+      "target": "normal",
+      "secondaries": [
+        {
+          "chance": 100,
+          "boosts": {
+            "atk": -1
+          }
+        }
+      ],
+      "targetBoosts": {
+        "atk": -1
+      },
+      "flags": [
+        "contact",
+        "protect"
+      ]
+    },
+    "Twin Beam": {
+      "type": "Psychic",
+      "category": "Special",
+      "priority": 0,
+      "target": "normal",
+      "flags": [
+        "protect"
+      ],
+      "multihit": 2
+    },
+    "U-turn": {
+      "type": "Bug",
+      "category": "Physical",
+      "priority": 0,
+      "target": "normal",
+      "flags": [
+        "contact",
+        "protect"
+      ]
+    },
+    "Upper Hand": {
+      "type": "Fighting",
+      "category": "Physical",
+      "priority": 3,
+      "target": "normal",
+      "secondaries": [
+        {
+          "chance": 100,
+          "volatileStatus": "flinch"
+        }
+      ],
+      "volatileStatus": [
+        "flinch"
+      ],
+      "flags": [
+        "contact",
+        "protect"
+      ]
+    },
+    "Uproar": {
+      "type": "Normal",
+      "category": "Special",
+      "priority": 0,
+      "target": "randomNormal",
+      "volatileStatus": [
+        "uproar"
+      ],
+      "flags": [
+        "sound",
+        "protect"
+      ]
+    },
+    "Vacuum Wave": {
+      "type": "Fighting",
+      "category": "Special",
+      "priority": 1,
+      "target": "normal",
+      "flags": [
+        "protect"
+      ]
+    },
+    "Venoshock": {
+      "type": "Poison",
+      "category": "Special",
+      "priority": 0,
+      "target": "normal",
+      "flags": [
+        "protect"
+      ]
+    },
+    "Volt Switch": {
+      "type": "Electric",
+      "category": "Special",
+      "priority": 0,
+      "target": "normal",
+      "flags": [
+        "protect"
+      ]
+    },
+    "Volt Tackle": {
+      "type": "Electric",
+      "category": "Physical",
+      "priority": 0,
+      "target": "normal",
+      "statuses": [
+        "Paralyzed"
+      ],
+      "secondaries": [
+        {
+          "chance": 10,
+          "status": "Paralyzed"
+        }
+      ],
+      "recoil": [
+        33,
+        100
+      ],
+      "flags": [
+        "contact",
+        "protect"
+      ]
+    },
+    "Water Pulse": {
+      "type": "Water",
+      "category": "Special",
+      "priority": 0,
+      "target": "any",
+      "secondaries": [
+        {
+          "chance": 20,
+          "volatileStatus": "confusion"
+        }
+      ],
+      "volatileStatus": [
+        "confusion"
+      ],
+      "flags": [
+        "protect"
+      ]
+    },
+    "Water Shuriken": {
+      "type": "Water",
+      "category": "Special",
+      "priority": 1,
+      "target": "normal",
+      "flags": [
+        "protect"
+      ],
+      "multihit": [
+        2,
+        5
+      ]
+    },
+    "Water Spout": {
+      "type": "Water",
+      "category": "Special",
+      "priority": 0,
+      "target": "allAdjacentFoes",
+      "flags": [
+        "protect"
+      ]
+    },
+    "Waterfall": {
+      "type": "Water",
+      "category": "Physical",
+      "priority": 0,
+      "target": "normal",
+      "secondaries": [
+        {
+          "chance": 20,
+          "volatileStatus": "flinch"
+        }
+      ],
+      "volatileStatus": [
+        "flinch"
+      ],
+      "flags": [
+        "contact",
+        "protect"
+      ]
+    },
+    "Wave Crash": {
+      "type": "Water",
+      "category": "Physical",
+      "priority": 0,
+      "target": "normal",
+      "recoil": [
+        33,
+        100
+      ],
+      "flags": [
+        "contact",
+        "protect"
+      ]
+    },
+    "Weather Ball": {
+      "type": "Normal",
+      "category": "Special",
+      "priority": 0,
+      "target": "normal",
+      "flags": [
+        "bullet",
+        "protect"
+      ]
+    },
+    "Whirlpool": {
+      "type": "Water",
+      "category": "Special",
+      "priority": 0,
+      "target": "normal",
+      "volatileStatus": [
+        "partiallytrapped"
+      ],
+      "flags": [
+        "protect"
+      ]
+    },
+    "Whirlwind": {
+      "type": "Normal",
+      "category": "Status",
+      "priority": -6,
+      "target": "normal",
+      "flags": [
+        "wind"
+      ]
+    },
+    "Wide Guard": {
+      "type": "Rock",
+      "category": "Status",
+      "priority": 3,
+      "target": "allySide",
+      "sideCondition": "wide_guard"
+    },
+    "Wild Charge": {
+      "type": "Electric",
+      "category": "Physical",
+      "priority": 0,
+      "target": "normal",
+      "recoil": [
+        1,
+        4
+      ],
+      "flags": [
+        "contact",
+        "protect"
+      ]
+    },
+    "Will-O-Wisp": {
+      "type": "Fire",
+      "category": "Status",
+      "priority": 0,
+      "target": "normal",
+      "statuses": [
+        "Burned"
+      ],
+      "flags": [
+        "protect"
+      ]
+    },
+    "Wish": {
+      "type": "Normal",
+      "category": "Status",
+      "priority": 0,
+      "target": "self",
+      "isRecoveryMove": true,
+      "flags": [
+        "heal"
+      ]
+    },
+    "Wonder Room": {
+      "type": "Psychic",
+      "category": "Status",
+      "priority": 0,
+      "target": "all",
+      "fieldCondition": "wonder_room"
+    },
+    "Wood Hammer": {
+      "type": "Grass",
+      "category": "Physical",
+      "priority": 0,
+      "target": "normal",
+      "recoil": [
+        33,
+        100
+      ],
+      "flags": [
+        "contact",
+        "protect"
+      ]
+    },
+    "Worry Seed": {
+      "type": "Grass",
+      "category": "Status",
+      "priority": 0,
+      "target": "normal",
+      "flags": [
+        "protect"
+      ]
+    },
+    "Wrap": {
+      "type": "Normal",
+      "category": "Physical",
+      "priority": 0,
+      "target": "normal",
+      "volatileStatus": [
+        "partiallytrapped"
+      ],
+      "flags": [
+        "contact",
+        "protect"
+      ]
+    },
+    "X-Scissor": {
+      "type": "Bug",
+      "category": "Physical",
+      "priority": 0,
+      "target": "normal",
+      "flags": [
+        "contact",
+        "slicing",
+        "protect"
+      ]
+    },
+    "Yawn": {
+      "type": "Normal",
+      "category": "Status",
+      "priority": 0,
+      "target": "normal",
+      "statuses": [
+        "Asleep"
+      ],
+      "volatileStatus": [
+        "yawn"
+      ],
+      "flags": [
+        "protect"
+      ]
+    },
+    "Zap Cannon": {
+      "type": "Electric",
+      "category": "Special",
+      "priority": 0,
+      "target": "normal",
+      "statuses": [
+        "Paralyzed"
+      ],
+      "secondaries": [
+        {
+          "chance": 100,
+          "status": "Paralyzed"
+        }
+      ],
+      "flags": [
+        "bullet",
+        "protect"
+      ]
+    },
+    "Zen Headbutt": {
+      "type": "Psychic",
+      "category": "Physical",
+      "priority": 0,
+      "target": "normal",
+      "secondaries": [
+        {
+          "chance": 20,
+          "volatileStatus": "flinch"
+        }
+      ],
+      "volatileStatus": [
+        "flinch"
+      ],
+      "flags": [
+        "contact",
+        "protect"
+      ]
+    },
+    "Zing Zap": {
+      "type": "Electric",
+      "category": "Physical",
+      "priority": 0,
+      "target": "normal",
+      "secondaries": [
+        {
+          "chance": 30,
+          "volatileStatus": "flinch"
+        }
+      ],
+      "volatileStatus": [
+        "flinch"
+      ],
+      "flags": [
+        "contact",
+        "protect"
+      ]
+    }
+  }
+}

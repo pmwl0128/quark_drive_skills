@@ -5,7 +5,7 @@
   "format": "single",
   "rule": "M-C",
   "season": "M-8",
-  "built_at": "2026-11-28T20:23:14Z"
+  "built_at": "2026-11-30T07:19:13Z"
  },
  "counts": {
   "history": 1,
@@ -23,7 +23,7 @@
     "roles": 3,
     "field": 0
    },
-   "teams": 308
+   "teams": 306
   },
   "Garbodor|": {
    "source": "partners",
@@ -36,18 +36,18 @@
   "Gourgeist-Large|": {
    "source": "partners",
    "partners": [
-    "Cinderace",
-    "Aegislash"
+    "Mawile",
+    "Blaziken"
    ],
-   "teams": 26
+   "teams": 12
   },
   "Gourgeist-Small|": {
    "source": "partners",
    "partners": [
-    "Gyarados",
+    "Rotom-Heat",
     "Hippowdon"
    ],
-   "teams": 54
+   "teams": 36
   },
   "Mega Excadrill|": {
    "source": "history",
@@ -74,7 +74,7 @@
     "Basculegion",
     "Indeedee"
    ],
-   "teams": 13
+   "teams": 12
   },
   "Morpeko-Hangry|": {
    "source": "partners",

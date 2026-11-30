@@ -14,11 +14,12 @@ import secrets
 from copy import deepcopy
 from typing import Any
 
-from .damage_infer import FoeInferenceReport, infer_foe_member
+from .auditor import audit_turn, capture_pre_turn_audit_state, summarize_session_integrity
+from .damage_infer import FoeInferenceReport, infer_foe_member, reproject_foe_live_speed
 from .dex_runtime import DexRuntime, get_dex_runtime
 from .matchup_engine import compute_matchup_matrix
 from .ncp_pool import NcpEnginePool, get_ncp_pool
-from .prior_estimator import estimate_team_and_member_priors
+from .prior_estimator import candidate_set_signature, estimate_team_and_member_priors
 from .showdown_adapter import parse_showdown_lines
 from .showdown_verifier import verify_turn_candidates
 from .state import (
@@ -27,11 +28,20 @@ from .state import (
     DeductionNote,
     HpClueObservation,
     ReplayInputError,
+    SilentEvidenceObservation,
     SpeedOrderObservation,
     TurnActionSummary,
     TurnEvidenceBundle,
 )
 from .team_index import FormatReplayIndex, ReplayIndexManager, get_index_manager
+
+
+_NON_ISOLATING_GLOBAL_CODES = frozenset((
+    "condition_timer_mismatch",
+    "audit_auto_expired",
+    "condition_end_without_start",
+    "condition_end_mismatch",
+))
 
 
 def _req_digest(obj: Any) -> str:
@@ -89,8 +99,13 @@ class ReplaySession:
         self.hp_clues_by_foe: dict[int, list[HpClueObservation]] = {m.index: [] for m in self.state.foe_team}
         self.inferences: dict[int, FoeInferenceReport] = {}
         self._foe_infer_sig: dict[int, tuple[Any, ...]] = {}
+        self._foe_proj_sig: dict[int, tuple[Any, ...]] = {}
         self._damage_obs_cache: dict[Any, Any] = {}
         self.all_deductions: list[DeductionNote] = []
+        self.turn_warnings: list[tuple[int, list[str]]] = []
+        self.turn_integrities: list[dict[str, Any]] = []
+        self.skipped_tainted_obs: list[dict[str, Any]] = []
+        self.tainted_obs_admitted_count: int = 0
         self.timeline_entries: list[dict[str, Any]] = []
         self.key_turning_points: list[dict[str, Any]] = []
         self.last_turn_digest: str | None = None
@@ -136,7 +151,8 @@ class ReplaySession:
         )
         foe_mega_used = self.state.mega_used["foe"]
         for foe in self.state.foe_team:
-            sig = (
+            # §7.2 Measure 2: separate evidence signature (re-runs inference) from live speed projection signature.
+            infer_sig = (
                 foe.battle_form,
                 foe.nature,
                 foe.confirmed_item,
@@ -146,31 +162,44 @@ class ReplaySession:
                 foe.confirmed_ability,
                 tuple(sorted(foe.excluded_items)),
                 tuple(sorted(foe.excluded_abilities)),
-                foe.status,
-                foe.ability_on,
-                int(foe.boosts.get("spe", 0)),
+                tuple(sorted((k, round(v, 5)) for k, v in foe.soft_item_factors.items())),
+                tuple(sorted((k, round(v, 5)) for k, v in foe.soft_ability_factors.items())),
                 len(self.damage_by_foe[foe.index]),
                 len(self.speed_by_foe[foe.index]),
                 len(self.hp_clues_by_foe[foe.index]),
                 foe_mega_used,
+            )
+            proj_sig = (
+                foe.status,
+                foe.ability_on,
+                int(foe.boosts.get("spe", 0)),
                 field_speed_sig,
             )
-            if self._foe_infer_sig.get(foe.index) == sig and foe.index in self.inferences:
-                continue
-            self.inferences[foe.index] = infer_foe_member(
-                foe=foe,
-                mine_team=self.state.mine_team,
-                damage_obs=self.damage_by_foe[foe.index],
-                speed_obs=self.speed_by_foe[foe.index],
-                hp_clues=self.hp_clues_by_foe[foe.index],
-                field_state=field_snap,
-                foe_mega_used=foe_mega_used,
-                index=self.index,
-                dex=self.dex,
-                ncp=self.ncp,
-                obs_cache=self._damage_obs_cache,
-            )
-            self._foe_infer_sig[foe.index] = sig
+            if self._foe_infer_sig.get(foe.index) != infer_sig or foe.index not in self.inferences:
+                self.inferences[foe.index] = infer_foe_member(
+                    foe=foe,
+                    mine_team=self.state.mine_team,
+                    damage_obs=self.damage_by_foe[foe.index],
+                    speed_obs=self.speed_by_foe[foe.index],
+                    hp_clues=self.hp_clues_by_foe[foe.index],
+                    field_state=field_snap,
+                    foe_mega_used=foe_mega_used,
+                    index=self.index,
+                    dex=self.dex,
+                    ncp=self.ncp,
+                    obs_cache=self._damage_obs_cache,
+                )
+                self._foe_infer_sig[foe.index] = infer_sig
+                self._foe_proj_sig[foe.index] = proj_sig
+            elif self._foe_proj_sig.get(foe.index) != proj_sig:
+                reproject_foe_live_speed(
+                    report=self.inferences[foe.index],
+                    foe=foe,
+                    field_state=field_snap,
+                    dex=self.dex,
+                    ncp=self.ncp,
+                )
+                self._foe_proj_sig[foe.index] = proj_sig
 
     def _build_localized_map(self, lang: str | None) -> dict[str, str] | None:
         if not lang or lang == "en":
@@ -225,6 +254,7 @@ class ReplaySession:
                     "itemSwapped": foe.item_swapped,
                     "ability": foe.confirmed_ability,
                     "moves": list(foe.revealed_moves),
+                    **({"movePpUsed": dict(foe.move_pp_used)} if foe.move_pp_used else {}),
                     "megaEvolved": foe.mega_evolved,
                     "excludedItems": sorted(foe.excluded_items),
                     "excludedAbilities": sorted(foe.excluded_abilities),
@@ -262,6 +292,7 @@ class ReplaySession:
         expires_at: str | None = None,
         run_showdown_verify: bool = False,
         turn_summary: TurnActionSummary | None = None,
+        integrity: dict[str, Any] | None = None,
     ) -> dict[str, Any]:
         detail_level = opts["detailLevel"]
         self.last_team_priors, self.last_per_foe_priors = estimate_team_and_member_priors(
@@ -290,22 +321,19 @@ class ReplaySession:
             if sd_notes:
                 eff_deductions.extend(sd_notes)
                 self.all_deductions.extend(sd_notes)
-            priors_changed = False
+            contra_changed = False
             for f_idx, sigs in new_ok.items():
                 target_ok = self.showdown_verified_sigs.setdefault(f_idx, set())
-                if not sigs.issubset(target_ok):
-                    target_ok.update(sigs)
-                    priors_changed = True
+                target_ok.update(sigs)
             for f_idx, sigs in new_contra.items():
                 target_pen = self.showdown_contradicted_sigs.setdefault(f_idx, set())
                 if not sigs.issubset(target_pen):
                     target_pen.update(sigs)
                     # Contradiction takes precedence if a set passed an earlier turn but failed a later turn
                     self.showdown_verified_sigs.get(f_idx, set()).difference_update(sigs)
-                    priors_changed = True
-            if priors_changed:
-                # Re-normalize team & member posteriors immediately so candidateSets, item/ability/nature
-                # probabilities, matchedTeams, and matchup sets all reflect the new Showdown evidence!
+                    contra_changed = True
+            if contra_changed:
+                # Re-normalize team & member posteriors ONLY when new contradictions actually alter weights (§7.2 Measure 4).
                 self.last_team_priors, self.last_per_foe_priors = estimate_team_and_member_priors(
                     foe_team=self.state.foe_team,
                     inferences=self.inferences,
@@ -319,6 +347,23 @@ class ReplaySession:
                     showdown_penalties=self.showdown_contradicted_sigs,
                     showdown_verified=self.showdown_verified_sigs,
                 )
+            elif new_ok:
+                # Stamp showdownVerified=True in place without redundant library team rescan.
+                for f_idx, sigs in new_ok.items():
+                    fp = self.last_per_foe_priors.get(f_idx)
+                    if not fp:
+                        continue
+                    pen_set = self.showdown_contradicted_sigs.get(f_idx) or set()
+                    for cand_entry in (fp.get("realTeamPosterior") or {}).get("candidateSets") or []:
+                        csig = candidate_set_signature(
+                            battle_form=cand_entry.get("battleForm"),
+                            item=cand_entry.get("item"),
+                            ability=cand_entry.get("ability"),
+                            nature=cand_entry.get("nature"),
+                            spread=cand_entry.get("spread"),
+                        )
+                        if csig in sigs and csig not in pen_set:
+                            cand_entry["showdownVerified"] = True
         matchups = compute_matchup_matrix(
             state=self.state,
             per_foe_priors=self.last_per_foe_priors,
@@ -347,6 +392,8 @@ class ReplaySession:
             "deductions": [d.to_dict() for d in eff_deductions],
             "warnings": warnings,
         }
+        if integrity is not None:
+            resp["integrity"] = integrity
         if turn_delta is not None:
             resp["turnDelta"] = turn_delta
         loc = self._build_localized_map(opts.get("localize"))
@@ -382,6 +429,7 @@ class ReplaySession:
             "events": body.get("events"),
             "protocolLines": body.get("protocolLines"),
             "endOfTurnHud": body.get("endOfTurnHud"),
+            "integrity": body.get("integrity"),
         })
         # Idempotent retry of the immediately preceding committed turn.
         if expected == self.revision - 1 and self.last_turn_digest == req_hash and self.last_turn_response is not None:
@@ -396,6 +444,14 @@ class ReplaySession:
         turn = body.get("turn")
         if type(turn) is not int or turn < 0:
             raise ReplayInputError("turn must be a non-negative integer", field_path="turn")
+
+        client_integrity = body.get("integrity")
+        if client_integrity is not None:
+            if not isinstance(client_integrity, dict) or client_integrity.get("status") not in ("clean", "healed", "tainted"):
+                raise ReplayInputError(
+                    "integrity must be an object with status in 'clean'|'healed'|'tainted'",
+                    field_path="integrity",
+                )
 
         raw_events = body.get("events")
         raw_lines = body.get("protocolLines")
@@ -413,17 +469,122 @@ class ReplaySession:
             events = raw_events
 
         hud = body.get("endOfTurnHud")
+        pre_audit_state = capture_pre_turn_audit_state(self.state)
         bundle: TurnEvidenceBundle = self.state.apply_turn(turn=turn, events=events, end_of_turn_hud=hud)
         all_warnings = adapter_warnings + bundle.warnings
 
-        # Accumulate evidence per foe member
+        turn_integrity = audit_turn(
+            pre_state=pre_audit_state,
+            turn=turn,
+            events=events,
+            end_of_turn_hud=hud,
+            mechanics=self.state.mechanics,
+            dex=self.dex,
+            client_integrity=client_integrity,
+            extra_findings=bundle.audit_findings,
+            post_field={
+                "weather": self.state.weather,
+                "terrain": self.state.terrain,
+                "trick_room": self.state.trick_room,
+            },
+        )
+        integrity_dict = turn_integrity.to_dict()
+        self.turn_warnings.append((turn, list(all_warnings)))
+        self.turn_integrities.append({
+            "turn": turn,
+            "status": integrity_dict["status"],
+            "warningsCount": len(all_warnings),
+            "findings": integrity_dict["findings"],
+        })
+
+        # ---- Active GlobalStateAuditor isolation (§6.2 & Phase 1b Gate #1) ----
+        tainted_slots: set[str] = set()
+        tainted_event_indices: set[int] = set()
+        all_known_slots = set(pre_audit_state["active"].keys()) | set(self.state.active.keys())
+        for finding in turn_integrity.findings:
+            if finding.slots:
+                tainted_slots.update(finding.slots)
+            elif finding.code not in _NON_ISOLATING_GLOBAL_CODES:
+                tainted_slots.update(all_known_slots)
+            if finding.event_index is not None and finding.code not in _NON_ISOLATING_GLOBAL_CODES:
+                tainted_event_indices.add(finding.event_index)
+        if turn_integrity.status == "tainted" and not turn_integrity.findings:
+            tainted_slots.update(all_known_slots)
+
+        def _is_obs_tainted(obs_slots: tuple[str, ...], ev_idx: int | None, was_sticky: bool) -> bool:
+            if was_sticky:
+                return True
+            if ev_idx is not None and ev_idx in tainted_event_indices:
+                return True
+            if obs_slots and any(s in tainted_slots for s in obs_slots):
+                return True
+            return False
+
+        admitted_dmg = 0
+        admitted_spd = 0
+        admitted_hpc = 0
+        admitted_sil = 0
+        skipped_turn_obs = 0
+
+        # Accumulate clean evidence per foe member (strictly 0 tainted observations admitted)
         for dob in bundle.damage_observations:
+            if _is_obs_tainted(dob.slots, dob.event_index, dob.was_sticky_tainted):
+                skipped_turn_obs += 1
+                self.skipped_tainted_obs.append({"turn": turn, "channel": "damage", "obsId": dob.obs_id, "slots": list(dob.slots)})
+                continue
             self.damage_by_foe[dob.foe_index].append(dob)
+            admitted_dmg += 1
+
         for sob in bundle.speed_observations:
+            if _is_obs_tainted(sob.slots, sob.event_index, sob.was_sticky_tainted):
+                skipped_turn_obs += 1
+                self.skipped_tainted_obs.append({"turn": turn, "channel": "speed", "obsId": sob.obs_id, "slots": list(sob.slots)})
+                continue
             foe_idx = sob.faster_index if sob.faster_side == "foe" else sob.slower_index
             self.speed_by_foe[foe_idx].append(sob)
+            admitted_spd += 1
+
         for hcl in bundle.hp_clues:
+            if _is_obs_tainted(hcl.slots, hcl.event_index, hcl.was_sticky_tainted):
+                skipped_turn_obs += 1
+                self.skipped_tainted_obs.append({"turn": turn, "channel": "hp_clue", "obsId": hcl.obs_id, "slots": list(hcl.slots)})
+                continue
             self.hp_clues_by_foe[hcl.foe_index].append(hcl)
+            admitted_hpc += 1
+
+        # Apply clean soft silent-evidence factors (NEVER writes excluded_items / excluded_abilities!)
+        for sev in bundle.silent_evidences:
+            if _is_obs_tainted(sev.slots, sev.event_index, sev.was_sticky_tainted):
+                skipped_turn_obs += 1
+                self.skipped_tainted_obs.append({"turn": turn, "channel": "silent", "obsId": sev.obs_id, "slots": list(sev.slots)})
+                continue
+            foe_m = self.state.foe_team[sev.foe_index]
+            if sev.kind == "item" and foe_m.confirmed_item is None:
+                for cand in sev.candidates:
+                    prev_f = foe_m.soft_item_factors.get(cand, 1.0)
+                    foe_m.soft_item_factors[cand] = max(0.005, prev_f * max(0.02, float(sev.factor)))
+                admitted_sil += 1
+            elif sev.kind == "ability" and foe_m.confirmed_ability is None:
+                for cand in sev.candidates:
+                    prev_f = foe_m.soft_ability_factors.get(cand, 1.0)
+                    foe_m.soft_ability_factors[cand] = max(0.005, prev_f * max(0.02, float(sev.factor)))
+                admitted_sil += 1
+
+        # Propagate sticky taint to active members occupying sticky-flagged slots (persists until switch-out/faint)
+        pre_sticky_foes = {m.index for m in self.state.foe_team if m.sticky_tainted}
+        for finding in turn_integrity.findings:
+            if finding.sticky:
+                for sl in finding.slots:
+                    m = self.state._active_member(sl)
+                    if m is not None and not m.fainted:
+                        m.sticky_tainted = True
+
+        # Stamp per-slot integrity metadata onto TurnActionSummary for Showdown verifier gating
+        if bundle.turn_action_summary is not None:
+            bundle.turn_action_summary.tainted_slots = sorted(tainted_slots)
+            bundle.turn_action_summary.sticky_tainted_foes = sorted(
+                pre_sticky_foes | {m.index for m in self.state.foe_team if m.sticky_tainted}
+            )
 
         self.all_deductions.extend(bundle.deductions)
         self.last_turn_action_summary = bundle.turn_action_summary
@@ -434,6 +595,7 @@ class ReplaySession:
             "turn": turn,
             **({"events": deepcopy(raw_events)} if raw_events is not None else {"protocolLines": list(raw_lines)}),
             **({"endOfTurnHud": deepcopy(hud)} if hud is not None else {}),
+            **({"integrity": deepcopy(client_integrity)} if client_integrity is not None else {}),
         })
 
         turn_delta = {
@@ -442,9 +604,12 @@ class ReplaySession:
             "revealedAbilities": bundle.revealed_foe_abilities,
             "revealedMoves": bundle.revealed_foe_moves,
             "revealedMegas": bundle.revealed_foe_megas,
-            "newDamageObservations": len(bundle.damage_observations),
-            "newSpeedObservations": len(bundle.speed_observations),
-            "newHpClues": len(bundle.hp_clues),
+            "newDamageObservations": admitted_dmg,
+            "newSpeedObservations": admitted_spd,
+            "newHpClues": admitted_hpc,
+            **({"newSilentEvidences": admitted_sil} if admitted_sil else {}),
+            **({"skippedTaintedObservations": skipped_turn_obs} if skipped_turn_obs else {}),
+            **({"reconciledGaps": bundle.reconciled_gaps} if bundle.reconciled_gaps else {}),
         }
 
         opts = self._effective_opts(body)
@@ -456,6 +621,7 @@ class ReplaySession:
             expires_at=expires_at,
             run_showdown_verify=True,
             turn_summary=bundle.turn_action_summary,
+            integrity=integrity_dict,
         )
 
         resp_deductions = resp.get("deductions") or []
@@ -466,6 +632,7 @@ class ReplaySession:
             "deductionCount": len(resp_deductions),
             "highlights": [d["summary"] for d in resp_deductions[:8]],
             "warningsCount": len(all_warnings),
+            "integrityStatus": integrity_dict["status"],
         })
 
         # Track key turning points automatically for post-match summary / optional LLM review.
@@ -709,14 +876,32 @@ class ReplaySession:
             "warnings": warnings,
         }
 
+    def integrity_summary(self) -> dict[str, Any]:
+        return summarize_session_integrity(self.turn_integrities)
+
+    def all_warnings(self) -> list[str]:
+        out: list[str] = []
+        for turn_num, warns in self.turn_warnings:
+            for w in warns:
+                if w.startswith(f"turn {turn_num}"):
+                    out.append(w)
+                else:
+                    out.append(f"turn {turn_num}: {w}")
+        return out
+
     def query_state(self, overrides: dict[str, Any] | None = None, *, expires_at: str | None = None) -> dict[str, Any]:
         opts = self._effective_opts(overrides)
+        last_int = self.turn_integrities[-1] if self.turn_integrities else None
         return self._build_response(
             opts=opts,
             turn_delta=None,
             deductions=self.all_deductions[-25:],
             warnings=[],
             expires_at=expires_at,
+            integrity=(
+                {"status": last_int["status"], "findings": list(last_int["findings"])}
+                if last_int is not None else None
+            ),
         )
 
     def export_snapshot(self) -> dict[str, Any]:
@@ -755,21 +940,28 @@ class ReplaySession:
             warnings.append("calcEngineDigest changed since snapshot export; results were freshly recomputed")
 
         timeline: list[dict[str, Any]] = []
-        if collect_timeline:
-            timeline.append(sess.initial_response())
-        latest = sess.initial_response()
-        for t_rec in snapshot.get("turns") or []:
+        turns_list = snapshot.get("turns") or []
+        latest: dict[str, Any] | None = None
+        if collect_timeline or not turns_list:
+            latest = sess.initial_response()
+            if collect_timeline:
+                timeline.append(latest)
+        for t_rec in turns_list:
             body = {
                 "expectedRevision": sess.revision,
                 "turn": t_rec["turn"],
                 **({"events": t_rec["events"]} if "events" in t_rec else {}),
                 **({"protocolLines": t_rec["protocolLines"]} if "protocolLines" in t_rec else {}),
                 **({"endOfTurnHud": t_rec["endOfTurnHud"]} if "endOfTurnHud" in t_rec else {}),
+                **({"integrity": t_rec["integrity"]} if "integrity" in t_rec else {}),
                 **(overrides or {}),
             }
             latest = sess.step_turn(body)
             if collect_timeline:
                 timeline.append(latest)
+        assert latest is not None
+        # Aggregate per-turn warnings into top-level warnings (§7.1 P0).
+        warnings.extend(sess.all_warnings())
         return sess, latest, (timeline if collect_timeline else None), warnings
 
     def finish(
@@ -795,6 +987,8 @@ class ReplaySession:
             include_matched_teams=True,
             matched_teams_limit=int(opts["matchedTeamsLimit"]),
             detail_level=opts["detailLevel"],
+            showdown_penalties=self.showdown_contradicted_sigs,
+            showdown_verified=self.showdown_verified_sigs,
         )
         out: dict[str, Any] = {
             "schema": "quark_drive_replay_summary.v1",
@@ -808,7 +1002,8 @@ class ReplaySession:
             "teamPriors": self.last_team_priors,
             "keyTurningPoints": deepcopy(self.key_turning_points),
             "llmReview": llm_review or {"status": "omitted", "content": None, "errorCode": None, "model": None},
-            "warnings": [],
+            "integritySummary": self.integrity_summary(),
+            "warnings": self.all_warnings(),
         }
         loc = self._build_localized_map(opts.get("localize"))
         if loc is not None:

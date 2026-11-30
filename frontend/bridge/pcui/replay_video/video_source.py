@@ -77,7 +77,7 @@ def iter_frames(
         cmd += ["-t", f"{end_sec - start_sec:.3f}"]
     cmd += [
         "-i", str(p),
-        "-vf", f"scale={out_width}:{out_height},fps={fps}",
+        "-vf", f"fps={fps},scale={out_width}:{out_height}",
         "-f", "rawvideo",
         "-pix_fmt", "bgr24",
         "-",

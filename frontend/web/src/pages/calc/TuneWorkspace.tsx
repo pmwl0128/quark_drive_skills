@@ -42,6 +42,7 @@ import { AttackerCard, DefenderCard, type MoveReading } from "./tune/MonCards.ts
 import { SCREEN_FLAGS, TeamStrip } from "./tune/TeamStrip.tsx";
 import { TARGET_LABEL, Verdict, type VerdictState } from "./tune/Verdict.tsx";
 import { TargetsPanel, type DragMemberOf, type SolveEntry, type SolveRun, type TargetRow } from "./tune/Targets.tsx";
+import { FrontierPanel } from "./tune/FrontierPanel.tsx";
 
 /** Our defender is the roster's side "a", the attackers side "b". */
 const SIDE: Record<TuneSide, SideId> = { mine: "a", foe: "b" };
@@ -96,12 +97,13 @@ export function TuneWorkspace({ dex, natures, items, onRailApi }: {
   const shared = roster.field;
   const field = useMemo<FieldState>(() => ({
     ...EMPTY_FIELD, format: shared.format, weather: shared.weather, terrain: shared.terrain,
+    trickRoom: shared.trickRoom,
     switchInDrops: false,
     sides: {
       a: Object.fromEntries(SCREEN_FLAGS.filter(({ key }) => shared.sides.a[key]).map(({ key }) => [key, true])),
       b: {},
     },
-  }), [shared.format, shared.weather, shared.terrain, shared.sides.a]);
+  }), [shared.format, shared.weather, shared.terrain, shared.trickRoom, shared.sides.a]);
 
   const mineIndex = Math.min(active.a, teams.a.length - 1);
   const foeIndex = Math.min(active.b, teams.b.length - 1);
@@ -561,6 +563,10 @@ export function TuneWorkspace({ dex, natures, items, onRailApi }: {
         preset={formatProbability(targetProbability(target))}
         natures={natures} memberOf={memberMon} entryOf={memberEntry} moveLabelOf={moveLabel}
         onApply={applySpread} dragOf={dragOf} />
+
+      <FrontierPanel adapter={adapter} available={can("team.tune")} teams={teams} mine={mine}
+        field={field} hits={hits} target={target} dex={dex} natures={natures}
+        moveLabelOf={moveLabel} onApply={applySpread} />
     </div>
   );
 }

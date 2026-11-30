@@ -47,10 +47,9 @@ def _conditions(kind: str, supplied, fmt: str) -> dict:
                 raise TuningInputError("bad_tool_input")
         elif type(value) is not bool:
             raise TuningInputError("bad_tool_input")
-    if normalized.get("trickroom") or (fmt == "single" and normalized.get("opponent_tailwind")) \
+    if (fmt == "single" and normalized.get("opponent_tailwind")) \
             or (fmt == "double" and normalized.get("stealth_rock")):
-        # Native TR targets a conservative floor rather than this exact joint
-        # set; the other two fields are silently ignored in those formats.
+        # Those two fields are silently ignored in those formats.
         raise TuningInputError("unsupported_tuning_condition")
     return {**defaults, **normalized}
 
@@ -161,7 +160,8 @@ def calculate(pool, team, benchmarks, deadline, *, allow_nature: bool) -> dict:
 def thresholds(result: dict) -> list[dict]:
     """Never feed raw KO prose, ko_exact or unqualified KO chances to the model."""
     keys = ("member", "vs", "kind", "stat", "probability", "need_total", "delta_sp", "slack_sp",
-            "allocation", "speed_basis", "target_speed", "confidence")
+            "allocation", "speed_basis", "member_speed", "target_speed", "trickroom", "direction",
+            "action_order", "max_speed_sp", "pull_sp", "headroom_sp", "confidence")
     output = []
     for card in result["cards"]:
         row = {"benchmarkIndex": card["benchmark_index"], "thresholdStatus": card["result"],
@@ -170,7 +170,7 @@ def thresholds(result: dict) -> list[dict]:
         if card["result"] not in ("already", "cliff", "infeasible"):
             # Native unreachable lanes use sentinel deltas such as 33; those
             # are not an actionable SP requirement.
-            for key in ("need_total", "delta_sp", "slack_sp", "allocation"):
+            for key in ("need_total", "delta_sp", "slack_sp", "allocation", "max_speed_sp", "pull_sp", "headroom_sp"):
                 row.pop(key, None)
         if card.get("reallocation"):
             envelope = card["reallocation"]
@@ -180,7 +180,8 @@ def thresholds(result: dict) -> list[dict]:
             row["reallocation"]["otherOriginalBenchmarksPreserved"] = "unproven"
         if card.get("nature_alternatives"):
             row["natureAlternatives"] = [{key: deepcopy(lane[key]) for key in
-                ("nature", "result", "stat", "need_total", "delta_sp", "allocation", "plus_stat", "penalty_stat", "saves_sp", "unlock")
+                ("nature", "result", "stat", "need_total", "delta_sp", "max_speed_sp", "pull_sp", "allocation",
+                 "plus_stat", "penalty_stat", "saves_sp", "unlock")
                 if key in lane} for lane in card["nature_alternatives"]]
         output.append(row)
     return output

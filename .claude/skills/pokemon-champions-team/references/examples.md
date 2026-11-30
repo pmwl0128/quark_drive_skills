@@ -52,3 +52,30 @@ python scripts/team.py select team.json --with-check --format json --view summar
 python scripts/team.py topmeta --game-format double --scope high --view summary --summary-limit 10 --out high-full.json
 python scripts/team.py counters Garchomp --game-format single --top-n 30 --format json --view summary --out counters-full.json
 ```
+
+## 66-SP Pareto Frontier (`tune --frontier`)
+
+```bash
+python scripts/team.py tune frontier-spec.json --frontier --view summary --out frontier-full.json
+```
+
+Session batch example (directional conditions + Trick Room + compact summary):
+
+```json
+[
+  {
+    "op": "tune",
+    "frontier": true,
+    "file": {
+      "team": {"format": "double", "pokemon": [{"species": "Incineroar", "ability": "Intimidate", "item": "Sitrus Berry", "nature": "Careful", "moves": ["Flare Blitz", "Knock Off", "Fake Out", "Parting Shot"], "spread": {"hp": 16, "atk": 4, "def": 10, "spd": 16, "spe": 8}}]},
+      "member": "Incineroar",
+      "top_k": 15,
+      "conditions": {"trick_room": true, "my_screens": "reflect"},
+      "include_multi_scenarios": true,
+      "include_nature_branches": false
+    },
+    "view": "summary",
+    "out": "frontier-full.json"
+  }
+]
+```

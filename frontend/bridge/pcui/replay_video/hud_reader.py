@@ -11,7 +11,7 @@ Extracts:
 from __future__ import annotations
 
 import re
-from typing import Any
+from typing import Any, Sequence
 
 import cv2
 import numpy as np
@@ -20,9 +20,13 @@ from . import layout
 from .hud_matcher import (
     detect_status_badge,
     read_exact_hp_deterministic,
+    read_move_menu_pp,
     read_percent_hp_deterministic,
+    read_pokeballs_alive,
+    read_top_banner_counter,
 )
-from .ocr_backend import OcrBackend, suppress_battle_bg
+from .ocr_backend import OcrBackend, segment_white_text_lines_with_boxes
+from .preview_matcher import match_hud_slot_sprite, template_bank_available
 from .types import FormatId, HpBarColor, HudSlotReading, HudSnapshot, SceneKind
 
 _EXACT_HP_RE = re.compile(r"(\d{1,3})\s*/\s*(\d{2,3})")
@@ -30,11 +34,11 @@ _PCT_HP_RE = re.compile(r"(\d{1,3})\s*%?")
 
 
 def classify_scene(frame: np.ndarray, *, allow_team_preview: bool = True) -> SceneKind:
-    """Fast pure-CV scene detector (~0.3 ms/frame) for official 16:9 Champions gameplay."""
+    """Fast stride-sampled pure-CV scene detector (~0.25 ms/frame) for official 16:9 Champions gameplay."""
     # 1. Command phase: covers BOTH the top-level 战斗/宝可梦 wheel (lime ~0.05..0.09, purple ~0.10..0.12)
     #    AND the 4-move submenu (lime ~0.06..0.09, purple ~0.35..0.42), always gated by at least one
     #    mine HUD card AND one foe HUD card present (blocks send-out cutscene / attack VFX false positives).
-    rm = layout.COMMAND_RIGHT_MENU.slice_frame(frame)
+    rm = layout.COMMAND_RIGHT_MENU.slice_frame(frame)[::4, ::4]
     hsv_r = cv2.cvtColor(rm, cv2.COLOR_BGR2HSV)
     lime = float(((hsv_r[:, :, 0] >= 24) & (hsv_r[:, :, 0] <= 52) & (hsv_r[:, :, 1] > 130) & (hsv_r[:, :, 2] > 175)).mean())
     purple = float(((hsv_r[:, :, 0] >= 102) & (hsv_r[:, :, 0] <= 148) & (hsv_r[:, :, 1] > 75) & (hsv_r[:, :, 2] > 75)).mean())
@@ -51,18 +55,19 @@ def classify_scene(frame: np.ndarray, *, allow_team_preview: bool = True) -> Sce
             return "command_phase"
 
     # 2. Team preview vs in-battle switch/status overlay:
-    #    Both have purple cards on the left and crimson cards on the right, so distinguish them by
-    #    `allow_team_preview` (once battle has started, this layout is ALWAYS an in-battle overlay!).
-    left_col = layout.PREVIEW_MINE_LIST.slice_frame(frame)
-    right_col = layout.PREVIEW_FOE_LIST.slice_frame(frame)
+    #    Both have purple cards on the left and crimson cards on the right; stride-4 subsampling cuts
+    #    HSV cost by 16x while keeping fraction accuracy within 0.005.
+    left_col = layout.PREVIEW_MINE_LIST.slice_frame(frame)[::4, ::4]
     hsv_l = cv2.cvtColor(left_col, cv2.COLOR_BGR2HSV)
-    hsv_rf = cv2.cvtColor(right_col, cv2.COLOR_BGR2HSV)
     left_purple = float(((hsv_l[:, :, 0] >= 102) & (hsv_l[:, :, 0] <= 148) & (hsv_l[:, :, 1] > 60) & (hsv_l[:, :, 2] > 80)).mean())
-    right_crimson = float((((hsv_rf[:, :, 0] >= 155) | (hsv_rf[:, :, 0] <= 12)) & (hsv_rf[:, :, 1] > 90) & (hsv_rf[:, :, 2] > 70)).mean())
-    if left_purple > 0.25 and right_crimson > 0.25:
-        if allow_team_preview:
-            return "team_preview"
-        return "battle_overlay"
+    if left_purple > 0.25:
+        right_col = layout.PREVIEW_FOE_LIST.slice_frame(frame)[::4, ::4]
+        hsv_rf = cv2.cvtColor(right_col, cv2.COLOR_BGR2HSV)
+        right_crimson = float((((hsv_rf[:, :, 0] >= 155) | (hsv_rf[:, :, 0] <= 12)) & (hsv_rf[:, :, 1] > 90) & (hsv_rf[:, :, 2] > 70)).mean())
+        if right_crimson > 0.25:
+            if allow_team_preview:
+                return "team_preview"
+            return "battle_overlay"
 
     # 3. Default to action phase (further refined by HUD/message presence downstream)
     return "action_phase"
@@ -70,7 +75,7 @@ def classify_scene(frame: np.ndarray, *, allow_team_preview: bool = True) -> Sce
 
 def is_slot_card_present(frame: np.ndarray, card_layout: layout.SlotCardLayout, side: str) -> bool:
     """Detect whether a persistent or pop-out HP card is currently rendered in this slot."""
-    name_roi = card_layout.name.slice_frame(frame)
+    name_roi = card_layout.name.slice_frame(frame)[::2, ::2]
     hsv = cv2.cvtColor(name_roi, cv2.COLOR_BGR2HSV)
     if side == "mine":
         # Player HUD header is bright periwinkle/indigo-purple (H in 105..142, S > 55, V > 90)
@@ -228,13 +233,40 @@ def read_slot_card(
     known_max_hps: set[int] | None = None,
     read_name: bool = True,
     read_status: bool = True,
+    roster_species: Sequence[str] | None = None,
     name_cache: dict[str, tuple[np.ndarray, str]] | None = None,
+    sprite_cache: dict[str, tuple[np.ndarray, str | None, str | None, float]] | None = None,
 ) -> HudSlotReading:
     if not is_slot_card_present(frame, card_layout, side):
         return HudSlotReading(slot=slot, side=side, present=False)  # type: ignore[arg-type]
 
+    canon_sp: str | None = None
+    sprite_form: str | None = None
+    sprite_score: float = 0.0
+    sprite_locked = False
+    if roster_species and template_bank_available():
+        icon_roi = card_layout.icon.slice_frame(frame)
+        used_sc = False
+        if sprite_cache is not None and icon_roi is not None and icon_roi.size > 0:
+            ith = _slot_thumb(icon_roi, (24, 24))
+            sc_cached = sprite_cache.get(slot)
+            if sc_cached is not None and sc_cached[1] and float(np.abs(ith - sc_cached[0]).mean()) < 4.5:
+                canon_sp, sprite_form, sprite_score = sc_cached[1], sc_cached[2], sc_cached[3]
+                sprite_locked = True
+                used_sc = True
+        if not used_sc:
+            sm = match_hud_slot_sprite(frame, card_layout.icon, roster_species, is_mine=(side == "mine"))
+            if sm.base_species and (sm.score >= 0.48) and (sm.margin >= 0.04 or len(roster_species) == 1):
+                canon_sp = sm.base_species
+                sprite_form = sm.form
+                sprite_score = sm.score
+                sprite_locked = True
+                if sprite_cache is not None and icon_roi is not None and icon_roi.size > 0:
+                    sprite_cache[slot] = (_slot_thumb(icon_roi, (24, 24)), canon_sp, sprite_form, sprite_score)
+
     name_txt = ""
-    if read_name:
+    # Skip name OCR completely whenever the HUD menu sprite confidently locked species + form!
+    if read_name and not sprite_locked:
         name_roi = card_layout.name.slice_frame(frame)
         used_cache = False
         if name_cache is not None:
@@ -285,6 +317,9 @@ def read_slot_card(
             side="mine",
             present=True,
             raw_name=name_txt,
+            canonical_species=canon_sp,
+            sprite_form=sprite_form,
+            sprite_score=sprite_score,
             hp_current=cur,
             hp_max=mx,
             hp_color=bar_color,
@@ -318,11 +353,73 @@ def read_slot_card(
             side="foe",
             present=True,
             raw_name=name_txt,
+            canonical_species=canon_sp,
+            sprite_form=sprite_form,
+            sprite_score=sprite_score,
             hp_percent=pct,
             hp_color=bar_color if pct != 0 else None,
             status=status_val,
             confidence=0.95 if pct is not None else 0.4,
         )
+
+
+def read_top_field_banner_entry(
+    frame: np.ndarray,
+    *,
+    ocr: OcrBackend,
+    banner_cache: dict[str, Any] | None = None,
+) -> tuple[str, tuple[int, int] | None]:
+    """Read tight left top-banner label + deterministic right `X/Y` turn counter (~0.3 ms when absent).
+
+    Splits `TOP_FIELD_BANNER` into `TOP_FIELD_LABEL` (left 176x28 px) and `TOP_FIELD_COUNTER`
+    (right 54x28 px), completely excluding middle blank space and vertical stadium LED strips.
+    """
+    cur_t, max_t, c_conf = read_top_banner_counter(frame)
+    turns: tuple[int, int] | None = (cur_t, max_t) if (cur_t is not None and max_t is not None) else None
+
+    lbl_roi = layout.TOP_FIELD_LABEL.slice_frame(frame)
+    crops, wmask, boxes = segment_white_text_lines_with_boxes(
+        lbl_roi, min_row_pixels=4, min_line_height=8, max_line_height=28, suppress_bg=True
+    )
+    lh, lw = lbl_roi.shape[:2]
+    valid_crop: np.ndarray | None = None
+    for crop_i, (by0, by1, bx0, bx1) in zip(crops, boxes):
+        bh = by1 - by0
+        bw = bx1 - bx0
+        if 10 <= bh <= 26 and bw >= 24 and bx0 <= int(0.18 * lw):
+            # When no deterministic X/Y counter matched, require dark outline around left label
+            # to reject stadium lights or arena banners.
+            if turns is None:
+                sub_m = np.zeros_like(wmask)
+                sub_m[by0:by1, bx0:bx1 + 1] = wmask[by0:by1, bx0:bx1 + 1]
+                ring = cv2.dilate(sub_m, np.ones((5, 5), np.uint8), iterations=1) & (1 - sub_m)
+                if int(ring.sum()) <= 0:
+                    continue
+                v_ch = cv2.cvtColor(lbl_roi, cv2.COLOR_BGR2HSV)[:, :, 2]
+                if float((v_ch[ring > 0] <= 125).mean()) < 0.12:
+                    continue
+            valid_crop = crop_i
+            break
+
+    if valid_crop is None:
+        if banner_cache is not None:
+            banner_cache["thumb"] = None
+            banner_cache["text"] = ""
+        return "", turns
+
+    if banner_cache is not None:
+        b_th = cv2.resize(wmask * 255, (48, 12), interpolation=cv2.INTER_AREA).astype(np.float32)
+        prev_th = banner_cache.get("thumb")
+        if prev_th is not None and float(np.abs(b_th - prev_th).mean()) < 2.2:
+            return str(banner_cache.get("text") or ""), turns
+        rows = ocr.rec_lines([valid_crop], lang="ch", min_conf=0.48)
+        top = " ".join(t for t, _ in rows).strip()
+        banner_cache["thumb"] = b_th
+        banner_cache["text"] = top
+        return top, turns
+
+    rows = ocr.rec_lines([valid_crop], lang="ch", min_conf=0.48)
+    return " ".join(t for t, _ in rows).strip(), turns
 
 
 def read_hud_snapshot(
@@ -333,10 +430,16 @@ def read_hud_snapshot(
     ocr: OcrBackend,
     known_max_hps: set[int] | None = None,
     read_top_banner: bool = False,
+    read_pp: bool = True,
+    read_balls: bool = True,
+    mine_roster: Sequence[str] | None = None,
+    foe_roster: Sequence[str] | None = None,
     name_cache: dict[str, tuple[np.ndarray, str]] | None = None,
+    sprite_cache: dict[str, tuple[np.ndarray, str | None, str | None, float]] | None = None,
     banner_cache: dict[str, Any] | None = None,
+    scene: SceneKind | None = None,
 ) -> HudSnapshot:
-    scene = classify_scene(frame)
+    eff_scene = scene or classify_scene(frame, allow_team_preview=False)
     slots: dict[str, HudSlotReading] = {}
     for slot, cl in layout.all_slots_for(fmt).items():
         side = "mine" if slot.startswith("mine_") else "foe"
@@ -347,25 +450,41 @@ def read_hud_snapshot(
             card_layout=cl,
             ocr=ocr,
             known_max_hps=known_max_hps,
+            roster_species=mine_roster if side == "mine" else foe_roster,
             name_cache=name_cache,
+            sprite_cache=sprite_cache,
         )
     top = ""
-    if read_top_banner or scene == "command_phase":
-        banner_roi = layout.TOP_FIELD_BANNER.slice_frame(frame)
-        _, b_mask = suppress_battle_bg(banner_roi)
-        if int(b_mask.sum()) >= 35:
-            if banner_cache is not None:
-                b_th = cv2.resize(b_mask * 255, (64, 14), interpolation=cv2.INTER_AREA).astype(np.float32)
-                prev_th = banner_cache.get("thumb")
-                if prev_th is not None and float(np.abs(b_th - prev_th).mean()) < 2.2:
-                    top = str(banner_cache.get("text") or "")
-                else:
-                    top = ocr.read_white_outlined_text(banner_roi, min_conf=0.50)
-                    banner_cache["thumb"] = b_th
-                    banner_cache["text"] = top
-            else:
-                top = ocr.read_white_outlined_text(banner_roi, min_conf=0.50)
-        elif banner_cache is not None:
-            banner_cache["thumb"] = None
-            banner_cache["text"] = ""
-    return HudSnapshot(timestamp=timestamp, scene=scene, slots=slots, top_banner=top)
+    top_turns: tuple[int, int] | None = None
+    top_banners: list[tuple[str, tuple[int, int] | None]] = []
+    if read_top_banner or eff_scene == "command_phase":
+        top, top_turns = read_top_field_banner_entry(frame, ocr=ocr, banner_cache=banner_cache)
+        if top:
+            top_banners.append((top, top_turns))
+
+    mine_balls: int | None = None
+    foe_balls: int | None = None
+    if read_balls and eff_scene == "command_phase":
+        mine_balls, foe_balls = read_pokeballs_alive(frame, fmt)
+
+    pp_slot: str | None = None
+    pp_vals: list[tuple[int, int] | None] = []
+    pp_by_slot: dict[str, list[tuple[int, int] | None]] = {}
+    if read_pp and eff_scene == "command_phase":
+        pp_slot, pp_vals = read_move_menu_pp(frame, fmt)
+        if pp_slot and pp_vals:
+            pp_by_slot[pp_slot] = pp_vals
+
+    return HudSnapshot(
+        timestamp=timestamp,
+        scene=eff_scene,
+        slots=slots,
+        top_banner=top,
+        top_banner_turns=top_turns,
+        top_banners=top_banners,
+        mine_balls_alive=mine_balls,
+        foe_balls_alive=foe_balls,
+        move_pp_slot=pp_slot,
+        move_pp=pp_vals,
+        move_pp_by_slot=pp_by_slot,
+    )

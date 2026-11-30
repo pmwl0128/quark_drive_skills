@@ -18,9 +18,9 @@ from typing import Any, Callable
 
 sys.path.insert(0, str(Path(__file__).resolve().parent))
 from cliffs import (  # noqa: E402
-    SP_CAP, champ_speed, solve_outspeed, solve_min_sp, survival_prob, survival_prob_hits,
-    meets_target, ko_roll,
-    candidate_natures, weather_speed_mult, effective_speed,
+    SP_CAP, champ_speed, solve_outspeed, solve_underspeed, solve_min_sp,
+    survival_prob, survival_prob_hits, meets_target, ko_roll,
+    candidate_natures, candidate_underspeed_natures, weather_speed_mult, effective_speed,
 )
 from typechart import effectiveness  # noqa: E402
 from rules import get_ruleset  # noqa: E402
@@ -1189,7 +1189,7 @@ def _outspeed_card(member: dict[str, Any], b: dict[str, Any], fmt: str, *,
     facts = dex_fn([b["vs"]]) or {} if raw_target is None else {}
 
     conds = b.get("conditions") or {}
-    trickroom = bool(conds.get("trickroom"))             # opt-in; default off (§9)
+    trickroom = bool(conds.get("trickroom") or conds.get("trick_room"))  # opt-in; default off (§9)
 
     # Named targets use the same resolved real/modal set authority as damage. The old theoretical
     # max-speed line remains a ceiling lane; it no longer overwrites the actual benchmark coordinate.
@@ -1300,46 +1300,162 @@ def _outspeed_card(member: dict[str, Any], b: dict[str, Any], fmt: str, *,
     my_tailwind = (not tailwind_specified) and team_flags.get("tailwind") and not trickroom
 
     if trickroom:
-        # Trick Room inverts the order: the SLOWER mon acts first, so the goal is to UNDER-speed — and
-        # the conservative bound flips with it. To guarantee moving first we must under-speed the
-        # target's FLOOR line (0 SP, -Speed nature, slowest form), not the fast line the outspeed goal
-        # uses (vs the fast line "already under-speeds" would be the OPTIMISTIC extreme). Scarf /
-        # weather / Tailwind only make the target faster (easier to under-speed), so none apply here.
-        # Speed SP is a lever to PULL (a -Speed nature under-speeds harder), not add.
+        # Trick Room inverts equal-priority action order: the SLOWER mon acts first without rewriting
+        # numeric Speed stats (dev/design.md §5). With an explicit or resolved opponent set, solve
+        # against that exact Speed; without set authority, compare against the target's conservative
+        # floor line (0 SP, -Speed nature, slowest form).
         if raw_target is not None or target_set:
             tr_target, tr_label = tgt_speed, tgt_label
+            tr_basis = speed_basis
         else:
             tr_target = champ_speed(tr_floor_base, 0, "Brave")
             tr_label = f"floor-speed {b['vs']} (0 SP, -Speed nature, slowest form)"
+            tr_basis = "floor"
         my_now = effective_speed(my_base, cur_sp, my_nature, item=member.get("item"),
                                  ability=my_ability, weather=conds.get("weather"),
                                  terrain=conds.get("terrain"), tailwind=explicit_tailwind)
-        under = my_now is not None and my_now < tr_target
+        self_mult = (wmult if wmult else 1) * (2 if explicit_tailwind else 1)
+        sol_tr = solve_underspeed(my_base, my_nature, tr_target, cap=SP_CAP,
+                                  self_mult=self_mult, item=member.get("item"))
+        action_order = (
+            "member_first" if my_now is not None and my_now < tr_target else
+            "tie" if my_now is not None and my_now == tr_target else
+            "opponent_first"
+        )
         tw_tr_note = " under my Tailwind (x2, explicit condition)" if explicit_tailwind else ""
-        tr_note = (f"already under-speeds {tr_label} ({my_now} < {tr_target}) — moves first under Trick Room"
-                   if under else
-                   f"currently {my_now} >= {tr_target}: PULL Speed SP or take a -Speed nature to under-speed "
-                   f"{tr_label} under Trick Room")
-        return {
+        if my_now is not None and my_now < tr_target:
+            max_sp = sol_tr["sp"] if sol_tr else cur_sp
+            tr_result = "already"
+            tr_delta = 0
+            tr_pull = 0
+            tr_need_total: int | None = max_sp
+            tr_needs: str | None = None
+            tr_note = (f"already under-speeds {tr_label} ({my_now} < {tr_target}, max {max_sp} Speed SP) "
+                       f"— moves first under Trick Room")
+        elif sol_tr and sol_tr["result"] == "underspeed":
+            max_sp = sol_tr["sp"]
+            tr_result = "cliff"
+            tr_delta = 0
+            tr_pull = max(0, cur_sp - max_sp)
+            tr_need_total = max_sp
+            tr_needs = "lower_speed"
+            tr_note = (f"currently {my_now} >= {tr_target}: PULL {tr_pull} Speed SP (to <= {max_sp} SP, "
+                       f"Speed {sol_tr['achieved']}) to under-speed {tr_label} and move first under Trick Room")
+        elif sol_tr and sol_tr["result"] == "tie-only":
+            max_sp = None
+            tr_result = "tie-only"
+            tr_delta = SP_CAP + 1
+            tr_pull = cur_sp
+            tr_need_total = None
+            tr_needs = "lower_speed"
+            tr_note = (f"currently {my_now} >= {tr_target}: even 0 Speed SP only ties {tr_label} "
+                       f"({sol_tr['achieved']} == {tr_target}); take a -Speed nature to under-speed under Trick Room")
+        else:
+            max_sp = None
+            tr_result = "unreachable"
+            tr_delta = SP_CAP + 1
+            tr_pull = cur_sp
+            tr_need_total = None
+            tr_needs = "lower_speed"
+            tr_note = (f"currently {my_now} >= {tr_target}: PULL Speed SP or take a -Speed nature to under-speed "
+                       f"{tr_label} under Trick Room")
+
+        tr_variant_lines = []
+        if raw_target is None and b.get("vs"):
+            for line in _variant_speed_lines(str(b["vs"]), fmt, archetypes_fn, dex_fn, item_fn, conds):
+                vsol = solve_underspeed(my_base, my_nature, line["speed"], cap=SP_CAP,
+                                        self_mult=self_mult, item=member.get("item"))
+                vmax = vsol["sp"] if vsol and vsol["result"] == "underspeed" else None
+                tr_variant_lines.append({
+                    **line,
+                    "max_sp_to_underspeed": vmax,
+                    "already": my_now is not None and my_now < line["speed"],
+                })
+
+        tr_card: dict[str, Any] = {
             "aspect": "speed", "kind": "outspeed", "member": member_label, "vs": b.get("vs"),
+            "stat": "spe", "direction": "underspeed",
             "trickroom": True, "tailwind": explicit_tailwind,
             "tailwind_mode": "explicit-main" if explicit_tailwind else "none",
             "tailwind_main": explicit_tailwind, "tailwind_lane_available": False,
+            "speed_basis": tr_basis, "member_speed": my_now, "target_speed": tr_target,
+            "action_order": action_order,
             "confidence": mc_conf,
-            "result": "already" if under else "unreachable",
-            "delta_sp": 0 if under else SP_CAP + 1,
-            "needs": None if under else "lower_speed",
+            "result": tr_result,
+            "delta_sp": tr_delta,
+            "pull_sp": tr_pull,
+            "needs": tr_needs,
             "note": tr_note + tw_tr_note,
-            "assumptions": ["Trick Room: UNDER-speeding is the goal (slower acts first)",
-                            "target = floor line (0 SP, -Speed nature, slowest form) — the conservative "
-                            "bound for under-speeding; the fast line would be optimistic here"]
+            "assumptions": ["Trick Room: equal-priority action order reverses (slower acts first); numeric Speed stats are unchanged",
+                            ("target = floor line (0 SP, -Speed nature, slowest form) — the conservative "
+                             "bound for under-speeding; the fast line would be optimistic here"
+                             if tr_basis == "floor" else f"primary target = {tr_basis} speed set ({tr_target} Speed)")]
             + (["my Tailwind applied to the current-speed check (x2 Speed — explicit benchmark condition)"]
                if explicit_tailwind else [])
+            + ([f"my {my_ability} applied (x{wmult} Speed under {_trig})"] if wmult != 1 else [])
             + (["Mega form modelled"] if eff["is_mega"] else []) + ([mc_note] if mc_note else []),
             "evidence": {"facts": [{"source": "dex", "ref": "base speeds"},
                                    {"source": "builtin", "ref": "Champions speed formula"}],
                          "note": tr_note + tw_tr_note},
         }
+        if tr_need_total is not None:
+            tr_card["need_total"] = tr_need_total
+            tr_card["max_speed_sp"] = tr_need_total
+            if tr_result == "already":
+                tr_card["headroom_sp"] = max(0, tr_need_total - cur_sp)
+        if tr_variant_lines:
+            tr_card["variant_lines"] = tr_variant_lines
+
+        if tr_result in ("cliff", "tie-only", "unreachable") and not locked and meta_natures:
+            m_stats = eff["facts"].get("stats") or {}
+            cand_lanes = candidate_underspeed_natures(
+                my_nature, invested_stats=_invested_stats(member.get("spread")),
+                offense_lean=_stat_orientation(m_stats).get("offense_lean"),
+                meta_natures=meta_natures,
+            )
+            kept_alts: list[dict[str, Any]] = []
+            alt_notes: list[str] = []
+            tr_unlock = False
+            base_reachable = tr_result in ("cliff", "already")
+            base_max_sp = max_sp if max_sp is not None else -1
+            for lane in cand_lanes:
+                if lane["status"] != "propose":
+                    alt_notes.append(f"{lane['nature']} ({lane['reason']}) — not auto-proposed")
+                    continue
+                lsol = solve_underspeed(my_base, lane["nature"], tr_target, cap=SP_CAP,
+                                        self_mult=self_mult, item=member.get("item"))
+                if not lsol or lsol["result"] != "underspeed":
+                    continue
+                lmax = lsol["sp"]
+                is_unlock = not base_reachable
+                if not (is_unlock or lmax > base_max_sp):
+                    continue
+                tr_unlock = tr_unlock or is_unlock
+                lpull = max(0, cur_sp - lmax)
+                kept_alts.append({
+                    "nature": lane["nature"],
+                    "result": "already" if cur_sp <= lmax else "cliff",
+                    "stat": "spe",
+                    "delta_sp": 0,
+                    "need_total": lmax,
+                    "max_speed_sp": lmax,
+                    "pull_sp": lpull,
+                    "saves_sp": max(0, tr_pull - lpull),
+                    "unlock": is_unlock,
+                    "plus_stat": lane["plus_stat"],
+                    "penalty_stat": lane["penalty_stat"],
+                    "meta_pct": lane.get("meta_pct"),
+                    "opportunity_cost": (f"-10% {lane['penalty_stat']} (a whole-spread, single-slot commitment)"
+                                         if lane["penalty_stat"] else "removes +10% Speed boost"),
+                    "reason": lane["reason"],
+                })
+            if kept_alts:
+                tr_card["nature_alternatives"] = kept_alts
+            if alt_notes:
+                tr_card["nature_notes"] = alt_notes
+            if tr_unlock:
+                tr_card["nature_unlock"] = True
+        return tr_card
 
     self_mult = (wmult if wmult else 1) * (2 if explicit_tailwind else 1)
     sol = solve_outspeed(my_base, my_nature, tgt_speed, cap=SP_CAP, self_mult=self_mult,
@@ -1379,10 +1495,19 @@ def _outspeed_card(member: dict[str, Any], b: dict[str, Any], fmt: str, *,
         if ceiling_sol and ceiling_sol.get("result") == "tie-only":
             ceiling_lane["result"] = "tie-only"
 
+    my_now = effective_speed(my_base, cur_sp, my_nature, item=member.get("item"),
+                             ability=my_ability, weather=conds.get("weather"),
+                             terrain=conds.get("terrain"), tailwind=explicit_tailwind)
+    action_order = (
+        "member_first" if my_now is not None and my_now > tgt_speed else
+        "tie" if my_now is not None and my_now == tgt_speed else
+        "opponent_first"
+    )
     card: dict[str, Any] = {
         "aspect": "speed", "kind": "outspeed", "member": member_label, "vs": b.get("vs"),
         "stat": "spe",
-        "speed_basis": speed_basis, "target_speed": tgt_speed,
+        "speed_basis": speed_basis, "member_speed": my_now, "target_speed": tgt_speed,
+        "action_order": action_order,
         **({"ceiling_lane": ceiling_lane} if ceiling_lane else {}),
         **({"variant_lines": variant_lines} if variant_lines else {}),
         "tailwind": bool(explicit_tailwind or my_tailwind),

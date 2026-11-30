@@ -35,7 +35,7 @@ Run `python scripts/team.py schema` or `python scripts/team.py vocab --format js
 ### Matchup, Selection & SP Tuning
 - `matchup <team.json> [--top-k N] [--opponents roster.json --conditions field.json] [--as-checks] [--view full|summary]`: Live member × meta Top-K speed/damage battery and C2/C1/C0 check-coverage holes.
 - `select <team.json> [--context ctx.json] [--with-check [--top-k N]]`: Enumerate 6→3 (single) / 6→4 (double) lineups, active Mega routes, and optional per-lineup check coverage.
-- `tune <team.json> --context benchmarks.json` (or `<cell-spec.json> --from-cell`): Compute legal SP cliff cards for `survive` / `outspeed` / `ohko` / `2hko` benchmarks across nature/item lanes.
+- `tune <team.json> --context benchmarks.json` (or `<cell-spec.json> --from-cell`, or `<frontier-spec.json|team.json> --frontier [--top-k N] [--opponents roster.json] [--conditions field.json]`): Compute legal SP cliff cards for `survive` / `outspeed` (incl. Trick Room under-speed) / `ohko` / `2hko` benchmarks across nature/item lanes, or run a 66-SP speed-conditioned decomposable Pareto frontier scan with verifiable before/after flip ledgers.
 - `threshold <threshold.json>`: Solve minimum legal SP (with optional secondary stat maximization and item comparison) against cached common builds.
 - `scenario <scenario.json>`: Run one exact encounter against cached common builds with stated set/field overrides.
 

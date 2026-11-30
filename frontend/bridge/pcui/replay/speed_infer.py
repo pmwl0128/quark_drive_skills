@@ -13,6 +13,29 @@ from .dex_runtime import DexRuntime, get_dex_runtime
 from .ncp_pool import NcpEnginePool, get_ncp_pool
 from .state import MemberState, SpeedOrderObservation
 
+# Exhaustive passive-Speed-modifying items and abilities in Pokémon Showdown Champions.
+# Any item/ability outside these sets produces bit-identical `finalSpeed` to `""`,
+# allowing >10x query deduplication in `evaluate_speed_orders` and `project_current_speed_bounds`.
+_SPEED_AFFECTING_ITEMS = frozenset((
+    "Choice Scarf", "Iron Ball", "Macho Brace",
+    "Power Anklet", "Power Band", "Power Belt", "Power Bracer", "Power Lens", "Power Weight",
+    "Quick Powder",
+))
+_SPEED_AFFECTING_ABILITIES = frozenset((
+    "Chlorophyll", "Swift Swim", "Sand Rush", "Slush Rush", "Surge Surfer",
+    "Unburden", "Quick Feet", "Slow Start", "Protosynthesis", "Quark Drive",
+))
+
+
+def _norm_speed_item(item: str, field: dict[str, Any]) -> str:
+    if field.get("magicRoom"):
+        return ""
+    return item if item in _SPEED_AFFECTING_ITEMS else ""
+
+
+def _norm_speed_ability(ability: str) -> str:
+    return ability if ability in _SPEED_AFFECTING_ABILITIES else ""
+
 
 @dataclass(frozen=True)
 class SpeedInferResult:
@@ -64,8 +87,8 @@ def _speed_payload(
         "nature": nature,
         "sps": {"spe": spe_sp},
         "boosts": {"spe": int(boosts.get("spe", 0))},
-        "ability": ability,
-        "item": item,
+        "ability": _norm_speed_ability(ability),
+        "item": _norm_speed_item(item, field),
         "status": state.get("status", "Healthy"),
         "abilityOn": bool(state.get("abilityOn", False)),
         "field": {
@@ -217,15 +240,21 @@ def evaluate_speed_orders(
             nat_spe_mults.append(m)
             nat_mult_rep.setdefault(m, nat["name"])
 
+        ab_modes: dict[str, str] = getattr(obs, "foe_ability_modes", None) or {}
         unique_keys: list[tuple[float, str, str]] = []
         key_set: set[tuple[float, str, str]] = set()
         for m in nat_mult_rep:
             for it in space_items:
+                eval_it = _norm_speed_item(it["name"], obs.field_state)
                 for ab in space_abilities:
+                    mode = ab_modes.get(ab["name"], "constraint")
+                    if mode != "constraint":
+                        continue
                     eval_ab = ab["name"]
                     if obs.pre_mega and base_fact and eval_ab not in base_fact.abilities:
                         eval_ab = ""
-                    uk = (m, it["name"], eval_ab)
+                    eval_ab = _norm_speed_ability(eval_ab)
+                    uk = (m, eval_it, eval_ab)
                     if uk not in key_set:
                         key_set.add(uk)
                         unique_keys.append(uk)
@@ -302,12 +331,19 @@ def evaluate_speed_orders(
         for n_idx, nat in enumerate(space_natures):
             m = nat_spe_mults[n_idx]
             for i_idx, it in enumerate(space_items):
+                eval_it = _norm_speed_item(it["name"], obs.field_state)
                 for a_idx, ab in enumerate(space_abilities):
                     flat = (n_idx * I + i_idx) * A + a_idx
-                    eval_ab = ab["name"]
-                    if obs.pre_mega and base_fact and eval_ab not in base_fact.abilities:
-                        eval_ab = ""
-                    iv = resolved[(m, it["name"], eval_ab)]
+                    mode = ab_modes.get(ab["name"], "constraint")
+                    if mode == "free":
+                        iv: tuple[int, int] | None = (0, 32)
+                    elif mode == "impossible":
+                        iv = None
+                    else:
+                        eval_ab = ab["name"]
+                        if obs.pre_mega and base_fact and eval_ab not in base_fact.abilities:
+                            eval_ab = ""
+                        iv = resolved[(m, eval_it, _norm_speed_ability(eval_ab))]
                     obs_bounds[flat] = iv
                     if iv is not None:
                         any_ok = True
@@ -396,24 +432,25 @@ def project_current_speed_bounds(
 
     query_idx: dict[tuple[float, str, str, int], int] = {}
     reqs: list[dict[str, Any]] = []
+    norm_items = ["" if item_gone else _norm_speed_item(it["name"], field_state) for it in space_items]
+    norm_abs = [_norm_speed_ability(ab["name"]) for ab in space_abilities]
     for n_idx in range(len(space_natures)):
         m = nat_spe_mults[n_idx]
         rep_nat = nat_mult_rep[m]
-        for i_idx, it in enumerate(space_items):
-            cur_item = "" if item_gone else it["name"]
-            for a_idx, ab in enumerate(space_abilities):
+        for i_idx, cur_item in enumerate(norm_items):
+            for a_idx, cur_ab in enumerate(norm_abs):
                 bound = effective_spe_bounds[(n_idx * I + i_idx) * A + a_idx]
                 if bound is None:
                     continue
                 for sp in bound:
-                    qk = (m, cur_item, ab["name"], sp)
+                    qk = (m, cur_item, cur_ab, sp)
                     if qk not in query_idx:
                         query_idx[qk] = len(reqs)
                         reqs.append(_speed_payload(
                             name=foe_member.battle_form,
                             nature=rep_nat,
                             spe_sp=sp,
-                            ability=ab["name"],
+                            ability=cur_ab,
                             item=cur_item,
                             state=foe_state,
                             field=field_state,
@@ -433,14 +470,13 @@ def project_current_speed_bounds(
         m = nat_spe_mults[n_idx]
         n_lo: int | None = None
         n_hi: int | None = None
-        for i_idx, it in enumerate(space_items):
-            cur_item = "" if item_gone else it["name"]
-            for a_idx, ab in enumerate(space_abilities):
+        for i_idx, cur_item in enumerate(norm_items):
+            for a_idx, cur_ab in enumerate(norm_abs):
                 bound = effective_spe_bounds[(n_idx * I + i_idx) * A + a_idx]
                 if bound is None:
                     continue
-                v_lo = vals[query_idx[(m, cur_item, ab["name"], bound[0])]]
-                v_hi = vals[query_idx[(m, cur_item, ab["name"], bound[1])]]
+                v_lo = vals[query_idx[(m, cur_item, cur_ab, bound[0])]]
+                v_hi = vals[query_idx[(m, cur_item, cur_ab, bound[1])]]
                 if v_lo is None or v_hi is None:
                     continue
                 n_lo = v_lo if n_lo is None else min(n_lo, v_lo)

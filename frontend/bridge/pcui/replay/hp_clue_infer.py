@@ -35,6 +35,15 @@ class HpClueResult:
         }
 
 
+def _round_ratio_steps(exact_dmg: int, num: int, den: int) -> tuple[int, ...]:
+    if exact_dmg <= 0 or num <= 0 or den <= 0:
+        return ()
+    # Allow both floor-half and exact JS Math.round (half-up) rounding, minimum 1.
+    s1 = max(1, (exact_dmg * num + den // 2) // den)
+    s2 = max(1, (2 * exact_dmg * num + den) // (2 * den))
+    return (s1,) if s1 == s2 else (s1, s2)
+
+
 def _step_matches(clue: HpClueObservation, max_hp: int) -> bool:
     iv = hp_interval(clue.before, max_hp)
     if iv is None:
@@ -42,7 +51,7 @@ def _step_matches(clue: HpClueObservation, max_hp: int) -> bool:
     lo, hi = iv
     kind = clue.clue_kind
     for cur in range(lo, hi + 1):
-        if kind in ("leftovers_1_16", "grassy_1_16"):
+        if kind in ("leftovers_1_16", "grassy_1_16", "sixteenth_heal_1_16"):
             step = max(1, max_hp // 16)
             after_vals = (min(max_hp, cur + step),)
         elif kind in ("burn_1_16", "sand_1_16"):
@@ -51,8 +60,28 @@ def _step_matches(clue: HpClueObservation, max_hp: int) -> bool:
         elif kind == "life_orb_1_10":
             step = max(1, max_hp // 10)
             after_vals = (max(0, cur - step),)
-        elif kind == "eighth_1_8":
+        elif kind == "rocky_helmet_1_6":
+            step = max(1, max_hp // 6)
+            after_vals = (max(0, cur - step),)
+        elif kind in ("eighth_1_8", "disguise_1_8"):
             step = max(1, max_hp // 8)
+            after_vals = (max(0, cur - step),)
+        elif kind == "eighth_heal_1_8":
+            step = max(1, max_hp // 8)
+            after_vals = (min(max_hp, cur + step),)
+        elif kind == "curse_1_4":
+            step = max(1, max_hp // 4)
+            after_vals = (max(0, cur - step),)
+        elif kind == "steel_beam_1_2":
+            step = max(1, (max_hp + 1) // 2)
+            after_vals = (max(0, cur - step),)
+        elif kind in ("stealth_rock", "spikes", "salt_cure"):
+            denom = max(1, int(clue.den or 8))
+            step = max(1, max_hp // denom)
+            after_vals = (max(0, cur - step),)
+        elif kind == "toxic_k_16":
+            k = max(1, min(15, int(clue.num or 1)))
+            step = max(1, (max_hp * k) // 16)
             after_vals = (max(0, cur - step),)
         elif kind == "substitute_1_4":
             step = max(1, max_hp // 4)
@@ -75,6 +104,37 @@ def _step_matches(clue: HpClueObservation, max_hp: int) -> bool:
             s1 = max(1, max_hp // 2)
             s2 = max(1, (max_hp + 1) // 2)
             after_vals = (min(max_hp, cur + s1), min(max_hp, cur + s2))
+        elif kind == "weather_heal_2_3":
+            s1 = max(1, (max_hp * 2) // 3)
+            s2 = max(1, (max_hp * 2 + 1) // 3)
+            after_vals = (min(max_hp, cur + s1), min(max_hp, cur + s2))
+        elif kind == "regenerator_1_3":
+            step = max(1, max_hp // 3)
+            after_vals = (min(max_hp, cur + step),)
+        elif kind in ("hospitality_1_4", "quarter_heal_1_4"):
+            step = max(1, max_hp // 4)
+            after_vals = (min(max_hp, cur + step),)
+        elif kind == "recoil_exact":
+            steps = _round_ratio_steps(int(clue.exact_damage or 0), int(clue.num or 1), int(clue.den or 3))
+            if not steps:
+                return True
+            after_vals = tuple(max(0, cur - s) for s in steps)
+        elif kind == "drain_exact":
+            steps = _round_ratio_steps(int(clue.exact_damage or 0), int(clue.num or 1), int(clue.den or 2))
+            if not steps:
+                return True
+            after_vals = tuple(min(max_hp, cur + s) for s in steps)
+        elif kind == "shell_bell_exact":
+            d = int(clue.exact_damage or 0)
+            if d <= 0:
+                return True
+            step = max(1, d // 8)
+            after_vals = (min(max_hp, cur + step),)
+        elif kind in ("leech_seed_heal_exact", "exact_heal"):
+            d = int(clue.exact_damage or 0)
+            if d <= 0:
+                return True
+            after_vals = (min(max_hp, cur + d),)
         else:
             return True
 
@@ -105,17 +165,36 @@ def evaluate_hp_clues(
     joint = [True] * 33
     accepted: list[str] = []
     impossible: list[str] = []
+    valid_entries: list[tuple[str, list[bool]]] = []
 
     for clue in clues:
         single_mask = [_step_matches(clue, hp_table[sp]) for sp in range(33)]
         if not any(single_mask):
             impossible.append(clue.obs_id)
             continue
+        valid_entries.append((clue.obs_id, single_mask))
         accepted.append(clue.obs_id)
         for sp in range(33):
             joint[sp] = joint[sp] and single_mask[sp]
 
     feasible_sps = tuple(sp for sp in range(33) if joint[sp])
+    # Outlier recovery: when >= 3 individually valid clues fail full intersection because of 1 noisy/combined
+    # HUD jump (e.g. recoil + Grassy in one frame) while a clean majority (>= 2 clues) agrees on feasible HP SPs,
+    # reject the minority outlier(s) to `impossible` instead of collapsing the entire member into `conflict`.
+    if not feasible_sps and len(valid_entries) >= 3:
+        votes = [sum(1 for _, m in valid_entries if m[sp]) for sp in range(33)]
+        best_v = max(votes)
+        if best_v >= 2 and best_v >= (len(valid_entries) + 1) // 2:
+            joint = [votes[sp] == best_v for sp in range(33)]
+            feasible_sps = tuple(sp for sp in range(33) if joint[sp])
+            new_acc: list[str] = []
+            for cid, m in valid_entries:
+                if any(m[sp] and joint[sp] for sp in range(33)):
+                    new_acc.append(cid)
+                else:
+                    impossible.append(cid)
+            accepted = new_acc
+
     feasible_hps = tuple(hp_table[sp] for sp in feasible_sps)
     if not accepted:
         state = "none"

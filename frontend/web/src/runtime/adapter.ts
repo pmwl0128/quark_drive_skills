@@ -10,7 +10,7 @@ import type {
   PokemonCardDto,
   OnlineQuotaDto, QaAnswerDto, QaProgressDto, QaRequestDto, RankingDto, ResolveEntryDto, SessionDto, SessionWithLedgerDto, SessionOverviewDto,
   MetaKoTrendDto, SpeedBatchResultDto, SpeedInputDto, TopMetaDetailDto, TopMetaRankingDto,
-  TopMetaScopeId, TrendDto, TuneResultDto, UsageTrendDto,
+  TopMetaScopeId, TrendDto, TuneFrontierRequestDto, TuneFrontierResultDto, TuneResultDto, UsageTrendDto,
   WorkspaceInfoDto, WorkspaceLibraryDto,
 } from "@pokemon-champions/protocol";
 import { OnlineErrorDetailSchema } from "@pokemon-champions/protocol";
@@ -134,6 +134,8 @@ export interface RuntimeAdapter {
   /** Authoritative SP cliff cards from the team skill's `tune` operator. Online availability is
    * capability-gated and workload-limited; `team` is team-json and `benchmarks` are cliff targets. */
   tune(team: unknown, benchmarks: unknown[]): Promise<TuneResultDto>;
+  /** 66-SP speed-conditioned decomposable Pareto frontier scan and structured Flip Ledger. */
+  tuneFrontier(req: TuneFrontierRequestDto): Promise<TuneFrontierResultDto>;
   /** UEP session store — LocalAdapter only (team.uep); absent on the online runtime. */
   readonly sessions?: SessionApi;
   /** Online-only fact QA (llm.qa, design §7.2): one question, one tool-grounded answer, no

@@ -14,7 +14,7 @@ import {
   LearnersDtoSchema, MetaFacetsDtoSchema, MetaKoDtoSchema,
   MetaKoTrendDtoSchema, SpeedBatchResultDtoSchema, TopMetaDetailDtoSchema, TopMetaRankingDtoSchema,
   TrendDtoSchema, UsageTrendDtoSchema,
-  TuneResultDtoSchema,
+  TuneFrontierResultDtoSchema, TuneResultDtoSchema,
   type ActualMatchupRequestDto, type BuilderJobDto, type BuilderRequestDto,
   type BuilderStartDto, type Capabilities,
   type DamageBatchResultDto, type DamageRequestDto, type DamageResultDto,
@@ -23,7 +23,7 @@ import {
   type OppSetCatalogDto,
   type PokemonCardDto, type QaAnswerDto, type QaProgressDto,
   type QaRequestDto, type ResolveEntryDto, type SpeedBatchResultDto, type SpeedInputDto,
-  type TopMetaScopeId,
+  type TopMetaScopeId, type TuneFrontierRequestDto,
 } from "@pokemon-champions/protocol";
 import { engineDamage, engineDamageBatch, engineSpeedBatch } from "../lib/calc-engine/index.ts";
 import { loadTeamEvidence } from "./teamEvidence.ts";
@@ -265,6 +265,11 @@ export class OnlineAdapter implements RuntimeAdapter {
   async tune(team: unknown, benchmarks: unknown[]) {
     return TuneResultDtoSchema.parse(await postNdjson(
       `${this.cfg.apiBase}/team/tune`, { team, benchmarks }));
+  }
+
+  async tuneFrontier(req: TuneFrontierRequestDto) {
+    return TuneFrontierResultDtoSchema.parse(await postNdjson(
+      `${this.cfg.apiBase}/team/tune/frontier`, req));
   }
 
   /** Fact QA (llm.qa): needs the API backend — only reachable when the deployment

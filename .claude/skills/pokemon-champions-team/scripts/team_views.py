@@ -123,9 +123,12 @@ def project(value: Any, command: str, limit: int = 6) -> Any:
                 if isinstance(facts, dict):
                     cap(facts, "entries", f"/species/{escaped}/panels/{panel}")
     elif command == "tune":
-        for i, card in enumerate(out.get("cards") or []):
-            # Requested result, KO tiers, assumptions, funding and nature branches stay complete.
-            drop(card, "probability_lanes", f"/cards/{i}")
+        if out.get("kind") == "tune_frontier":
+            drop(out, "frontier_points", "")
+        else:
+            for i, card in enumerate(out.get("cards") or []):
+                # Requested result, KO tiers, assumptions, funding and nature branches stay complete.
+                drop(card, "probability_lanes", f"/cards/{i}")
     elif command == "oppmatrix":
         # Raw and CHECK grids are alternative views. Do not send both copies of the same square.
         if out.get("kind") != "opponent-build-checks":

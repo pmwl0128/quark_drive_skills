@@ -2,7 +2,7 @@
   "schema_version": "1",
   "asset_pack_version": "0.1.0",
   "deployment_id": "pack-0.1.0",
-  "generated_at": "2026-09-18T11:09:51+00:00",
+  "generated_at": "2026-11-29T03:31:29+00:00",
   "assets": [
     {
       "key": "pokemon:abomasnow",
@@ -11540,21 +11540,21 @@
       "match": "exact",
       "files": {
         "dense": {
-          "path": "files/items/absolite-z.dense.c42e8990.webp",
-          "sha256": "c42e899071b2b228391bae7a149826e3d98aa7c4509f64468b11c906f57cab8b",
+          "path": "files/items/absolite-z.dense.d51b8380.webp",
+          "sha256": "d51b8380edd42b72e10423bfd6f6c0942ace33d5c146ec02cfc096f2478bdfe1",
           "media_type": "image/webp",
-          "width": 24,
-          "height": 24,
-          "bytes": 182
+          "width": 64,
+          "height": 64,
+          "bytes": 3910
         }
       },
       "provenance": {
-        "provider": "rh-hideout/pokeemerald-expansion",
-        "source_url": "https://github.com/rh-hideout/pokeemerald-expansion",
-        "revision": "d74f64dc",
-        "retrieved_at": "2026-09-11T08:13:05+02:00",
-        "license": "No repository-wide asset license declared; Pokemon artwork rights remain with the original owners.",
-        "rights_note": "Attributed community sprite source; non-commercial fan use."
+        "provider": "Bulbagarden Archives (Champions Bag sprites)",
+        "source_url": "https://archives.bulbagarden.net/media/upload/5/58/Bag_Absolite_Z_Champs_Sprite.png",
+        "revision": "7dbf23e9bfb965d5ef467cc67b6b9821c09f50ca",
+        "retrieved_at": "2026-09-09T06:16:16Z",
+        "license": "Pokemon artwork rights remain with The Pokemon Company and original owners.",
+        "rights_note": "Official Pokemon Champions Bag sprites mirrored via Bulbagarden Archives MediaWiki API; non-commercial fan use."
       }
     },
     {
@@ -11609,21 +11609,21 @@
       "match": "exact",
       "files": {
         "dense": {
-          "path": "files/items/air-balloon.dense.e76225a4.webp",
-          "sha256": "e76225a435e96029dbd31253f7d9295f195c2c4dd0c80306e6212fcf848d25a0",
+          "path": "files/items/air-balloon.dense.d64727e6.webp",
+          "sha256": "d64727e61c7b32ae9ec6954fe453b29413c7ff76cf9b9939c0f05a0ce5b05e30",
           "media_type": "image/webp",
-          "width": 30,
-          "height": 30,
-          "bytes": 136
+          "width": 48,
+          "height": 48,
+          "bytes": 1342
         }
       },
       "provenance": {
-        "provider": "PokeAPI/sprites (GitHub, via jsDelivr)",
-        "source_url": "https://cdn.jsdelivr.net/gh/PokeAPI/sprites@master/sprites/items/air-balloon.png",
-        "revision": "master",
-        "retrieved_at": "2026-09-11T08:47:54+00:00",
-        "license": "Artwork rights with original owners.",
-        "rights_note": "Official Pokemon artwork mirrored by PokeAPI; artwork rights remain with The Pokemon Company and original owners; non-commercial fan use."
+        "provider": "Bulbagarden Archives (Champions Bag sprites)",
+        "source_url": "https://archives.bulbagarden.net/media/upload/9/95/Bag_Air_Balloon_Champs_Sprite.png",
+        "revision": "17b6699695ed0c77c5692557b1717111c2ae8a81",
+        "retrieved_at": "2026-09-09T06:16:21Z",
+        "license": "Pokemon artwork rights remain with The Pokemon Company and original owners.",
+        "rights_note": "Official Pokemon Champions Bag sprites mirrored via Bulbagarden Archives MediaWiki API; non-commercial fan use."
       }
     },
     {
@@ -11815,21 +11815,21 @@
       "match": "exact",
       "files": {
         "dense": {
-          "path": "files/items/baxcalibrite.dense.d8619d42.webp",
-          "sha256": "d8619d42f148ee191db1ae1a6c35b8b8ac0c85c36edae2d002b555ae52e70fbd",
+          "path": "files/items/baxcalibrite.dense.7557647b.webp",
+          "sha256": "7557647b150aa9f956acf52587dd85244858ff6e4abca7db6728348e1dc3d7ee",
           "media_type": "image/webp",
-          "width": 24,
-          "height": 24,
-          "bytes": 188
+          "width": 64,
+          "height": 64,
+          "bytes": 3852
         }
       },
       "provenance": {
-        "provider": "rh-hideout/pokeemerald-expansion",
-        "source_url": "https://github.com/rh-hideout/pokeemerald-expansion",
-        "revision": "d74f64dc",
-        "retrieved_at": "2026-09-11T08:13:05+02:00",
-        "license": "No repository-wide asset license declared; Pokemon artwork rights remain with the original owners.",
-        "rights_note": "Attributed community sprite source; non-commercial fan use."
+        "provider": "Bulbagarden Archives (Champions Bag sprites)",
+        "source_url": "https://archives.bulbagarden.net/media/upload/5/5e/Bag_Baxcalibrite_Champs_Sprite.png",
+        "revision": "af6dfb2bc9f6e9a2d28e75f3454feb013a966e71",
+        "retrieved_at": "2026-09-09T06:16:25Z",
+        "license": "Pokemon artwork rights remain with The Pokemon Company and original owners.",
+        "rights_note": "Official Pokemon Champions Bag sprites mirrored via Bulbagarden Archives MediaWiki API; non-commercial fan use."
       }
     },
     {
@@ -11883,21 +11883,21 @@
       "match": "exact",
       "files": {
         "dense": {
-          "path": "files/items/binding-band.dense.3ed0ea67.webp",
-          "sha256": "3ed0ea67370b4f2121ae9810a4ba6d446f9eaea9d6c198cd65a23d6a4f0759b5",
+          "path": "files/items/binding-band.dense.445f9bca.webp",
+          "sha256": "445f9bca7e5fe81d2217ec66debf71e62c7ff3237f22bc2fe91ee6e1b24dbd3c",
           "media_type": "image/webp",
-          "width": 30,
-          "height": 30,
-          "bytes": 138
+          "width": 48,
+          "height": 48,
+          "bytes": 2310
         }
       },
       "provenance": {
-        "provider": "PokeAPI/sprites (GitHub, via jsDelivr)",
-        "source_url": "https://cdn.jsdelivr.net/gh/PokeAPI/sprites@master/sprites/items/binding-band.png",
-        "revision": "master",
-        "retrieved_at": "2026-09-11T08:47:55+00:00",
-        "license": "Artwork rights with original owners.",
-        "rights_note": "Official Pokemon artwork mirrored by PokeAPI; artwork rights remain with The Pokemon Company and original owners; non-commercial fan use."
+        "provider": "Bulbagarden Archives (Champions Bag sprites)",
+        "source_url": "https://archives.bulbagarden.net/media/upload/4/46/Bag_Binding_Band_Champs_Sprite.png",
+        "revision": "e26e6be2db83315ef036f00e3a52326f11528f3e",
+        "retrieved_at": "2026-09-09T06:16:30Z",
+        "license": "Pokemon artwork rights remain with The Pokemon Company and original owners.",
+        "rights_note": "Official Pokemon Champions Bag sprites mirrored via Bulbagarden Archives MediaWiki API; non-commercial fan use."
       }
     },
     {
@@ -12569,21 +12569,21 @@
       "match": "exact",
       "files": {
         "dense": {
-          "path": "files/items/eject-button.dense.50bbdd46.webp",
-          "sha256": "50bbdd467ec6c1d787b71a511b663b97f0ad7011cf9e4799fdcf61758323f262",
+          "path": "files/items/eject-button.dense.8a6da1e5.webp",
+          "sha256": "8a6da1e560725920fe975b5f5580a464578e2ad2d87951710d90bec990cf53c2",
           "media_type": "image/webp",
-          "width": 30,
-          "height": 30,
-          "bytes": 186
+          "width": 48,
+          "height": 48,
+          "bytes": 2338
         }
       },
       "provenance": {
-        "provider": "PokeAPI/sprites (GitHub, via jsDelivr)",
-        "source_url": "https://cdn.jsdelivr.net/gh/PokeAPI/sprites@master/sprites/items/eject-button.png",
-        "revision": "master",
-        "retrieved_at": "2026-09-11T08:47:55+00:00",
-        "license": "Artwork rights with original owners.",
-        "rights_note": "Official Pokemon artwork mirrored by PokeAPI; artwork rights remain with The Pokemon Company and original owners; non-commercial fan use."
+        "provider": "Bulbagarden Archives (Champions Bag sprites)",
+        "source_url": "https://archives.bulbagarden.net/media/upload/7/76/Bag_Eject_Button_Champs_Sprite.png",
+        "revision": "0d377fad2d19be5edac806d7a25a15906c58cb68",
+        "retrieved_at": "2026-09-09T06:16:35Z",
+        "license": "Pokemon artwork rights remain with The Pokemon Company and original owners.",
+        "rights_note": "Official Pokemon Champions Bag sprites mirrored via Bulbagarden Archives MediaWiki API; non-commercial fan use."
       }
     },
     {
@@ -12592,21 +12592,21 @@
       "match": "exact",
       "files": {
         "dense": {
-          "path": "files/items/electric-seed.dense.fd779384.webp",
-          "sha256": "fd7793841c4d542f9eb48ab019a6713c8c2588cb6a4ee45aa3e47785a6c9db26",
+          "path": "files/items/electric-seed.dense.5e916575.webp",
+          "sha256": "5e91657502199d40115828e07121aa55a79d1cc103820a81d5af9623024eb6bb",
           "media_type": "image/webp",
-          "width": 30,
-          "height": 30,
-          "bytes": 244
+          "width": 48,
+          "height": 48,
+          "bytes": 2176
         }
       },
       "provenance": {
-        "provider": "PokeAPI/sprites (GitHub, via jsDelivr)",
-        "source_url": "https://cdn.jsdelivr.net/gh/PokeAPI/sprites@master/sprites/items/electric-seed.png",
-        "revision": "master",
-        "retrieved_at": "2026-09-11T08:47:55+00:00",
-        "license": "Artwork rights with original owners.",
-        "rights_note": "Official Pokemon artwork mirrored by PokeAPI; artwork rights remain with The Pokemon Company and original owners; non-commercial fan use."
+        "provider": "Bulbagarden Archives (Champions Bag sprites)",
+        "source_url": "https://archives.bulbagarden.net/media/upload/7/73/Bag_Electric_Seed_Champs_Sprite.png",
+        "revision": "fc4924fafcc2f0587e2a7a926624bc1f57c7b0d9",
+        "retrieved_at": "2026-09-09T06:16:37Z",
+        "license": "Pokemon artwork rights remain with The Pokemon Company and original owners.",
+        "rights_note": "Official Pokemon Champions Bag sprites mirrored via Bulbagarden Archives MediaWiki API; non-commercial fan use."
       }
     },
     {
@@ -12889,21 +12889,21 @@
       "match": "exact",
       "files": {
         "dense": {
-          "path": "files/items/garchompite-z.dense.75829ae3.webp",
-          "sha256": "75829ae388aedaf7cae030c5718d70a12526d117775085880f113ab7613c96b6",
+          "path": "files/items/garchompite-z.dense.230eb092.webp",
+          "sha256": "230eb0925aafddd14b6d42a2c163d75c692b8535fa4b12d74633784beb700000",
           "media_type": "image/webp",
-          "width": 24,
-          "height": 24,
-          "bytes": 186
+          "width": 64,
+          "height": 64,
+          "bytes": 3750
         }
       },
       "provenance": {
-        "provider": "rh-hideout/pokeemerald-expansion",
-        "source_url": "https://github.com/rh-hideout/pokeemerald-expansion",
-        "revision": "d74f64dc",
-        "retrieved_at": "2026-09-11T08:13:05+02:00",
-        "license": "No repository-wide asset license declared; Pokemon artwork rights remain with the original owners.",
-        "rights_note": "Attributed community sprite source; non-commercial fan use."
+        "provider": "Bulbagarden Archives (Champions Bag sprites)",
+        "source_url": "https://archives.bulbagarden.net/media/upload/e/e7/Bag_Garchompite_Z_Champs_Sprite.png",
+        "revision": "3470cd21e8ff82cca4cd5650df8c31e79c0251a2",
+        "retrieved_at": "2026-09-09T06:18:19Z",
+        "license": "Pokemon artwork rights remain with The Pokemon Company and original owners.",
+        "rights_note": "Official Pokemon Champions Bag sprites mirrored via Bulbagarden Archives MediaWiki API; non-commercial fan use."
       }
     },
     {
@@ -13004,21 +13004,21 @@
       "match": "exact",
       "files": {
         "dense": {
-          "path": "files/items/golisopite.dense.0c2ce84a.webp",
-          "sha256": "0c2ce84a45a4bb3480a5604942fd1bcbc86e7d0994c72c77ecd015e9e72b321f",
+          "path": "files/items/golisopite.dense.3527bce7.webp",
+          "sha256": "3527bce7e6365bb5092f76aab02266ad57b38e3e084f0e00046a0d771ad9a3a2",
           "media_type": "image/webp",
-          "width": 24,
-          "height": 24,
-          "bytes": 190
+          "width": 64,
+          "height": 64,
+          "bytes": 3668
         }
       },
       "provenance": {
-        "provider": "rh-hideout/pokeemerald-expansion",
-        "source_url": "https://github.com/rh-hideout/pokeemerald-expansion",
-        "revision": "d74f64dc",
-        "retrieved_at": "2026-09-11T08:13:05+02:00",
-        "license": "No repository-wide asset license declared; Pokemon artwork rights remain with the original owners.",
-        "rights_note": "Attributed community sprite source; non-commercial fan use."
+        "provider": "Bulbagarden Archives (Champions Bag sprites)",
+        "source_url": "https://archives.bulbagarden.net/media/upload/f/f5/Bag_Golisopite_Champs_Sprite.png",
+        "revision": "1d3869cae44f71247fe497f380fd8ede935a8b16",
+        "retrieved_at": "2026-09-09T06:18:21Z",
+        "license": "Pokemon artwork rights remain with The Pokemon Company and original owners.",
+        "rights_note": "Official Pokemon Champions Bag sprites mirrored via Bulbagarden Archives MediaWiki API; non-commercial fan use."
       }
     },
     {
@@ -13050,21 +13050,21 @@
       "match": "exact",
       "files": {
         "dense": {
-          "path": "files/items/grassy-seed.dense.2e990551.webp",
-          "sha256": "2e990551bc48772b57494c7ead757f090da088f5f84056859dacf990203d9f6a",
+          "path": "files/items/grassy-seed.dense.1df38396.webp",
+          "sha256": "1df383967572c2a4512e67ed15810ba75aa8ca324f5e79563c0c9184ef5b68e5",
           "media_type": "image/webp",
-          "width": 30,
-          "height": 30,
-          "bytes": 252
+          "width": 48,
+          "height": 48,
+          "bytes": 2220
         }
       },
       "provenance": {
-        "provider": "PokeAPI/sprites (GitHub, via jsDelivr)",
-        "source_url": "https://cdn.jsdelivr.net/gh/PokeAPI/sprites@master/sprites/items/grassy-seed.png",
-        "revision": "master",
-        "retrieved_at": "2026-09-11T08:47:56+00:00",
-        "license": "Artwork rights with original owners.",
-        "rights_note": "Official Pokemon artwork mirrored by PokeAPI; artwork rights remain with The Pokemon Company and original owners; non-commercial fan use."
+        "provider": "Bulbagarden Archives (Champions Bag sprites)",
+        "source_url": "https://archives.bulbagarden.net/media/upload/c/c4/Bag_Grassy_Seed_Champs_Sprite.png",
+        "revision": "f72014518fb5bebef48949f46f98430b5b1ce5a9",
+        "retrieved_at": "2026-09-09T06:18:21Z",
+        "license": "Pokemon artwork rights remain with The Pokemon Company and original owners.",
+        "rights_note": "Official Pokemon Champions Bag sprites mirrored via Bulbagarden Archives MediaWiki API; non-commercial fan use."
       }
     },
     {
@@ -13392,21 +13392,21 @@
       "match": "exact",
       "files": {
         "dense": {
-          "path": "files/items/leek.dense.00896216.webp",
-          "sha256": "008962163c1744914f2bd7e5802ab66a30387b475f37fa9dd8a58461df932135",
+          "path": "files/items/leek.dense.eddd14f6.webp",
+          "sha256": "eddd14f63d76149b909a6a0ad11dbd0216ef0ed7c6df8101c8399cd92db8f4f5",
           "media_type": "image/webp",
-          "width": 30,
-          "height": 30,
-          "bytes": 156
+          "width": 48,
+          "height": 48,
+          "bytes": 1656
         }
       },
       "provenance": {
-        "provider": "PokeAPI/sprites (GitHub, via jsDelivr)",
-        "source_url": "https://cdn.jsdelivr.net/gh/PokeAPI/sprites@master/sprites/items/stick.png",
-        "revision": "master",
-        "retrieved_at": "2026-09-11T09:18:32+00:00",
-        "license": "Artwork rights with original owners.",
-        "rights_note": "Official Pokemon artwork mirrored by PokeAPI; artwork rights remain with The Pokemon Company and original owners; non-commercial fan use."
+        "provider": "Bulbagarden Archives (Champions Bag sprites)",
+        "source_url": "https://archives.bulbagarden.net/media/upload/2/21/Bag_Leek_Champs_Sprite.png",
+        "revision": "f595ba1a2251631876c77c2fb74a8d9907a91923",
+        "retrieved_at": "2026-09-09T06:18:22Z",
+        "license": "Pokemon artwork rights remain with The Pokemon Company and original owners.",
+        "rights_note": "Official Pokemon Champions Bag sprites mirrored via Bulbagarden Archives MediaWiki API; non-commercial fan use."
       }
     },
     {
@@ -13574,21 +13574,21 @@
       "match": "exact",
       "files": {
         "dense": {
-          "path": "files/items/lucarionite-z.dense.8b5eedeb.webp",
-          "sha256": "8b5eedeb6de1906395b7b512a16ca4ca50de63528329bdca4b9149bd454f0be4",
+          "path": "files/items/lucarionite-z.dense.6a89b811.webp",
+          "sha256": "6a89b811d7b265c2a5fef1a194437ff702d3e401d447164571a6ce0c88c933f4",
           "media_type": "image/webp",
-          "width": 24,
-          "height": 24,
-          "bytes": 188
+          "width": 64,
+          "height": 64,
+          "bytes": 4032
         }
       },
       "provenance": {
-        "provider": "rh-hideout/pokeemerald-expansion",
-        "source_url": "https://github.com/rh-hideout/pokeemerald-expansion",
-        "revision": "d74f64dc",
-        "retrieved_at": "2026-09-11T08:13:05+02:00",
-        "license": "No repository-wide asset license declared; Pokemon artwork rights remain with the original owners.",
-        "rights_note": "Attributed community sprite source; non-commercial fan use."
+        "provider": "Bulbagarden Archives (Champions Bag sprites)",
+        "source_url": "https://archives.bulbagarden.net/media/upload/a/a7/Bag_Lucarionite_Z_Champs_Sprite.png",
+        "revision": "c8be8b12db75d6da650d6f04d490e9fe26655ec5",
+        "retrieved_at": "2026-09-09T06:18:22Z",
+        "license": "Pokemon artwork rights remain with The Pokemon Company and original owners.",
+        "rights_note": "Official Pokemon Champions Bag sprites mirrored via Bulbagarden Archives MediaWiki API; non-commercial fan use."
       }
     },
     {
@@ -13892,21 +13892,21 @@
       "match": "exact",
       "files": {
         "dense": {
-          "path": "files/items/misty-seed.dense.cd753e88.webp",
-          "sha256": "cd753e88ee56288e4605718f18774c01d0a999c9168f72e817f3dfb0a6cd4791",
+          "path": "files/items/misty-seed.dense.b121ac12.webp",
+          "sha256": "b121ac12b2c6b86fea762796fc394681464b8c0daba7d5695a87b4c2c81b5490",
           "media_type": "image/webp",
-          "width": 30,
-          "height": 30,
-          "bytes": 252
+          "width": 48,
+          "height": 48,
+          "bytes": 2214
         }
       },
       "provenance": {
-        "provider": "PokeAPI/sprites (GitHub, via jsDelivr)",
-        "source_url": "https://cdn.jsdelivr.net/gh/PokeAPI/sprites@master/sprites/items/misty-seed.png",
-        "revision": "master",
-        "retrieved_at": "2026-09-11T09:18:32+00:00",
-        "license": "Artwork rights with original owners.",
-        "rights_note": "Official Pokemon artwork mirrored by PokeAPI; artwork rights remain with The Pokemon Company and original owners; non-commercial fan use."
+        "provider": "Bulbagarden Archives (Champions Bag sprites)",
+        "source_url": "https://archives.bulbagarden.net/media/upload/2/25/Bag_Misty_Seed_Champs_Sprite.png",
+        "revision": "906148d24ef977b1d48d170d34198ad18683e675",
+        "retrieved_at": "2026-09-09T06:18:23Z",
+        "license": "Pokemon artwork rights remain with The Pokemon Company and original owners.",
+        "rights_note": "Official Pokemon Champions Bag sprites mirrored via Bulbagarden Archives MediaWiki API; non-commercial fan use."
       }
     },
     {
@@ -13983,21 +13983,21 @@
       "match": "exact",
       "files": {
         "dense": {
-          "path": "files/items/normal-gem.dense.bacee864.webp",
-          "sha256": "bacee86473cd4df8cc26698ae99c8dfbad79dd64fb0f068b0baca8558f6bac3c",
+          "path": "files/items/normal-gem.dense.e91564ea.webp",
+          "sha256": "e91564ea57b323b5be6e2dc5e275cd7f293dafb301bea42de3d8be45883e73dc",
           "media_type": "image/webp",
-          "width": 30,
-          "height": 30,
-          "bytes": 146
+          "width": 48,
+          "height": 48,
+          "bytes": 1394
         }
       },
       "provenance": {
-        "provider": "PokeAPI/sprites (GitHub, via jsDelivr)",
-        "source_url": "https://cdn.jsdelivr.net/gh/PokeAPI/sprites@master/sprites/items/normal-gem.png",
-        "revision": "master",
-        "retrieved_at": "2026-09-11T09:18:33+00:00",
-        "license": "Artwork rights with original owners.",
-        "rights_note": "Official Pokemon artwork mirrored by PokeAPI; artwork rights remain with The Pokemon Company and original owners; non-commercial fan use."
+        "provider": "Bulbagarden Archives (Champions Bag sprites)",
+        "source_url": "https://archives.bulbagarden.net/media/upload/f/f5/Bag_Normal_Gem_Champs_Sprite.png",
+        "revision": "3ad2cd723e30225d9d5a6600b0e6568382804fae",
+        "retrieved_at": "2026-09-09T06:18:59Z",
+        "license": "Pokemon artwork rights remain with The Pokemon Company and original owners.",
+        "rights_note": "Official Pokemon Champions Bag sprites mirrored via Bulbagarden Archives MediaWiki API; non-commercial fan use."
       }
     },
     {
@@ -14213,21 +14213,21 @@
       "match": "exact",
       "files": {
         "dense": {
-          "path": "files/items/psychic-seed.dense.d2cc1b5e.webp",
-          "sha256": "d2cc1b5ec46911e9b424a198842a96969d807db0ef455f852459df2f59429f99",
+          "path": "files/items/psychic-seed.dense.5ef81730.webp",
+          "sha256": "5ef817305afd341fbe041fe80a09558ed872b9d454fcdbd884240bd992b53a75",
           "media_type": "image/webp",
-          "width": 30,
-          "height": 30,
-          "bytes": 246
+          "width": 48,
+          "height": 48,
+          "bytes": 2190
         }
       },
       "provenance": {
-        "provider": "PokeAPI/sprites (GitHub, via jsDelivr)",
-        "source_url": "https://cdn.jsdelivr.net/gh/PokeAPI/sprites@master/sprites/items/psychic-seed.png",
-        "revision": "master",
-        "retrieved_at": "2026-09-11T09:18:33+00:00",
-        "license": "Artwork rights with original owners.",
-        "rights_note": "Official Pokemon artwork mirrored by PokeAPI; artwork rights remain with The Pokemon Company and original owners; non-commercial fan use."
+        "provider": "Bulbagarden Archives (Champions Bag sprites)",
+        "source_url": "https://archives.bulbagarden.net/media/upload/a/af/Bag_Psychic_Seed_Champs_Sprite.png",
+        "revision": "e67cfff65b92d9263b9bc526580cb17cdfeefd64",
+        "retrieved_at": "2026-09-09T06:18:57Z",
+        "license": "Pokemon artwork rights remain with The Pokemon Company and original owners.",
+        "rights_note": "Official Pokemon Champions Bag sprites mirrored via Bulbagarden Archives MediaWiki API; non-commercial fan use."
       }
     },
     {
@@ -14348,21 +14348,21 @@
       "match": "exact",
       "files": {
         "dense": {
-          "path": "files/items/red-card.dense.d73dab32.webp",
-          "sha256": "d73dab328a27553a4359d920ffceff1070ea6e411c4398680f81c2579627bbf1",
+          "path": "files/items/red-card.dense.1b8b1023.webp",
+          "sha256": "1b8b10232f625c94b580e60efb5c7879bd36fce4d7174958826dd28f42adb0b0",
           "media_type": "image/webp",
-          "width": 30,
-          "height": 30,
-          "bytes": 106
+          "width": 48,
+          "height": 48,
+          "bytes": 1260
         }
       },
       "provenance": {
-        "provider": "PokeAPI/sprites (GitHub, via jsDelivr)",
-        "source_url": "https://cdn.jsdelivr.net/gh/PokeAPI/sprites@master/sprites/items/red-card.png",
-        "revision": "master",
-        "retrieved_at": "2026-09-11T09:18:34+00:00",
-        "license": "Artwork rights with original owners.",
-        "rights_note": "Official Pokemon artwork mirrored by PokeAPI; artwork rights remain with The Pokemon Company and original owners; non-commercial fan use."
+        "provider": "Bulbagarden Archives (Champions Bag sprites)",
+        "source_url": "https://archives.bulbagarden.net/media/upload/e/e7/Bag_Red_Card_Champs_Sprite.png",
+        "revision": "3a096aec0745cd9c5969d0e8a01e8add23b33315",
+        "retrieved_at": "2026-09-09T06:18:55Z",
+        "license": "Pokemon artwork rights remain with The Pokemon Company and original owners.",
+        "rights_note": "Official Pokemon Champions Bag sprites mirrored via Bulbagarden Archives MediaWiki API; non-commercial fan use."
       }
     },
     {
@@ -14394,21 +14394,21 @@
       "match": "exact",
       "files": {
         "dense": {
-          "path": "files/items/rocky-helmet.dense.d63c5f2f.webp",
-          "sha256": "d63c5f2f3fce759822db550e3aa27ae81c78b3d704c5b1e731be8b7844edacf4",
+          "path": "files/items/rocky-helmet.dense.51fc5bba.webp",
+          "sha256": "51fc5bba3326b864634f380bf4f5b5e9c6969ec4dcfad2fb39da3b6b075b0091",
           "media_type": "image/webp",
-          "width": 30,
-          "height": 30,
-          "bytes": 182
+          "width": 48,
+          "height": 48,
+          "bytes": 2870
         }
       },
       "provenance": {
-        "provider": "PokeAPI/sprites (GitHub, via jsDelivr)",
-        "source_url": "https://cdn.jsdelivr.net/gh/PokeAPI/sprites@master/sprites/items/rocky-helmet.png",
-        "revision": "master",
-        "retrieved_at": "2026-09-11T09:18:34+00:00",
-        "license": "Artwork rights with original owners.",
-        "rights_note": "Official Pokemon artwork mirrored by PokeAPI; artwork rights remain with The Pokemon Company and original owners; non-commercial fan use."
+        "provider": "Bulbagarden Archives (Champions Bag sprites)",
+        "source_url": "https://archives.bulbagarden.net/media/upload/7/7a/Bag_Rocky_Helmet_Champs_Sprite.png",
+        "revision": "79224d52cbf8c5575cd3bf0c56477c86823c6f36",
+        "retrieved_at": "2026-09-09T06:18:51Z",
+        "license": "Pokemon artwork rights remain with The Pokemon Company and original owners.",
+        "rights_note": "Official Pokemon Champions Bag sprites mirrored via Bulbagarden Archives MediaWiki API; non-commercial fan use."
       }
     },
     {
@@ -14463,21 +14463,21 @@
       "match": "exact",
       "files": {
         "dense": {
-          "path": "files/items/salamencite.dense.8998cd80.webp",
-          "sha256": "8998cd8092713a8dd61df68795300bd59cb0339fe147e30d3922f11c130c13b9",
+          "path": "files/items/salamencite.dense.29332e68.webp",
+          "sha256": "29332e68b546dc55d23e9d0eb512d92c12bfc60761d1e0fef4d1cc24436662d6",
           "media_type": "image/webp",
-          "width": 30,
-          "height": 30,
-          "bytes": 166
+          "width": 64,
+          "height": 64,
+          "bytes": 3592
         }
       },
       "provenance": {
-        "provider": "PokeAPI/sprites (GitHub, via jsDelivr)",
-        "source_url": "https://cdn.jsdelivr.net/gh/PokeAPI/sprites@master/sprites/items/salamencite.png",
-        "revision": "master",
-        "retrieved_at": "2026-09-11T09:18:35+00:00",
-        "license": "Artwork rights with original owners.",
-        "rights_note": "Official Pokemon artwork mirrored by PokeAPI; artwork rights remain with The Pokemon Company and original owners; non-commercial fan use."
+        "provider": "Bulbagarden Archives (Champions Bag sprites)",
+        "source_url": "https://archives.bulbagarden.net/media/upload/9/93/Bag_Salamencite_Champs_Sprite.png",
+        "revision": "f304d3d6f80f32c0f609b1b3a2f49e4b19a88d24",
+        "retrieved_at": "2026-09-09T06:18:48Z",
+        "license": "Pokemon artwork rights remain with The Pokemon Company and original owners.",
+        "rights_note": "Official Pokemon Champions Bag sprites mirrored via Bulbagarden Archives MediaWiki API; non-commercial fan use."
       }
     },
     {
@@ -15031,21 +15031,21 @@
       "match": "exact",
       "files": {
         "dense": {
-          "path": "files/items/terrain-extender.dense.6f46d781.webp",
-          "sha256": "6f46d781bbd42c38f71e85b243cdc9496f2d76e41100c8f683ecbb930e32df5b",
+          "path": "files/items/terrain-extender.dense.a46a0037.webp",
+          "sha256": "a46a00374374b7639bc443e0ee3d47bedaac02ca41947fd99cde893f25aea619",
           "media_type": "image/webp",
-          "width": 30,
-          "height": 30,
-          "bytes": 228
+          "width": 48,
+          "height": 48,
+          "bytes": 2118
         }
       },
       "provenance": {
-        "provider": "PokeAPI/sprites (GitHub, via jsDelivr)",
-        "source_url": "https://cdn.jsdelivr.net/gh/PokeAPI/sprites@master/sprites/items/terrain-extender.png",
-        "revision": "master",
-        "retrieved_at": "2026-09-11T09:18:35+00:00",
-        "license": "Artwork rights with original owners.",
-        "rights_note": "Official Pokemon artwork mirrored by PokeAPI; artwork rights remain with The Pokemon Company and original owners; non-commercial fan use."
+        "provider": "Bulbagarden Archives (Champions Bag sprites)",
+        "source_url": "https://archives.bulbagarden.net/media/upload/5/5d/Bag_Terrain_Extender_Champs_Sprite.png",
+        "revision": "3d3a8cc810fce73ee7ed25b9f1bbf4b89a4fb03a",
+        "retrieved_at": "2026-09-09T06:18:45Z",
+        "license": "Pokemon artwork rights remain with The Pokemon Company and original owners.",
+        "rights_note": "Official Pokemon Champions Bag sprites mirrored via Bulbagarden Archives MediaWiki API; non-commercial fan use."
       }
     },
     {

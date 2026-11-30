@@ -290,6 +290,7 @@ def install_replay_routes(
                         "session": sess_meta,
                         "environment": sess.environment_watermark(),
                         "latest": latest,
+                        "integritySummary": sess.integrity_summary(),
                         "warnings": warns,
                     }
                     if timeline is not None:
@@ -385,6 +386,7 @@ def install_replay_routes(
                         "environment": sess.environment_watermark(),
                         "latest": latest,
                         "detectedWinner": parsed["winner"],
+                        "integritySummary": sess.integrity_summary(),
                         "warnings": [*parsed["warnings"], *warns],
                     }
                     if timeline is not None:

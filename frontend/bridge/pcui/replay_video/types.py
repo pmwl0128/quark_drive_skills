@@ -43,6 +43,9 @@ class HudSlotReading:
     present: bool
     raw_name: str = ""
     canonical_species: str | None = None
+    # Visual form detected directly from HUD menu sprite (e.g. "Mega Gardevoir", "Aegislash-Blade")
+    sprite_form: str | None = None
+    sprite_score: float = 0.0
     # Exact HP (mine)
     hp_current: int | None = None
     hp_max: int | None = None
@@ -73,6 +76,13 @@ class HudSnapshot:
     scene: SceneKind
     slots: dict[str, HudSlotReading] = field(default_factory=dict)
     top_banner: str = ""
+    top_banner_turns: tuple[int, int] | None = None
+    top_banners: list[tuple[str, tuple[int, int] | None]] = field(default_factory=list)
+    mine_balls_alive: int | None = None
+    foe_balls_alive: int | None = None
+    move_pp_slot: str | None = None
+    move_pp: list[tuple[int, int] | None] = field(default_factory=list)
+    move_pp_by_slot: dict[str, list[tuple[int, int] | None]] = field(default_factory=dict)
 
 
 @dataclass

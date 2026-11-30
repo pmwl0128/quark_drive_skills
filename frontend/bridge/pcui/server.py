@@ -29,7 +29,7 @@ from .session_gates import gate_artifacts
 from .store import Conflict, NotFound, Store
 from .team_diagnose import validate_team
 from .team_matchup import MatchupInputError, run_actual_matchup
-from .team_tune import TuneInputError, run_team_tune
+from .team_tune import TuneInputError, run_team_tune, run_team_tune_frontier
 from .worker import WorkerError, WorkerPool
 
 MAX_BODY = 2 * 1024 * 1024
@@ -322,10 +322,17 @@ def create_app(store: Store, pool: WorkerPool, security: Security,
     @app.middleware("http")
     async def gate(request: Request, call_next):
         if not allow_any_host:
-            if not security.host_allowed(request.headers.get("host")):
+            host_hdr = request.headers.get("host")
+            if not security.host_allowed(host_hdr):
                 return Response(status_code=403, content="forbidden host")
-            if not security.origin_allowed(request.headers.get("origin")):
+            if not security.origin_allowed(request.headers.get("origin"), host_hdr):
                 return Response(status_code=403, content="forbidden origin")
+            if not security.fetch_site_allowed(request.headers.get("sec-fetch-site")):
+                return Response(status_code=403, content="forbidden fetch site")
+            if request.url.path.startswith("/api/") and request.method in ("POST", "PUT", "PATCH"):
+                ct = (request.headers.get("content-type") or "").split(";", 1)[0].strip().lower()
+                if ct in ("application/x-www-form-urlencoded", "multipart/form-data", "text/plain"):
+                    return Response(status_code=403, content="forbidden simple-request content-type")
         # Body-size gate. Parse Content-Length defensively (a bogus value must be a 400, not a
         # 500), and require it on body-bearing methods: a chunked request carries no
         # Content-Length and would otherwise bypass MAX_BODY entirely with unbounded buffering.
@@ -1001,6 +1008,16 @@ def create_app(store: Store, pool: WorkerPool, security: Security,
             raise HTTPException(400, str(exc)) from exc
         except Exception as exc:
             raise HTTPException(500, "team tune calculation failed") from exc
+
+    @app.post("/api/team/tune/frontier")
+    async def team_tune_frontier(body: dict):
+        """66-SP speed-conditioned decomposable Pareto frontier scan and Flip Ledger."""
+        try:
+            return await asyncio.to_thread(run_team_tune_frontier, pool, body)
+        except TuneInputError as exc:
+            raise HTTPException(400, str(exc)) from exc
+        except Exception as exc:
+            raise HTTPException(500, "team tune frontier calculation failed") from exc
 
     # -- sessions / artifacts ------------------------------------------------------------
 

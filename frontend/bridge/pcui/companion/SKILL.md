@@ -21,7 +21,7 @@ The `pcui` command for this machine: `{{PCUI_CMD}}` (bridge directory: `{{BRIDGE
 {{PCUI_CMD}} open --no-browser [--session <S>]          # direct loopback URL to the Console
 ```
 
-When `quark-drive` MCP tools (`{{PCUI_CMD}} mcp`) are registered, use `session_list`, `session_show`, `session_create`, `artifact_get`, `artifact_put`, `run_operator`, `session_wait`, `open_link`, plus typed deterministic tools (`team_review`, `team_try`, `team_fill`, `team_tune_cell`, `team_counters`, `team_ko_scan`, `team_speed_ladder`, `team_scenario`, `team_threshold`, and `inference_*`).
+When `quark-drive` MCP tools (`{{PCUI_CMD}} mcp`) are registered, use `session_list`, `session_show`, `session_create`, `artifact_get`, `artifact_put`, `run_operator`, `session_wait`, `open_link`, plus typed deterministic tools (`team_review`, `team_try`, `team_fill`, `team_tune_cell`, `team_tune_frontier`, `team_counters`, `team_ko_scan`, `team_speed_ladder`, `team_scenario`, `team_threshold`, and `inference_*`).
 
 Always pass the exact session id explicitly on every command (`session use` is human-only). Pass `--out` (or `output_path`) for large outputs (`frame`, `slate-evaluate`, `diagnose`, `review`, `try`) so the full JSON is saved locally while a compact summary returns on stdout.
 
@@ -34,7 +34,7 @@ Always pass the exact session id explicitly on every command (`session use` is h
 | `diagnose` (with `--file team.json`) | `team`, `diagnose` |
 | `review` | `review` (display summary) |
 | `try` | `trial` (display summary; original team unchanged) |
-| `tune` | `tune-result` |
+| `tune` | `tune-result` (frontier outputs projected to summary in Console) |
 
 ## Workflow
 

@@ -23,7 +23,7 @@ export const SCREEN_FLAGS: Array<{ key: string; label: CalcMsgKey }> = [
 
 const SCREEN_KEYS: ReadonlySet<string> = new Set(SCREEN_FLAGS.map(({ key }) => key));
 const NO_FLAGS: ReadonlySet<string> = new Set<string>();
-const NO_SHARED: SharedFlagKey[] = [];
+const TUNE_SHARED: SharedFlagKey[] = ["trickRoom"];
 
 export const TeamStrip = memo(function TeamStrip({ teams, active, field, setField, dex, items, onActive,
   onAdd, onRemove, onReset, onImport }: {
@@ -54,7 +54,7 @@ export const TeamStrip = memo(function TeamStrip({ teams, active, field, setFiel
       <TeamBar label={t("calc.attacker")} teamLabel={t("calc.attackerTeam")} {...roster("mine")} librarySide="a"
         side="a" allowedFlags={SCREEN_KEYS} flagNote={t("tune.ws.screensNote")} />
       <FieldPanel field={field} setField={setField} weatherSuggestions={offers.weather} terrainSuggestions={offers.terrain}
-        sharedFlags={NO_SHARED} />
+        sharedFlags={TUNE_SHARED} />
       <TeamBar label={t("calc.defender")} teamLabel={t("calc.defenderTeam")} {...roster("foe")} librarySide="b"
         side="b" allowedFlags={NO_FLAGS} lockedNote={t("tune.ws.foeNoConds")} mirrored />
     </DuelBar>

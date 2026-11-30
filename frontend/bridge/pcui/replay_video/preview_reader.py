@@ -31,7 +31,11 @@ import numpy as np
 from . import layout
 from .dex_lookup import VideoDex
 from .ocr_backend import OcrBackend
-from .preview_matcher import recognize_foe_preview_deterministic, template_bank_available
+from .preview_matcher import (
+    match_preview_mine_sprites,
+    recognize_foe_preview_deterministic,
+    template_bank_available,
+)
 from .types import FormatId, PreviewInfo
 
 OPENCODE_BASE_URL = "https://opencode.ai/inference/go/openai/v1"
@@ -82,39 +86,52 @@ def bind_mine_nicknames(
     ocr: OcrBackend,
     dex: VideoDex,
 ) -> tuple[dict[str, str], list[str]]:
-    """Read the 6 left-column preview cards and map any custom nicknames to canonical species."""
+    """Read the 6 left-column preview cards and map any custom nicknames to canonical species.
+
+    Uses deterministic menu-sprite matching first (zero item OCR needed, immune to nicknames and
+    foreign text), reading only the name label to record any custom player nickname for captions.
+    """
     nicknames: dict[str, str] = {}
     slot_species: list[str] = []
 
     team_species = [dex.resolve_pokemon(str(m.get("species", ""))) or str(m.get("species", "")) for m in mine_team]
     team_items = [dex.resolve_item(str(m.get("item", ""))) if m.get("item") else None for m in mine_team]
+    sprite_bound = match_preview_mine_sprites(frame, team_species) if template_bank_available() else [None] * 6
     used_indices: set[int] = set()
 
     for idx, rect in enumerate(layout.PREVIEW_MINE_CARDS):
         card = rect.slice_frame(frame)
         ch, cw = card.shape[:2]
         name_crop = card[int(ch * 0.08):int(ch * 0.48), int(cw * 0.08):int(cw * 0.66)]
-        item_crop = card[int(ch * 0.50):int(ch * 0.92), int(cw * 0.16):int(cw * 0.72)]
         raw_name = ocr.read_text(name_crop, min_conf=0.45, upscale=1.6, join="", single_line=True)
-        raw_item = ocr.read_text(item_crop, min_conf=0.45, upscale=1.6, join="", single_line=True)
 
         matched_idx: int | None = None
-        # 1. Try direct species match against mineTeam
-        if raw_name:
+        # 0. Primary: deterministic menu-sprite binding (zero item OCR, 100% nickname-proof!)
+        sp_sprite = sprite_bound[idx] if idx < len(sprite_bound) else None
+        if sp_sprite:
+            for i, sp in enumerate(team_species):
+                if sp == sp_sprite and i not in used_indices:
+                    matched_idx = i
+                    break
+        # 1. Fallback: direct species match against mineTeam
+        if matched_idx is None and raw_name:
             sp_direct = dex.resolve_pokemon(raw_name, roster=team_species)
             if sp_direct:
                 for i, sp in enumerate(team_species):
                     if sp == sp_direct and i not in used_indices:
                         matched_idx = i
                         break
-        # 2. Match via unique held item (bulletproof for nicknamed Pokemon like "武灵潇" holding Mawilite!)
-        if matched_idx is None and raw_item:
-            it_canon = dex.resolve_item(raw_item)
-            if it_canon:
-                for i, it in enumerate(team_items):
-                    if it == it_canon and i not in used_indices:
-                        matched_idx = i
-                        break
+        # 2. Fallback: match via unique held item (only runs OCR on item crop if sprite & name missed!)
+        if matched_idx is None:
+            item_crop = card[int(ch * 0.50):int(ch * 0.92), int(cw * 0.16):int(cw * 0.72)]
+            raw_item = ocr.read_text(item_crop, min_conf=0.45, upscale=1.6, join="", single_line=True)
+            if raw_item:
+                it_canon = dex.resolve_item(raw_item)
+                if it_canon:
+                    for i, it in enumerate(team_items):
+                        if it == it_canon and i not in used_indices:
+                            matched_idx = i
+                            break
         # 3. Positional fallback (official team preview preserves registered team slot order)
         if matched_idx is None and idx < len(team_species) and idx not in used_indices:
             matched_idx = idx

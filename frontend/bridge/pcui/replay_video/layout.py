@@ -15,6 +15,7 @@ from .types import FormatId, NormalizedRect
 @dataclass(frozen=True)
 class SlotCardLayout:
     card: NormalizedRect
+    icon: NormalizedRect
     name: NormalizedRect
     hp_bar: NormalizedRect
     hp_text: NormalizedRect
@@ -25,6 +26,7 @@ class SlotCardLayout:
 MINE_SLOTS: dict[str, SlotCardLayout] = {
     "mine_a": SlotCardLayout(
         card=NormalizedRect(0.015, 0.845, 0.232, 0.978),
+        icon=NormalizedRect(0.0125, 0.8444, 0.0953, 0.9833),
         name=NormalizedRect(0.072, 0.860, 0.198, 0.912),
         hp_bar=NormalizedRect(0.082, 0.918, 0.205, 0.935),
         hp_text=NormalizedRect(0.088, 0.928, 0.214, 0.976),
@@ -32,6 +34,7 @@ MINE_SLOTS: dict[str, SlotCardLayout] = {
     ),
     "mine_b": SlotCardLayout(
         card=NormalizedRect(0.226, 0.845, 0.443, 0.978),
+        icon=NormalizedRect(0.2188, 0.8444, 0.3094, 0.9833),
         name=NormalizedRect(0.283, 0.860, 0.409, 0.912),
         hp_bar=NormalizedRect(0.292, 0.918, 0.415, 0.935),
         hp_text=NormalizedRect(0.298, 0.928, 0.424, 0.976),
@@ -44,6 +47,7 @@ MINE_SLOTS: dict[str, SlotCardLayout] = {
 #   - Singles: `foe_a` occupies the rightmost card (identical to Doubles `foe_b`).
 _FOE_LEFT_CARD = SlotCardLayout(
     card=NormalizedRect(0.560, 0.030, 0.778, 0.160),
+    icon=NormalizedRect(0.5578, 0.0250, 0.6406, 0.1639),
     name=NormalizedRect(0.622, 0.043, 0.744, 0.095),
     hp_bar=NormalizedRect(0.628, 0.104, 0.752, 0.125),
     hp_text=NormalizedRect(0.684, 0.118, 0.764, 0.160),
@@ -51,6 +55,7 @@ _FOE_LEFT_CARD = SlotCardLayout(
 )
 _FOE_RIGHT_CARD = SlotCardLayout(
     card=NormalizedRect(0.770, 0.030, 0.988, 0.160),
+    icon=NormalizedRect(0.7656, 0.0250, 0.8484, 0.1639),
     name=NormalizedRect(0.832, 0.043, 0.954, 0.095),
     hp_bar=NormalizedRect(0.838, 0.104, 0.962, 0.125),
     hp_text=NormalizedRect(0.894, 0.118, 0.974, 0.160),
@@ -95,6 +100,34 @@ PREVIEW_FOE_CARDS: tuple[NormalizedRect, ...] = tuple(
 COMMAND_RIGHT_MENU = NormalizedRect(0.710, 0.495, 0.990, 0.970)
 COMMAND_HEADER = NormalizedRect(0.810, 0.275, 0.975, 0.340)
 TOP_FIELD_BANNER = NormalizedRect(0.150, 0.035, 0.460, 0.100)
+# Tight left label & right `X/Y` turn-counter splits inside TOP_FIELD_BANNER (excludes middle blank/LEDs)
+TOP_FIELD_LABEL = NormalizedRect(0.167, 0.055, 0.305, 0.094)
+TOP_FIELD_COUNTER = NormalizedRect(0.392, 0.055, 0.435, 0.094)
+
+# HUD alive/fainted Pokéball indicator slots (6 fixed positions per side; Singles uses first 3, Doubles first 4)
+POKEBALL_MINE_SLOTS: tuple[NormalizedRect, ...] = tuple(
+    NormalizedRect((63 + i * 19) / 1280.0, 585 / 720.0, (83 + i * 19) / 1280.0, 605 / 720.0)
+    for i in range(6)
+)
+POKEBALL_FOE_SLOTS: tuple[NormalizedRect, ...] = tuple(
+    NormalizedRect((1108 + i * 19) / 1280.0, 117 / 720.0, (1128 + i * 19) / 1280.0, 137 / 720.0)
+    for i in range(6)
+)
+
+# Active mine-card top lime border strips (completely excludes HP bar for clean 100% active-slot detection)
+MINE_ACTIVE_BORDER_TOP: dict[str, NormalizedRect] = {
+    "mine_a": NormalizedRect(0.050, 0.842, 0.220, 0.861),
+    "mine_b": NormalizedRect(0.262, 0.842, 0.432, 0.861),
+}
+
+# Command-phase 4-move submenu PP digit boxes `(cur_pp_rect, max_pp_rect)` in 16:9 normalized coords
+MOVE_PP_ROWS: tuple[tuple[NormalizedRect, NormalizedRect], ...] = tuple(
+    (
+        NormalizedRect(1180 / 1280.0, (y0 - 2) / 720.0, 1252 / 1280.0, (y0 + 34) / 720.0),
+        NormalizedRect(1200 / 1280.0, (y0 + 24) / 720.0, 1265 / 1280.0, (y0 + 54) / 720.0),
+    )
+    for y0 in (372, 458, 544, 629)
+)
 
 # Battle message text band (x0=0.157 trims the bottom-left ticking battle clock while keeping all text starting at 0.161)
 BATTLE_MESSAGE_BOX = NormalizedRect(0.157, 0.715, 0.630, 0.862)
@@ -109,6 +142,14 @@ POPUP_LEFT_SLOTS: tuple[NormalizedRect, ...] = (POPUP_LEFT_TOP, POPUP_LEFT_BOT)
 POPUP_RIGHT_SLOTS: tuple[NormalizedRect, ...] = (POPUP_RIGHT_TOP, POPUP_RIGHT_BOT)
 POPUP_LEFT = POPUP_LEFT_BOT
 POPUP_RIGHT = POPUP_RIGHT_BOT
+
+# Outer sprite icon boxes beside each popup ribbon (Pokemon Menu Sprite for abilities / Bag Sprite for items)
+POPUP_ICON_BOXES: dict[str, NormalizedRect] = {
+    "mine_top": NormalizedRect(14 / 1280.0, 244 / 720.0, 114 / 1280.0, 344 / 720.0),
+    "mine_bot": NormalizedRect(14 / 1280.0, 338 / 720.0, 118 / 1280.0, 444 / 720.0),
+    "foe_top": NormalizedRect(1166 / 1280.0, 244 / 720.0, 1266 / 1280.0, 344 / 720.0),
+    "foe_bot": NormalizedRect(1162 / 1280.0, 338 / 720.0, 1266 / 1280.0, 444 / 720.0),
+}
 
 # Victory / defeat result banner region
 BATTLE_END_BANNER = NormalizedRect(0.280, 0.120, 0.720, 0.880)

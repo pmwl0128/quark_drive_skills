@@ -14,6 +14,7 @@ import urllib.request
 from pathlib import Path
 from typing import Any
 
+from .eval_batch import evaluate_snapshot_batch, format_eval_summary
 from .session import ReplaySession
 from .showdown_adapter import parse_full_showdown_log
 
@@ -103,6 +104,42 @@ def _print_turn_brief(resp: dict[str, Any], *, elapsed_ms: float, payload_bytes:
 
 
 def run_replay_cli(ns) -> int:
+    if ns.action == "eval":
+        eval_dir = getattr(ns, "dir", None)
+        eval_input = getattr(ns, "input", None)
+        if eval_dir:
+            root = Path(eval_dir)
+            if not root.is_dir():
+                raise SystemExit(f"eval --dir not found: {root}")
+            pattern = getattr(ns, "pattern", None) or "*_snapshot.json"
+            paths = sorted(p for p in root.glob(pattern) if p.is_file())
+        elif eval_input:
+            p_in = Path(eval_input)
+            if not p_in.is_file():
+                raise SystemExit(f"eval --input not found: {p_in}")
+            paths = [p_in]
+        else:
+            raise SystemExit("eval requires --dir <snapshot_dir> or --input <snapshot.json>")
+        limit = getattr(ns, "limit", None)
+        if limit is not None and limit > 0:
+            paths = paths[:limit]
+        if not paths:
+            raise SystemExit("No snapshot files matched for eval")
+        report = evaluate_snapshot_batch(
+            paths,
+            check_zod=not bool(getattr(ns, "no_zod", False)),
+            lenient_legacy=bool(getattr(ns, "lenient_legacy", False)),
+            verbose_progress=not bool(getattr(ns, "json", False)),
+        )
+        if ns.out:
+            Path(ns.out).parent.mkdir(parents=True, exist_ok=True)
+            Path(ns.out).write_text(json.dumps(report, ensure_ascii=False, indent=2) + "\n", encoding="utf-8")
+        if ns.json:
+            print(json.dumps(report, ensure_ascii=False, indent=2))
+        else:
+            print(format_eval_summary(report))
+        return 0
+
     doc = _load_replay_doc(ns)
     start_req = dict(doc["start"])
     turns = doc.get("turns") or []

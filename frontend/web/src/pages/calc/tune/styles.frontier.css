@@ -1,0 +1,291 @@
+/* Domain CSS for the 66-SP Pareto Frontier & Flip Ledger panel (loaded by FrontierPanel). */
+.tw-frontier {
+  display: grid;
+  gap: 12px;
+}
+
+.tw-frontier-controls {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 10px 14px;
+  padding: 10px 12px;
+  border-radius: var(--radius-sm);
+  background: var(--panel-2);
+  border: 1px solid var(--line);
+}
+
+.tw-frontier-group {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  flex-wrap: wrap;
+  font-size: 12.5px;
+  color: var(--sub);
+}
+
+.tw-frontier-group > span {
+  font-weight: 600;
+  color: var(--ink);
+}
+
+.tw-frontier-pills {
+  display: inline-flex;
+  flex-wrap: wrap;
+  gap: 4px;
+}
+
+.tw-frontier-pill {
+  padding: 3px 9px;
+  border-radius: 999px;
+  border: 1px solid var(--line-strong);
+  background: var(--panel);
+  color: var(--sub);
+  font-size: 12px;
+  cursor: pointer;
+}
+
+.tw-frontier-pill.on {
+  background: var(--action);
+  border-color: var(--action);
+  color: #fff;
+  font-weight: 600;
+}
+
+.tw-frontier-check {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  font-size: 12.5px;
+  color: var(--ink);
+  cursor: pointer;
+}
+
+.tw-frontier-bar {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px 14px;
+}
+
+.tw-frontier-summary {
+  display: grid;
+  gap: 6px;
+  padding: 10px 12px;
+  border-radius: var(--radius-sm);
+  background: var(--panel-2);
+  border: 1px solid var(--line);
+  font-size: 12.5px;
+}
+
+.tw-frontier-summary-row {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 6px 12px;
+}
+
+.tw-frontier-tr {
+  display: inline-flex;
+  align-items: center;
+  padding: 2px 8px;
+  border-radius: 999px;
+  font-size: 11.5px;
+  font-weight: 700;
+  background: color-mix(in srgb, var(--warning) 16%, var(--panel));
+  color: var(--ink);
+  border: 1px solid color-mix(in srgb, var(--warning) 45%, transparent);
+}
+
+.tw-frontier-cards {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(min(100%, 480px), 1fr));
+  gap: 12px;
+  align-items: start;
+}
+
+.tw-frontier-card {
+  display: grid;
+  gap: 8px;
+  padding: 12px 14px;
+  border: 1px solid var(--line);
+  border-left: 4px solid var(--action);
+  border-radius: var(--radius-sm);
+  background: var(--panel);
+}
+
+.tw-frontier-card.nature {
+  border-left-color: var(--warning);
+}
+
+.tw-frontier-card-head {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 6px 10px;
+}
+
+.tw-frontier-tags {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 5px;
+}
+
+.tw-frontier-tag {
+  padding: 2px 8px;
+  border-radius: 999px;
+  font-size: 11.5px;
+  font-weight: 700;
+  background: color-mix(in srgb, var(--action) 13%, var(--panel));
+  color: var(--ink);
+}
+
+.tw-frontier-spread {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: baseline;
+  gap: 6px 10px;
+  font-size: 12.5px;
+  color: var(--ink);
+}
+
+.tw-frontier-metrics {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px 12px;
+  font-size: 12px;
+  color: var(--sub);
+}
+
+.tw-frontier-metric b {
+  color: var(--ink);
+}
+
+.tw-frontier-delta.pos {
+  color: var(--success);
+  font-weight: 700;
+}
+
+.tw-frontier-delta.neg {
+  color: var(--danger);
+  font-weight: 700;
+}
+
+.tw-frontier-scenarios {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+  font-size: 11.5px;
+}
+
+.tw-frontier-sc-pill {
+  padding: 2px 7px;
+  border-radius: 6px;
+  background: var(--panel-2);
+  border: 1px solid var(--line);
+  color: var(--sub);
+}
+
+.tw-frontier-flip-badges {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 5px;
+  font-size: 11.5px;
+}
+
+.tw-flip-badge {
+  padding: 1px 7px;
+  border-radius: 999px;
+  font-weight: 600;
+  background: var(--panel-2);
+}
+
+.tw-flip-badge.pos {
+  color: var(--success);
+  background: color-mix(in srgb, var(--success) 11%, var(--panel));
+}
+
+.tw-flip-badge.neg {
+  color: var(--danger);
+  background: color-mix(in srgb, var(--danger) 11%, var(--panel));
+}
+
+.tw-flip-ledger {
+  display: grid;
+  gap: 8px;
+  padding-top: 8px;
+  border-top: 1px solid var(--line);
+  font-size: 12px;
+}
+
+.tw-flip-group {
+  display: grid;
+  gap: 4px;
+}
+
+.tw-flip-group-title {
+  font-weight: 700;
+  font-size: 11.5px;
+}
+
+.tw-flip-group-title.pos {
+  color: var(--success);
+}
+
+.tw-flip-group-title.neg {
+  color: var(--danger);
+}
+
+.tw-flip-row {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: baseline;
+  justify-content: space-between;
+  gap: 4px 10px;
+  padding: 4px 8px;
+  border-radius: 6px;
+  background: var(--panel-2);
+}
+
+.tw-flip-main {
+  display: inline-flex;
+  flex-wrap: wrap;
+  align-items: baseline;
+  gap: 4px 6px;
+}
+
+.tw-flip-caveat {
+  padding: 0 5px;
+  border-radius: 4px;
+  font-size: 11px;
+  background: color-mix(in srgb, var(--warning) 18%, var(--panel));
+  color: var(--ink);
+}
+
+.tw-frontier-branches {
+  display: grid;
+  gap: 10px;
+  padding-top: 8px;
+  border-top: 1px solid var(--line);
+}
+
+.tw-frontier-branch {
+  display: grid;
+  gap: 8px;
+  padding: 10px 12px;
+  border-radius: var(--radius-sm);
+  background: var(--panel-2);
+  border: 1px solid var(--line);
+}
+
+.tw-frontier-branch-head {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 6px 10px;
+  font-size: 12.5px;
+}

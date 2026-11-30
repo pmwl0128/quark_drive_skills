@@ -55,17 +55,24 @@ def _member_compatible_with_hard_facts(
 
     # Revealed moves must be a subset of the candidate set's moves
     if foe.revealed_moves:
-        lib_moves = set(lib_m.moves)
-        if not lib_moves or not all(mv in lib_moves for mv in foe.revealed_moves):
+        lib_moves = lib_m.moves_set or frozenset(lib_m.moves)
+        if not lib_moves:
             return False, 0.0
+        for mv in foe.revealed_moves:
+            if mv not in lib_moves:
+                return False, 0.0
 
     # Single-Mega-per-battle soft demotion: teams may register 2 Mega Stones, but once another
     # member Mega-evolved this game, a second Mega Stone build on this member is down-weighted.
     mult = 1.0
     if foe_mega_used and not foe.mega_evolved:
-        bf = dex.pokemon(lib_m.battle_form)
-        if bf and bf.is_mega:
+        if lib_m.is_mega:
             mult *= 0.15
+    # Calibrated soft silent-evidence factors (never zeroing feasibility or writing excluded_*).
+    if foe.confirmed_item is None and lib_m.item and lib_m.item in foe.soft_item_factors:
+        mult *= max(1e-4, float(foe.soft_item_factors[lib_m.item]))
+    if foe.confirmed_ability is None and lib_m.ability and lib_m.ability in foe.soft_ability_factors:
+        mult *= max(1e-4, float(foe.soft_ability_factors[lib_m.ability]))
     return True, mult
 
 
@@ -118,48 +125,73 @@ def _matches_sig_set(
     return (battle_form or "", item or "", ability or "", nature or "") in sig_set
 
 
+def _build_inf_lookup(inf: FoeInferenceReport | None) -> tuple[
+    dict[str, tuple[bool, float]],
+    dict[str, tuple[bool, float]],
+    dict[str, tuple[bool, float]],
+    tuple[tuple[str, int, int, list[float] | None], ...],
+] | None:
+    """Pre-extract O(1) lookup tables from a FoeInferenceReport once per turn."""
+    if inf is None or inf.state != "ready":
+        return None
+    nat_map = {r["name"]: (bool(r["feasible"]), max(0.05, float(r["share"]))) for r in inf.nature_shares}
+    it_map = {r["name"]: (bool(r["feasible"]), max(0.05, float(r["share"]))) for r in inf.item_shares}
+    ab_map = {r["name"]: (bool(r["feasible"]), max(0.05, float(r["share"]))) for r in inf.ability_shares}
+    obs_stats: list[tuple[str, int, int, list[float] | None]] = []
+    for stat in ("hp", "atk", "def", "spa", "spd", "spe"):
+        sr = inf.stat_ranges.get(stat)
+        if sr and sr.get("observed") and sr.get("lo") is not None and sr.get("hi") is not None:
+            mass = sr.get("mass")
+            obs_stats.append((stat, int(sr["lo"]), int(sr["hi"]), mass if isinstance(mass, list) else None))
+    return nat_map, it_map, ab_map, tuple(obs_stats)
+
+
 def _inference_compat_weight(
     lib_m: IndexedMember,
     inf: FoeInferenceReport | None,
+    *,
+    lookup: tuple[
+        dict[str, tuple[bool, float]],
+        dict[str, tuple[bool, float]],
+        dict[str, tuple[bool, float]],
+        tuple[tuple[str, int, int, list[float] | None], ...],
+    ] | None = None,
 ) -> float:
     """Multiply by continuous Bayesian posterior compatibility from damage + speed + HP clues."""
-    if inf is None or inf.state != "ready":
+    lk = lookup if lookup is not None else _build_inf_lookup(inf)
+    if lk is None:
         return 1.0
+    nat_map, it_map, ab_map, obs_stats = lk
     w = 1.0
     if lib_m.nature:
-        nat_map = {r["name"]: r for r in inf.nature_shares}
         nr = nat_map.get(lib_m.nature)
         if nr is not None:
-            if not nr["feasible"]:
+            if not nr[0]:
                 return 0.0
-            w *= max(0.05, float(nr["share"]))
+            w *= nr[1]
     if lib_m.item:
-        it_map = {r["name"]: r for r in inf.item_shares}
         ir = it_map.get(lib_m.item)
         if ir is not None:
-            if not ir["feasible"]:
+            if not ir[0]:
                 return 0.0
-            w *= max(0.05, float(ir["share"]))
+            w *= ir[1]
     if lib_m.ability:
-        ab_map = {r["name"]: r for r in inf.ability_shares}
         ar = ab_map.get(lib_m.ability)
         if ar is not None:
-            if not ar["feasible"]:
+            if not ar[0]:
                 return 0.0
-            w *= max(0.05, float(ar["share"]))
-    if lib_m.spread:
-        for stat in ("hp", "atk", "def", "spa", "spd", "spe"):
-            sr = inf.stat_ranges.get(stat)
-            if sr and sr.get("observed") and sr.get("lo") is not None and sr.get("hi") is not None:
-                val = int(lib_m.spread.get(stat, 0))
-                if not sr["lo"] <= val <= sr["hi"]:
+            w *= ar[1]
+    if lib_m.spread and obs_stats:
+        sp_d = lib_m.spread
+        for stat, lo, hi, mass in obs_stats:
+            val = sp_d.get(stat, 0)
+            if not lo <= val <= hi:
+                return 0.0
+            if mass is not None and 0 <= val < len(mass):
+                mv = mass[val]
+                if mv <= 0.0:
                     return 0.0
-                mass = sr.get("mass")
-                if isinstance(mass, list) and 0 <= val < len(mass):
-                    mv = float(mass[val])
-                    if mv <= 0.0:
-                        return 0.0
-                    w *= max(0.05, mv)
+                w *= 0.05 if mv < 0.05 else mv
     return w
 
 
@@ -235,7 +267,11 @@ def _estimate_ladder_posterior(
             ir = inf_item_share.get(name)
             if ir is not None and not ir["feasible"]:
                 continue
-            item_w[name] = (ir["share"] if ir is not None else pct / 100.0)
+            if ir is not None:
+                item_w[name] = ir["share"]
+            else:
+                soft_m = max(1e-4, float(foe.soft_item_factors.get(name, 1.0)))
+                item_w[name] = (pct / 100.0) * soft_m
 
     # Abilities
     ab_w: dict[str, float] = {}
@@ -250,7 +286,11 @@ def _estimate_ladder_posterior(
             ar = inf_ab_share.get(name)
             if ar is not None and not ar["feasible"]:
                 continue
-            ab_w[name] = (ar["share"] if ar is not None else pct / 100.0)
+            if ar is not None:
+                ab_w[name] = ar["share"]
+            else:
+                soft_a = max(1e-4, float(foe.soft_ability_factors.get(name, 1.0)))
+                ab_w[name] = (pct / 100.0) * soft_a
 
     # Natures
     nat_w: dict[str, float] = {}
@@ -263,17 +303,21 @@ def _estimate_ladder_posterior(
                 continue
             nat_w[name] = (nr["share"] if nr is not None else pct / 100.0)
 
-    # Moves & unseen moves (preserve raw marginal percentages for transparency)
+    # Moves & unseen moves (preserve raw marginal percentages; clear unseenMoves once 4 moves are revealed)
     revealed_set = set(foe.revealed_moves)
     moves_out = [
         {"name": mv, "ladderPct": pct, "revealed": mv in revealed_set}
         for mv, pct in meta.moves[:12]
     ]
-    unseen_moves = [
-        {"name": mv, "ladderPct": pct}
-        for mv, pct in meta.moves[:12]
-        if mv not in revealed_set
-    ]
+    unseen_moves = (
+        []
+        if len(revealed_set) >= 4
+        else [
+            {"name": mv, "ladderPct": pct}
+            for mv, pct in meta.moves[:12]
+            if mv not in revealed_set
+        ]
+    )
 
     # Spreads filtered by observed stat ranges when available
     spreads_out: list[dict[str, Any]] = []
@@ -324,6 +368,9 @@ def estimate_team_and_member_priors(
     preview_bases = {m.base_species for m in foe_team}
     foe_by_base = {m.base_species: m for m in foe_team}
 
+    # Pre-extract per-foe inference lookup maps once per call (avoids rebuilding dicts thousands of times).
+    inf_lookups = {foe.index: _build_inf_lookup(inferences.get(foe.index)) for foe in foe_team}
+
     # Gather union of candidate library team indices touching any preview species.
     candidate_ids: set[int] = set()
     for base in preview_bases:
@@ -354,14 +401,15 @@ def estimate_team_and_member_priors(
             if not hard_ok:
                 ok = False
                 break
-            inf_w = _inference_compat_weight(lib_m, inferences.get(foe_m.index))
+            inf_w = _inference_compat_weight(lib_m, None, lookup=inf_lookups.get(foe_m.index))
             if inf_w <= 0.0:
                 ok = False
                 break
+            foe_pen = sd_pen.get(foe_m.index)
             sd_mult = (
                 SHOWDOWN_CONTRADICTED_WEIGHT
-                if _matches_sig_set(
-                    sd_pen.get(foe_m.index),
+                if foe_pen and _matches_sig_set(
+                    foe_pen,
                     battle_form=lib_m.battle_form,
                     item=lib_m.item,
                     ability=lib_m.ability,
@@ -382,6 +430,7 @@ def estimate_team_and_member_priors(
     per_foe: dict[int, dict[str, Any]] = {}
     for foe in foe_team:
         inf = inferences.get(foe.index)
+        foe_lk = inf_lookups.get(foe.index)
         foe_sd_pen = sd_pen.get(foe.index)
         foe_sd_ok = sd_ok.get(foe.index)
         # Aggregate from strict co-occurrence teams first; fall back to single-species library if empty.
@@ -404,12 +453,12 @@ def estimate_team_and_member_priors(
                     )
                     if not hard_ok:
                         continue
-                    inf_w = _inference_compat_weight(lib_m, inf)
+                    inf_w = _inference_compat_weight(lib_m, None, lookup=foe_lk)
                     if inf_w <= 0.0:
                         continue
                     sd_mult = (
                         SHOWDOWN_CONTRADICTED_WEIGHT
-                        if _matches_sig_set(
+                        if foe_sd_pen and _matches_sig_set(
                             foe_sd_pen,
                             battle_form=lib_m.battle_form,
                             item=lib_m.item,
@@ -462,7 +511,7 @@ def estimate_team_and_member_priors(
             ),
             key=lambda r: (-r["probability"], r["name"]),
         )
-        unseen_moves = [r for r in moves_prob if not r["revealed"]]
+        unseen_moves = [] if len(revealed_set) >= 4 else [r for r in moves_prob if not r["revealed"]]
 
         # Top candidate joint sets
         sorted_clusters = sorted(cluster_w.items(), key=lambda kv: (-kv[1], -cluster_count[kv[0]], kv[0]))

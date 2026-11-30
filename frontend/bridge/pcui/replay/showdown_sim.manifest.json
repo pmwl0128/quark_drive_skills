@@ -8,6 +8,9 @@
     "[Gen 9 Champions] VGC 2026 Reg M-C"
   ],
   "bundleFile": "showdown_sim.bundle.js",
-  "bytes": 1652337,
-  "sha256": "cafb853458fc768795861f5f93e934a653c0ce340586b8900a088af8891bbe5f"
+  "bytes": 1667641,
+  "sha256": "9955d7451319d81eabcbbefa2b5e235f29f10375190731e2e9e05e4119df21bd",
+  "mechanicsFile": "dex_mechanics.json",
+  "mechanicsBytes": 126234,
+  "mechanicsSha256": "5212eb116dff3ce6dd507d02dd03f50cf74f1eec709921aac7d015464c8ecc2f"
 }

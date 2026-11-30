@@ -85,6 +85,10 @@ def install(tools, error_type):
         "team_fill": ("fill", {"file": TEAM, "context": OBJECT, "slot": {"type": "integer", "minimum": 0, "maximum": 5}},
             ["file", "context"], "Retrieve replacement facts; slot returns complete trial configurations and structural differences."),
         "team_tune_cell": ("tune", {"file": OBJECT}, ["file"], "Tune a verified member cell; return threshold lanes and explicit trial edits."),
+        "team_tune_frontier": ("tune", {
+            "file": OBJECT, "top_k": {"type": "integer", "minimum": 1, "maximum": 30},
+            "opponents": TEAM, "conditions": OBJECT, "view": VIEW,
+        }, ["file"], "Scan the exact 66-SP decomposable Pareto frontier for one member with structured Flip Ledger."),
     }
     for name, (op, props, required, description) in definitions.items():
         shape = schema({**deepcopy(props), "session": STRING, "output_path": STRING}, required)
@@ -92,6 +96,8 @@ def install(tools, error_type):
             extra = {k: v for k, v in args.items() if k not in {"session", "output_path"}}
             if name == "team_tune_cell":
                 extra["from_cell"] = True
+            elif name == "team_tune_frontier":
+                extra["frontier"] = True
             return tools.run_operator({"op": op, "args": extra,
                 **{k: args[k] for k in ("session", "output_path") if k in args}})
         tools.table[name] = (description, shape, checked(shape, action))

@@ -494,9 +494,11 @@ applied, with a no-SR dual lane). Notes:
   format — the user's assertion wins). When absent, doubles + a team Tailwind setter yields the
   raw/x2 dual (`tailwind_lane`) instead. `opponent_tailwind: true` doubles the TARGET's Speed
   (doubles only; default off).
-- `trickroom: true` inverts the speed objective: the cliff reports whether the member already
-  UNDER-speeds the target's floor line (0 SP, -Speed nature, slowest form — the conservative bound
-  for moving first under Trick Room); Speed SP becomes a lever to pull, not add.
+- `trickroom: true` (alias `trick_room: true`) inverts equal-priority action order without rewriting
+  numeric Speed values: against an explicit or resolved opponent set it solves the highest Speed SP
+  that stays strictly slower than `target_speed` (`max_speed_sp`, `pull_sp`, `action_order`) and
+  attaches `-Speed` nature lanes (`candidate_underspeed_natures`); without set authority it compares
+  against the target's floor line (0 SP, -Speed nature, slowest form).
 
 > **Executable contract:** this schema is enforced in code by `scripts/contracts.py`
 > (stdlib-only, no pydantic), not just documented here. It validates team-json, build-context, and
@@ -510,7 +512,7 @@ applied, with a no-SR dual lane). Notes:
 
 JSON commands accept `--out <file>` to atomically save the full canonical result before a display
 projection. `review` and `try` default to summary; existing commands retain their full default.
-`--view full|summary` supports review, try, diagnose, select, oppmatrix, topmeta, frame, tune, intake,
+`--view full|summary` supports review, try, diagnose, select, oppmatrix, topmeta, frame, tune,
 matchup and slate-evaluate. Legacy `--matchup-view` and
 `--slate-view` remain accepted; conflicting flags refuse. Summary is not an audit artifact; a summary
 frame or slate explicitly refuses when supplied as gate evidence.
@@ -521,9 +523,7 @@ every lineup; both retain representative grades, observed floors and witness ids
 completeness, missing mass and exceptional variant qualifications. frame keeps grounded primary sets,
 clusters, sample/confidence and obligations, omitting duplicate guidance and structural profiles. tune
 keeps the requested target/result, KO tiers, conditions and funding; adjacent probability lanes are
-available in the full artifact. intake overview summary returns the next numbered onboarding batch,
-with trilingual labels, maps_to and progress bookkeeping; `--next --answered` continues the walk.
-For intake, summary requires `--onboarding` or `--next`; the ordinary refinement menu remains full.
+available in the full artifact.
 Repeated holes/contested rows may carry `details_ref`, a JSON Pointer to an identical `by_opponent`
 row within that summary; the target retains the complete compact qualifications.
 
@@ -1008,3 +1008,46 @@ direction and weather/terrain/trick_room are bound before calling `threshold` (�
 `switch_in_drops:false` to retain the source review's history-free damage assumptions.
 Output contains `source`, `benchmark`, `bound_sets`, `threshold` lanes and `trials` (`changes`,
 `legality`, `available`). Pass an available trial to `try` to inspect whole-team trade-offs.
+
+## 19. 66-SP Speed-Conditioned Pareto Frontier (`tune --frontier`)
+
+`tune <frontier-spec.json|team.json> --frontier [--top-k N] [--opponents roster.json] [--conditions field.json] [--view full|summary] [--format json|md]`
+(and session `{op:"tune", frontier:true, file:<spec>}`) runs an exact 66-SP Pareto frontier scan over
+`(survive_count, ko_count, outspeed_count)` for one team member:
+
+- **Directional conditions & fail-closed validation**: `conditions` (and every `scenarios[].conditions`)
+  separates defending vs attacking sides: `my_screens`, `my_stealth_rock`, `my_spikes` apply ONLY to
+  defending checks (bare `screens`, `stealth_rock`, `spikes` are explicit aliases for `my_*`);
+  `opponent_screens`, `opponent_stealth_rock`, `opponent_spikes` apply ONLY to attacking checks.
+  Unknown keys, wrong types (e.g. non-boolean flags), conflicting aliases, `single` + `opponent_tailwind`,
+  and `double` + `stealth_rock` fail closed with `bad_input`.
+- **Completeness gate on explicit opponents**: explicit `opponents[]` entries must be either complete
+  sets (`moves`, `ability`, `nature`, explicit `spread`/`sps` dict; `item:null` or omitted = no item)
+  or species-only (`species` only), which expands exact battle-form retained builds from `opponent_cache`
+  with `source="opponent_cache_fallback"` (failing closed if absent). Partial sets and `inferred_set` fail closed.
+- **Endpoint pruning & exact speed-conditioned decomposition**: evaluates candidate checks at `0` and
+  `32` SP first and skips intermediate points whenever endpoints agree (`always_pass`, `always_fail`,
+  or invariant rolls). Fixing Speed SP `e ∈ [0..32]` decouples 3D bulk `(hp, def, spd)` from 2D offense
+  `(atk, spa)` while handling `Body Press` and speed-coupled moves (`Gyro Ball` / `Electro Ball`) in
+  BOTH defending and attacking directions via exact secondary conditioning within `sum(SP) <= 66`.
+  HP-dependent moves (`Final Gambit`, `Super Fang`, `Ruination`, `Nature's Madness`, `Endeavor`) are
+  excluded from decoupled axes and counted in `pruning_stats`. Default defense mode selects the most
+  threatening non-coupled physical and special move per variant at 0 SP (keeping speed-coupled opponent
+  moves separately) and discloses `defense_move_selection="hardest_at_0sp_per_axis"`; pass
+  `all_opponent_moves:true` to evaluate every opponent move.
+- **Counting unit disclosure & species-floor summary**: primary counts are per retained opponent variant
+  (disclosed in `objective.counting_basis` and `pool_summary.variants_per_species_{min,max}`); `baseline`,
+  `representatives[]`, `scenarios[].baseline`, and `scenario_results[]` also carry `species_summary`
+  (and `species_deltas`) counting a species only when ALL its retained checks/variants pass.
+- **Facts-only representatives & 7-bucket Flip Ledger**: emits labelled discrete Pareto representatives
+  (`max_survive_preserving_offense`, `max_ko_preserving_survive`, `max_speed_preserving_thresholds`,
+  `anchored_speed_*`, `bulk_frontier_ceiling`, `offense_frontier_ceiling`) without any composite score.
+  Each representative attaches a 7-bucket `flip_ledger` (`gained_survive`, `lost_survive`, `gained_ko`,
+  `lost_ko`, `gained_first_action`, `lost_first_action`, `speed_ties`), strictly separating speed ties
+  from gaining/losing first action under both normal and Trick Room order, bound to concrete
+  `opponent_set`, move, directional conditions, raw-damage `ko_caveats`, and single-cell `recompute` payloads.
+- **Parallel scenarios, nature branches & structured i18n**: supports explicit `scenarios[]`, optional
+  `include_multi_scenarios` (dual-Mega un-Mega fallback, team auto-weather/terrain with structured `params`),
+  subsidiary `include_nature_branches` (opportunity-cost disclosure, flips computed against the original
+  baseline), and machine-readable `note_codes[]`. `--view summary` drops `frontier_points` while keeping
+  all `representatives`, `species_summary`, and `flip_ledger` rows.

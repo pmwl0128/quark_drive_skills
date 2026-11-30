@@ -385,8 +385,92 @@ function TuneRequestCard({ d }: { d: Record<string, unknown> }) {
   );
 }
 
-// -- tune-result (agent-authored: the tune operator's cards, rendered as cliff cards) ----------
+// -- tune-result (agent-authored: cliff cards OR 66-SP Pareto frontier summary) ---------------
+function TuneFrontierArtifactCard({ d }: { d: Record<string, unknown> }) {
+  const t = useUepT();
+  const { lang } = useLang();
+  const dex = useDexByName();
+  const member = obj(d.member);
+  const baseline = obj(d.baseline);
+  const objective = obj(d.objective);
+  const conds = obj(d.conditions);
+  const reps = arr(d.representatives).map(obj).filter(Boolean) as Record<string, unknown>[];
+  const natures = arr(d.nature_branches).map(obj).filter(Boolean) as Record<string, unknown>[];
+  if (!member || !baseline || reps.length === 0) return null;
+
+  const koLabel = str(objective?.ko_tier).toUpperCase() || "OHKO";
+  const fmtSpread = (sp: unknown) => {
+    const rec = obj(sp);
+    if (!rec) return "0 SP";
+    const order = ["hp", "atk", "def", "spa", "spd", "spe"];
+    const parts = order
+      .map((k) => [k, num(rec[k])] as const)
+      .filter(([, v]) => v !== null && v > 0)
+      .map(([k, v]) => `${k.toUpperCase()} ${v}`);
+    return parts.length ? parts.join(" / ") : "0 SP";
+  };
+  const fmtDelta = (n: number | null) => (n === null ? "" : n > 0 ? `+${n}` : `${n}`);
+  const bSpecies = obj(baseline.species_summary);
+
+  return (
+    <div className="uep-card">
+      <div className="uep-card-row">
+        <Chip>{t("uep.frontier.title")}</Chip>
+        {str(member.run_form || member.species) && (
+          <MonRow names={[str(member.run_form || member.species)]} dex={dex} lang={lang} />
+        )}
+        {conds?.trick_room === true && <Chip tone="warn">{t("uep.frontier.tr")}</Chip>}
+        {natures.length > 0 && <Chip>{t("uep.frontier.natures")} ×{natures.length}</Chip>}
+      </div>
+      <div className="uep-card-row muted num">
+        <b>{t("uep.frontier.baseline")}:</b>
+        <span>{str(baseline.nature)} ({fmtSpread(baseline.spread)}, {num(baseline.total_sp) ?? 0}/66 SP)</span>
+        <span>
+          · {t("uep.frontier.survive")} {num(baseline.survive_count) ?? 0}/{num(baseline.survive_total) ?? 0}
+          · {koLabel} {num(baseline.ko_count) ?? 0}/{num(baseline.ko_total) ?? 0}
+          · {t("uep.frontier.actFirst")} {num(baseline.outspeed_count) ?? 0}/{num(baseline.outspeed_total) ?? 0}
+        </span>
+        {bSpecies && (
+          <span>
+            ({t("uep.frontier.species")}: {num(bSpecies.survive_count) ?? 0}/{num(bSpecies.survive_total) ?? 0} ·{" "}
+            {num(bSpecies.ko_count) ?? 0}/{num(bSpecies.ko_total) ?? 0} ·{" "}
+            {num(bSpecies.outspeed_count) ?? 0}/{num(bSpecies.outspeed_total) ?? 0})
+          </span>
+        )}
+      </div>
+      {reps.map((rep, idx) => {
+        const labels = strs(rep.labels);
+        const deltas = obj(rep.deltas);
+        const fl = obj(rep.flip_ledger);
+        const flipTotal = fl
+          ? (arr(fl.gained_survive).length + arr(fl.lost_survive).length
+            + arr(fl.gained_ko).length + arr(fl.lost_ko).length
+            + arr(fl.gained_first_action).length + arr(fl.lost_first_action).length
+            + arr(fl.speed_ties).length)
+          : 0;
+        return (
+          <div key={idx} className="uep-frame-row">
+            <div className="uep-card-row num">
+              {labels.map((lb) => <Chip key={lb}>{lb.replace(/_/g, " ")}</Chip>)}
+              <span><b>{fmtSpread(rep.spread)}</b> ({num(rep.total_sp) ?? 0}/66 SP)</span>
+              <span className="muted">
+                {t("uep.frontier.survive")} {num(rep.survive_count) ?? 0}/{num(rep.survive_total) ?? 0} ({fmtDelta(num(deltas?.survive))})
+                {" · "}{koLabel} {num(rep.ko_count) ?? 0}/{num(rep.ko_total) ?? 0} ({fmtDelta(num(deltas?.ko))})
+                {" · "}{t("uep.frontier.actFirst")} {num(rep.outspeed_count) ?? 0}/{num(rep.outspeed_total) ?? 0} ({fmtDelta(num(deltas?.outspeed))})
+              </span>
+              {flipTotal > 0 && <Chip>{flipTotal} {t("uep.frontier.flips")}</Chip>}
+            </div>
+          </div>
+        );
+      })}
+    </div>
+  );
+}
+
 function TuneResultCard({ d }: { d: Record<string, unknown> }) {
+  if (d.kind === "tune_frontier") {
+    return <TuneFrontierArtifactCard d={d} />;
+  }
   const cards = arr(d.cards).filter((c) => obj(c)) as TuneCardDto[];
   if (cards.length === 0) return null;
   return (
@@ -432,7 +516,11 @@ const RENDERERS: Record<string, {
   "answer-audit": { test: (d) => typeof d.pass === "boolean", Component: AnswerAuditCard },
   "decision": { test: (d) => d.gate === "checkpoint" && !!str(d.action), Component: DecisionCard },
   "tune-request": { test: (d) => !!str(d.note), Component: TuneRequestCard },
-  "tune-result": { test: (d) => arr(d.cards).some((c) => obj(c)), Component: TuneResultCard },
+  "tune-result": {
+    test: (d) => arr(d.cards).some((c) => obj(c))
+      || (d.kind === "tune_frontier" && arr(d.representatives).some((r) => obj(r))),
+    Component: TuneResultCard,
+  },
 };
 
 /** Structured summary for a known artifact kind, or null → caller shows raw JSON. */

@@ -108,6 +108,47 @@ def candidate_natures(target_stat: str, current_nature: str | None, *,
     return lanes
 
 
+def candidate_underspeed_natures(current_nature: str | None, *,
+                                 invested_stats: set[str], offense_lean: str | None,
+                                 meta_natures: set[str] | dict[str, float]) -> list[dict]:
+    """Bounded nature lanes that LOWER Speed vs `current_nature` (for Trick Room under-speeding).
+
+    Mirrors `candidate_natures`: meta-observed reality gate first, explicit opportunity-cost
+    classification (`propose` vs `summarize`). Only natures with strictly lower Speed modifier
+    than `current_nature` are considered (+Spe -> neutral/-Spe, or neutral -> -Spe).
+    """
+    if not meta_natures:
+        return []
+    cur_spe_mod = nature_mod(current_nature, "spe")
+    if cur_spe_mod <= -1:
+        return []
+    offense_stats = _LEAN_OFFENSE.get(offense_lean or "", set())
+    names: list[str] = [n for n, (_p, m) in NATURE_MOD.items() if m == "spe"]
+    if cur_spe_mod > 0:
+        # Dropping from +Spe to neutral also lowers Speed without taking a defensive/offensive penalty.
+        names += [n for n, (p, m) in NATURE_MOD.items() if p is None and m is None]
+
+    lanes: list[dict] = []
+    seen: set[str] = set()
+    for n in names:
+        if n == current_nature or n in seen or n not in meta_natures:
+            continue
+        seen.add(n)
+        if nature_mod(n, "spe") >= cur_spe_mod:
+            continue
+        plus, minus = NATURE_MOD[n]
+        if plus is None and minus is None:
+            status, reason = "propose", "meta-run neutral nature; removes +10% Speed boost"
+        elif plus in offense_stats or plus in invested_stats or plus in ("def", "spd"):
+            status, reason = "propose", f"meta-run -Speed nature (+{plus}/-spe) for Trick Room"
+        else:
+            status, reason = "summarize", f"meta-run -Speed nature (+{plus}/-spe); boosts an uninvested stat"
+        meta_pct = meta_natures.get(n) if isinstance(meta_natures, dict) else None
+        lanes.append({"nature": n, "plus_stat": plus, "penalty_stat": minus, "status": status,
+                      "reason": reason, "meta_pct": meta_pct})
+    return lanes
+
+
 def champ_speed(base: int, sp: int, nature: str | None = None) -> int:
     """Champions raw Speed: floor((floor((base*2+31)/2) + 5 + sp) * natureMod). Integer-exact."""
     val = ((base * 2 + 31) * 50) // 100 + 5 + sp
@@ -222,6 +263,39 @@ def solve_outspeed(base: int, nature: str | None, target_speed: int,
         else:
             lo = mid + 1
     return {"sp": lo, "achieved": spd(lo), "result": "outspeed"}
+
+
+def solve_underspeed(base: int, nature: str | None, target_speed: int,
+                     *, cap: int = SP_CAP, self_mult: int = 1, item: str | None = None) -> dict | None:
+    """Maximum Speed SP in [0, cap] for `base`/`nature` to stay STRICTLY slower than `target_speed`
+    (moving first at equal move priority under Trick Room).
+
+    Speed values are never negated or rewritten: the comparison is strictly `spd(sp) < target_speed`.
+    Returns {sp, achieved, result} with result='underspeed' for the highest legal SP still strictly
+    below `target_speed`, or result='tie-only' (sp=0) when 0 SP exactly ties `target_speed`, or None
+    when even 0 SP is strictly faster than `target_speed`.
+    """
+    item_mult = SPEED_ITEM_MULT.get(item)
+
+    def spd(sp: int) -> int:
+        s = champ_speed(base, sp, nature)
+        if item_mult:
+            s = int(s * item_mult)
+        return s * self_mult
+
+    s0 = spd(0)
+    if s0 >= target_speed:
+        if s0 == target_speed:
+            return {"sp": 0, "achieved": s0, "result": "tie-only"}
+        return None
+    lo, hi = 0, cap
+    while lo < hi:
+        mid = (lo + hi + 1) // 2
+        if spd(mid) < target_speed:
+            lo = mid
+        else:
+            hi = mid - 1
+    return {"sp": lo, "achieved": spd(lo), "result": "underspeed"}
 
 
 # --------------------------------------------------------------------------- #
