@@ -1,114 +1,368 @@
-/* Domain CSS for the 66-SP Pareto Frontier & Flip Ledger panel (loaded by FrontierPanel). */
+/* Domain CSS for the 66-SP Spread Trade-off Scan panel (loaded by FrontierPanel).
+ * Mirrors `.tw-targets` padding, section header and bottom action bar geometry so both panels
+ * stack seamlessly on the bulk-tune workspace. */
+
 .tw-frontier {
   display: grid;
-  gap: 12px;
+  grid-template-columns: minmax(0, 1fr);
+  gap: 14px;
+  padding: 16px 18px;
 }
 
+/* -- header & inline guide ------------------------------------------------------------------ */
+
+.tw-frontier-head {
+  align-items: flex-start;
+  gap: 10px 16px;
+}
+
+.tw-frontier-title-wrap {
+  min-width: 0;
+  flex: 1 1 auto;
+}
+
+.tw-frontier-head .tw-frontier-lead {
+  max-width: none;
+}
+
+.tw-frontier-head-right {
+  flex: none;
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  flex-wrap: wrap;
+}
+
+.tw-frontier-tr {
+  display: inline-flex;
+  align-items: center;
+  height: 26px;
+  padding: 0 9px;
+  border-radius: 999px;
+  font-size: 11.5px;
+  font-weight: 700;
+  white-space: nowrap;
+  background: color-mix(in srgb, var(--warning) 16%, var(--panel));
+  color: var(--ink);
+  border: 1px solid color-mix(in srgb, var(--warning) 45%, transparent);
+}
+
+.tw-frontier-guide-btn {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  height: 28px;
+  padding: 0 11px;
+  border-radius: 999px;
+  border: 1px solid var(--line-strong);
+  background: var(--panel-2);
+  color: var(--sub);
+  font: inherit;
+  font-size: 12px;
+  font-weight: 600;
+  white-space: nowrap;
+  cursor: pointer;
+  transition: border-color 120ms ease, color 120ms ease, background-color 120ms ease;
+}
+
+.tw-frontier-guide-btn:hover,
+.tw-frontier-guide-btn.on {
+  border-color: var(--action);
+  color: var(--ink);
+  background: color-mix(in srgb, var(--action) 9%, var(--panel));
+}
+
+.tw-frontier-guide {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 10px;
+  padding: 12px 14px;
+  border-radius: 10px;
+  background: color-mix(in srgb, var(--action) 6%, var(--panel-2));
+  border: 1px solid color-mix(in srgb, var(--action) 22%, var(--line));
+}
+
+.tw-frontier-guide-item {
+  display: grid;
+  align-content: start;
+  gap: 4px;
+}
+
+.tw-frontier-guide-item strong {
+  font-size: 12.5px;
+  color: var(--ink);
+}
+
+.tw-frontier-guide-item p {
+  margin: 0;
+  font-size: 12px;
+  line-height: 1.6;
+  color: var(--sub);
+}
+
+/* -- controls ------------------------------------------------------------------------------- */
+
 .tw-frontier-controls {
+  display: grid;
+  gap: 10px;
+  padding: 12px 14px;
+  border-radius: 10px;
+  background: color-mix(in srgb, var(--panel-2) 70%, var(--panel));
+  box-shadow: inset 0 0 0 1px var(--line);
+}
+
+.tw-frontier-primary-row {
   display: flex;
   flex-wrap: wrap;
   align-items: center;
-  gap: 10px 14px;
-  padding: 10px 12px;
-  border-radius: var(--radius-sm);
-  background: var(--panel-2);
-  border: 1px solid var(--line);
+  gap: 10px 20px;
 }
 
 .tw-frontier-group {
   display: inline-flex;
   align-items: center;
-  gap: 6px;
+  gap: 8px;
   flex-wrap: wrap;
-  font-size: 12.5px;
-  color: var(--sub);
+  min-width: 0;
 }
 
-.tw-frontier-group > span {
-  font-weight: 600;
+.tw-frontier-group-label {
+  font-size: 12.5px;
+  font-weight: 700;
   color: var(--ink);
+  white-space: nowrap;
 }
 
 .tw-frontier-pills {
   display: inline-flex;
   flex-wrap: wrap;
-  gap: 4px;
+  gap: 5px;
 }
 
 .tw-frontier-pill {
-  padding: 3px 9px;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  height: 28px;
+  padding: 0 11px;
   border-radius: 999px;
   border: 1px solid var(--line-strong);
   background: var(--panel);
   color: var(--sub);
+  font: inherit;
   font-size: 12px;
+  font-weight: 550;
+  white-space: nowrap;
   cursor: pointer;
+  transition: background-color 120ms ease, border-color 120ms ease, color 120ms ease;
+}
+
+.tw-frontier-pill:hover:not(.on) {
+  border-color: var(--action);
+  color: var(--ink);
 }
 
 .tw-frontier-pill.on {
   background: var(--action);
   border-color: var(--action);
   color: #fff;
-  font-weight: 600;
+  font-weight: 650;
 }
 
-.tw-frontier-check {
+.tw-frontier-basis {
   display: inline-flex;
   align-items: center;
-  gap: 5px;
-  font-size: 12.5px;
+  gap: 7px;
+  margin-left: auto;
+  font-size: 12px;
+  color: var(--sub);
+  cursor: help;
+}
+
+.tw-frontier-basis-val {
+  display: inline-flex;
+  align-items: center;
+  height: 26px;
+  padding: 0 9px;
+  border-radius: 999px;
+  background: var(--panel);
+  border: 1px solid var(--line);
   color: var(--ink);
+  font-weight: 600;
+  white-space: nowrap;
+}
+
+.tw-frontier-options {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 8px;
+  padding-top: 10px;
+  border-top: 1px solid var(--line);
+}
+
+.tw-frontier-opt {
+  display: flex;
+  align-items: flex-start;
+  gap: 8px;
+  padding: 8px 10px;
+  border-radius: 8px;
+  border: 1px solid var(--line);
+  background: var(--panel);
+  cursor: pointer;
+  transition: border-color 120ms ease, background-color 120ms ease;
+}
+
+.tw-frontier-opt:hover {
+  border-color: var(--line-strong);
+}
+
+.tw-frontier-opt.on {
+  border-color: color-mix(in srgb, var(--action) 55%, var(--line));
+  background: color-mix(in srgb, var(--action) 7%, var(--panel));
+}
+
+.tw-frontier-opt input[type="checkbox"] {
+  flex: none;
+  margin: 2px 0 0;
+  accent-color: var(--action);
   cursor: pointer;
 }
 
+.tw-frontier-opt-body {
+  display: grid;
+  gap: 2px;
+  min-width: 0;
+}
+
+.tw-frontier-opt-body strong {
+  font-size: 12.5px;
+  font-weight: 650;
+  line-height: 1.35;
+  color: var(--ink);
+}
+
+.tw-frontier-opt-body small {
+  font-size: 11.5px;
+  line-height: 1.45;
+  color: var(--sub);
+}
+
+/* -- bottom action bar (matches .tw-solve) -------------------------------------------------- */
+
 .tw-frontier-bar {
   display: flex;
-  flex-wrap: wrap;
   align-items: center;
   justify-content: space-between;
-  gap: 10px 14px;
+  gap: 14px;
+  padding-top: 12px;
+  border-top: 1px solid var(--line);
+}
+
+.tw-frontier-bar-copy {
+  display: flex;
+  align-items: center;
+  gap: 9px;
+  min-width: 0;
+  flex: 1 1 auto;
+}
+
+.tw-frontier-bar-copy .tw-state {
+  flex: none;
+}
+
+/* -- results & baseline summary ------------------------------------------------------------- */
+
+.tw-frontier-results {
+  display: grid;
+  gap: 12px;
+  transition: opacity 120ms ease;
+}
+
+.tw-frontier-results.busy {
+  opacity: .55;
 }
 
 .tw-frontier-summary {
   display: grid;
-  gap: 6px;
-  padding: 10px 12px;
-  border-radius: var(--radius-sm);
+  gap: 7px;
+  padding: 11px 14px;
+  border-radius: 10px;
   background: var(--panel-2);
   border: 1px solid var(--line);
   font-size: 12.5px;
 }
 
-.tw-frontier-summary-row {
+.tw-frontier-summary-top {
   display: flex;
   flex-wrap: wrap;
   align-items: center;
-  gap: 6px 12px;
+  justify-content: space-between;
+  gap: 8px 16px;
 }
 
-.tw-frontier-tr {
+.tw-frontier-summary-id {
+  display: inline-flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 6px 8px;
+  min-width: 0;
+}
+
+.tw-frontier-base-pill {
   display: inline-flex;
   align-items: center;
-  padding: 2px 8px;
+  height: 22px;
+  padding: 0 8px;
   border-radius: 999px;
-  font-size: 11.5px;
+  font-size: 11px;
   font-weight: 700;
-  background: color-mix(in srgb, var(--warning) 16%, var(--panel));
-  color: var(--ink);
-  border: 1px solid color-mix(in srgb, var(--warning) 45%, transparent);
+  background: var(--panel);
+  border: 1px solid var(--line-strong);
+  color: var(--sub);
+  white-space: nowrap;
 }
+
+.tw-frontier-summary-nums {
+  display: inline-flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 6px 14px;
+  color: var(--sub);
+}
+
+.tw-frontier-summary-nums span {
+  white-space: nowrap;
+}
+
+.tw-frontier-summary-nums b {
+  color: var(--ink);
+  font-weight: 750;
+}
+
+.tw-frontier-summary-sub {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 4px 16px;
+  padding-top: 6px;
+  border-top: 1px dashed var(--line);
+  font-size: 11.5px;
+}
+
+/* -- representative cards ------------------------------------------------------------------- */
 
 .tw-frontier-cards {
   display: grid;
-  grid-template-columns: repeat(auto-fill, minmax(min(100%, 480px), 1fr));
+  grid-template-columns: repeat(auto-fill, minmax(min(100%, 460px), 1fr));
   gap: 12px;
   align-items: start;
 }
 
 .tw-frontier-card {
   display: grid;
-  gap: 8px;
-  padding: 12px 14px;
+  gap: 10px;
+  padding: 13px 15px;
   border: 1px solid var(--line);
   border-left: 4px solid var(--action);
   border-radius: var(--radius-sm);
@@ -119,73 +373,173 @@
   border-left-color: var(--warning);
 }
 
+.tw-frontier-card.applied {
+  border-left-color: var(--success);
+  background: color-mix(in srgb, var(--success) 4%, var(--panel));
+}
+
 .tw-frontier-card-head {
   display: flex;
-  flex-wrap: wrap;
-  align-items: center;
+  align-items: flex-start;
   justify-content: space-between;
-  gap: 6px 10px;
+  gap: 8px 12px;
 }
 
 .tw-frontier-tags {
   display: flex;
   flex-wrap: wrap;
   gap: 5px;
+  min-width: 0;
 }
 
 .tw-frontier-tag {
+  display: inline-flex;
+  align-items: center;
   padding: 2px 8px;
   border-radius: 999px;
   font-size: 11.5px;
+  font-weight: 600;
+  white-space: nowrap;
+  background: var(--panel-2);
+  border: 1px solid var(--line);
+  color: var(--sub);
+}
+
+.tw-frontier-tag.primary {
   font-weight: 700;
   background: color-mix(in srgb, var(--action) 13%, var(--panel));
+  border-color: color-mix(in srgb, var(--action) 30%, transparent);
   color: var(--ink);
+}
+
+.tw-frontier-card-act {
+  flex: none;
+  display: flex;
+  align-items: center;
 }
 
 .tw-frontier-spread {
   display: flex;
   flex-wrap: wrap;
   align-items: baseline;
-  gap: 6px 10px;
-  font-size: 12.5px;
+  justify-content: space-between;
+  gap: 4px 12px;
+  font-size: 13px;
   color: var(--ink);
 }
 
-.tw-frontier-metrics {
-  display: flex;
+.tw-frontier-spread-main {
+  display: inline-flex;
   flex-wrap: wrap;
-  gap: 6px 12px;
+  align-items: baseline;
+  gap: 4px 8px;
+}
+
+.tw-frontier-spread-meta {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
   font-size: 12px;
+  white-space: nowrap;
+}
+
+.tw-frontier-spare {
+  padding: 0 6px;
+  border-radius: 999px;
+  font-size: 11px;
+  font-weight: 700;
+  color: var(--success);
+  background: color-mix(in srgb, var(--success) 12%, var(--panel));
+}
+
+/* 3-column aligned KPI tiles */
+.tw-frontier-kpis {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 8px;
+}
+
+.tw-frontier-kpi {
+  display: grid;
+  gap: 2px;
+  padding: 8px 10px;
+  border-radius: 8px;
+  background: var(--panel-2);
+  border: 1px solid var(--line);
+}
+
+.tw-frontier-kpi-label {
+  font-size: 11px;
+  font-weight: 600;
   color: var(--sub);
 }
 
-.tw-frontier-metric b {
+.tw-frontier-kpi-val {
+  display: flex;
+  align-items: baseline;
+  gap: 6px;
+  white-space: nowrap;
+}
+
+.tw-frontier-kpi-val b {
+  font-size: 14.5px;
+  font-weight: 800;
   color: var(--ink);
+}
+
+.tw-frontier-kpi-sub {
+  font-size: 11px;
+  color: var(--sub);
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+.tw-frontier-delta {
+  font-size: 12px;
+  font-weight: 700;
+  color: var(--sub);
 }
 
 .tw-frontier-delta.pos {
   color: var(--success);
-  font-weight: 700;
 }
 
 .tw-frontier-delta.neg {
   color: var(--danger);
-  font-weight: 700;
 }
 
 .tw-frontier-scenarios {
-  display: flex;
-  flex-wrap: wrap;
-  gap: 6px;
+  display: grid;
+  gap: 5px;
   font-size: 11.5px;
 }
 
 .tw-frontier-sc-pill {
-  padding: 2px 7px;
-  border-radius: 6px;
+  display: flex;
+  flex-wrap: wrap;
+  align-items: baseline;
+  justify-content: space-between;
+  gap: 3px 10px;
+  padding: 5px 9px;
+  border-radius: 7px;
   background: var(--panel-2);
   border: 1px solid var(--line);
   color: var(--sub);
+}
+
+.tw-frontier-sc-pill b {
+  color: var(--ink);
+  font-weight: 650;
+}
+
+.tw-frontier-card-foot {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 6px 10px;
+  padding-top: 2px;
 }
 
 .tw-frontier-flip-badges {
@@ -196,11 +550,18 @@
   font-size: 11.5px;
 }
 
+.tw-frontier-ledger-btn {
+  margin-left: auto;
+  white-space: nowrap;
+}
+
 .tw-flip-badge {
-  padding: 1px 7px;
+  padding: 1px 8px;
   border-radius: 999px;
-  font-weight: 600;
+  font-weight: 650;
+  white-space: nowrap;
   background: var(--panel-2);
+  color: var(--sub);
 }
 
 .tw-flip-badge.pos {
@@ -213,10 +574,18 @@
   background: color-mix(in srgb, var(--danger) 11%, var(--panel));
 }
 
+/* -- flip ledger details -------------------------------------------------------------------- */
+
+.tw-flip-empty {
+  padding-top: 8px;
+  border-top: 1px dashed var(--line);
+  font-size: 12px;
+}
+
 .tw-flip-ledger {
   display: grid;
-  gap: 8px;
-  padding-top: 8px;
+  gap: 9px;
+  padding-top: 9px;
   border-top: 1px solid var(--line);
   font-size: 12px;
 }
@@ -229,6 +598,7 @@
 .tw-flip-group-title {
   font-weight: 700;
   font-size: 11.5px;
+  color: var(--sub);
 }
 
 .tw-flip-group-title.pos {
@@ -240,43 +610,98 @@
 }
 
 .tw-flip-row {
+  display: grid;
+  gap: 3px;
+  padding: 6px 10px;
+  border-radius: 7px;
+  background: var(--panel-2);
+}
+
+.tw-flip-row-top {
   display: flex;
   flex-wrap: wrap;
   align-items: baseline;
   justify-content: space-between;
-  gap: 4px 10px;
-  padding: 4px 8px;
-  border-radius: 6px;
-  background: var(--panel-2);
+  gap: 3px 12px;
 }
 
-.tw-flip-main {
+.tw-flip-head {
   display: inline-flex;
   flex-wrap: wrap;
   align-items: baseline;
+  gap: 3px 5px;
+  min-width: 0;
+}
+
+.tw-flip-move {
+  color: var(--ink);
+  font-weight: 600;
+}
+
+.tw-flip-row-sub {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
   gap: 4px 6px;
 }
 
-.tw-flip-caveat {
-  padding: 0 5px;
-  border-radius: 4px;
-  font-size: 11px;
-  background: color-mix(in srgb, var(--warning) 18%, var(--panel));
+.tw-flip-set {
+  font-size: 11.5px;
+}
+
+.tw-flip-val {
+  margin-left: auto;
+  white-space: nowrap;
+  text-align: right;
+  font-size: 11.5px;
+}
+
+.tw-flip-val b {
   color: var(--ink);
 }
+
+.tw-flip-caveat {
+  display: inline-flex;
+  align-items: center;
+  padding: 1px 6px;
+  border-radius: 4px;
+  font-size: 11px;
+  font-weight: 600;
+  white-space: nowrap;
+  background: color-mix(in srgb, var(--warning) 18%, var(--panel));
+  color: var(--ink);
+  cursor: help;
+}
+
+/* -- alternative nature branches ------------------------------------------------------------ */
 
 .tw-frontier-branches {
   display: grid;
   gap: 10px;
-  padding-top: 8px;
+  padding-top: 12px;
   border-top: 1px solid var(--line);
+}
+
+.tw-frontier-branches-head {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: baseline;
+  justify-content: space-between;
+  gap: 4px 12px;
+}
+
+.tw-frontier-branches-head h3 {
+  margin: 0;
+  font-size: 13.5px;
+  font-weight: 700;
+  color: var(--ink);
 }
 
 .tw-frontier-branch {
   display: grid;
-  gap: 8px;
-  padding: 10px 12px;
-  border-radius: var(--radius-sm);
+  gap: 10px;
+  padding: 10px 13px;
+  border-radius: 9px;
   background: var(--panel-2);
   border: 1px solid var(--line);
 }
@@ -286,6 +711,55 @@
   flex-wrap: wrap;
   align-items: center;
   justify-content: space-between;
-  gap: 6px 10px;
+  gap: 6px 12px;
   font-size: 12.5px;
+}
+
+.tw-frontier-branch-title {
+  display: inline-flex;
+  flex-wrap: wrap;
+  align-items: baseline;
+  gap: 4px 8px;
+}
+
+/* -- responsive ----------------------------------------------------------------------------- */
+
+@media (max-width: 960px) {
+  .tw-frontier-guide,
+  .tw-frontier-options {
+    grid-template-columns: minmax(0, 1fr);
+  }
+  .tw-frontier-basis {
+    margin-left: 0;
+  }
+}
+
+@media (max-width: 600px) {
+  .tw-frontier {
+    padding: 14px;
+  }
+  .tw-frontier-head {
+    flex-direction: column;
+    align-items: stretch;
+  }
+  .tw-frontier-bar {
+    flex-direction: column;
+    align-items: stretch;
+  }
+  .tw-frontier-bar .tw-action {
+    width: 100%;
+  }
+  .tw-frontier-kpis {
+    gap: 6px;
+  }
+  .tw-frontier-kpi {
+    padding: 7px 8px;
+  }
+  .tw-frontier-kpi-val b {
+    font-size: 13.5px;
+  }
+  .tw-flip-val {
+    margin-left: 0;
+    text-align: left;
+  }
 }

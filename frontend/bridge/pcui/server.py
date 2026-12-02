@@ -6,6 +6,7 @@ from __future__ import annotations
 
 import asyncio
 import json
+import os
 import re
 import time
 import hashlib
@@ -22,7 +23,6 @@ from starlette.staticfiles import StaticFiles
 
 from . import mappers
 from .capabilities import assemble
-from .online.replay_routes import install_replay_routes
 from .paths import META_DATA
 from .security import COOKIE_NAME, Security
 from .session_gates import gate_artifacts
@@ -137,7 +137,12 @@ def create_app(store: Store, pool: WorkerPool, security: Security,
                deployment_id: str | None = None,
                dist_dir: Path | None = None,
                projection_dir: Path | None = None,
-               bind_host: str = "127.0.0.1", workspace=None) -> FastAPI:
+               bind_host: str = "127.0.0.1", workspace=None,
+               enable_replay: bool | None = None) -> FastAPI:
+    replay_enabled = (
+        os.environ.get("PCUI_ENABLE_REPLAY_API") == "1"
+        if enable_replay is None else bool(enable_replay)
+    )
     if deployment_id is not None and not _DEPLOYMENT_ID_RE.fullmatch(deployment_id):
         raise ValueError(f"invalid deployment id: {deployment_id!r}")
     app = FastAPI(title="pcui bridge", docs_url=None, redoc_url=None, openapi_url=None)
@@ -389,8 +394,11 @@ def create_app(store: Store, pool: WorkerPool, security: Security,
         async with caps_lock:                  # assembled once; the lock stops two concurrent
             if state["capabilities"] is None:  # first requests from each running the full pass
                 report: dict[str, Any] = {}
-                state["capabilities"] = await asyncio.to_thread(
+                caps = await asyncio.to_thread(
                     assemble, pool, deployment_id, None, report)
+                if replay_enabled and "replay.workbench" not in caps.get("capabilities", []):
+                    caps = {**caps, "capabilities": [*caps.get("capabilities", []), "replay.workbench"]}
+                state["capabilities"] = caps
                 state["projection_stale"] = bool(report.get("projectionStale"))
         return state["capabilities"]
 
@@ -1230,13 +1238,28 @@ def create_app(store: Store, pool: WorkerPool, security: Security,
 
         return StreamingResponse(stream(), media_type="text/event-stream")
 
-    replay_handles = install_replay_routes(app, require_api_key=False)
+    replay_handles: dict[str, Any] | None = None
+    local_stream_handles: dict[str, Any] | None = None
+    if replay_enabled:
+        from .online.replay_routes import install_replay_routes
+        from .replay_stream_routes import install_local_replay_stream_routes
+
+        replay_handles = install_replay_routes(app, require_api_key=False)
+        local_stream_handles = install_local_replay_stream_routes(
+            app,
+            session_store=replay_handles["sessions"],
+        )
+    app.state.replay_handles = replay_handles
+    app.state.local_stream_handles = local_stream_handles
 
     @app.on_event("shutdown")
     async def _stop_replay_pool() -> None:
-        replay_handles["sessions"].clear()
-        if replay_handles.get("pool") is not None:
-            replay_handles["pool"].shutdown(wait=False, cancel_futures=True)
+        if local_stream_handles is not None:
+            local_stream_handles["stop"]()
+        if replay_handles is not None:
+            replay_handles["sessions"].clear()
+            if replay_handles.get("pool") is not None:
+                replay_handles["pool"].shutdown(wait=False, cancel_futures=True)
 
     # Static hosting (mounted last — API routes above resolve first): the projection data
     # layer and the built SPA. A packaged release's shared index names its immutable JS/CSS

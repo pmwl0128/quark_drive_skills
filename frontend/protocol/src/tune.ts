@@ -199,8 +199,15 @@ export const TuneFrontierRequestDtoSchema = z.object({
 export type TuneFrontierRequestDto = z.infer<typeof TuneFrontierRequestDtoSchema>;
 
 const FlipCaveatSchema = z.object({
-  kind: z.string(),
-}).passthrough();
+  kind: z.string().optional(),
+  code: z.string().optional(),
+  direction: z.string().optional(),
+  cause: z.string().optional(),
+  hits_range: z.tuple([z.number().int(), z.number().int()]).optional(),
+}).passthrough().refine(
+  (c) => typeof c.kind === "string" || typeof c.code === "string",
+  { message: "caveat must carry kind or code" },
+);
 
 const FlipOpponentSetSchema = z.object({
   species: z.string().nullable().optional(),

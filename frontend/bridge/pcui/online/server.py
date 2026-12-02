@@ -13,10 +13,12 @@ import asyncio
 import functools
 import hmac
 import json
+import os
 import re
 import time
 import traceback
 import zlib
+from collections import deque
 from copy import deepcopy
 from concurrent.futures import ThreadPoolExecutor
 from pathlib import Path
@@ -33,7 +35,6 @@ from .diagnosis_context import ContextError, DiagnosisContexts, Lease
 from .jobs import JobStore
 from .limits import BudgetExhausted, OnlineLimits, RateLimited
 from .provider import LlmProvider, LlmUnavailable
-from .replay_routes import REPLAY_MAX_BODY, REPLAY_PREFIX, install_replay_routes
 from .tester_keys import (TOKEN_RE, AccessDenied, DeviceMismatch, TesterBudgetExhausted,
                           TesterKeyStore, TesterReservation, device_tag)
 from ..team_diagnose import DIAGNOSE_TEXT_MAX, DIAGNOSE_TIMEOUT, DIAGNOSE_TOP_K, run_team_diagnose
@@ -116,7 +117,15 @@ def create_online_app(pool, provider: LlmProvider | None, limits: OnlineLimits, 
                       api_keys: ApiKeyStore | None = None,
                       access_log: AccessLog | None = None,
                       unmetered: bool = False,
-                      jobs: JobStore | None = None) -> FastAPI:
+                      jobs: JobStore | None = None,
+                      enable_replay: bool | None = None) -> FastAPI:
+    replay_enabled = (
+        os.environ.get("PCUI_ENABLE_REPLAY_API") == "1"
+        if enable_replay is None else bool(enable_replay)
+    )
+    replay_prefix = "/api/replay/v1"
+    replay_max_body = 2 * 1024 * 1024
+    replay_handles: dict | None = None
     app = FastAPI(title="pcui online", docs_url=None, redoc_url=None, openapi_url=None)
     diagnosis_contexts = DiagnosisContexts(turns=limits.cfg.diagnose_followup_limit)
     question_provider = qa_provider if qa_provider is not None else provider
@@ -188,10 +197,29 @@ def create_online_app(pool, provider: LlmProvider | None, limits: OnlineLimits, 
         async def emit(event: dict) -> None:
             _push(str(event.get("type") or "progress"), event)
 
+        # A worker thread's events wait in a thread-safe deque. The loop drains it when woken, and
+        # the stream drains it once more before its terminal event: the loop's wake-up can land
+        # after the executor's completion, and a report pushed after `done` is never sent.
+        loop = asyncio.get_running_loop()
+        from_threads: deque[dict] = deque()
+
+        def _drain() -> None:
+            while from_threads:
+                event = from_threads.popleft()
+                _push(str(event.get("type") or "progress"), event)
+
+        def _from_thread(event: dict) -> None:
+            from_threads.append(event)
+            loop.call_soon_threadsafe(_drain)
+        emit.from_thread = _from_thread   # type: ignore[attr-defined]
+
         async def worker() -> None:
             # The HTTP status of a stream is always 200; the access log reads the real ending here.
             try:
-                result = await run(emit)
+                try:
+                    result = await run(emit)
+                finally:
+                    _drain()
             except HTTPException as exc:
                 request.state.outcome = (exc.status_code, _error_code(exc.detail))
                 _push("error", {"type": "error", "status": exc.status_code,
@@ -243,10 +271,9 @@ def create_online_app(pool, provider: LlmProvider | None, limits: OnlineLimits, 
         work runs off the loop, so the event hops back onto it; with no stream there is none."""
         if emit is None:
             return None
-        loop = asyncio.get_running_loop()
 
         def report(snapshot: dict) -> None:
-            asyncio.run_coroutine_threadsafe(emit({"type": "report", "report": snapshot}), loop)
+            emit.from_thread({"type": "report", "report": snapshot})
         return report
 
     def _wants_ndjson(request: Request) -> bool:
@@ -298,11 +325,13 @@ def create_online_app(pool, provider: LlmProvider | None, limits: OnlineLimits, 
             length = int(cl) if cl is not None else None
         except ValueError:
             return Response(status_code=400, content="invalid content-length")
-        is_replay = request.url.path.startswith(REPLAY_PREFIX + "/") or request.url.path == REPLAY_PREFIX
+        is_replay = replay_enabled and (
+            request.url.path.startswith(replay_prefix + "/") or request.url.path == replay_prefix
+        )
         if request.url.path == "/api/team/ocr":
             body_limit = OCR_MAX_BODY
         elif is_replay:
-            body_limit = REPLAY_MAX_BODY
+            body_limit = replay_max_body
         else:
             body_limit = MAX_BODY
         if length is not None and length > body_limit:
@@ -444,8 +473,9 @@ def create_online_app(pool, provider: LlmProvider | None, limits: OnlineLimits, 
                 "dailyLimit": limits.cfg.team_code_daily_limit,
                 "minuteLimit": limits.cfg.team_code_minute_limit,
             },
-            "replaySessions": replay_handles["sessions"].stats(),
         }
+        if replay_handles is not None:
+            out["replaySessions"] = replay_handles["sessions"].stats()
         if api_keys is not None:
             akeys = api_keys.list()
             out["apiKeys"] = {
@@ -1451,12 +1481,13 @@ def create_online_app(pool, provider: LlmProvider | None, limits: OnlineLimits, 
             task.cancel()
             await asyncio.gather(task, return_exceptions=True)
         diagnosis_contexts.clear()
-        replay_handles["sessions"].clear()
+        if replay_handles is not None:
+            replay_handles["sessions"].clear()
         # Do not wait: a lane may be holding a 420 s builder or a 240 s matchup, and shutdown
         # must not block on it. The owned subprocesses are reaped by `pool.shutdown` below.
         for lane in (llm_pool, det_pool, builder_pool, code_pool, ocr_pool):
             lane.shutdown(wait=False, cancel_futures=True)
-        if replay_handles.get("pool") is not None:
+        if replay_handles is not None and replay_handles.get("pool") is not None:
             replay_handles["pool"].shutdown(wait=False, cancel_futures=True)
 
     # Optional static hosting: production puts Nginx in front (§8) — these mounts give the
@@ -1482,20 +1513,25 @@ def create_online_app(pool, provider: LlmProvider | None, limits: OnlineLimits, 
             doc["deploymentId"] = deployment_id
         return doc
 
-    replay_handles = install_replay_routes(
-        app,
-        require_api_key=True,
-        api_keys=api_keys,
-        llm_pool=llm_pool,
-        provider=thinking_provider or provider,
-        limits=limits,
-        access_log=access_log,
-        dev_key=dev_key,
-        smoke_key=smoke_key,
-        unmetered=unmetered,
-        ndjson_wrapper=_ndjson_stream,
-        wants_ndjson=_wants_ndjson,
-    )
+    if replay_enabled:
+        from .replay_routes import REPLAY_MAX_BODY, REPLAY_PREFIX, install_replay_routes
+
+        replay_prefix = REPLAY_PREFIX
+        replay_max_body = REPLAY_MAX_BODY
+        replay_handles = install_replay_routes(
+            app,
+            require_api_key=True,
+            api_keys=api_keys,
+            llm_pool=llm_pool,
+            provider=thinking_provider or provider,
+            limits=limits,
+            access_log=access_log,
+            dev_key=dev_key,
+            smoke_key=smoke_key,
+            unmetered=unmetered,
+            ndjson_wrapper=_ndjson_stream,
+            wants_ndjson=_wants_ndjson,
+        )
 
     if packaged_release:
         async def removed_stable_static():
@@ -1524,6 +1560,20 @@ def create_online_app(pool, provider: LlmProvider | None, limits: OnlineLimits, 
             StaticFiles(directory=str(dist_dir / "assets")),
             name="release-assets",
         )
+    async def unmatched_online_api():
+        raise HTTPException(
+            404,
+            _err("not_found", "unknown API endpoint"),
+            headers={"Cache-Control": "no-store"},
+        )
+
+    app.add_api_route(
+        "/api/{unmatched_api_path:path}",
+        unmatched_online_api,
+        methods=["GET", "POST", "PUT", "PATCH", "DELETE", "HEAD", "OPTIONS"],
+        include_in_schema=False,
+    )
+
     if dist_dir is not None and dist_dir.is_dir():
         from ..server import _SpaStaticFiles
         app.mount("/", _SpaStaticFiles(directory=str(dist_dir), html=True), name="spa")

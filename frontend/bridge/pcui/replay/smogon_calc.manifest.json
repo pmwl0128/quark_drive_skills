@@ -1,8 +1,0 @@
-{
-  "engine": "smogon/damage-calc",
-  "gen": 0,
-  "upstream_commit": "e7fd7e59f3eef7ea42fba3c8b83261cb4a14109d",
-  "bundle_file": "smogon_calc.bundle.js",
-  "bundle_bytes": 477217,
-  "bundle_sha256": "e8e2abfdfe83f3fe176296735e19a7e7031165f0db1ac77c44d40fa978d35854"
-}

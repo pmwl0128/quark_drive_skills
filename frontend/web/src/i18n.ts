@@ -12,6 +12,7 @@ const STRINGS = {
   "nav.matchup": { zh: "模拟", en: "Simulation", ja: "シミュレーション" },
   "nav.calc": { zh: "计算", en: "Calc", ja: "計算機" },
   "nav.teams": { zh: "存储", en: "Storage", ja: "ボックス" },
+  "nav.replay": { zh: "复盘", en: "Replay", ja: "リプレイ" },
   "library.open": {
     zh: "我的队伍与宝可梦箱", en: "My teams and Pokémon Box", ja: "マイチームとボックス" },
   "library.entry": { zh: "队伍盒子", en: "Teams & Box", ja: "チームとボックス" },

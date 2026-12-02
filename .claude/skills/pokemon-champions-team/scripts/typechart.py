@@ -43,10 +43,10 @@ TYPE_CHART: dict[str, dict[str, float]] = {
 
 # Abilities that grant immunity to an attacking type (set multiplier to 0).
 IMMUNITY_ABILITIES: dict[str, str] = {
-    # Verified against the Champions dex (2026-06-19). Abilities whose carriers are not in the
-    # Champions roster (e.g. Storm Drain, Well-Baked Body) are intentionally omitted as dead code.
+    # Verified against the Champions dex (M-A..M-D). Abilities whose carriers are not in the
+    # Champions roster (e.g. Well-Baked Body) are intentionally omitted as dead code.
     "Levitate": "Ground", "Eelevate": "Ground",   # Eelevate = Mega Eelektross's Levitate-clone
-    "Water Absorb": "Water", "Dry Skin": "Water",
+    "Water Absorb": "Water", "Dry Skin": "Water", "Storm Drain": "Water",
     "Volt Absorb": "Electric", "Lightning Rod": "Electric", "Motor Drive": "Electric",
     "Flash Fire": "Fire",
     "Sap Sipper": "Grass", "Earth Eater": "Ground",

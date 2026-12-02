@@ -15,6 +15,13 @@ import type {
 } from "@pokemon-champions/protocol";
 import { OnlineErrorDetailSchema } from "@pokemon-champions/protocol";
 import type { TeamCodeResultDto, TeamOcrResultDto } from "@pokemon-champions/protocol";
+import type {
+  ReplayEndResponseDto,
+  ReplayImportResponseDto,
+  ReplayPortableSnapshotDto,
+  ReplayResponseDto,
+  ReplaySimulateResponseDto,
+} from "@pokemon-champions/protocol";
 
 /** Lightweight dex-browse entry (projection-only shape: full cards stay lazy). */
 export interface DexIndexEntry {
@@ -74,6 +81,47 @@ export type SessionChange =
 /** `signedOut`: the bridge answers but no longer knows this tab (it restarted, so its cookie is
  * gone); `offline`: the bridge does not answer at all. Both keep retrying. */
 export type LiveStatus = "connecting" | "live" | "offline" | "signedOut";
+
+/** Local-only Replay & Live-Stream Workbench surface (`replay-v2-design.md §7.3 & §8 Phase 3`).
+ * Present ONLY on `LocalAdapter` — `OnlineAdapter` omits it so online deployments never expose
+ * or bundle `/api/local/replay-stream/*`. */
+export type ReplayStreamEvent =
+  | { type: "stream_status"; data: Record<string, unknown> }
+  | { type: "provisional_hint"; data: Record<string, unknown> }
+  | { type: "battle_start"; data: ReplayResponseDto & { streamRunId?: string; battleIndex?: number; turnEvents?: Array<Record<string, unknown>>; inferenceMs?: number } }
+  | { type: "turn_update"; data: ReplayResponseDto & { streamRunId?: string; battleIndex?: number; turnEvents?: Array<Record<string, unknown>>; inferenceMs?: number; cmdToPushMs?: number } }
+  | { type: "turn_patch"; data: ReplayResponseDto & { streamRunId?: string; battleIndex?: number; turnEvents?: Array<Record<string, unknown>>; patchedFromTurn?: number; patchReason?: string; inferenceMs?: number } }
+  | { type: "battle_end"; data: ReplayEndResponseDto & { streamRunId?: string; battleIndex?: number } }
+  | { type: "battle_pruned"; data: { streamRunId?: string; battleIndex?: number; sessionId?: string; reason?: string } }
+  | { type: "session_reset"; data: { streamRunId?: string; reason?: string } }
+  | { type: "sse_state"; state: "connecting" | "open" | "error" };
+
+export interface ReplayWorkbenchApi {
+  sources(): Promise<Record<string, unknown>>;
+  status(): Promise<Record<string, unknown>>;
+  latest(): Promise<{
+    streamRunId?: string | null;
+    status: Record<string, unknown>;
+    activeSessionId: string | null;
+    activeBattleIndex?: number | null;
+    latestTurn: ReplayResponseDto | null;
+    latestSummary: ReplayEndResponseDto | null;
+    battles?: Array<Record<string, unknown>>;
+  }>;
+  calibrate(body: Record<string, unknown>): Promise<Record<string, unknown>>;
+  startStream(body: Record<string, unknown>): Promise<Record<string, unknown>>;
+  pauseStream(): Promise<Record<string, unknown>>;
+  resumeStream(): Promise<Record<string, unknown>>;
+  stopStream(): Promise<Record<string, unknown>>;
+  subscribeStream(onEvent: (event: ReplayStreamEvent) => void): () => void;
+  importSnapshot(body: Record<string, unknown>): Promise<ReplayImportResponseDto>;
+  fromShowdownLog(body: Record<string, unknown>): Promise<ReplayImportResponseDto>;
+  exportSnapshot(sessionId: string): Promise<ReplayPortableSnapshotDto>;
+  patchTurns(sessionId: string, body: Record<string, unknown>): Promise<ReplayResponseDto>;
+  simulate(sessionId: string, body: Record<string, unknown>): Promise<ReplaySimulateResponseDto>;
+  queryState(sessionId: string, params?: Record<string, string | number | boolean>): Promise<ReplayResponseDto>;
+  endSession(sessionId: string, body?: Record<string, unknown>): Promise<ReplayEndResponseDto>;
+}
 
 /** Online-only builder wizard (llm.builder, design §7.3): one form -> a queued server-side
  * job -> one confirmed team. The client holds only the job id and read-only progress. */
@@ -138,6 +186,8 @@ export interface RuntimeAdapter {
   tuneFrontier(req: TuneFrontierRequestDto): Promise<TuneFrontierResultDto>;
   /** UEP session store — LocalAdapter only (team.uep); absent on the online runtime. */
   readonly sessions?: SessionApi;
+  /** Local Replay & Live-Stream Workbench — LocalAdapter only; absent on the online runtime. */
+  readonly replay?: ReplayWorkbenchApi;
   /** Online-only fact QA (llm.qa, design §7.2): one question, one tool-grounded answer, no
    * history. Absent on the local runtime — a local user has a real agent instead. */
   qa?(req: QaRequestDto, onProgress?: (progress: QaProgressDto) => void): Promise<QaAnswerDto>;

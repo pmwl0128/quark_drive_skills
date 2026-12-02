@@ -1,6 +1,6 @@
 import { EscapeLayers } from "./components/EscapeLayers.tsx";
 import "./components/build/styles.fields.css";
-import { Component, Suspense, lazy, useEffect, useRef, useState, type ReactNode } from "react";
+import { Component, Suspense, lazy, useEffect, useRef, useState, type ComponentType, type ReactNode } from "react";
 import { Link, Navigate, NavLink, Route, Routes, useLocation } from "react-router-dom";
 import { BRAND_LOGO } from "./assets/icons.ts";
 import { PageRailProvider, SearchEntry, useSiteSearch } from "./components/SideRail.tsx";
@@ -30,6 +30,10 @@ const loadCalcPage = () => import("./pages/CalcPage.tsx");
 const loadAssistantPage = () => import("./pages/AssistantPage.tsx");
 const loadTeamsPage = () => import("./pages/TeamsPage.tsx");
 const loadUepPages = () => import("./pages/uep/index.ts");
+const replayPageModules = import.meta.env.VITE_ENABLE_REPLAY === "1"
+  ? import.meta.glob<{ ReplayWorkbenchPage: ComponentType }>("./pages/replay/index.ts")
+  : {};
+const loadReplayPage = replayPageModules["./pages/replay/index.ts"];
 const LocalHomePage = lazy(() => import("./pages/LocalHomePage.tsx").then(m => ({ default: m.LocalHomePage })));
 // Only a runtime with a session feed can lose it; the online entry never loads this.
 const ConnectionNotice = lazy(() => import("./components/session/ConnectionNotice.tsx").then(m => ({ default: m.ConnectionNotice })));
@@ -50,6 +54,10 @@ const LibraryDock = preloadable(() => import("./components/library/LibraryDock.t
 // Both local UEP pages intentionally share one chunk; online runtimes never request it.
 const SessionsPage = lazy(() => loadUepPages().then((m) => ({ default: m.SessionsPage })));
 const SessionPage = lazy(() => loadUepPages().then((m) => ({ default: m.SessionPage })));
+// Local-only Replay & Live-Stream Workbench chunk; online runtimes and public builds omit it.
+const ReplayWorkbenchPage = loadReplayPage
+  ? lazy(() => loadReplayPage().then((m) => ({ default: m.ReplayWorkbenchPage })))
+  : null;
 
 function NavItem({ to, label, preload, end = false }: {
   to: string;
@@ -220,6 +228,10 @@ function Shell({ theme, setTheme }: { theme: ThemePreference; setTheme: (theme: 
           {can("team.uep") && (
             <NavItem to="/sessions" label={t("nav.sessions")} preload={loadUepPages} />
           )}
+          {ReplayWorkbenchPage && adapter.runtime === "local" && adapter.replay
+            && capabilities.capabilities.includes("replay.workbench") && (
+            <NavItem to="/replay" label={t("nav.replay")} preload={loadReplayPage} />
+          )}
           {/* Battle Lab is a separate app on its own origin with its own login, so this stays a plain
               external link in the same rail: no client route, no preload of another app's chunk. */}
           <a href={BATTLE_LAB_URL} target="_blank" rel="noopener noreferrer">{t("nav.battle")}</a>
@@ -266,6 +278,10 @@ function Shell({ theme, setTheme }: { theme: ThemePreference; setTheme: (theme: 
               <Route path="/sessions" element={<SessionsPage />} />
               <Route path="/sessions/:id" element={<SessionPage />} />
             </>
+          )}
+          {ReplayWorkbenchPage && adapter.runtime === "local" && adapter.replay
+            && capabilities.capabilities.includes("replay.workbench") && (
+            <Route path="/replay" element={<ReplayWorkbenchPage />} />
           )}
           <Route path="*" element={<MissingRoute />} />
           </Routes>

@@ -341,6 +341,15 @@ class ApiKeyStore:
             )
             return used + cost, grant.daily_turn_budget, day
 
+    def refund_turn(self, grant: ApiKeyGrant, *, cost: int, day: str) -> None:
+        if cost <= 0:
+            return
+        with self._lock, self._con:
+            self._con.execute(
+                "UPDATE api_key_usage SET turns_used = MAX(0, turns_used - ?) WHERE key_id=? AND day=?",
+                (int(cost), grant.key_id, day),
+            )
+
     def reserve_llm(self, grant: ApiKeyGrant, amount: int, route: str) -> ApiKeyLlmReservation:
         if not grant.allow_llm_review:
             raise ApiKeyError("llm_review_not_allowed", "this API key is not authorized for LLM review", status=403, key_id=grant.key_id)

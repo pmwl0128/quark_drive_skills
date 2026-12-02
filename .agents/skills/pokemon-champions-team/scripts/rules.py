@@ -46,13 +46,16 @@ _M_B = RuleSet(rule="M-B", sp_per_stat_cap=32, sp_total_cap=66,
 # Reviewed regulations only. M-A (seasons M-1/M-2) predates this table and its exact registration
 # contract was never reviewed, so it stays out: its partitions remain readable and refreshable, but
 # nothing may claim to have certified an M-A team's legality.
-# M-C is an additive roster update: registration limits are unchanged. This does not claim that
-# upstream data is available, and does not switch meta/current.json.
+# M-C and M-D are additive roster/item updates: registration limits are unchanged. Registering _M_D
+# here prepares legality predicates without claiming upstream data is available or switching meta/current.json.
 _M_C = RuleSet(rule="M-C", sp_per_stat_cap=32, sp_total_cap=66,
                team_min=3, team_max=6, species_clause=True, item_clause=True,
                moves_per_pokemon=4)
-_RULES: dict[str, RuleSet] = {"M-B": _M_B, "M-C": _M_C}
-ADDITIVE_PREDECESSORS = {"M-C": ("M-A", "M-B")}
+_M_D = RuleSet(rule="M-D", sp_per_stat_cap=32, sp_total_cap=66,
+               team_min=3, team_max=6, species_clause=True, item_clause=True,
+               moves_per_pokemon=4)
+_RULES: dict[str, RuleSet] = {"M-B": _M_B, "M-C": _M_C, "M-D": _M_D}
+ADDITIVE_PREDECESSORS = {"M-C": ("M-A", "M-B"), "M-D": ("M-A", "M-B", "M-C")}
 _META_CURRENT = (Path(__file__).resolve().parents[2]
                  / "pokemon-champions-meta" / "data" / "current.json")
 

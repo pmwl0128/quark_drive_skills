@@ -20,7 +20,8 @@ import { z } from "zod";
 import { TeamCodeResultDtoSchema, TeamOcrResultDtoSchema } from "@pokemon-champions/protocol";
 import {
   HttpError, fetchJson, postNdjson,
-  type DexIndexEntry, type RuntimeAdapter, type RuntimeConfig, type SessionApi, type WorkspaceApi,
+  type DexIndexEntry, type ReplayStreamEvent, type ReplayWorkbenchApi,
+  type RuntimeAdapter, type RuntimeConfig, type SessionApi, type WorkspaceApi,
 } from "./adapter.ts";
 import { loadProjectionDexIndex } from "./online.ts";
 import { SessionFeed } from "./sessionFeed.ts";
@@ -249,4 +250,51 @@ export class LocalAdapter implements RuntimeAdapter {
     return TuneFrontierResultDtoSchema.parse(
       await this.post("/team/tune/frontier", req));
   }
+
+  /** Local Replay & Live-Stream Workbench (`/api/local/replay-stream/v1/*` + `/api/replay/v1/*`). */
+  readonly replay: ReplayWorkbenchApi = {
+    sources: () => this.get("/local/replay-stream/v1/sources"),
+    status: () => this.get("/local/replay-stream/v1/status"),
+    latest: () => this.get("/local/replay-stream/v1/latest"),
+    calibrate: (body) => this.post("/local/replay-stream/v1/calibrate", body),
+    startStream: (body) => this.post("/local/replay-stream/v1/start", body),
+    pauseStream: () => this.post("/local/replay-stream/v1/pause", {}),
+    resumeStream: () => this.post("/local/replay-stream/v1/resume", {}),
+    stopStream: () => this.post("/local/replay-stream/v1/stop", {}),
+    subscribeStream: (onEvent) => {
+      const es = new EventSource(`${this.cfg.apiBase}/local/replay-stream/v1/events`);
+      onEvent({ type: "sse_state", state: "connecting" });
+      const safeParse = (raw: string) => {
+        try { return JSON.parse(raw); } catch { return null; }
+      };
+      es.addEventListener("hello", () => onEvent({ type: "sse_state", state: "open" }));
+      for (const name of [
+        "stream_status", "provisional_hint", "battle_start",
+        "turn_update", "turn_patch", "battle_end", "battle_pruned", "session_reset",
+      ] as const) {
+        es.addEventListener(name, (ev) => {
+          const data = safeParse((ev as MessageEvent).data);
+          if (data && typeof data === "object") {
+            onEvent({ type: name, data } as ReplayStreamEvent);
+          }
+        });
+      }
+      es.onerror = () => onEvent({ type: "sse_state", state: "error" });
+      return () => { es.close(); };
+    },
+    importSnapshot: (body) => this.post("/replay/v1/sessions/import", body),
+    fromShowdownLog: (body) => this.post("/replay/v1/sessions/from-showdown-log", body),
+    exportSnapshot: (sessionId) => this.get(`/replay/v1/sessions/${encodeURIComponent(sessionId)}/export`),
+    patchTurns: (sessionId, body) => this.post(`/replay/v1/sessions/${encodeURIComponent(sessionId)}/patch`, body),
+    simulate: (sessionId, body) => this.post(`/replay/v1/sessions/${encodeURIComponent(sessionId)}/simulate`, body),
+    queryState: (sessionId, params) => {
+      const qs = new URLSearchParams();
+      for (const [k, v] of Object.entries(params ?? {})) {
+        if (v !== undefined && v !== null) qs.set(k, String(v));
+      }
+      const suffix = qs.toString() ? `?${qs.toString()}` : "";
+      return this.get(`/replay/v1/sessions/${encodeURIComponent(sessionId)}/state${suffix}`);
+    },
+    endSession: (sessionId, body) => this.post(`/replay/v1/sessions/${encodeURIComponent(sessionId)}/end`, body ?? {}),
+  };
 }

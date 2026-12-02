@@ -196,14 +196,14 @@ const UEP_MESSAGES = {
   "uep.cp.reason": { zh: "仍有需要你决定的建队分支。", en: "A build decision still needs your input.",
                      ja: "構築方針について、まだユーザーの判断が必要です。" },
   "uep.cp.noPause": { zh: "无需暂停", en: "no pause", ja: "一時停止なし" },
-  "uep.frontier.title": { zh: "66-SP 帕累托前沿", en: "66-SP Pareto Frontier", ja: "66-SP パレート前線" },
-  "uep.frontier.baseline": { zh: "基线", en: "Baseline", ja: "ベースライン" },
+  "uep.frontier.title": { zh: "66-SP 配点方案扫描", en: "66-SP Spread Trade-offs", ja: "66-SP 配分トレードオフ" },
+  "uep.frontier.baseline": { zh: "当前配置", en: "Current", ja: "現在" },
   "uep.frontier.survive": { zh: "抗住", en: "Survive", ja: "耐え" },
-  "uep.frontier.actFirst": { zh: "先动", en: "Act first", ja: "先制" },
-  "uep.frontier.species": { zh: "物种下限", en: "Species floor", ja: "種族下限" },
+  "uep.frontier.actFirst": { zh: "先手", en: "Act first", ja: "先制" },
+  "uep.frontier.species": { zh: "全型覆盖", en: "Full species", ja: "全型達成" },
   "uep.frontier.tr": { zh: "戏法空间", en: "Trick Room", ja: "トリル" },
-  "uep.frontier.natures": { zh: "性格分支", en: "Nature branches", ja: "性格ブランチ" },
-  "uep.frontier.flips": { zh: "翻转", en: "flips", ja: "反転" },
+  "uep.frontier.natures": { zh: "其他性格", en: "Other natures", ja: "他の性格" },
+  "uep.frontier.flips": { zh: "项变化", en: "changes", ja: "件の変化" },
 };
 
 export const useUepT = defineMessages(UEP_MESSAGES);

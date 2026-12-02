@@ -6,7 +6,7 @@ import {
 } from "@pokemon-champions/protocol";
 import {
   IconAlertTriangle, IconArrowRight, IconCalculator, IconChartBar, IconCheck, IconChevronRight, IconFolder,
-  IconHistory, IconPlus, IconShield, IconTargetArrow, IconTimeline, IconTrophy, IconUsers,
+  IconHistory, IconPlus, IconShield, IconTargetArrow, IconTimeline, IconTrophy, IconUsers, IconVideo,
 } from "@tabler/icons-react";
 import { useMemo, useState } from "react";
 import { Link, Navigate, useLocation, useNavigate } from "react-router-dom";
@@ -119,8 +119,12 @@ function ContinueWorking({ state }: { state: ReturnType<typeof useSessionList> }
 
 function Tools() {
   const t = useLocalT();
-  const { can } = useRuntime();
+  const { adapter, capabilities, can } = useRuntime();
   const tools = [
+    {
+      id: "replay", body: "replayBody", to: "/replay", icon: IconVideo,
+      show: adapter.runtime === "local" && Boolean(adapter.replay) && capabilities.capabilities.includes("replay.workbench"),
+    },
     { id: "damage", body: "damageBody", to: "/calc", icon: IconCalculator, show: can("calc.damage") },
     { id: "speed", body: "speedBody", to: "/calc?tab=speed", icon: IconTimeline, show: can("calc.speedline") },
     { id: "durability", body: "durabilityBody", to: "/calc?tab=tune", icon: IconShield, show: can("team.tune") },

@@ -129,7 +129,7 @@ TEXT = {
     "open_session_help": {"zh": "直接打开这个会话", "ja": "このセッションを直接開く", "en": "open this session directly"},
     "no_browser_help": {"zh": "只打印地址，不打开浏览器", "ja": "URLを表示するだけでブラウザは開かない", "en": "print the link without opening a browser"},
     "open_need_daemon": {"zh": "pcui open 需要已启动的本地服务（先运行 `pcui serve`）。", "ja": "pcui open には起動中のローカルサービスが必要です（先に `pcui serve` を実行）。", "en": "pcui open needs a running daemon (`pcui serve`)."},
-    "workspace_help": {"zh": "用户工作区目录（默认：pc.env 中记住的 PCUI_WORKSPACE_DIR，否则为 ./storage）", "ja": "ユーザーワークスペース（既定：pc.env に記録された PCUI_WORKSPACE_DIR、なければ ./storage）", "en": "user workspace folder (default: PCUI_WORKSPACE_DIR remembered in pc.env, else ./storage)"},
+    "workspace_help": {"zh": "用户工作区目录（默认：config.env 中记住的 PCUI_WORKSPACE_DIR，否则为 ./storage）", "ja": "ユーザーワークスペース（既定：config.env に記録された PCUI_WORKSPACE_DIR、なければ ./storage）", "en": "user workspace folder (default: PCUI_WORKSPACE_DIR remembered in config.env, else ./storage)"},
     "workspace_missing": {"zh": "记住的工作区 {path} 不存在。为避免打开空资料库，已停止启动。若资料已移动，请用 --workspace 指向新位置；若要在原处新建，请运行 `pcui serve --workspace \"{path}\"`。", "ja": "記録されたワークスペース {path} が存在しません。空のライブラリを開かないよう起動を中止しました。移動した場合は --workspace で新しい場所を指定し、同じ場所に新規作成する場合は `pcui serve --workspace \"{path}\"` を実行してください。", "en": "the remembered workspace {path} does not exist, so the bridge did not start rather than open an empty library. If it moved, pass --workspace with the new location; to create it again there, run `pcui serve --workspace \"{path}\"`."},
     "check_companion": {"zh": "AI 助手配套技能（{target}）", "ja": "AIアシスタント用コンパニオン（{target}）", "en": "assistant companion skill ({target})"},
     "companion_installed": {"zh": "已安装", "ja": "導入済み", "en": "installed"},

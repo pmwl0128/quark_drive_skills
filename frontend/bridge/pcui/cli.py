@@ -21,8 +21,8 @@ from pathlib import Path
 from . import cli_i18n as i18n
 from .agent_setup import (COMPANION_NAME, TARGETS, agent_skill_dir, companion_status,
                           pcui_argv, pcui_command, render_companion, shell_argv)
-from .config import (CONFIG_ENV_NAME, EnvFileError, env_file_values,
-                     load_runtime_config)
+from .config import (CONFIG_ENV_NAME, EnvFileError, default_config_path,
+                     env_file_values, load_runtime_config)
 from .paths import CLIS, META_DATA, PROJECT_ROOT, SKILLS_ROOT, data_dir
 from .security import pid_alive, read_daemon_file
 from .store import Conflict, Store
@@ -661,7 +661,7 @@ def main(argv: list[str] | None = None) -> int:
                     help=i18n.t("env_file_help"))
     try:
         config_path = Path(selected.env_file).expanduser() if selected.env_file else (
-            data_dir() / CONFIG_ENV_NAME)
+            default_config_path())
         runtime_config = load_runtime_config(config_path)
     except ValueError as exc:
         ap.error(str(exc))
@@ -782,6 +782,7 @@ def main(argv: list[str] | None = None) -> int:
     replay.add_argument("--limit", type=int, default=None, help="Optional cap on snapshot count for `eval`")
     replay.add_argument("--no-zod", action="store_true", help="Skip Node Zod schema cross-check in `eval`")
     replay.add_argument("--lenient-legacy", action="store_true", help="Coerce legacy pre-1a enums during `eval` replay while still counting protocol failures")
+    replay.add_argument("--no-isolation", action="store_true", help="Disable GlobalStateAuditor observation isolation during `eval` (counterfactual baseline)")
     replay.add_argument("--showdown-log", default=None, help="Path to raw Pokemon Showdown replay .log or .json file")
     replay.add_argument("--mine-team", default=None, help="Path to known mineTeam JSON (required with --showdown-log)")
     replay.add_argument("--perspective", choices=["p1", "p2"], default="p1", help="Viewer perspective for --showdown-log")

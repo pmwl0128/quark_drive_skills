@@ -1320,8 +1320,11 @@ def _extract_caveats(doc: dict[str, Any] | None) -> list[dict[str, Any]]:
             out.append(dict(c))
         elif isinstance(c, str):
             out.append({"kind": c})
-    if doc.get("hits_range"):
-        out.append({"kind": "multi_hit", "hits_range": doc["hits_range"]})
+    hr = doc.get("hits_range")
+    if (isinstance(hr, (list, tuple)) and len(hr) == 2
+            and ((isinstance(hr[0], int) and hr[0] > 1)
+                 or (isinstance(hr[1], int) and hr[1] > 1))):
+        out.append({"kind": "multi_hit", "hits_range": list(hr)})
     return out
 
 

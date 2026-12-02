@@ -524,17 +524,32 @@ def resolve_name(c: sqlite3.Connection, kind: str, text: str, *, fuzzy: bool = T
     return miss
 
 
+# Non-base roster forms explicitly listed in champout masterdata/item.json `personal_usepoke`
+# as legal Mega Stone hosts alongside (or instead of) the bare base_species:
+#   2577 Greninjite    -> 0658000 (Greninja), 0658001 (Greninja-Bond)
+#   2579 Floettite     -> 0670005 (Floette-Eternal; bare Floette is not in roster)
+#   2643 Meowsticite   -> 0678000 (Meowstic), 0678001 (Meowstic-F)
+#   2649 Tatsugirinite -> 0978000..002 (Tatsugiri Curly / Droopy / Stretchy)
+# Regional forms (Raichu-Alola, Slowbro-Galar, etc.) are absent from `personal_usepoke` and stay excluded.
+_EXTRA_MEGA_HOSTS: dict[str, str] = {
+    "Floette-Eternal": "Floette",
+    "Meowstic-F": "Meowstic",
+    "Greninja-Bond": "Greninja",
+    "Tatsugiri-Curly": "Tatsugiri",
+    "Tatsugiri-Droopy": "Tatsugiri",
+    "Tatsugiri-Stretchy": "Tatsugiri",
+}
+
+
 def mega_forms_for(c: sqlite3.Connection, canonical: str,
                    base_species: str | None) -> list[dict[str, Any]]:
     """The Mega forms this ROSTER FORM may evolve into (holding the listed stone).
 
     `base_species` is the Species Clause GROUPING KEY, not a host pointer, so a Mega form's key
     cannot be matched against a member's name blindly: Raichu and Raichu-Alola share the key
-    "Raichu", yet only Raichu itself holds Raichuite X/Y. The strict name match is therefore the
-    rule — except for the one Champions species whose grouping key is not a roster form at all
-    (Mega Floette keys under "Floette" while the roster only has Floette-Eternal). There the
-    group's single non-Mega form is unambiguously the host, and refusing to say so is what left a
-    legal Floette-Eternal + Floettite registration counted as no Mega at all.
+    "Raichu", yet only Raichu itself holds Raichunite X/Y. Strict name match is the rule, plus
+    the exact non-base forms certified by ROM `item.json` `personal_usepoke` (`_EXTRA_MEGA_HOSTS`),
+    and the single-host fallback when the grouping key itself is not a roster form.
     """
     def rows_for(host: str) -> list[dict[str, Any]]:
         return [{"name": r["canonical"], "required_item": r["required_item"]}
@@ -545,8 +560,10 @@ def mega_forms_for(c: sqlite3.Connection, canonical: str,
     forms = rows_for(canonical)
     if forms or not base_species or base_species == canonical:
         return forms
+    if canonical in _EXTRA_MEGA_HOSTS:
+        return rows_for(_EXTRA_MEGA_HOSTS[canonical])
     if c.execute("select 1 from pokemon where canonical=?", (base_species,)).fetchone():
-        return []                       # the key IS a roster form: only that form is the host
+        return []                       # the key IS a roster form: uncertified alt forms get nothing
     hosts = [r["canonical"] for r in c.execute(
         "select canonical from pokemon where is_mega=0 and base_species=?", (base_species,))]
     return rows_for(base_species) if hosts == [canonical] else []

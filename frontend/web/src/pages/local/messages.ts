@@ -58,6 +58,8 @@ export const useLocalT = defineMessages({
   officialBody: { zh: "全分段使用率、常用配置与趋势", en: "Usage, common sets and trends across ranks", ja: "全ランクの使用率・主な型・推移" },
   competitive: { zh: "竞技环境", en: "Top Meta", ja: "競技環境" },
   competitiveBody: { zh: "从上位构筑与赛事队伍了解环境", en: "Learn from high-ranked and tournament teams", ja: "上位構築と大会チームから環境を把握" },
+  replay: { zh: "观赛与复盘", en: "Live & Replay", ja: "観戦・リプレイ" },
+  replayBody: { zh: "实时抓屏推演、对手配置反推与单骰子 What-If 分支", en: "Live capture HUD, opponent set inference and single-roll What-If branches", ja: "リアルタイム観戦HUD・相手の型推定・What-If分岐検証" },
   workspaceTitle: { zh: "工作区与备份", en: "Workspace and backup", ja: "ワークスペースとバックアップ" },
   workspaceBody: { zh: "队伍、宝可梦、计算结果和 AI 会话都保存在这个文件夹。备份时先停止本地服务，再复制整个文件夹。", en: "Teams, Pokémon, results and AI sessions live in this folder. To back up, stop the local service and copy the whole folder.", ja: "チーム、ポケモン、計算結果、AIセッションはこのフォルダに保存されます。バックアップ時はローカルサービスを止めてからフォルダごとコピーしてください。" },
   workspaceManage: { zh: "更改位置或迁移", en: "Move or change location", ja: "場所の変更・移行" },

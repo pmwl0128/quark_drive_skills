@@ -59,6 +59,21 @@ export type ReplayMatchupScope = z.infer<typeof ReplayMatchupScopeSchema>;
 export const ReplayLocaleSchema = z.enum(["zh", "ja", "en"]);
 export type ReplayLocale = z.infer<typeof ReplayLocaleSchema>;
 
+export const ReplayMineKnowledgeLevelSchema = z.enum(["exact", "progressive", "species_only"]);
+export type ReplayMineKnowledgeLevel = z.infer<typeof ReplayMineKnowledgeLevelSchema>;
+
+export const ReplayMineUpdateSchema = z.object({
+  mineIndex: z.number().int().min(0).max(5).optional(),
+  species: z.string().min(1).max(100).optional(),
+  item: z.string().min(1).max(100).nullable().optional(),
+  ability: z.string().min(1).max(100).nullable().optional(),
+  nature: z.string().min(1).max(40).nullable().optional(),
+  moves: z.array(z.string().min(1).max(100)).max(4).optional(),
+  spread: SpSpreadSchema.partial().nullable().optional(),
+  maxHp: z.number().int().positive().max(999).optional(),
+}).strict();
+export type ReplayMineUpdate = z.infer<typeof ReplayMineUpdateSchema>;
+
 export const ReplayStatusSchema = z.enum([
   "Healthy", "Burned", "Paralyzed", "Poisoned", "Badly Poisoned", "Asleep", "Frozen",
 ]);
@@ -138,8 +153,11 @@ export const ReplayEventSchema = z.discriminatedUnion("type", [
     side: ReplaySideSchema,
     slot: ReplaySlotSchema,
     ability: z.string().min(1).max(100),
+    action: z.enum(["reveal", "swap", "copy", "replace", "suppress"]).default("reveal"),
     phase: ReplayPhaseSchema.default("reactive"),
     targetSlot: ReplaySlotSchema.optional(),
+    otherSlot: ReplaySlotSchema.optional(),
+    otherAbility: z.string().min(1).max(100).nullable().optional(),
     note: z.string().max(200).optional(),
   }).strict(),
   z.object({
@@ -185,6 +203,7 @@ export const ReplayEventSchema = z.discriminatedUnion("type", [
     hitCount: z.number().int().min(1).max(10).optional(),
     phase: ReplayPhaseSchema.default("action"),
     residualGroup: ReplayResidualGroupSchema.optional(),
+    inferred: z.boolean().optional(),
   }).strict(),
   z.object({
     type: z.literal("heal"),
@@ -198,6 +217,7 @@ export const ReplayEventSchema = z.discriminatedUnion("type", [
     sourceSlot: ReplaySlotSchema.optional(),
     phase: ReplayPhaseSchema.default("action"),
     residualGroup: ReplayResidualGroupSchema.optional(),
+    inferred: z.boolean().optional(),
   }).strict(),
   z.object({
     type: z.literal("status"),
@@ -223,6 +243,7 @@ export const ReplayEventSchema = z.discriminatedUnion("type", [
     action: z.enum(["set", "end"]).default("set"),
     sourceSlot: ReplaySlotSchema.optional(),
     sourceName: z.string().max(100).optional(),
+    inferred: z.boolean().optional(),
   }).strict(),
   z.object({
     type: z.literal("terrain"),
@@ -230,6 +251,7 @@ export const ReplayEventSchema = z.discriminatedUnion("type", [
     action: z.enum(["set", "end"]).default("set"),
     sourceSlot: ReplaySlotSchema.optional(),
     sourceName: z.string().max(100).optional(),
+    inferred: z.boolean().optional(),
   }).strict(),
   z.object({
     type: z.literal("side_condition"),
@@ -237,11 +259,13 @@ export const ReplayEventSchema = z.discriminatedUnion("type", [
     condition: ReplaySideConditionSchema,
     action: z.enum(["start", "end"]).default("start"),
     layers: z.number().int().min(1).max(3).optional(),
+    inferred: z.boolean().optional(),
   }).strict(),
   z.object({
     type: z.literal("field_condition"),
     condition: ReplayFieldConditionSchema,
     action: z.enum(["start", "end"]).default("start"),
+    inferred: z.boolean().optional(),
   }).strict(),
   z.object({
     type: z.literal("faint"),
@@ -273,6 +297,7 @@ export const ReplayEventSchema = z.discriminatedUnion("type", [
     volatile: z.string().min(1).max(100),
     action: z.enum(["start", "end"]).default("start"),
     value: z.union([z.boolean(), z.string(), z.number()]).optional(),
+    inferred: z.boolean().optional(),
   }).strict(),
   z.object({
     type: z.literal("slot_swap"),
@@ -288,6 +313,9 @@ export const ReplayEventSchema = z.discriminatedUnion("type", [
     hpAfter: ReplayHpReadingSchema.optional(),
     speciesAfter: z.string().min(1).max(100).optional(),
     statusAfter: ReplayStatusSchema.optional(),
+    boostsAfter: z.record(z.string(), z.number().int().min(-6).max(6)).optional(),
+    abilityAfter: z.string().min(1).max(100).optional(),
+    clearSticky: z.boolean().optional(),
     reason: z.string().min(1).max(200),
   }).strict(),
 ]);
@@ -360,8 +388,10 @@ export const ReplayEndOfTurnHudSchema = z.object({
 /** POST /api/replay/v1/sessions */
 export const ReplayStartRequestDtoSchema = z.object({
   format: FormatIdSchema,
-  /** Main-perspective team MUST be fully specified at match start. */
-  mineTeam: z.array(TeamMemberDocSchema).min(1).max(6),
+  /** Main-perspective knowledge level: exact (default), progressive (live stream), or species_only. */
+  mineKnowledgeLevel: ReplayMineKnowledgeLevelSchema.optional(),
+  /** Main-perspective team: 1..6 complete members in exact mode; 0..6 partial/species members in progressive/species_only. */
+  mineTeam: z.array(TeamMemberDocSchema).min(0).max(6),
   foePreview: z.array(z.string().min(1).max(100)).min(1).max(6),
   foeKnownSets: z.array(ReplayFoeKnownSetSchema).max(6).optional(),
   initialLeads: z.object({
@@ -382,6 +412,7 @@ export const ReplayTurnRequestDtoSchema = z.object({
   protocolLines: z.array(z.string().max(400)).max(300).optional(),
   endOfTurnHud: ReplayEndOfTurnHudSchema.optional(),
   integrity: ReplayTurnIntegritySchema.optional(),
+  mineUpdates: z.array(ReplayMineUpdateSchema).max(6).optional(),
   detailLevel: ReplayDetailLevelSchema.optional(),
   matchupScope: ReplayMatchupScopeSchema.optional(),
   topKSets: z.number().int().min(1).max(5).optional(),
@@ -390,6 +421,31 @@ export const ReplayTurnRequestDtoSchema = z.object({
   localize: ReplayLocaleSchema.optional(),
 }).strict();
 export type ReplayTurnRequestDto = z.infer<typeof ReplayTurnRequestDtoSchema>;
+
+export const ReplayPatchTurnEntrySchema = z.object({
+  turn: z.number().int().nonnegative(),
+  events: z.array(ReplayEventSchema).max(200).optional(),
+  protocolLines: z.array(z.string().max(400)).max(300).optional(),
+  endOfTurnHud: ReplayEndOfTurnHudSchema.optional(),
+  integrity: ReplayTurnIntegritySchema.optional(),
+  mineUpdates: z.array(ReplayMineUpdateSchema).max(6).optional(),
+}).strict();
+export type ReplayPatchTurnEntry = z.infer<typeof ReplayPatchTurnEntrySchema>;
+
+/** POST /api/replay/v1/sessions/{sessionId}/patch */
+export const ReplayPatchRequestDtoSchema = z.object({
+  expectedRevision: z.number().int().nonnegative(),
+  fromTurn: z.number().int().nonnegative(),
+  turns: z.array(ReplayPatchTurnEntrySchema).max(150),
+  foePreview: z.array(z.string().min(1).max(100)).min(1).max(6).optional(),
+  detailLevel: ReplayDetailLevelSchema.optional(),
+  matchupScope: ReplayMatchupScopeSchema.optional(),
+  topKSets: z.number().int().min(1).max(5).optional(),
+  includeMatchedTeams: z.boolean().optional(),
+  matchedTeamsLimit: z.number().int().min(1).max(10).optional(),
+  localize: ReplayLocaleSchema.optional(),
+}).strict();
+export type ReplayPatchRequestDto = z.infer<typeof ReplayPatchRequestDtoSchema>;
 
 /** POST /api/replay/v1/sessions/{sessionId}/end */
 export const ReplayEndRequestDtoSchema = z.object({
@@ -405,6 +461,7 @@ export type ReplayEndRequestDto = z.infer<typeof ReplayEndRequestDtoSchema>;
 /** Portable snapshot exported by GET /export and accepted by POST /import */
 export const ReplayPortableSnapshotDtoSchema = z.object({
   schema: z.literal("quark_drive_replay_snapshot.v1"),
+  revision: z.number().int().nonnegative().optional(),
   start: ReplayStartRequestDtoSchema,
   turns: z.array(z.object({
     turn: z.number().int().nonnegative(),
@@ -412,6 +469,7 @@ export const ReplayPortableSnapshotDtoSchema = z.object({
     protocolLines: z.array(z.string().max(400)).optional(),
     endOfTurnHud: ReplayEndOfTurnHudSchema.optional(),
     integrity: ReplayTurnIntegritySchema.optional(),
+    mineUpdates: z.array(ReplayMineUpdateSchema).max(6).optional(),
   }).strict()).max(150),
   environment: z.object({
     season: z.string(),
@@ -461,6 +519,8 @@ export const ReplaySessionMetaDtoSchema = z.object({
   ended: z.boolean(),
   detailLevel: ReplayDetailLevelSchema,
   expiresAt: z.string().nullable().optional(),
+  mineKnowledgeLevel: ReplayMineKnowledgeLevelSchema.optional(),
+  patchedFromTurn: z.number().int().nonnegative().optional(),
 }).strict();
 
 export const ReplayResponseDtoSchema = z.object({
@@ -562,7 +622,26 @@ export const ReplaySimulateFoeOverrideSchema = z.object({
   spread: SpSpreadSchema.nullable().optional(),
 }).strict();
 
+export const ReplaySimulateRngOverrideSchema = z.object({
+  drawId: z.string().min(1).max(40).optional(),
+  step: z.number().int().min(1).max(4).optional(),
+  index: z.number().int().min(0).max(256).optional(),
+  kind: z.enum([
+    "damage_roll", "accuracy", "crit", "secondary", "flinch",
+    "paralysis", "confusion", "thaw", "quick_claw", "other",
+  ]).optional(),
+  actorSlot: ReplaySlotSchema.optional(),
+  targetSlot: ReplaySlotSchema.optional(),
+  move: z.string().min(1).max(100).optional(),
+  rollIndex: z.number().int().min(0).max(15).optional(),
+  outcome: z.boolean().optional(),
+  value: z.union([z.boolean(), z.number().int().min(0).max(15)]).optional(),
+}).strict();
+export type ReplaySimulateRngOverride = z.infer<typeof ReplaySimulateRngOverrideSchema>;
+
 export const ReplaySimulateRequestDtoSchema = z.object({
+  /** Optional historical turn index `0..turn` to branch from without mutating live state. */
+  atTurn: z.number().int().nonnegative().optional(),
   /** 1..4 chained Showdown Champions turns (alternative: single-turn mineActions/foeActions). */
   steps: z.array(ReplaySimulateStepSchema).min(1).max(4).optional(),
   mineActions: z.array(ReplaySimulateActionSchema).max(2).optional(),
@@ -578,6 +657,8 @@ export const ReplaySimulateRequestDtoSchema = z.object({
   rollIndex: z.number().int().min(0).max(15).default(8),
   forceHit: z.boolean().default(true),
   forceCrit: z.boolean().nullable().optional(),
+  /** Optional per-site RNG overrides (Phase 2b §7.1 P2) superseding global rollMode/forceHit/forceCrit at matched sites. */
+  rngOverrides: z.array(ReplaySimulateRngOverrideSchema).max(64).optional(),
   parseEvents: z.boolean().default(true),
 }).strict();
 export type ReplaySimulateRequestDto = z.infer<typeof ReplaySimulateRequestDtoSchema>;

@@ -979,6 +979,12 @@ _ITEM_SIGNALS = {
     "Leek": "crit rate +2 (Farfetch'd line)",
     "Normal Gem": "x1.3 Normal move (one-time)",
     "Binding Band": "binding damage 1/6 instead of 1/8",
+    # M-D newly unlocked held items.
+    "Weakness Policy": "Atk/SpA +2 when hit super-effectively (one-time)",
+    "Mirror Herb": "copies foe stat boosts once (anti-setup)",
+    "Flame Orb": "self-burns at turn end (Guts/Facade/Switcheroo)",
+    "Toxic Orb": "self-badly-poisons at turn end (Poison Heal/Toxic Boost)",
+    "Adrenaline Orb": "Speed +1 when intimidated (one-time)",
 }
 # Ability signals well-understood as team functions (objective: declared / dex ability).
 _ABILITY_SIGNALS = {
@@ -1004,6 +1010,18 @@ _ABILITY_SIGNALS = {
     "Emergency Exit": "forced back to the party below half HP",
     "Run Away": "switches out through trapping effects",
     "Libero": "becomes the type of the move it uses (once per entry)",
+    # M-D additions.
+    "Storm Drain": "draws in Water moves (Water immunity, SpA +1)",
+    "Commander": "enters ally Dondozo for omni +2 boost (doubles)",
+    "Special Order": "SpA +1 on entry",
+    "Costar": "copies ally stat changes on entry (doubles)",
+    "Download": "Atk or SpA +1 on entry based on foe's lower defense",
+    "Slow Start": "halves Attack and Speed for 5 turns",
+    "Toxic Boost": "doubles physical move power when poisoned",
+    "Transistor": "x1.3 Electric moves",
+    "Dragon's Maw": "x1.5 Dragon moves",
+    "Water Compaction": "Defense +2 when hit by a Water move",
+    "Battle Bond": "Atk/SpA/Spe +1 after a KO (once per battle)",
 }
 _ITEM_SIGNAL_I18N = {
     "Choice Band": "role_signal_choice_band", "Choice Specs": "role_signal_choice_specs",
@@ -1019,6 +1037,9 @@ _ITEM_SIGNAL_I18N = {
     "Eject Button": "role_signal_eject_button", "Red Card": "role_signal_red_card",
     "Leek": "role_signal_leek", "Normal Gem": "role_signal_normal_gem",
     "Binding Band": "role_signal_binding_band",
+    "Weakness Policy": "role_signal_weakness_policy", "Mirror Herb": "role_signal_mirror_herb",
+    "Flame Orb": "role_signal_flame_orb", "Toxic Orb": "role_signal_toxic_orb",
+    "Adrenaline Orb": "role_signal_adrenaline_orb",
 }
 _ABILITY_SIGNAL_I18N = {
     "Intimidate": "role_signal_intimidate", "Regenerator": "role_signal_regenerator",
@@ -1037,6 +1058,12 @@ _ABILITY_SIGNAL_I18N = {
     "Liquid Ooze": "role_signal_liquid_ooze", "Grass Pelt": "role_signal_grass_pelt",
     "Aura Guard": "role_signal_aura_guard", "Emergency Exit": "role_signal_emergency_exit",
     "Run Away": "role_signal_run_away", "Libero": "role_signal_libero",
+    "Storm Drain": "role_signal_storm_drain", "Commander": "role_signal_commander",
+    "Special Order": "role_signal_special_order", "Costar": "role_signal_costar",
+    "Download": "role_signal_download", "Slow Start": "role_signal_slow_start",
+    "Toxic Boost": "role_signal_toxic_boost", "Transistor": "role_signal_transistor",
+    "Dragon's Maw": "role_signal_dragons_maw", "Water Compaction": "role_signal_water_compaction",
+    "Battle Bond": "role_signal_battle_bond",
 }
 # Items / abilities that ALSO fulfil a checklist category, so team coverage agrees with the
 # per-member item/ability signals instead of contradicting them ("Leftovers — passive recovery"
@@ -1070,14 +1097,16 @@ _ABILITY_COVERAGE.update({
     "Spicy Spray": {"status"},
     "Moxie": {"setup"}, "Moody": {"setup"}, "Contrary": {"setup"},
     "Telepathy": {"partner_support"},
-    # Lightning Rod redirects single-target Electric moves away from allies (a doubles
+    # Lightning Rod / Storm Drain redirect single-target Electric/Water moves away from allies (a doubles
     # ally-protection lane); Flash Fire is NOT here — it only grants the HOLDER Fire immunity
     # and self-boost, it neither guards nor draws attacks aimed at partners (audit 2026-07-16).
     "Lightning Rod": {"side_protect"},
+    "Storm Drain": {"side_protect"},
     "Toxic Debris": {"hazard_set"},
-    # Steely Spirit boosts the ALLY's Steel moves as well as its own — an ally-directed buff, the
-    # same lane as Hospitality/Telepathy rather than a personal damage trait.
+    # Steely Spirit / Commander / Costar are ally-directed doubles support abilities.
     "Steely Spirit": {"partner_support"},
+    "Commander": {"partner_support"},
+    "Costar": {"partner_support"},
 })
 # Canonical display order for the coverage checklist (required tier first, then optional,
 # each in this order). Roles not in a format's tier map are NOT_CHECKED (omitted).

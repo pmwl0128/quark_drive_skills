@@ -5,7 +5,7 @@
   "format": "single",
   "rule": "M-C",
   "season": "M-8",
-  "built_at": "2026-11-30T07:19:13Z"
+  "built_at": "2026-12-02T12:11:36Z"
  },
  "counts": {
   "history": 1,
@@ -23,15 +23,15 @@
     "roles": 3,
     "field": 0
    },
-   "teams": 306
+   "teams": 310
   },
   "Garbodor|": {
    "source": "partners",
    "partners": [
-    "Dragonite",
-    "Meowscarada"
+    "Meowscarada",
+    "Dragonite"
    ],
-   "teams": 26
+   "teams": 28
   },
   "Gourgeist-Large|": {
    "source": "partners",
@@ -44,10 +44,10 @@
   "Gourgeist-Small|": {
    "source": "partners",
    "partners": [
-    "Rotom-Heat",
-    "Hippowdon"
+    "Tyranitar",
+    "Gardevoir"
    ],
-   "teams": 36
+   "teams": 11
   },
   "Mega Excadrill|": {
    "source": "history",

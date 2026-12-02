@@ -14,7 +14,7 @@ payload contract; run `python scripts/team.py vocab` for enumerated intent field
 - [Opponent matchup cache](#5-opponent-observed-build-matchup-cache)
 - [`build-context`](#6-build-context-intent-layer)
 - [Evidence](#7-evidence-output-side-lightweight)
-- [Frame](#8-frame-assembly-front-door)
+- [Frame](#8-frame--slate-evaluation)
 - [Top Meta](#9-top-meta-the-library-on-the-metagames-fields)
 - [Metagame speed ladder](#10-metagame-speed-ladder)
 - [Reverse observed answers](#11-reverse-observed-answers)
