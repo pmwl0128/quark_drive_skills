@@ -24,7 +24,7 @@ export function loadProjectionDexIndex(projectionBase = base): Promise<DexIndexE
   return dexIndexOnce.get(() => loadCards(projectionBase).then((cards) => cards.map((c) => ({
     key: c.key, slug: c.slug, name: c.name, nameZh: c.nameZh, nameJa: c.nameJa,
     nationalDex: c.nationalDex, types: c.types, stats: c.stats, abilities: c.abilities,
-    isMega: c.isMega, baseSpecies: c.baseSpecies,
+    isMega: c.isMega, baseSpecies: c.baseSpecies, megaForms: c.megaForms,
   }))));
 }
 

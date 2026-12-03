@@ -2,7 +2,7 @@
   "schema_version": "1",
   "asset_pack_version": "0.1.0",
   "deployment_id": "pack-0.1.0",
-  "generated_at": "2026-11-29T03:31:29+00:00",
+  "generated_at": "2026-12-02T14:32:33+00:00",
   "assets": [
     {
       "key": "pokemon:abomasnow",
@@ -1589,6 +1589,39 @@
       }
     },
     {
+      "key": "pokemon:cobalion",
+      "kind": "pokemon",
+      "national_dex": 638,
+      "form_key": "cobalion",
+      "match": "exact",
+      "files": {
+        "card": {
+          "path": "files/pokemon/cobalion.card.49422058.webp",
+          "sha256": "49422058f0f30ed6e9a6efe1e02b4bba50343e77da78a9adde08b84696ba8122",
+          "media_type": "image/webp",
+          "width": 475,
+          "height": 475,
+          "bytes": 66770
+        },
+        "dense": {
+          "path": "files/pokemon/cobalion.dense.580b1ba5.webp",
+          "sha256": "580b1ba54d28ffd64b4e54384b021ceb4726dc48d6c63133edd7f2ffffb49f91",
+          "media_type": "image/webp",
+          "width": 64,
+          "height": 64,
+          "bytes": 4298
+        }
+      },
+      "provenance": {
+        "provider": "PokeAPI/sprites (GitHub, via jsDelivr)",
+        "source_url": "https://cdn.jsdelivr.net/gh/PokeAPI/sprites@2ecb4eeacd5a1718621fc30f12772e3f60d830b9/sprites/pokemon/other/official-artwork/638.png",
+        "revision": "2ecb4eeacd5a1718621fc30f12772e3f60d830b9",
+        "retrieved_at": "2026-12-02T14:31:05+00:00",
+        "license": "Artwork rights with original owners.",
+        "rights_note": "Official Pokemon artwork mirrored by PokeAPI; artwork rights remain with The Pokemon Company and original owners; non-commercial fan use."
+      }
+    },
+    {
       "key": "pokemon:cofagrigus",
       "kind": "pokemon",
       "national_dex": 563,
@@ -1718,6 +1751,39 @@
         "retrieved_at": "2026-04-13T16:35:35+02:00",
         "license": "Repository GPL-3.0; artwork rights with original owners.",
         "rights_note": "Redistribution for this fan project confirmed with the upstream maintainer (recorded 2026-07-13). Pokemon artwork rights remain with The Pokemon Company; non-commercial fan use."
+      }
+    },
+    {
+      "key": "pokemon:cryogonal",
+      "kind": "pokemon",
+      "national_dex": 615,
+      "form_key": "cryogonal",
+      "match": "exact",
+      "files": {
+        "card": {
+          "path": "files/pokemon/cryogonal.card.21b3d5de.webp",
+          "sha256": "21b3d5deb30579522f8287c2c25af4f4be2c39197e7e54f67d4c81cd8ab33bb2",
+          "media_type": "image/webp",
+          "width": 475,
+          "height": 475,
+          "bytes": 123060
+        },
+        "dense": {
+          "path": "files/pokemon/cryogonal.dense.20500c93.webp",
+          "sha256": "20500c937287862e8f799310fd4e9b86a6ef202ec00f70ff3a0e9b1d30407b8e",
+          "media_type": "image/webp",
+          "width": 64,
+          "height": 64,
+          "bytes": 6664
+        }
+      },
+      "provenance": {
+        "provider": "PokeAPI/sprites (GitHub, via jsDelivr)",
+        "source_url": "https://cdn.jsdelivr.net/gh/PokeAPI/sprites@2ecb4eeacd5a1718621fc30f12772e3f60d830b9/sprites/pokemon/other/official-artwork/615.png",
+        "revision": "2ecb4eeacd5a1718621fc30f12772e3f60d830b9",
+        "retrieved_at": "2026-12-02T14:31:04+00:00",
+        "license": "Artwork rights with original owners.",
+        "rights_note": "Official Pokemon artwork mirrored by PokeAPI; artwork rights remain with The Pokemon Company and original owners; non-commercial fan use."
       }
     },
     {
@@ -1916,6 +1982,39 @@
         "retrieved_at": "2026-04-13T16:35:35+02:00",
         "license": "Repository GPL-3.0; artwork rights with original owners.",
         "rights_note": "Redistribution for this fan project confirmed with the upstream maintainer (recorded 2026-07-13). Pokemon artwork rights remain with The Pokemon Company; non-commercial fan use."
+      }
+    },
+    {
+      "key": "pokemon:dondozo",
+      "kind": "pokemon",
+      "national_dex": 977,
+      "form_key": "dondozo",
+      "match": "exact",
+      "files": {
+        "card": {
+          "path": "files/pokemon/dondozo.card.6a466318.webp",
+          "sha256": "6a4663183a536afc6a22de831e20522c418739b540d74267553f29cdf237562f",
+          "media_type": "image/webp",
+          "width": 475,
+          "height": 475,
+          "bytes": 76690
+        },
+        "dense": {
+          "path": "files/pokemon/dondozo.dense.872f7fc0.webp",
+          "sha256": "872f7fc07a8551f83b262aea056f4a0989afc815694500ef64c8a0ffe1c03b76",
+          "media_type": "image/webp",
+          "width": 64,
+          "height": 64,
+          "bytes": 4504
+        }
+      },
+      "provenance": {
+        "provider": "PokeAPI/sprites (GitHub, via jsDelivr)",
+        "source_url": "https://cdn.jsdelivr.net/gh/PokeAPI/sprites@2ecb4eeacd5a1718621fc30f12772e3f60d830b9/sprites/pokemon/other/official-artwork/977.png",
+        "revision": "2ecb4eeacd5a1718621fc30f12772e3f60d830b9",
+        "retrieved_at": "2026-12-02T14:31:19+00:00",
+        "license": "Artwork rights with original owners.",
+        "rights_note": "Official Pokemon artwork mirrored by PokeAPI; artwork rights remain with The Pokemon Company and original owners; non-commercial fan use."
       }
     },
     {
@@ -2414,6 +2513,39 @@
       }
     },
     {
+      "key": "pokemon:flamigo",
+      "kind": "pokemon",
+      "national_dex": 973,
+      "form_key": "flamigo",
+      "match": "exact",
+      "files": {
+        "card": {
+          "path": "files/pokemon/flamigo.card.937559bd.webp",
+          "sha256": "937559bd740403758708bd7767781316c0cca794d4de61d481c555bf594f4975",
+          "media_type": "image/webp",
+          "width": 475,
+          "height": 475,
+          "bytes": 30252
+        },
+        "dense": {
+          "path": "files/pokemon/flamigo.dense.1abfc99b.webp",
+          "sha256": "1abfc99bd6972bf51cfb136e14765aaf29f0c53b2efbaeb815bfc7f653a898db",
+          "media_type": "image/webp",
+          "width": 64,
+          "height": 64,
+          "bytes": 2240
+        }
+      },
+      "provenance": {
+        "provider": "PokeAPI/sprites (GitHub, via jsDelivr)",
+        "source_url": "https://cdn.jsdelivr.net/gh/PokeAPI/sprites@2ecb4eeacd5a1718621fc30f12772e3f60d830b9/sprites/pokemon/other/official-artwork/973.png",
+        "revision": "2ecb4eeacd5a1718621fc30f12772e3f60d830b9",
+        "retrieved_at": "2026-12-02T14:31:17+00:00",
+        "license": "Artwork rights with original owners.",
+        "rights_note": "Official Pokemon artwork mirrored by PokeAPI; artwork rights remain with The Pokemon Company and original owners; non-commercial fan use."
+      }
+    },
+    {
       "key": "pokemon:flapple",
       "kind": "pokemon",
       "national_dex": 841,
@@ -2543,6 +2675,39 @@
         "retrieved_at": "2026-04-13T16:35:35+02:00",
         "license": "Repository GPL-3.0; artwork rights with original owners.",
         "rights_note": "Redistribution for this fan project confirmed with the upstream maintainer (recorded 2026-07-13). Pokemon artwork rights remain with The Pokemon Company; non-commercial fan use."
+      }
+    },
+    {
+      "key": "pokemon:flygon",
+      "kind": "pokemon",
+      "national_dex": 330,
+      "form_key": "flygon",
+      "match": "exact",
+      "files": {
+        "card": {
+          "path": "files/pokemon/flygon.card.fbf98c11.webp",
+          "sha256": "fbf98c11be12eaeddb44a98446f0d34ba76b4f9f7d8380c959207e845989b5e0",
+          "media_type": "image/webp",
+          "width": 475,
+          "height": 475,
+          "bytes": 75908
+        },
+        "dense": {
+          "path": "files/pokemon/flygon.dense.eebfae3b.webp",
+          "sha256": "eebfae3ba9e51aa0fecadc4b20418980aefe8ca0feb298b138eee03f762cf49c",
+          "media_type": "image/webp",
+          "width": 64,
+          "height": 64,
+          "bytes": 4634
+        }
+      },
+      "provenance": {
+        "provider": "PokeAPI/sprites (GitHub, via jsDelivr)",
+        "source_url": "https://cdn.jsdelivr.net/gh/PokeAPI/sprites@2ecb4eeacd5a1718621fc30f12772e3f60d830b9/sprites/pokemon/other/official-artwork/330.png",
+        "revision": "2ecb4eeacd5a1718621fc30f12772e3f60d830b9",
+        "retrieved_at": "2026-12-02T14:30:38+00:00",
+        "license": "Artwork rights with original owners.",
+        "rights_note": "Official Pokemon artwork mirrored by PokeAPI; artwork rights remain with The Pokemon Company and original owners; non-commercial fan use."
       }
     },
     {
@@ -3305,6 +3470,39 @@
       }
     },
     {
+      "key": "pokemon:grafaiai",
+      "kind": "pokemon",
+      "national_dex": 945,
+      "form_key": "grafaiai",
+      "match": "exact",
+      "files": {
+        "card": {
+          "path": "files/pokemon/grafaiai.card.3353363c.webp",
+          "sha256": "3353363ca40f208b550dab336a691690ac092fc2f524753fe44b9f8c40d55db0",
+          "media_type": "image/webp",
+          "width": 475,
+          "height": 475,
+          "bytes": 73280
+        },
+        "dense": {
+          "path": "files/pokemon/grafaiai.dense.f1827b6d.webp",
+          "sha256": "f1827b6d6049d43387e1aa80fe45691cc2872d1fede110745d687f43ab6d32bb",
+          "media_type": "image/webp",
+          "width": 64,
+          "height": 64,
+          "bytes": 4684
+        }
+      },
+      "provenance": {
+        "provider": "PokeAPI/sprites (GitHub, via jsDelivr)",
+        "source_url": "https://cdn.jsdelivr.net/gh/PokeAPI/sprites@2ecb4eeacd5a1718621fc30f12772e3f60d830b9/sprites/pokemon/other/official-artwork/945.png",
+        "revision": "2ecb4eeacd5a1718621fc30f12772e3f60d830b9",
+        "retrieved_at": "2026-12-02T14:31:15+00:00",
+        "license": "Artwork rights with original owners.",
+        "rights_note": "Official Pokemon artwork mirrored by PokeAPI; artwork rights remain with The Pokemon Company and original owners; non-commercial fan use."
+      }
+    },
+    {
       "key": "pokemon:grapploct",
       "kind": "pokemon",
       "national_dex": 853,
@@ -3371,6 +3569,39 @@
       }
     },
     {
+      "key": "pokemon:greninja-bond",
+      "kind": "pokemon",
+      "national_dex": 658,
+      "form_key": "greninja-bond",
+      "match": "exact",
+      "files": {
+        "card": {
+          "path": "files/pokemon/greninja-bond.card.2c4c8a0a.webp",
+          "sha256": "2c4c8a0a619672f9430b960bc9117d4951a1e790f360a164ac3f9db5671be2e3",
+          "media_type": "image/webp",
+          "width": 475,
+          "height": 475,
+          "bytes": 51142
+        },
+        "dense": {
+          "path": "files/pokemon/greninja-bond.dense.6afa8c7c.webp",
+          "sha256": "6afa8c7cc93b2f9b49ddb93fc9f5918a345a7b84817e073c5ad39d5ff2bee8f0",
+          "media_type": "image/webp",
+          "width": 64,
+          "height": 64,
+          "bytes": 3224
+        }
+      },
+      "provenance": {
+        "provider": "PokeAPI/sprites (GitHub, via jsDelivr)",
+        "source_url": "https://cdn.jsdelivr.net/gh/PokeAPI/sprites@2ecb4eeacd5a1718621fc30f12772e3f60d830b9/sprites/pokemon/other/official-artwork/658.png",
+        "revision": "2ecb4eeacd5a1718621fc30f12772e3f60d830b9",
+        "retrieved_at": "2026-12-02T14:31:10+00:00",
+        "license": "Artwork rights with original owners.",
+        "rights_note": "Official Pokemon artwork mirrored by PokeAPI; artwork rights remain with The Pokemon Company and original owners; non-commercial fan use."
+      }
+    },
+    {
       "key": "pokemon:grimmsnarl",
       "kind": "pokemon",
       "national_dex": 861,
@@ -3399,6 +3630,39 @@
         "source_url": "https://cdn.jsdelivr.net/gh/PokeAPI/sprites@2ecb4eeacd5a1718621fc30f12772e3f60d830b9/sprites/pokemon/other/official-artwork/861.png",
         "revision": "2ecb4eeacd5a1718621fc30f12772e3f60d830b9",
         "retrieved_at": "2026-09-16T03:42:35+00:00",
+        "license": "Artwork rights with original owners.",
+        "rights_note": "Official Pokemon artwork mirrored by PokeAPI; artwork rights remain with The Pokemon Company and original owners; non-commercial fan use."
+      }
+    },
+    {
+      "key": "pokemon:grumpig",
+      "kind": "pokemon",
+      "national_dex": 326,
+      "form_key": "grumpig",
+      "match": "exact",
+      "files": {
+        "card": {
+          "path": "files/pokemon/grumpig.card.e726ddf9.webp",
+          "sha256": "e726ddf930abdf793370561d4d4abae5bb5809c7252191d550d6a30f396f2b5f",
+          "media_type": "image/webp",
+          "width": 475,
+          "height": 475,
+          "bytes": 89266
+        },
+        "dense": {
+          "path": "files/pokemon/grumpig.dense.f78ea949.webp",
+          "sha256": "f78ea94956220e5baa7cd3c65ace333ee14a3902ad88b7179222e794237a0ef6",
+          "media_type": "image/webp",
+          "width": 64,
+          "height": 64,
+          "bytes": 4966
+        }
+      },
+      "provenance": {
+        "provider": "PokeAPI/sprites (GitHub, via jsDelivr)",
+        "source_url": "https://cdn.jsdelivr.net/gh/PokeAPI/sprites@2ecb4eeacd5a1718621fc30f12772e3f60d830b9/sprites/pokemon/other/official-artwork/326.png",
+        "revision": "2ecb4eeacd5a1718621fc30f12772e3f60d830b9",
+        "retrieved_at": "2026-12-02T14:30:36+00:00",
         "license": "Artwork rights with original owners.",
         "rights_note": "Official Pokemon artwork mirrored by PokeAPI; artwork rights remain with The Pokemon Company and original owners; non-commercial fan use."
       }
@@ -3500,6 +3764,39 @@
         "retrieved_at": "2026-04-13T16:35:35+02:00",
         "license": "Repository GPL-3.0; artwork rights with original owners.",
         "rights_note": "Redistribution for this fan project confirmed with the upstream maintainer (recorded 2026-07-13). Pokemon artwork rights remain with The Pokemon Company; non-commercial fan use."
+      }
+    },
+    {
+      "key": "pokemon:heatran",
+      "kind": "pokemon",
+      "national_dex": 485,
+      "form_key": "heatran",
+      "match": "exact",
+      "files": {
+        "card": {
+          "path": "files/pokemon/heatran.card.6d040453.webp",
+          "sha256": "6d0404531d29f13c9e3b661fa88be72e3846a59193d215e265c51728f27d2ae2",
+          "media_type": "image/webp",
+          "width": 475,
+          "height": 475,
+          "bytes": 70298
+        },
+        "dense": {
+          "path": "files/pokemon/heatran.dense.649135e1.webp",
+          "sha256": "649135e1805984e22424a1303922258dcc7886e86179f167420d178fc9e3e0ec",
+          "media_type": "image/webp",
+          "width": 64,
+          "height": 64,
+          "bytes": 3878
+        }
+      },
+      "provenance": {
+        "provider": "PokeAPI/sprites (GitHub, via jsDelivr)",
+        "source_url": "https://cdn.jsdelivr.net/gh/PokeAPI/sprites@2ecb4eeacd5a1718621fc30f12772e3f60d830b9/sprites/pokemon/other/official-artwork/485.png",
+        "revision": "2ecb4eeacd5a1718621fc30f12772e3f60d830b9",
+        "retrieved_at": "2026-12-02T14:31:00+00:00",
+        "license": "Artwork rights with original owners.",
+        "rights_note": "Official Pokemon artwork mirrored by PokeAPI; artwork rights remain with The Pokemon Company and original owners; non-commercial fan use."
       }
     },
     {
@@ -3965,6 +4262,39 @@
       }
     },
     {
+      "key": "pokemon:kecleon",
+      "kind": "pokemon",
+      "national_dex": 352,
+      "form_key": "kecleon",
+      "match": "exact",
+      "files": {
+        "card": {
+          "path": "files/pokemon/kecleon.card.a7b5869e.webp",
+          "sha256": "a7b5869eb6d2d6f7fcb40273d85f555a8e68768974dd73daec8a4c0e43948ad8",
+          "media_type": "image/webp",
+          "width": 475,
+          "height": 475,
+          "bytes": 93626
+        },
+        "dense": {
+          "path": "files/pokemon/kecleon.dense.5654512e.webp",
+          "sha256": "5654512e5cd97a70069190371ff86748ad3665e18d793a6559dbbda018da5b87",
+          "media_type": "image/webp",
+          "width": 64,
+          "height": 64,
+          "bytes": 5332
+        }
+      },
+      "provenance": {
+        "provider": "PokeAPI/sprites (GitHub, via jsDelivr)",
+        "source_url": "https://cdn.jsdelivr.net/gh/PokeAPI/sprites@2ecb4eeacd5a1718621fc30f12772e3f60d830b9/sprites/pokemon/other/official-artwork/352.png",
+        "revision": "2ecb4eeacd5a1718621fc30f12772e3f60d830b9",
+        "retrieved_at": "2026-12-02T14:30:43+00:00",
+        "license": "Artwork rights with original owners.",
+        "rights_note": "Official Pokemon artwork mirrored by PokeAPI; artwork rights remain with The Pokemon Company and original owners; non-commercial fan use."
+      }
+    },
+    {
       "key": "pokemon:kingambit",
       "kind": "pokemon",
       "national_dex": 983,
@@ -4127,6 +4457,72 @@
         "retrieved_at": "2026-04-13T16:35:35+02:00",
         "license": "Repository GPL-3.0; artwork rights with original owners.",
         "rights_note": "Redistribution for this fan project confirmed with the upstream maintainer (recorded 2026-07-13). Pokemon artwork rights remain with The Pokemon Company; non-commercial fan use."
+      }
+    },
+    {
+      "key": "pokemon:latias",
+      "kind": "pokemon",
+      "national_dex": 380,
+      "form_key": "latias",
+      "match": "exact",
+      "files": {
+        "card": {
+          "path": "files/pokemon/latias.card.595ab2cd.webp",
+          "sha256": "595ab2cd01665e9a4326d6e61b883282ec1006095fe2cb56c984187289053aff",
+          "media_type": "image/webp",
+          "width": 475,
+          "height": 475,
+          "bytes": 51252
+        },
+        "dense": {
+          "path": "files/pokemon/latias.dense.695d060a.webp",
+          "sha256": "695d060a093a939766b189b8c31524164a7d86c2ed135af14a8f93e076b23ef8",
+          "media_type": "image/webp",
+          "width": 64,
+          "height": 64,
+          "bytes": 3410
+        }
+      },
+      "provenance": {
+        "provider": "PokeAPI/sprites (GitHub, via jsDelivr)",
+        "source_url": "https://cdn.jsdelivr.net/gh/PokeAPI/sprites@2ecb4eeacd5a1718621fc30f12772e3f60d830b9/sprites/pokemon/other/official-artwork/380.png",
+        "revision": "2ecb4eeacd5a1718621fc30f12772e3f60d830b9",
+        "retrieved_at": "2026-12-02T14:30:51+00:00",
+        "license": "Artwork rights with original owners.",
+        "rights_note": "Official Pokemon artwork mirrored by PokeAPI; artwork rights remain with The Pokemon Company and original owners; non-commercial fan use."
+      }
+    },
+    {
+      "key": "pokemon:latios",
+      "kind": "pokemon",
+      "national_dex": 381,
+      "form_key": "latios",
+      "match": "exact",
+      "files": {
+        "card": {
+          "path": "files/pokemon/latios.card.5b8ec584.webp",
+          "sha256": "5b8ec584e2206bf066402afa493be4aab26cb2f31c464d6f178296d11eb12e67",
+          "media_type": "image/webp",
+          "width": 475,
+          "height": 475,
+          "bytes": 47756
+        },
+        "dense": {
+          "path": "files/pokemon/latios.dense.3d7a6cde.webp",
+          "sha256": "3d7a6cde595046586e0642c4d57ee1a3848b8507124c4983001d8694e99853be",
+          "media_type": "image/webp",
+          "width": 64,
+          "height": 64,
+          "bytes": 3044
+        }
+      },
+      "provenance": {
+        "provider": "PokeAPI/sprites (GitHub, via jsDelivr)",
+        "source_url": "https://cdn.jsdelivr.net/gh/PokeAPI/sprites@2ecb4eeacd5a1718621fc30f12772e3f60d830b9/sprites/pokemon/other/official-artwork/381.png",
+        "revision": "2ecb4eeacd5a1718621fc30f12772e3f60d830b9",
+        "retrieved_at": "2026-12-02T14:30:54+00:00",
+        "license": "Artwork rights with original owners.",
+        "rights_note": "Official Pokemon artwork mirrored by PokeAPI; artwork rights remain with The Pokemon Company and original owners; non-commercial fan use."
       }
     },
     {
@@ -6209,6 +6605,39 @@
       }
     },
     {
+      "key": "pokemon:mega-heatran",
+      "kind": "pokemon",
+      "national_dex": 485,
+      "form_key": "mega-heatran",
+      "match": "exact",
+      "files": {
+        "card": {
+          "path": "files/pokemon/mega-heatran.card.73acdd9b.webp",
+          "sha256": "73acdd9b31bc30897ee98321244ca5d6c311895804652424bbc4e05e65f0a6f3",
+          "media_type": "image/webp",
+          "width": 120,
+          "height": 120,
+          "bytes": 12206
+        },
+        "dense": {
+          "path": "files/pokemon/mega-heatran.dense.e81bff29.webp",
+          "sha256": "e81bff29298a1f8597b5d88541c44785523363e9a7a2017c06e3513b746b4e81",
+          "media_type": "image/webp",
+          "width": 64,
+          "height": 64,
+          "bytes": 5564
+        }
+      },
+      "provenance": {
+        "provider": "SebNotFound/champions-calc",
+        "source_url": "https://github.com/SebNotFound/champions-calc",
+        "revision": "c900836",
+        "retrieved_at": "2026-10-11T10:07:50+00:00",
+        "license": "Repository GPL-3.0; artwork rights with original owners.",
+        "rights_note": "Redistribution for this fan project confirmed with the upstream maintainer (recorded 2026-07-13). Pokemon artwork rights remain with The Pokemon Company; non-commercial fan use."
+      }
+    },
+    {
       "key": "pokemon:mega-heracross",
       "kind": "pokemon",
       "national_dex": 214,
@@ -6305,6 +6734,72 @@
         "retrieved_at": "2026-04-13T16:35:35+02:00",
         "license": "Repository GPL-3.0; artwork rights with original owners.",
         "rights_note": "Redistribution for this fan project confirmed with the upstream maintainer (recorded 2026-07-13). Pokemon artwork rights remain with The Pokemon Company; non-commercial fan use."
+      }
+    },
+    {
+      "key": "pokemon:mega-latias",
+      "kind": "pokemon",
+      "national_dex": 380,
+      "form_key": "mega-latias",
+      "match": "exact",
+      "files": {
+        "card": {
+          "path": "files/pokemon/mega-latias.card.ceb81333.webp",
+          "sha256": "ceb81333745dfdd443b052142c32a8dbd6d57e0a72c30e3f66e65e96c710690c",
+          "media_type": "image/webp",
+          "width": 475,
+          "height": 475,
+          "bytes": 65478
+        },
+        "dense": {
+          "path": "files/pokemon/mega-latias.dense.d6aaa253.webp",
+          "sha256": "d6aaa253037ccd55837a60a48b398bb11ccec6945156930343ce1124de31f96d",
+          "media_type": "image/webp",
+          "width": 64,
+          "height": 64,
+          "bytes": 4614
+        }
+      },
+      "provenance": {
+        "provider": "PokeAPI/sprites (GitHub, via jsDelivr)",
+        "source_url": "https://cdn.jsdelivr.net/gh/PokeAPI/sprites@2ecb4eeacd5a1718621fc30f12772e3f60d830b9/sprites/pokemon/other/official-artwork/10062.png",
+        "revision": "2ecb4eeacd5a1718621fc30f12772e3f60d830b9",
+        "retrieved_at": "2026-12-02T14:30:52+00:00",
+        "license": "Artwork rights with original owners.",
+        "rights_note": "Official Pokemon artwork mirrored by PokeAPI; artwork rights remain with The Pokemon Company and original owners; non-commercial fan use."
+      }
+    },
+    {
+      "key": "pokemon:mega-latios",
+      "kind": "pokemon",
+      "national_dex": 381,
+      "form_key": "mega-latios",
+      "match": "exact",
+      "files": {
+        "card": {
+          "path": "files/pokemon/mega-latios.card.fd3591a5.webp",
+          "sha256": "fd3591a53c5c24eee6b847bb659a4a89ac8664de689b83c1b6e9df3567a6e83c",
+          "media_type": "image/webp",
+          "width": 475,
+          "height": 475,
+          "bytes": 48530
+        },
+        "dense": {
+          "path": "files/pokemon/mega-latios.dense.414281bf.webp",
+          "sha256": "414281bf72cfef5e092732309c1fc182b08e38de01accd703e44c0d45d03c60d",
+          "media_type": "image/webp",
+          "width": 64,
+          "height": 64,
+          "bytes": 3460
+        }
+      },
+      "provenance": {
+        "provider": "PokeAPI/sprites (GitHub, via jsDelivr)",
+        "source_url": "https://cdn.jsdelivr.net/gh/PokeAPI/sprites@2ecb4eeacd5a1718621fc30f12772e3f60d830b9/sprites/pokemon/other/official-artwork/10063.png",
+        "revision": "2ecb4eeacd5a1718621fc30f12772e3f60d830b9",
+        "retrieved_at": "2026-12-02T14:30:55+00:00",
+        "license": "Artwork rights with original owners.",
+        "rights_note": "Official Pokemon artwork mirrored by PokeAPI; artwork rights remain with The Pokemon Company and original owners; non-commercial fan use."
       }
     },
     {
@@ -7262,6 +7757,39 @@
         "retrieved_at": "2026-09-16T03:42:11+00:00",
         "license": "Artwork rights with original owners.",
         "rights_note": "Official Pokemon artwork mirrored by PokeAPI; artwork rights remain with The Pokemon Company and original owners; non-commercial fan use."
+      }
+    },
+    {
+      "key": "pokemon:mega-tatsugiri",
+      "kind": "pokemon",
+      "national_dex": 978,
+      "form_key": "mega-tatsugiri",
+      "match": "exact",
+      "files": {
+        "card": {
+          "path": "files/pokemon/mega-tatsugiri.card.910118bf.webp",
+          "sha256": "910118bfe7e73dff37df98851fe5d060aaa17bba8b85c888dbb42eccc133ccfe",
+          "media_type": "image/webp",
+          "width": 120,
+          "height": 120,
+          "bytes": 10694
+        },
+        "dense": {
+          "path": "files/pokemon/mega-tatsugiri.dense.c43372d2.webp",
+          "sha256": "c43372d2263fc399cf8ee7c8cccfbf4d3f30ffa54c4ef454690c46ef60d5754a",
+          "media_type": "image/webp",
+          "width": 64,
+          "height": 64,
+          "bytes": 5108
+        }
+      },
+      "provenance": {
+        "provider": "SebNotFound/champions-calc",
+        "source_url": "https://github.com/SebNotFound/champions-calc",
+        "revision": "c900836",
+        "retrieved_at": "2026-10-11T10:07:50+00:00",
+        "license": "Repository GPL-3.0; artwork rights with original owners.",
+        "rights_note": "Redistribution for this fan project confirmed with the upstream maintainer (recorded 2026-07-13). Pokemon artwork rights remain with The Pokemon Company; non-commercial fan use."
       }
     },
     {
@@ -8486,6 +9014,39 @@
       }
     },
     {
+      "key": "pokemon:porygon-z",
+      "kind": "pokemon",
+      "national_dex": 474,
+      "form_key": "porygon-z",
+      "match": "exact",
+      "files": {
+        "card": {
+          "path": "files/pokemon/porygon-z.card.097d8963.webp",
+          "sha256": "097d8963baf1863956b649b23760a1364ebccf329cd0a528e5be4d89b3bbe2b1",
+          "media_type": "image/webp",
+          "width": 475,
+          "height": 475,
+          "bytes": 58034
+        },
+        "dense": {
+          "path": "files/pokemon/porygon-z.dense.d869cce5.webp",
+          "sha256": "d869cce5267d4a678efc618a1a9eaab0c86f0840fa76f53d7146358bf5a83e9e",
+          "media_type": "image/webp",
+          "width": 64,
+          "height": 64,
+          "bytes": 4026
+        }
+      },
+      "provenance": {
+        "provider": "PokeAPI/sprites (GitHub, via jsDelivr)",
+        "source_url": "https://cdn.jsdelivr.net/gh/PokeAPI/sprites@2ecb4eeacd5a1718621fc30f12772e3f60d830b9/sprites/pokemon/other/official-artwork/474.png",
+        "revision": "2ecb4eeacd5a1718621fc30f12772e3f60d830b9",
+        "retrieved_at": "2026-12-02T14:30:57+00:00",
+        "license": "Artwork rights with original owners.",
+        "rights_note": "Official Pokemon artwork mirrored by PokeAPI; artwork rights remain with The Pokemon Company and original owners; non-commercial fan use."
+      }
+    },
+    {
       "key": "pokemon:primarina",
       "kind": "pokemon",
       "national_dex": 730,
@@ -8714,6 +9275,204 @@
         "retrieved_at": "2026-04-13T16:35:35+02:00",
         "license": "Repository GPL-3.0; artwork rights with original owners.",
         "rights_note": "Redistribution for this fan project confirmed with the upstream maintainer (recorded 2026-07-13). Pokemon artwork rights remain with The Pokemon Company; non-commercial fan use."
+      }
+    },
+    {
+      "key": "pokemon:regice",
+      "kind": "pokemon",
+      "national_dex": 378,
+      "form_key": "regice",
+      "match": "exact",
+      "files": {
+        "card": {
+          "path": "files/pokemon/regice.card.d0851232.webp",
+          "sha256": "d0851232fa81f665864ede2b01ea617301f4197462963d24c179cfc62d42d98a",
+          "media_type": "image/webp",
+          "width": 475,
+          "height": 475,
+          "bytes": 106096
+        },
+        "dense": {
+          "path": "files/pokemon/regice.dense.497034c3.webp",
+          "sha256": "497034c348b16af34d83e19309852fe0ce6700844ccd9e4024877a2965bb9d9a",
+          "media_type": "image/webp",
+          "width": 64,
+          "height": 64,
+          "bytes": 5534
+        }
+      },
+      "provenance": {
+        "provider": "PokeAPI/sprites (GitHub, via jsDelivr)",
+        "source_url": "https://cdn.jsdelivr.net/gh/PokeAPI/sprites@2ecb4eeacd5a1718621fc30f12772e3f60d830b9/sprites/pokemon/other/official-artwork/378.png",
+        "revision": "2ecb4eeacd5a1718621fc30f12772e3f60d830b9",
+        "retrieved_at": "2026-12-02T14:30:47+00:00",
+        "license": "Artwork rights with original owners.",
+        "rights_note": "Official Pokemon artwork mirrored by PokeAPI; artwork rights remain with The Pokemon Company and original owners; non-commercial fan use."
+      }
+    },
+    {
+      "key": "pokemon:regidrago",
+      "kind": "pokemon",
+      "national_dex": 895,
+      "form_key": "regidrago",
+      "match": "exact",
+      "files": {
+        "card": {
+          "path": "files/pokemon/regidrago.card.cb692256.webp",
+          "sha256": "cb692256c332e86238634d60f055c869ec6b92bf2999d54be8a6ba8c35b6be77",
+          "media_type": "image/webp",
+          "width": 475,
+          "height": 475,
+          "bytes": 72246
+        },
+        "dense": {
+          "path": "files/pokemon/regidrago.dense.ba62ccd2.webp",
+          "sha256": "ba62ccd205a4104db4b8ecaa4bf35dad04653abb29a9d9d8ccdd132da60b2ef3",
+          "media_type": "image/webp",
+          "width": 64,
+          "height": 64,
+          "bytes": 4094
+        }
+      },
+      "provenance": {
+        "provider": "PokeAPI/sprites (GitHub, via jsDelivr)",
+        "source_url": "https://cdn.jsdelivr.net/gh/PokeAPI/sprites@2ecb4eeacd5a1718621fc30f12772e3f60d830b9/sprites/pokemon/other/official-artwork/895.png",
+        "revision": "2ecb4eeacd5a1718621fc30f12772e3f60d830b9",
+        "retrieved_at": "2026-12-02T14:31:13+00:00",
+        "license": "Artwork rights with original owners.",
+        "rights_note": "Official Pokemon artwork mirrored by PokeAPI; artwork rights remain with The Pokemon Company and original owners; non-commercial fan use."
+      }
+    },
+    {
+      "key": "pokemon:regieleki",
+      "kind": "pokemon",
+      "national_dex": 894,
+      "form_key": "regieleki",
+      "match": "exact",
+      "files": {
+        "card": {
+          "path": "files/pokemon/regieleki.card.f84fb781.webp",
+          "sha256": "f84fb7815202a43db05b173d4a2484e7b6ea738a9378870b797afe2aed6e4ae5",
+          "media_type": "image/webp",
+          "width": 475,
+          "height": 475,
+          "bytes": 62616
+        },
+        "dense": {
+          "path": "files/pokemon/regieleki.dense.63b41978.webp",
+          "sha256": "63b41978cbeced345006cb9e25152b3e1e25b934d3c4da9c8e92789c35ba7b55",
+          "media_type": "image/webp",
+          "width": 64,
+          "height": 64,
+          "bytes": 2876
+        }
+      },
+      "provenance": {
+        "provider": "PokeAPI/sprites (GitHub, via jsDelivr)",
+        "source_url": "https://cdn.jsdelivr.net/gh/PokeAPI/sprites@2ecb4eeacd5a1718621fc30f12772e3f60d830b9/sprites/pokemon/other/official-artwork/894.png",
+        "revision": "2ecb4eeacd5a1718621fc30f12772e3f60d830b9",
+        "retrieved_at": "2026-12-02T14:31:11+00:00",
+        "license": "Artwork rights with original owners.",
+        "rights_note": "Official Pokemon artwork mirrored by PokeAPI; artwork rights remain with The Pokemon Company and original owners; non-commercial fan use."
+      }
+    },
+    {
+      "key": "pokemon:regigigas",
+      "kind": "pokemon",
+      "national_dex": 486,
+      "form_key": "regigigas",
+      "match": "exact",
+      "files": {
+        "card": {
+          "path": "files/pokemon/regigigas.card.8010851d.webp",
+          "sha256": "8010851dd60fc3772abb57d51f1296d917cf0565dd4686a165a7de77baedee94",
+          "media_type": "image/webp",
+          "width": 475,
+          "height": 475,
+          "bytes": 86912
+        },
+        "dense": {
+          "path": "files/pokemon/regigigas.dense.ab7e3de1.webp",
+          "sha256": "ab7e3de1abbe14b29b58b4fd345df377ce2f69a83e1e9c80e226bfdf88930b38",
+          "media_type": "image/webp",
+          "width": 64,
+          "height": 64,
+          "bytes": 4964
+        }
+      },
+      "provenance": {
+        "provider": "PokeAPI/sprites (GitHub, via jsDelivr)",
+        "source_url": "https://cdn.jsdelivr.net/gh/PokeAPI/sprites@2ecb4eeacd5a1718621fc30f12772e3f60d830b9/sprites/pokemon/other/official-artwork/486.png",
+        "revision": "2ecb4eeacd5a1718621fc30f12772e3f60d830b9",
+        "retrieved_at": "2026-12-02T14:31:01+00:00",
+        "license": "Artwork rights with original owners.",
+        "rights_note": "Official Pokemon artwork mirrored by PokeAPI; artwork rights remain with The Pokemon Company and original owners; non-commercial fan use."
+      }
+    },
+    {
+      "key": "pokemon:regirock",
+      "kind": "pokemon",
+      "national_dex": 377,
+      "form_key": "regirock",
+      "match": "exact",
+      "files": {
+        "card": {
+          "path": "files/pokemon/regirock.card.c5b1caa2.webp",
+          "sha256": "c5b1caa2c5941ba191a828a1801cb0990e5629048dd8f82adc6c002dd12c8573",
+          "media_type": "image/webp",
+          "width": 475,
+          "height": 475,
+          "bytes": 128342
+        },
+        "dense": {
+          "path": "files/pokemon/regirock.dense.86be1704.webp",
+          "sha256": "86be1704ed292c1c09ea22f1ebca64835dd90ea626e21734db8b202d3c5484ff",
+          "media_type": "image/webp",
+          "width": 64,
+          "height": 64,
+          "bytes": 6048
+        }
+      },
+      "provenance": {
+        "provider": "PokeAPI/sprites (GitHub, via jsDelivr)",
+        "source_url": "https://cdn.jsdelivr.net/gh/PokeAPI/sprites@2ecb4eeacd5a1718621fc30f12772e3f60d830b9/sprites/pokemon/other/official-artwork/377.png",
+        "revision": "2ecb4eeacd5a1718621fc30f12772e3f60d830b9",
+        "retrieved_at": "2026-12-02T14:30:45+00:00",
+        "license": "Artwork rights with original owners.",
+        "rights_note": "Official Pokemon artwork mirrored by PokeAPI; artwork rights remain with The Pokemon Company and original owners; non-commercial fan use."
+      }
+    },
+    {
+      "key": "pokemon:registeel",
+      "kind": "pokemon",
+      "national_dex": 379,
+      "form_key": "registeel",
+      "match": "exact",
+      "files": {
+        "card": {
+          "path": "files/pokemon/registeel.card.676c2a81.webp",
+          "sha256": "676c2a819b984282d9f63d2935dfa6f0f5d7509a4d9bbd3cbdef7bd205aeab4d",
+          "media_type": "image/webp",
+          "width": 475,
+          "height": 475,
+          "bytes": 73154
+        },
+        "dense": {
+          "path": "files/pokemon/registeel.dense.6075e09e.webp",
+          "sha256": "6075e09e25f37722989e8524950359f50e41a8f9e75e7e7cf4f789371c11c3e4",
+          "media_type": "image/webp",
+          "width": 64,
+          "height": 64,
+          "bytes": 3736
+        }
+      },
+      "provenance": {
+        "provider": "PokeAPI/sprites (GitHub, via jsDelivr)",
+        "source_url": "https://cdn.jsdelivr.net/gh/PokeAPI/sprites@2ecb4eeacd5a1718621fc30f12772e3f60d830b9/sprites/pokemon/other/official-artwork/379.png",
+        "revision": "2ecb4eeacd5a1718621fc30f12772e3f60d830b9",
+        "retrieved_at": "2026-12-02T14:30:50+00:00",
+        "license": "Artwork rights with original owners.",
+        "rights_note": "Official Pokemon artwork mirrored by PokeAPI; artwork rights remain with The Pokemon Company and original owners; non-commercial fan use."
       }
     },
     {
@@ -9473,6 +10232,39 @@
         "retrieved_at": "2026-04-13T16:35:35+02:00",
         "license": "Repository GPL-3.0; artwork rights with original owners.",
         "rights_note": "Redistribution for this fan project confirmed with the upstream maintainer (recorded 2026-07-13). Pokemon artwork rights remain with The Pokemon Company; non-commercial fan use."
+      }
+    },
+    {
+      "key": "pokemon:seviper",
+      "kind": "pokemon",
+      "national_dex": 336,
+      "form_key": "seviper",
+      "match": "exact",
+      "files": {
+        "card": {
+          "path": "files/pokemon/seviper.card.226de69d.webp",
+          "sha256": "226de69dda4d0a19baeb4878f2656c741265bbafe668b92bd84fe3205d39bada",
+          "media_type": "image/webp",
+          "width": 475,
+          "height": 475,
+          "bytes": 113824
+        },
+        "dense": {
+          "path": "files/pokemon/seviper.dense.3e3aaa69.webp",
+          "sha256": "3e3aaa69b1ef66d4351b54eac325d065c35676270f0680398604ae8e5a27da8b",
+          "media_type": "image/webp",
+          "width": 64,
+          "height": 64,
+          "bytes": 6078
+        }
+      },
+      "provenance": {
+        "provider": "PokeAPI/sprites (GitHub, via jsDelivr)",
+        "source_url": "https://cdn.jsdelivr.net/gh/PokeAPI/sprites@2ecb4eeacd5a1718621fc30f12772e3f60d830b9/sprites/pokemon/other/official-artwork/336.png",
+        "revision": "2ecb4eeacd5a1718621fc30f12772e3f60d830b9",
+        "retrieved_at": "2026-12-02T14:30:41+00:00",
+        "license": "Artwork rights with original owners.",
+        "rights_note": "Official Pokemon artwork mirrored by PokeAPI; artwork rights remain with The Pokemon Company and original owners; non-commercial fan use."
       }
     },
     {
@@ -10367,6 +11159,105 @@
       }
     },
     {
+      "key": "pokemon:tatsugiri-curly",
+      "kind": "pokemon",
+      "national_dex": 978,
+      "form_key": "tatsugiri-curly",
+      "match": "exact",
+      "files": {
+        "card": {
+          "path": "files/pokemon/tatsugiri-curly.card.61fa24e6.webp",
+          "sha256": "61fa24e60add6b9811290eea1562db0c34b9dad9a73e72dddb843d1b561ddba7",
+          "media_type": "image/webp",
+          "width": 475,
+          "height": 475,
+          "bytes": 41492
+        },
+        "dense": {
+          "path": "files/pokemon/tatsugiri-curly.dense.f63b112b.webp",
+          "sha256": "f63b112b42f4737182ffcae1e26c07dc84f8ed178bdc0f8be7ec9bf90d6d38d4",
+          "media_type": "image/webp",
+          "width": 64,
+          "height": 64,
+          "bytes": 3004
+        }
+      },
+      "provenance": {
+        "provider": "PokeAPI/sprites (GitHub, via jsDelivr)",
+        "source_url": "https://cdn.jsdelivr.net/gh/PokeAPI/sprites@2ecb4eeacd5a1718621fc30f12772e3f60d830b9/sprites/pokemon/other/official-artwork/978.png",
+        "revision": "2ecb4eeacd5a1718621fc30f12772e3f60d830b9",
+        "retrieved_at": "2026-12-02T14:31:20+00:00",
+        "license": "Artwork rights with original owners.",
+        "rights_note": "Official Pokemon artwork mirrored by PokeAPI; artwork rights remain with The Pokemon Company and original owners; non-commercial fan use."
+      }
+    },
+    {
+      "key": "pokemon:tatsugiri-droopy",
+      "kind": "pokemon",
+      "national_dex": 978,
+      "form_key": "tatsugiri-droopy",
+      "match": "exact",
+      "files": {
+        "card": {
+          "path": "files/pokemon/tatsugiri-droopy.card.a4c76656.webp",
+          "sha256": "a4c76656ef52d815ad21dd77b36a7ac275f482ea870f62bf191759b5f4bf648f",
+          "media_type": "image/webp",
+          "width": 475,
+          "height": 475,
+          "bytes": 35052
+        },
+        "dense": {
+          "path": "files/pokemon/tatsugiri-droopy.dense.61e5c786.webp",
+          "sha256": "61e5c786d0624be2e519f59dd941ad5d91307942e88bdedd5eb6a10c5a6017e6",
+          "media_type": "image/webp",
+          "width": 64,
+          "height": 64,
+          "bytes": 2346
+        }
+      },
+      "provenance": {
+        "provider": "PokeAPI/sprites (GitHub, via jsDelivr)",
+        "source_url": "https://cdn.jsdelivr.net/gh/PokeAPI/sprites@2ecb4eeacd5a1718621fc30f12772e3f60d830b9/sprites/pokemon/other/official-artwork/10258.png",
+        "revision": "2ecb4eeacd5a1718621fc30f12772e3f60d830b9",
+        "retrieved_at": "2026-12-02T14:31:22+00:00",
+        "license": "Artwork rights with original owners.",
+        "rights_note": "Official Pokemon artwork mirrored by PokeAPI; artwork rights remain with The Pokemon Company and original owners; non-commercial fan use."
+      }
+    },
+    {
+      "key": "pokemon:tatsugiri-stretchy",
+      "kind": "pokemon",
+      "national_dex": 978,
+      "form_key": "tatsugiri-stretchy",
+      "match": "exact",
+      "files": {
+        "card": {
+          "path": "files/pokemon/tatsugiri-stretchy.card.ebbb1f0a.webp",
+          "sha256": "ebbb1f0a4c8226854adae11d61a574926fb628fe6672ff9d3531588d17213dca",
+          "media_type": "image/webp",
+          "width": 475,
+          "height": 475,
+          "bytes": 37924
+        },
+        "dense": {
+          "path": "files/pokemon/tatsugiri-stretchy.dense.db7c4509.webp",
+          "sha256": "db7c45090b04c03fe8d5bc44501d6b7e2d008a3cc0431fd39b8b14c9079bc682",
+          "media_type": "image/webp",
+          "width": 64,
+          "height": 64,
+          "bytes": 2576
+        }
+      },
+      "provenance": {
+        "provider": "PokeAPI/sprites (GitHub, via jsDelivr)",
+        "source_url": "https://cdn.jsdelivr.net/gh/PokeAPI/sprites@2ecb4eeacd5a1718621fc30f12772e3f60d830b9/sprites/pokemon/other/official-artwork/10259.png",
+        "revision": "2ecb4eeacd5a1718621fc30f12772e3f60d830b9",
+        "retrieved_at": "2026-12-02T14:31:23+00:00",
+        "license": "Artwork rights with original owners.",
+        "rights_note": "Official Pokemon artwork mirrored by PokeAPI; artwork rights remain with The Pokemon Company and original owners; non-commercial fan use."
+      }
+    },
+    {
       "key": "pokemon:tauros",
       "kind": "pokemon",
       "national_dex": 128,
@@ -10496,6 +11387,39 @@
         "retrieved_at": "2026-04-13T16:35:35+02:00",
         "license": "Repository GPL-3.0; artwork rights with original owners.",
         "rights_note": "Redistribution for this fan project confirmed with the upstream maintainer (recorded 2026-07-13). Pokemon artwork rights remain with The Pokemon Company; non-commercial fan use."
+      }
+    },
+    {
+      "key": "pokemon:terrakion",
+      "kind": "pokemon",
+      "national_dex": 639,
+      "form_key": "terrakion",
+      "match": "exact",
+      "files": {
+        "card": {
+          "path": "files/pokemon/terrakion.card.acc05379.webp",
+          "sha256": "acc05379b4960f6088241cea30aa0a2effae90283479be73062d05cc7074c9eb",
+          "media_type": "image/webp",
+          "width": 475,
+          "height": 475,
+          "bytes": 85440
+        },
+        "dense": {
+          "path": "files/pokemon/terrakion.dense.a32313f4.webp",
+          "sha256": "a32313f4aaf8a4dbc76796c8c6c508d3a5c98331b5d2284f3bbaddf00e914db0",
+          "media_type": "image/webp",
+          "width": 64,
+          "height": 64,
+          "bytes": 4944
+        }
+      },
+      "provenance": {
+        "provider": "PokeAPI/sprites (GitHub, via jsDelivr)",
+        "source_url": "https://cdn.jsdelivr.net/gh/PokeAPI/sprites@2ecb4eeacd5a1718621fc30f12772e3f60d830b9/sprites/pokemon/other/official-artwork/639.png",
+        "revision": "2ecb4eeacd5a1718621fc30f12772e3f60d830b9",
+        "retrieved_at": "2026-12-02T14:31:07+00:00",
+        "license": "Artwork rights with original owners.",
+        "rights_note": "Official Pokemon artwork mirrored by PokeAPI; artwork rights remain with The Pokemon Company and original owners; non-commercial fan use."
       }
     },
     {
@@ -11192,6 +12116,39 @@
       }
     },
     {
+      "key": "pokemon:virizion",
+      "kind": "pokemon",
+      "national_dex": 640,
+      "form_key": "virizion",
+      "match": "exact",
+      "files": {
+        "card": {
+          "path": "files/pokemon/virizion.card.17339fb8.webp",
+          "sha256": "17339fb82629081db3d8ba93a9bb54669363252bd79c53f9b5d9d1118bb5f7f6",
+          "media_type": "image/webp",
+          "width": 475,
+          "height": 475,
+          "bytes": 60926
+        },
+        "dense": {
+          "path": "files/pokemon/virizion.dense.5f639838.webp",
+          "sha256": "5f63983828305062963f260a3fb79822238dc74ef0736de8be71ca67be412082",
+          "media_type": "image/webp",
+          "width": 64,
+          "height": 64,
+          "bytes": 4264
+        }
+      },
+      "provenance": {
+        "provider": "PokeAPI/sprites (GitHub, via jsDelivr)",
+        "source_url": "https://cdn.jsdelivr.net/gh/PokeAPI/sprites@2ecb4eeacd5a1718621fc30f12772e3f60d830b9/sprites/pokemon/other/official-artwork/640.png",
+        "revision": "2ecb4eeacd5a1718621fc30f12772e3f60d830b9",
+        "retrieved_at": "2026-12-02T14:31:09+00:00",
+        "license": "Artwork rights with original owners.",
+        "rights_note": "Official Pokemon artwork mirrored by PokeAPI; artwork rights remain with The Pokemon Company and original owners; non-commercial fan use."
+      }
+    },
+    {
       "key": "pokemon:vivillon",
       "kind": "pokemon",
       "national_dex": 666,
@@ -11423,6 +12380,39 @@
       }
     },
     {
+      "key": "pokemon:zangoose",
+      "kind": "pokemon",
+      "national_dex": 335,
+      "form_key": "zangoose",
+      "match": "exact",
+      "files": {
+        "card": {
+          "path": "files/pokemon/zangoose.card.8c70a7d5.webp",
+          "sha256": "8c70a7d5c70a00e7fa749a963e29bddbd40be765e100839d3c1e49ad9f1cad0d",
+          "media_type": "image/webp",
+          "width": 475,
+          "height": 475,
+          "bytes": 70980
+        },
+        "dense": {
+          "path": "files/pokemon/zangoose.dense.f76e9e43.webp",
+          "sha256": "f76e9e432b0288ca83b02ff6dd410459ab6deae7849532e831f810ae7e77958c",
+          "media_type": "image/webp",
+          "width": 64,
+          "height": 64,
+          "bytes": 3838
+        }
+      },
+      "provenance": {
+        "provider": "PokeAPI/sprites (GitHub, via jsDelivr)",
+        "source_url": "https://cdn.jsdelivr.net/gh/PokeAPI/sprites@2ecb4eeacd5a1718621fc30f12772e3f60d830b9/sprites/pokemon/other/official-artwork/335.png",
+        "revision": "2ecb4eeacd5a1718621fc30f12772e3f60d830b9",
+        "retrieved_at": "2026-12-02T14:30:39+00:00",
+        "license": "Artwork rights with original owners.",
+        "rights_note": "Official Pokemon artwork mirrored by PokeAPI; artwork rights remain with The Pokemon Company and original owners; non-commercial fan use."
+      }
+    },
+    {
       "key": "pokemon:zoroark",
       "kind": "pokemon",
       "national_dex": 571,
@@ -11553,6 +12543,29 @@
         "source_url": "https://archives.bulbagarden.net/media/upload/5/58/Bag_Absolite_Z_Champs_Sprite.png",
         "revision": "7dbf23e9bfb965d5ef467cc67b6b9821c09f50ca",
         "retrieved_at": "2026-09-09T06:16:16Z",
+        "license": "Pokemon artwork rights remain with The Pokemon Company and original owners.",
+        "rights_note": "Official Pokemon Champions Bag sprites mirrored via Bulbagarden Archives MediaWiki API; non-commercial fan use."
+      }
+    },
+    {
+      "key": "item:adrenaline-orb",
+      "kind": "item",
+      "match": "exact",
+      "files": {
+        "dense": {
+          "path": "files/items/adrenaline-orb.dense.6a649b64.webp",
+          "sha256": "6a649b6407e65387bc3fb17be74f8ba60dd830cc181730877d7a09de52fcd24a",
+          "media_type": "image/webp",
+          "width": 48,
+          "height": 48,
+          "bytes": 1692
+        }
+      },
+      "provenance": {
+        "provider": "Bulbagarden Archives (Champions Bag sprites)",
+        "source_url": "https://archives.bulbagarden.net/media/upload/c/c8/Bag_Adrenaline_Orb_Champs_Sprite.png",
+        "revision": "046ed645c4df84272216119b895b9301f27b77e0",
+        "retrieved_at": "2026-12-02T06:50:36Z",
         "license": "Pokemon artwork rights remain with The Pokemon Company and original owners.",
         "rights_note": "Official Pokemon Champions Bag sprites mirrored via Bulbagarden Archives MediaWiki API; non-commercial fan use."
       }
@@ -11716,6 +12729,29 @@
         "retrieved_at": "2026-04-13T16:35:35+02:00",
         "license": "Repository GPL-3.0; artwork rights with original owners.",
         "rights_note": "Redistribution for this fan project confirmed with the upstream maintainer (recorded 2026-07-13). Pokemon artwork rights remain with The Pokemon Company; non-commercial fan use."
+      }
+    },
+    {
+      "key": "item:assault-vest",
+      "kind": "item",
+      "match": "exact",
+      "files": {
+        "dense": {
+          "path": "files/items/assault-vest.dense.89071865.webp",
+          "sha256": "89071865b82bc7ca72c15baffd4d0dcef0ba4050b84a526769bdbd7043f9f91f",
+          "media_type": "image/webp",
+          "width": 48,
+          "height": 48,
+          "bytes": 2830
+        }
+      },
+      "provenance": {
+        "provider": "Bulbagarden Archives (Champions Bag sprites)",
+        "source_url": "https://archives.bulbagarden.net/media/upload/a/a4/Bag_Assault_Vest_Champs_Sprite.png",
+        "revision": "578f03106ea8e3ab7bc89eee514181463659da80",
+        "retrieved_at": "2026-12-02T06:50:56Z",
+        "license": "Pokemon artwork rights remain with The Pokemon Company and original owners.",
+        "rights_note": "Official Pokemon Champions Bag sprites mirrored via Bulbagarden Archives MediaWiki API; non-commercial fan use."
       }
     },
     {
@@ -12268,6 +13304,29 @@
       }
     },
     {
+      "key": "item:choice-band",
+      "kind": "item",
+      "match": "exact",
+      "files": {
+        "dense": {
+          "path": "files/items/choice-band.dense.b655b0d1.webp",
+          "sha256": "b655b0d1cf24bcfd8acacc7cb65f422ce5e8e4f80c39a27c91a2780d877b5c83",
+          "media_type": "image/webp",
+          "width": 48,
+          "height": 48,
+          "bytes": 2430
+        }
+      },
+      "provenance": {
+        "provider": "Bulbagarden Archives (Champions Bag sprites)",
+        "source_url": "https://archives.bulbagarden.net/media/upload/7/71/Bag_Choice_Band_Champs_Sprite.png",
+        "revision": "8d1ae055427373c4fa64845566109e76a3e76a1b",
+        "retrieved_at": "2026-12-02T06:51:14Z",
+        "license": "Pokemon artwork rights remain with The Pokemon Company and original owners.",
+        "rights_note": "Official Pokemon Champions Bag sprites mirrored via Bulbagarden Archives MediaWiki API; non-commercial fan use."
+      }
+    },
+    {
       "key": "item:choice-scarf",
       "kind": "item",
       "match": "exact",
@@ -12288,6 +13347,29 @@
         "retrieved_at": "2026-04-13T16:35:35+02:00",
         "license": "Repository GPL-3.0; artwork rights with original owners.",
         "rights_note": "Redistribution for this fan project confirmed with the upstream maintainer (recorded 2026-07-13). Pokemon artwork rights remain with The Pokemon Company; non-commercial fan use."
+      }
+    },
+    {
+      "key": "item:choice-specs",
+      "kind": "item",
+      "match": "exact",
+      "files": {
+        "dense": {
+          "path": "files/items/choice-specs.dense.6f555761.webp",
+          "sha256": "6f55576165a75fe02facb64f95aec04e2326237df9558a16d44ac80870c66769",
+          "media_type": "image/webp",
+          "width": 48,
+          "height": 48,
+          "bytes": 2114
+        }
+      },
+      "provenance": {
+        "provider": "Bulbagarden Archives (Champions Bag sprites)",
+        "source_url": "https://archives.bulbagarden.net/media/upload/3/39/Bag_Choice_Specs_Champs_Sprite.png",
+        "revision": "eb8f341ea1f26b03d1cdf979094d6c22a3ddaf84",
+        "retrieved_at": "2026-12-02T06:51:29Z",
+        "license": "Pokemon artwork rights remain with The Pokemon Company and original owners.",
+        "rights_note": "Official Pokemon Champions Bag sprites mirrored via Bulbagarden Archives MediaWiki API; non-commercial fan use."
       }
     },
     {
@@ -12743,6 +13825,29 @@
         "retrieved_at": "2026-04-13T16:35:35+02:00",
         "license": "Repository GPL-3.0; artwork rights with original owners.",
         "rights_note": "Redistribution for this fan project confirmed with the upstream maintainer (recorded 2026-07-13). Pokemon artwork rights remain with The Pokemon Company; non-commercial fan use."
+      }
+    },
+    {
+      "key": "item:flame-orb",
+      "kind": "item",
+      "match": "exact",
+      "files": {
+        "dense": {
+          "path": "files/items/flame-orb.dense.2cea6b0f.webp",
+          "sha256": "2cea6b0fba26b57bf79928f2dcc5c0398189cc2910c19eb7a203d7fd3e213de8",
+          "media_type": "image/webp",
+          "width": 48,
+          "height": 48,
+          "bytes": 3012
+        }
+      },
+      "provenance": {
+        "provider": "Bulbagarden Archives (Champions Bag sprites)",
+        "source_url": "https://archives.bulbagarden.net/media/upload/1/10/Bag_Flame_Orb_Champs_Sprite.png",
+        "revision": "ec3b2f29b56a312e6dced2c2e2067c8fde035586",
+        "retrieved_at": "2026-12-02T06:51:44Z",
+        "license": "Pokemon artwork rights remain with The Pokemon Company and original owners.",
+        "rights_note": "Official Pokemon Champions Bag sprites mirrored via Bulbagarden Archives MediaWiki API; non-commercial fan use."
       }
     },
     {
@@ -13205,6 +14310,29 @@
       }
     },
     {
+      "key": "item:heatranite",
+      "kind": "item",
+      "match": "exact",
+      "files": {
+        "dense": {
+          "path": "files/items/heatranite.dense.33e673db.webp",
+          "sha256": "33e673dbe6a96e5cb67c049fa38ac6dca636f3c4a35620615212b6a3538cf365",
+          "media_type": "image/webp",
+          "width": 64,
+          "height": 64,
+          "bytes": 4142
+        }
+      },
+      "provenance": {
+        "provider": "Bulbagarden Archives (Champions Bag sprites)",
+        "source_url": "https://archives.bulbagarden.net/media/upload/c/c8/Bag_Heatranite_Champs_Sprite.png",
+        "revision": "23b73b9b5e0c12bbb98caa5646aeca06b150f156",
+        "retrieved_at": "2026-12-02T06:51:59Z",
+        "license": "Pokemon artwork rights remain with The Pokemon Company and original owners.",
+        "rights_note": "Official Pokemon Champions Bag sprites mirrored via Bulbagarden Archives MediaWiki API; non-commercial fan use."
+      }
+    },
+    {
       "key": "item:heracronite",
       "kind": "item",
       "match": "exact",
@@ -13384,6 +14512,52 @@
         "retrieved_at": "2026-04-13T16:35:35+02:00",
         "license": "Repository GPL-3.0; artwork rights with original owners.",
         "rights_note": "Redistribution for this fan project confirmed with the upstream maintainer (recorded 2026-07-13). Pokemon artwork rights remain with The Pokemon Company; non-commercial fan use."
+      }
+    },
+    {
+      "key": "item:latiasite",
+      "kind": "item",
+      "match": "exact",
+      "files": {
+        "dense": {
+          "path": "files/items/latiasite.dense.1646c9d6.webp",
+          "sha256": "1646c9d6dc26c18fe86d3df7ecc61473dd0b1cf909d6e487c1f006d06326f3db",
+          "media_type": "image/webp",
+          "width": 64,
+          "height": 64,
+          "bytes": 5360
+        }
+      },
+      "provenance": {
+        "provider": "Bulbagarden Archives (Champions Bag sprites)",
+        "source_url": "https://archives.bulbagarden.net/media/upload/5/5c/Bag_Latiasite_Champs_Sprite.png",
+        "revision": "519cd284c06c1a14c84a6c7b68ae3f0b7cb931bc",
+        "retrieved_at": "2026-12-02T06:52:14Z",
+        "license": "Pokemon artwork rights remain with The Pokemon Company and original owners.",
+        "rights_note": "Official Pokemon Champions Bag sprites mirrored via Bulbagarden Archives MediaWiki API; non-commercial fan use."
+      }
+    },
+    {
+      "key": "item:latiosite",
+      "kind": "item",
+      "match": "exact",
+      "files": {
+        "dense": {
+          "path": "files/items/latiosite.dense.d644f69a.webp",
+          "sha256": "d644f69aa398e62572c9d496c224cedabf596dfaa940934c2b6500560fb1e274",
+          "media_type": "image/webp",
+          "width": 64,
+          "height": 64,
+          "bytes": 5142
+        }
+      },
+      "provenance": {
+        "provider": "Bulbagarden Archives (Champions Bag sprites)",
+        "source_url": "https://archives.bulbagarden.net/media/upload/b/b1/Bag_Latiosite_Champs_Sprite.png",
+        "revision": "3461dda7bb9c5411b287913d595694ec87c3cb88",
+        "retrieved_at": "2026-12-02T06:52:30Z",
+        "license": "Pokemon artwork rights remain with The Pokemon Company and original owners.",
+        "rights_note": "Official Pokemon Champions Bag sprites mirrored via Bulbagarden Archives MediaWiki API; non-commercial fan use."
       }
     },
     {
@@ -13884,6 +15058,29 @@
         "retrieved_at": "2026-04-13T16:35:35+02:00",
         "license": "Repository GPL-3.0; artwork rights with original owners.",
         "rights_note": "Redistribution for this fan project confirmed with the upstream maintainer (recorded 2026-07-13). Pokemon artwork rights remain with The Pokemon Company; non-commercial fan use."
+      }
+    },
+    {
+      "key": "item:mirror-herb",
+      "kind": "item",
+      "match": "exact",
+      "files": {
+        "dense": {
+          "path": "files/items/mirror-herb.dense.16733c43.webp",
+          "sha256": "16733c439fcc80d5e8950d891bf97d2b6cecd1d1f53c7a620a3eff7a1c96c4f5",
+          "media_type": "image/webp",
+          "width": 48,
+          "height": 48,
+          "bytes": 3180
+        }
+      },
+      "provenance": {
+        "provider": "Bulbagarden Archives (Champions Bag sprites)",
+        "source_url": "https://archives.bulbagarden.net/media/upload/6/68/Bag_Mirror_Herb_Champs_Sprite.png",
+        "revision": "c0460c82bc04efbc4ab2d04ef00df19bc068ef0b",
+        "retrieved_at": "2026-12-02T06:52:46Z",
+        "license": "Pokemon artwork rights remain with The Pokemon Company and original owners.",
+        "rights_note": "Official Pokemon Champions Bag sprites mirrored via Bulbagarden Archives MediaWiki API; non-commercial fan use."
       }
     },
     {
@@ -15026,6 +16223,29 @@
       }
     },
     {
+      "key": "item:tatsugirinite",
+      "kind": "item",
+      "match": "exact",
+      "files": {
+        "dense": {
+          "path": "files/items/tatsugirinite.dense.c30c732b.webp",
+          "sha256": "c30c732b382dc03484d619b4e8e12b8b90f7109114f0a6003b9f152afe57c89d",
+          "media_type": "image/webp",
+          "width": 64,
+          "height": 64,
+          "bytes": 4208
+        }
+      },
+      "provenance": {
+        "provider": "Bulbagarden Archives (Champions Bag sprites)",
+        "source_url": "https://archives.bulbagarden.net/media/upload/a/af/Bag_Tatsugirinite_Champs_Sprite.png",
+        "revision": "72bf51439fb7c003954f90a5d5a719f4b0f70942",
+        "retrieved_at": "2026-12-02T06:53:02Z",
+        "license": "Pokemon artwork rights remain with The Pokemon Company and original owners.",
+        "rights_note": "Official Pokemon Champions Bag sprites mirrored via Bulbagarden Archives MediaWiki API; non-commercial fan use."
+      }
+    },
+    {
       "key": "item:terrain-extender",
       "kind": "item",
       "match": "exact",
@@ -15044,6 +16264,29 @@
         "source_url": "https://archives.bulbagarden.net/media/upload/5/5d/Bag_Terrain_Extender_Champs_Sprite.png",
         "revision": "3d3a8cc810fce73ee7ed25b9f1bbf4b89a4fb03a",
         "retrieved_at": "2026-09-09T06:18:45Z",
+        "license": "Pokemon artwork rights remain with The Pokemon Company and original owners.",
+        "rights_note": "Official Pokemon Champions Bag sprites mirrored via Bulbagarden Archives MediaWiki API; non-commercial fan use."
+      }
+    },
+    {
+      "key": "item:toxic-orb",
+      "kind": "item",
+      "match": "exact",
+      "files": {
+        "dense": {
+          "path": "files/items/toxic-orb.dense.b03834b3.webp",
+          "sha256": "b03834b3511fcb0d36c1fb8739e5f4c268a979b6db1d5b4f9b08e9808ad04045",
+          "media_type": "image/webp",
+          "width": 48,
+          "height": 48,
+          "bytes": 3068
+        }
+      },
+      "provenance": {
+        "provider": "Bulbagarden Archives (Champions Bag sprites)",
+        "source_url": "https://archives.bulbagarden.net/media/upload/e/e8/Bag_Toxic_Orb_Champs_Sprite.png",
+        "revision": "1f64a20b89afa75a1346bb9418a89c94f367e460",
+        "retrieved_at": "2026-12-02T06:53:19Z",
         "license": "Pokemon artwork rights remain with The Pokemon Company and original owners.",
         "rights_note": "Official Pokemon Champions Bag sprites mirrored via Bulbagarden Archives MediaWiki API; non-commercial fan use."
       }
@@ -15161,6 +16404,29 @@
         "retrieved_at": "2026-04-13T16:35:35+02:00",
         "license": "Repository GPL-3.0; artwork rights with original owners.",
         "rights_note": "Redistribution for this fan project confirmed with the upstream maintainer (recorded 2026-07-13). Pokemon artwork rights remain with The Pokemon Company; non-commercial fan use."
+      }
+    },
+    {
+      "key": "item:weakness-policy",
+      "kind": "item",
+      "match": "exact",
+      "files": {
+        "dense": {
+          "path": "files/items/weakness-policy.dense.e4f1d3b8.webp",
+          "sha256": "e4f1d3b8dd10f9d3a8e518e201dcc58ba0fd87bf8d4b7118930e112919a5934c",
+          "media_type": "image/webp",
+          "width": 48,
+          "height": 48,
+          "bytes": 2252
+        }
+      },
+      "provenance": {
+        "provider": "Bulbagarden Archives (Champions Bag sprites)",
+        "source_url": "https://archives.bulbagarden.net/media/upload/d/d4/Bag_Weakness_Policy_Champs_Sprite.png",
+        "revision": "8c1b6dd84dc627c4623901c27167b219bec7349f",
+        "retrieved_at": "2026-12-02T06:53:36Z",
+        "license": "Pokemon artwork rights remain with The Pokemon Company and original owners.",
+        "rights_note": "Official Pokemon Champions Bag sprites mirrored via Bulbagarden Archives MediaWiki API; non-commercial fan use."
       }
     },
     {

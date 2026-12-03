@@ -9,7 +9,7 @@ import { displayName, useLang } from "../../../i18n.ts";
 import { optionalAssistKey, useAssistT } from "../messages.ts";
 import { useNavigate } from "react-router-dom";
 import { useDamageText } from "../../../lib/damageText.tsx";
-import { useAbilitiesByName, useItemsByName, useOppSets } from "../../../hooks.ts";
+import { useAbilitiesByName, useOppSets } from "../../../hooks.ts";
 import { readTeamMembers, stashCalcTeams, stashDamageFill, stashMatchupFill, teamToCalcMembers } from "../../../lib/team.ts";
 import { MemberHover, slugify, useMemberProse, useMemberSets } from "../../../components/team/MonChip.tsx";
 import type { TeamMemberish } from "../../../lib/team.ts";
@@ -195,7 +195,6 @@ function offenseKoChanceDiag(off: NonNullable<CheckRow["cells"]>[number]["offens
 /** The team's registered Mega Evolutions: who holds a matching stone, and the form it becomes. */
 function useMegaHolders(team: unknown) {
   const dex = useDexByName();
-  const items = useItemsByName();
   const members = readTeamMembers(team);
   // A registered Mega arrives in EITHER shape and both count toward the slot budget:
   //   base species + its stone  ('Delphox' + Delphoxite)
@@ -211,17 +210,12 @@ function useMegaHolders(team: unknown) {
       return [{ member: m.species, base: base ?? entry, mega: entry }];
     }
     if (!m.item) return [];
-    const target = items.get(m.item)?.requiredBy?.[0];
-    const mega = target ? dex.get(target) : undefined;
+    // `entry.megaForms` already carries the dex-authoritative host -> Mega mapping
+    // (`champdex.mega_forms_for`), covering multi-host stones (Tatsugirinite, Greninjite,
+    // Meowsticite, Floettite) while excluding non-host regional forms (Raichu-Alola, Slowbro-Galar).
+    const megaEntry = entry.megaForms?.find((mf) => mf.requiredItem === m.item);
+    const mega = megaEntry ? dex.get(megaEntry.name) : undefined;
     if (!mega || !mega.isMega) return [];
-    // `baseSpecies` is the Species Clause GROUPING KEY, not a host pointer. It names the holder
-    // only while the key is itself a roster form (Raichu holds Raichunite; Raichu-Alola merely
-    // shares the key and holds nothing). Champions has one species whose key is no roster form at
-    // all — Mega Floette keys under "Floette" while the roster only has Floette-Eternal — and
-    // there the group's own form is the holder. Same rule as the dex (champdex.mega_forms_for).
-    const holder = dex.get(mega.baseSpecies ?? "") ? mega.baseSpecies === entry.name
-                                                   : mega.baseSpecies === entry.baseSpecies;
-    if (!holder) return [];
     return [{ member: m.species, base: entry, mega }];
   });
   return holders;

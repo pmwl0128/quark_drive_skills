@@ -36,6 +36,7 @@ export interface DexIndexEntry {
   abilities: Array<{ name: string; nameZh?: string; nameJa?: string }>;
   isMega: boolean;
   baseSpecies?: string;   // the species this entry is a form of (Mega, regional, appearance, ...)
+  megaForms?: PokemonCardDto["megaForms"];
 }
 
 /** Local-only UEP session surface (design §4.2/§6). Artifacts are OPAQUE text here: the

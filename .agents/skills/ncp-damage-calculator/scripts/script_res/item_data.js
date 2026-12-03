@@ -494,6 +494,9 @@ var ITEMS_CHAMPIONS = [
     //Regulation M-C additions
     'Leek', 'Rocky Helmet', 'Air Balloon', 'Red Card', 'Binding Band', 'Eject Button', 'Normal Gem', 'Salamencite', 'Terrain Extender',
     'Electric Seed', 'Psychic Seed', 'Misty Seed', 'Grassy Seed', 'Absolite Z', 'Garchompite Z', 'Lucarionite Z', 'Golisopite', 'Baxcalibrite',
+    //Regulation M-D additions
+    'Choice Band', 'Toxic Orb', 'Flame Orb', 'Choice Specs', 'Weakness Policy', 'Assault Vest', 'Latiasite', 'Latiosite', 'Adrenaline Orb', 'Mirror Herb',
+    'Heatranite', 'Tatsugirinite',
 ];
 
 function getItemBoostType(item) {
@@ -637,7 +640,7 @@ function getFlingPower(item) {
         (item === 'Iron Ball' || (item === 'Big Nugget' && gen >= 8) || (gen == 4 && item === 'Klutz Iron Ball') ? 130
             : ['Hard Stone', 'Room Service'].indexOf(item) !== -1 ? 100
                 : item.indexOf('Plate') !== -1 || ['Deep Sea Tooth', 'Thick Club', 'Grip Claw'].indexOf(item) !== -1 ? 90
-                    : (item.indexOf('ite') !== -1 && item == 'Eviolite') || ['Assault Vest', 'Weakness Policy', 'Blunder Policy',
+                    : ['Assault Vest', 'Weakness Policy', 'Blunder Policy',
                         'Heavy-Duty Boots', 'Quick Claw', 'Razor Claw', 'Safety Goggles'].indexOf(item) !== -1 ? 80
                         : ['Poison Barb', 'Dragon Fang', 'Power Anklet', 'Power Band', 'Power Belt', 'Power Bracer', 'Power Lens',
                             'Power Weight', 'Burn Drive', 'Chill Drive', 'Douse Drive', 'Shock Drive'].indexOf(item) !== -1 ? 70
@@ -650,7 +653,7 @@ function getFlingPower(item) {
                                             'Razor Fang', 'Soul Dew', 'Spell Tag', 'Toxic Orb', 'Twisted Spoon', 'Absorb Bulb', 'Adrenaline Orb',
                                             'Berry Juice', 'Binding Band', 'Eject Button', 'Float Stone', 'Light Clay', 'Luminous Moss',
                                             'Metronome', 'Protective Pads', 'Shell Bell', 'Throat Spray', 'Covert Cloak', 'Loaded Dice',
-                                            'Ability Shield', 'Booster Energy', 'Clear Amulet', 'Punching Glove', 'Big Nugget'].indexOf(item) !== -1 ? 30
+                                            'Ability Shield', 'Booster Energy', 'Clear Amulet', 'Mirror Herb', 'Punching Glove', 'Big Nugget'].indexOf(item) !== -1 ? 30
                                             : 10)
         : isInt;
 }
@@ -873,15 +876,15 @@ var MEGA_STONE_USER_LOOKUP = {
     'Magearnite': 'Magearna',
     'Scovillainite': 'Scovillain',
     'Baxcalibrite': 'Baxcalibur',
-    'Tatsugirinite': 'Tatsugiri',
+    'Tatsugirinite': ['Tatsugiri-Curly', 'Tatsugiri-Droopy', 'Tatsugiri-Stretchy', 'Tatsugiri'],
     'Glimmoranite': 'Glimmora',
 };
 
 function canMega(item, species) {
-    return item in MEGA_STONE_USER_LOOKUP && MEGA_STONE_USER_LOOKUP[item].includes(species);
+    return item in MEGA_STONE_USER_LOOKUP && (Array.isArray(MEGA_STONE_USER_LOOKUP[item]) ? MEGA_STONE_USER_LOOKUP[item].includes(species) : MEGA_STONE_USER_LOOKUP[item] === species);
 }
 
-var SIGNATURE_Z_MOVE_LOOKUP = {
+const SIGNATURE_Z_MOVE_LOOKUP = {
     'Pikanium Z': { 'user': 'Pikachu', 'move': 'Volt Tackle', 'zMove': 'Catastropika' },
     'Decidium Z': { 'user': 'Decidueye', 'move': 'Spirit Shackle', 'zMove': 'Sinister Arrow Raid' },
     'Incinium Z': { 'user': 'Incineroar', 'move': 'Darkest Lariat', 'zMove': 'Malicious Moonsault' },
@@ -892,7 +895,8 @@ var SIGNATURE_Z_MOVE_LOOKUP = {
     'Snorlium Z': { 'user': 'Snorlax', 'move': 'Giga Impact', 'zMove': 'Pulverizing Pancake' },
     'Eevium Z': { 'user': 'Eevee', 'move': 'Last Resort', 'zMove': 'Extreme Evoboost' },
     'Mewnium Z': { 'user': 'Mew', 'move': 'Psychic', 'zMove': 'Genesis Supernova' },
-    'Pikashunium Z': { 'user': 'Pikachu', 'move': 'Thunderbolt', 'zMove': '10,000,000 Volt Thunderbolt' },
+    //'Pikashunium Z': { 'user': 'Pikachu', 'move': 'Thunderbolt', 'zMove': '10,000,000 Volt Thunderbolt' },
+    'Pikashunium Z': { 'user': 'Pikachu-Cap', 'move': 'Thunderbolt', 'zMove': '10,000,000 Volt Thunderbolt' },
     'Solganium Z': { 'user': ['Solgaleo', 'Necrozma-Dusk-Mane'], 'move': 'Sunsteel Strike', 'zMove': 'Searing Sunraze Smash' },
     'Lunalium Z': { 'user': ['Lunala', 'Necrozma-Dawn-Wings'], 'move': 'Moongeist Beam', 'zMove': 'Menacing Moonraze Maelstrom' },
     'Ultranecrozium Z': { 'user': 'Ultra Necrozma', 'move': 'Photon Geyser', 'zMove': 'Light That Burns the Sky' },
@@ -1014,20 +1018,20 @@ var LOCK_ITEM_LOOKUP = {
 };
 
 function cantRemoveItem(defItem, defSpecies, terrain) {
-    return defItem === null || defItem === "" || defItem.indexOf("ium Z") !== -1
+    return defItem === null || defItem === "" || defItem.indexOf("ium Z") !== -1 || canMega(defItem, defSpecies)
         || LOCK_ITEM_LOOKUP[defSpecies] === defItem
-        || canMega(defItem, defSpecies)
         || (defSpecies === "Arceus" && defItem.indexOf(" Plate") !== -1)
         || (defSpecies === "Genesect" && defItem.indexOf(" Drive") !== -1)
         || (defSpecies === "Silvally" && defItem.indexOf(" Memory") !== -1);
 }
 
 function cantFlingItem(atItem, atSpecies, defAbility) {
-    return atItem === "" || atItem === 'Klutz' || atItem.indexOf(" Gem") !== -1 || atItem.indexOf(" ium Z") !== -1 || ["Red Orb", "Blue Orb", "Rusted Sword", "Rusted Shield"].indexOf(atItem) !== -1
+    return atItem === "" || atItem === 'Klutz' || atItem.indexOf(" Gem") !== -1 || atItem.indexOf("ium Z") !== -1 || ["Red Orb", "Blue Orb", "Rusted Sword", "Rusted Shield"].indexOf(atItem) !== -1
         || (atSpecies === 'Giratina-Origin' && atItem === "Griseous Orb")
         || (atSpecies === 'Arceus' && atItem.indexOf(" Plate") !== -1)
         || (atSpecies === 'Genesect' && atItem.indexOf(" Drive") !== -1)
         || (atSpecies === 'Silvally' && atItem.indexOf(" Memory") !== -1)
-        || canMega(atItem, atSpecies)
+        || atItem in MEGA_STONE_USER_LOOKUP
+        || LOCK_ITEM_LOOKUP[atSpecies] === atItem
         || (["As One", "Unnerve"].indexOf(defAbility) !== -1 && atItem.indexOf(" Berry") !== -1);
 }

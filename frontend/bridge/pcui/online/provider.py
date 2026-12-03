@@ -519,29 +519,33 @@ def _first_name(rows: object, used: set[str] | None = None) -> str | None:
 
 @lru_cache(maxsize=1)
 def _mega_stone_hosts() -> dict[str, frozenset[str]]:
-    """Return the dex-authoritative Mega-stone -> base-species relation.
+    """Return the dex-authoritative Mega-stone -> certified host/Mega relation.
 
     Echo assembly must screen an own stone that falls outside the size-capped ``mega_options``.
-    The dex already carries both sides of that relation; spelling heuristics duplicate that
-    authority and can drift whenever a non-standard stone name is added.
+    Delegates to ``champdex.mega_forms_for`` so multi-host stones (Tatsugirinite, Greninjite,
+    Meowsticite, Floettite) include every ROM-certified form while regional forms stay excluded.
     """
+    from .. import mappers
+
     db = (SKILLS_ROOT / "pokemon-champions-dex" / "data" / "champions_dex.sqlite").resolve()
     uri = f"{db.as_uri()}?mode=ro&immutable=1"
-    with sqlite3.connect(uri, uri=True) as connection:
-        rows = connection.execute(
-            "select i.canonical, p.canonical, p.base_species "
-            "from items i join pokemon p on p.required_item=i.canonical "
-            "where i.category='mega_stone' and p.base_species is not null"
-        ).fetchall()
     hosts: dict[str, set[str]] = {}
-    for item, form, species in rows:
-        hosts.setdefault(str(item), set()).update((str(form), str(species)))
+    with sqlite3.connect(uri, uri=True) as connection:
+        connection.row_factory = sqlite3.Row
+        for row in connection.execute(
+            "select canonical, base_species from pokemon where is_mega=0"
+        ).fetchall():
+            canon = str(row["canonical"])
+            for mf in mappers._dex.mega_forms_for(connection, canon, row["base_species"]):
+                stone = mf.get("required_item")
+                if stone:
+                    hosts.setdefault(str(stone), set()).update((canon, str(mf["name"])))
     return {item: frozenset(species) for item, species in hosts.items()}
 
 
 def _is_own_mega_stone(species: str, item: str) -> bool:
     hosts = _mega_stone_hosts().get(item, ())
-    return species in hosts or species.removeprefix("Mega ") in hosts
+    return species in hosts
 
 
 @lru_cache(maxsize=1)

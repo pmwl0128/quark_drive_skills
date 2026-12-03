@@ -1,0 +1,306 @@
+{
+ "kind": "fallback_frames",
+ "schema_version": 1,
+ "built_for": {
+  "format": "single",
+  "rule": "M-D",
+  "season": "M-9",
+  "built_at": "2026-12-03T10:49:42Z"
+ },
+ "counts": {
+  "partners": 26,
+  "stand_in": 6
+ },
+ "anchors": {
+  "Aegislash-Shield|": {
+   "source": "partners",
+   "partners": [
+    "Salamence",
+    "Hippowdon"
+   ],
+   "teams": 143
+  },
+  "Cobalion|": {
+   "source": "partners",
+   "partners": [
+    "Salamence",
+    "Gyarados",
+    "Gholdengo"
+   ],
+   "teams": 7
+  },
+  "Cryogonal|": {
+   "source": "partners",
+   "partners": [
+    "Lucario",
+    "Charizard"
+   ],
+   "teams": 41
+  },
+  "Dondozo|": {
+   "source": "partners",
+   "partners": [
+    "Salamence",
+    "Floette-Eternal"
+   ],
+   "teams": 10
+  },
+  "Flamigo|": {
+   "source": "partners",
+   "partners": [
+    "Golisopod",
+    "Ninetales-Alola",
+    "Hippowdon"
+   ],
+   "teams": 4
+  },
+  "Flygon|": {
+   "source": "partners",
+   "partners": [
+    "Mawile",
+    "Mimikyu",
+    "Charizard"
+   ],
+   "teams": 5
+  },
+  "Garbodor|": {
+   "source": "stand_in",
+   "species": "Overqwil",
+   "hits": {
+    "types": 1,
+    "lean": 1,
+    "speed_band": 1,
+    "roles": 3,
+    "field": 0
+   },
+   "teams": 30
+  },
+  "Gourgeist-Large|": {
+   "source": "stand_in",
+   "species": "Sinistcha",
+   "hits": {
+    "types": 2,
+    "lean": 0,
+    "speed_band": 1,
+    "roles": 3,
+    "field": 0
+   },
+   "teams": 25
+  },
+  "Gourgeist-Small|": {
+   "source": "partners",
+   "partners": [
+    "Charizard",
+    "Gyarados",
+    "Gardevoir"
+   ],
+   "teams": 3
+  },
+  "Grafaiai|": {
+   "source": "partners",
+   "partners": [
+    "Golisopod",
+    "Dragonite"
+   ],
+   "teams": 31
+  },
+  "Greninja-Bond|": {
+   "source": "partners",
+   "partners": [
+    "Mimikyu",
+    "Archaludon",
+    "Hippowdon"
+   ],
+   "teams": 25
+  },
+  "Grumpig|": {
+   "source": "partners",
+   "partners": [
+    "Glimmora",
+    "Umbreon"
+   ],
+   "teams": 15
+  },
+  "Kecleon|": {
+   "source": "partners",
+   "partners": [
+    "Salamence",
+    "Tyranitar"
+   ],
+   "teams": 22
+  },
+  "Mega Heatran|": {
+   "source": "partners",
+   "partners": [
+    "Golisopod",
+    "Salamence",
+    "Meowscarada"
+   ],
+   "teams": 11
+  },
+  "Mega Latios|": {
+   "source": "partners",
+   "partners": [
+    "Hippowdon",
+    "Salamence",
+    "Meowscarada"
+   ],
+   "teams": 33
+  },
+  "Mega Manectric|": {
+   "source": "partners",
+   "partners": [
+    "Starmie",
+    "Corviknight"
+   ],
+   "teams": 14
+  },
+  "Meowstic-F|": {
+   "source": "partners",
+   "partners": [
+    "Lucario",
+    "Baxcalibur",
+    "Salamence"
+   ],
+   "teams": 11
+  },
+  "Morpeko-Hangry|": {
+   "source": "partners",
+   "partners": [
+    "Gyarados",
+    "Lucario"
+   ],
+   "teams": 56
+  },
+  "Porygon-Z|": {
+   "source": "partners",
+   "partners": [
+    "Dragonite",
+    "Mawile"
+   ],
+   "teams": 4
+  },
+  "Regice|": {
+   "source": "partners",
+   "partners": [
+    "Salamence",
+    "Mimikyu"
+   ],
+   "teams": 70
+  },
+  "Regidrago|": {
+   "source": "partners",
+   "partners": [
+    "Golisopod",
+    "Salamence"
+   ],
+   "teams": 72
+  },
+  "Regigigas|": {
+   "source": "stand_in",
+   "species": "Staraptor",
+   "hits": {
+    "types": 1,
+    "lean": 1,
+    "speed_band": 1,
+    "roles": 1,
+    "field": 0
+   },
+   "teams": 75
+  },
+  "Regirock|": {
+   "source": "stand_in",
+   "species": "Aggron",
+   "hits": {
+    "types": 1,
+    "lean": 1,
+    "speed_band": 1,
+    "roles": 2,
+    "field": 0
+   },
+   "teams": 56
+  },
+  "Registeel|": {
+   "source": "stand_in",
+   "species": "Mega Golisopod",
+   "hits": {
+    "types": 1,
+    "lean": 0,
+    "speed_band": 1,
+    "roles": 2,
+    "field": 0
+   },
+   "teams": 440
+  },
+  "Seviper|": {
+   "source": "partners",
+   "partners": [
+    "Archaludon",
+    "Dragonite"
+   ],
+   "teams": 50
+  },
+  "Squawkabilly-Yellow|": {
+   "source": "partners",
+   "partners": [
+    "Aegislash",
+    "Archaludon"
+   ],
+   "teams": 44
+  },
+  "Tatsugiri-Curly|": {
+   "source": "partners",
+   "partners": [
+    "Gholdengo",
+    "Slowking-Galar"
+   ],
+   "teams": 13
+  },
+  "Tatsugiri-Droopy|": {
+   "source": "partners",
+   "partners": [
+    "Gholdengo",
+    "Hippowdon",
+    "Archaludon"
+   ],
+   "teams": 16
+  },
+  "Tatsugiri-Stretchy|": {
+   "source": "partners",
+   "partners": [
+    "Rillaboom",
+    "Mimikyu",
+    "Gholdengo"
+   ],
+   "teams": 6
+  },
+  "Terrakion|": {
+   "source": "partners",
+   "partners": [
+    "Salamence",
+    "Metagross"
+   ],
+   "teams": 40
+  },
+  "Virizion|": {
+   "source": "stand_in",
+   "species": "Chesnaught",
+   "hits": {
+    "types": 2,
+    "lean": 0,
+    "speed_band": 0,
+    "roles": 4,
+    "field": 0
+   },
+   "teams": 11
+  },
+  "Zangoose|": {
+   "source": "partners",
+   "partners": [
+    "Basculegion",
+    "Hippowdon"
+   ],
+   "teams": 85
+  }
+ }
+}

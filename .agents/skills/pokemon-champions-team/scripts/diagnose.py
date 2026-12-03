@@ -937,12 +937,12 @@ _ROLE_MOVES: dict[str, set[str]] = {
     # -- both signals report. Doubles-only: a singles team never needs spread by definition.
     "spread": {
         "air cutter", "blizzard", "boomburst", "breaking swipe", "brutal swing", "bulldoze",
-        "burning jealousy", "clanging scales", "dazzling gleam", "discharge", "earthquake",
-        "electroweb", "eruption", "explosion", "heat wave", "hyper voice", "icy wind",
-        "lava plume", "make it rain", "matcha gotcha", "misty explosion", "mortal spin",
-        "muddy water", "overdrive", "parabolic charge", "petal blizzard", "rock slide",
-        "self-destruct", "sludge wave", "snarl", "sparkling aria", "struggle bug", "surf",
-        "water spout",
+        "burning jealousy", "clanging scales", "dazzling gleam", "discharge", "dragon energy",
+        "earthquake", "electroweb", "eruption", "explosion", "heat wave", "hyper voice",
+        "icy wind", "lava plume", "make it rain", "matcha gotcha", "misty explosion",
+        "mortal spin", "muddy water", "overdrive", "parabolic charge", "petal blizzard",
+        "rock slide", "self-destruct", "sludge wave", "snarl", "sparkling aria",
+        "struggle bug", "surf", "water spout",
     },
 }
 _ROLE_LABELS = {

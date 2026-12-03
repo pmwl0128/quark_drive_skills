@@ -1,11 +1,11 @@
 {
-  "built_at": "2026-09-18T10:14:58+00:00",
+  "built_at": "2026-12-02T17:02:21+00:00",
   "counts": {
-    "abilities": 216,
-    "items": 166,
-    "learnset_rows": 21659,
-    "moves": 511,
-    "pokemon": 348
+    "abilities": 229,
+    "items": 178,
+    "learnset_rows": 23426,
+    "moves": 521,
+    "pokemon": 378
   },
   "moves": [
     {
@@ -591,11 +591,11 @@
       "category": "Physical",
       "display_name": "围攻",
       "display_name_ja": "ふくろだたき",
-      "power": 14,
+      "power": 1,
       "pp": "",
       "priority": 0,
       "raw": {
-        "bp": 14,
+        "bp": 1,
         "category": "Physical",
         "hitRange": [
           1,
@@ -1363,6 +1363,36 @@
     },
     {
       "accuracy": "",
+      "canonical": "Conversion",
+      "category": "Status",
+      "display_name": "纹理",
+      "display_name_ja": "テクスチャー",
+      "power": "",
+      "pp": "",
+      "priority": 0,
+      "raw": {
+        "category": "Status",
+        "type": "Normal"
+      },
+      "type": "Normal"
+    },
+    {
+      "accuracy": "",
+      "canonical": "Conversion 2",
+      "category": "Status",
+      "display_name": "纹理２",
+      "display_name_ja": "テクスチャー２",
+      "power": "",
+      "pp": "",
+      "priority": 0,
+      "raw": {
+        "category": "Status",
+        "type": "Normal"
+      },
+      "type": "Normal"
+    },
+    {
+      "accuracy": "",
       "canonical": "Copycat",
       "category": "Status",
       "display_name": "仿效",
@@ -1575,6 +1605,24 @@
         "isSlice": true,
         "makesContact": true,
         "type": "Normal"
+      },
+      "type": "Normal"
+    },
+    {
+      "accuracy": 100,
+      "canonical": "Crush Grip",
+      "category": "Physical",
+      "display_name": "捏碎",
+      "display_name_ja": "にぎりつぶす",
+      "power": 120,
+      "pp": "",
+      "priority": 0,
+      "raw": {
+        "bp": 120,
+        "category": "Physical",
+        "makesContact": true,
+        "type": "Normal",
+        "zp": 190
       },
       "type": "Normal"
     },
@@ -1798,6 +1846,21 @@
       "type": "Water"
     },
     {
+      "accuracy": 100,
+      "canonical": "Doodle",
+      "category": "Status",
+      "display_name": "描绘",
+      "display_name_ja": "うつしえ",
+      "power": "",
+      "pp": "",
+      "priority": 0,
+      "raw": {
+        "category": "Status",
+        "type": "Normal"
+      },
+      "type": "Normal"
+    },
+    {
       "accuracy": 90,
       "canonical": "Double Hit",
       "category": "Physical",
@@ -1955,6 +2018,23 @@
           1,
           2
         ],
+        "type": "Dragon"
+      },
+      "type": "Dragon"
+    },
+    {
+      "accuracy": 100,
+      "canonical": "Dragon Energy",
+      "category": "Special",
+      "display_name": "巨龙威能",
+      "display_name_ja": "ドラゴンエナジー",
+      "power": 150,
+      "pp": "",
+      "priority": 0,
+      "raw": {
+        "bp": 150,
+        "category": "Special",
+        "isSpread": true,
         "type": "Dragon"
       },
       "type": "Dragon"
@@ -3087,7 +3167,7 @@
       "type": "Grass"
     },
     {
-      "accuracy": 90,
+      "accuracy": 100,
       "canonical": "Frost Breath",
       "category": "Special",
       "display_name": "冰息",
@@ -3431,11 +3511,11 @@
       "category": "Physical",
       "display_name": "硬压",
       "display_name_ja": "ハードプレス",
-      "power": 1,
+      "power": 100,
       "pp": "",
       "priority": 0,
       "raw": {
-        "bp": 1,
+        "bp": 100,
         "category": "Physical",
         "makesContact": true,
         "type": "Steel"
@@ -4527,6 +4607,23 @@
     },
     {
       "accuracy": 100,
+      "canonical": "Luster Purge",
+      "category": "Special",
+      "display_name": "洁净光芒",
+      "display_name_ja": "ラスターパージ",
+      "power": 95,
+      "pp": "",
+      "priority": 0,
+      "raw": {
+        "bp": 95,
+        "category": "Special",
+        "hasSecondaryEffect": true,
+        "type": "Psychic"
+      },
+      "type": "Psychic"
+    },
+    {
+      "accuracy": 100,
       "canonical": "Mach Punch",
       "category": "Physical",
       "display_name": "音速拳",
@@ -4573,6 +4670,22 @@
         "type": "Psychic"
       },
       "type": "Psychic"
+    },
+    {
+      "accuracy": 75,
+      "canonical": "Magma Storm",
+      "category": "Special",
+      "display_name": "熔岩风暴",
+      "display_name_ja": "マグマストーム",
+      "power": 100,
+      "pp": "",
+      "priority": 0,
+      "raw": {
+        "bp": 100,
+        "category": "Special",
+        "type": "Fire"
+      },
+      "type": "Fire"
     },
     {
       "accuracy": "",
@@ -4731,7 +4844,7 @@
       "type": "Steel"
     },
     {
-      "accuracy": 85,
+      "accuracy": 100,
       "canonical": "Metal Sound",
       "category": "Status",
       "display_name": "金属音",
@@ -4840,6 +4953,24 @@
         "category": "Special",
         "type": "Psychic",
         "usesOppMoves": true
+      },
+      "type": "Psychic"
+    },
+    {
+      "accuracy": 100,
+      "canonical": "Mist Ball",
+      "category": "Special",
+      "display_name": "薄雾球",
+      "display_name_ja": "ミストボール",
+      "power": 95,
+      "pp": "",
+      "priority": 0,
+      "raw": {
+        "bp": 95,
+        "category": "Special",
+        "hasSecondaryEffect": true,
+        "isBullet": true,
+        "type": "Psychic"
       },
       "type": "Psychic"
     },
@@ -5155,6 +5286,23 @@
         "type": "Fighting"
       },
       "type": "Fighting"
+    },
+    {
+      "accuracy": 100,
+      "canonical": "Order Up",
+      "category": "Physical",
+      "display_name": "上菜",
+      "display_name_ja": "いっちょうあがり",
+      "power": 80,
+      "pp": "",
+      "priority": 0,
+      "raw": {
+        "bp": 80,
+        "category": "Physical",
+        "hasSecondaryEffect": true,
+        "type": "Dragon"
+      },
+      "type": "Dragon"
     },
     {
       "accuracy": 100,
@@ -6157,7 +6305,7 @@
       "type": "Rock"
     },
     {
-      "accuracy": 90,
+      "accuracy": 95,
       "canonical": "Rock Slide",
       "category": "Physical",
       "display_name": "岩崩",
@@ -6408,7 +6556,7 @@
       "type": "Ground"
     },
     {
-      "accuracy": 85,
+      "accuracy": 100,
       "canonical": "Screech",
       "category": "Status",
       "display_name": "刺耳声",
@@ -7119,7 +7267,6 @@
       "raw": {
         "bp": 1,
         "category": "Special",
-        "stockpileBP": true,
         "type": "Normal"
       },
       "type": "Normal"
@@ -7194,7 +7341,7 @@
       "type": "Steel"
     },
     {
-      "accuracy": 90,
+      "accuracy": 100,
       "canonical": "Steel Wing",
       "category": "Physical",
       "display_name": "钢翼",
@@ -7878,6 +8025,22 @@
         "bp": 110,
         "category": "Special",
         "hasSecondaryEffect": true,
+        "type": "Electric"
+      },
+      "type": "Electric"
+    },
+    {
+      "accuracy": 90,
+      "canonical": "Thunder Cage",
+      "category": "Special",
+      "display_name": "雷电囚笼",
+      "display_name_ja": "サンダープリズン",
+      "power": 80,
+      "pp": "",
+      "priority": 0,
+      "raw": {
+        "bp": 80,
+        "category": "Special",
         "type": "Electric"
       },
       "type": "Electric"
@@ -9992,6 +10155,31 @@
     },
     {
       "abilities": [
+        "Justified"
+      ],
+      "base_species": "Cobalion",
+      "canonical": "Cobalion",
+      "display_name": "勾帕路翁",
+      "display_name_ja": "コバルオン",
+      "is_mega": 0,
+      "national_dex_no": 638,
+      "required_item": null,
+      "stats": {
+        "at": 90,
+        "df": 129,
+        "hp": 91,
+        "sa": 90,
+        "sd": 72,
+        "sp": 108
+      },
+      "types": [
+        "Steel",
+        "Fighting"
+      ],
+      "weight": 250
+    },
+    {
+      "abilities": [
         "Mummy"
       ],
       "base_species": "Cofagrigus",
@@ -10093,6 +10281,30 @@
         "Ice"
       ],
       "weight": 180
+    },
+    {
+      "abilities": [
+        "Levitate"
+      ],
+      "base_species": "Cryogonal",
+      "canonical": "Cryogonal",
+      "display_name": "几何雪花",
+      "display_name_ja": "フリージオ",
+      "is_mega": 0,
+      "national_dex_no": 615,
+      "required_item": null,
+      "stats": {
+        "at": 50,
+        "df": 50,
+        "hp": 80,
+        "sa": 95,
+        "sd": 135,
+        "sp": 105
+      },
+      "types": [
+        "Ice"
+      ],
+      "weight": 148
     },
     {
       "abilities": [
@@ -10250,6 +10462,32 @@
         "Normal"
       ],
       "weight": 4
+    },
+    {
+      "abilities": [
+        "Unaware",
+        "Oblivious",
+        "Water Veil"
+      ],
+      "base_species": "Dondozo",
+      "canonical": "Dondozo",
+      "display_name": "吃吼霸",
+      "display_name_ja": "ヘイラッシャ",
+      "is_mega": 0,
+      "national_dex_no": 977,
+      "required_item": null,
+      "stats": {
+        "at": 100,
+        "df": 115,
+        "hp": 150,
+        "sa": 65,
+        "sd": 65,
+        "sp": 35
+      },
+      "types": [
+        "Water"
+      ],
+      "weight": 220
     },
     {
       "abilities": [
@@ -10644,6 +10882,33 @@
     },
     {
       "abilities": [
+        "Scrappy",
+        "Tangled Feet",
+        "Costar"
+      ],
+      "base_species": "Flamigo",
+      "canonical": "Flamigo",
+      "display_name": "缠红鹤",
+      "display_name_ja": "カラミンゴ",
+      "is_mega": 0,
+      "national_dex_no": 973,
+      "required_item": null,
+      "stats": {
+        "at": 115,
+        "df": 74,
+        "hp": 82,
+        "sa": 75,
+        "sd": 64,
+        "sp": 90
+      },
+      "types": [
+        "Flying",
+        "Fighting"
+      ],
+      "weight": 37
+    },
+    {
+      "abilities": [
         "Ripen",
         "Gluttony",
         "Hustle"
@@ -10743,6 +11008,31 @@
         "Fairy"
       ],
       "weight": 10
+    },
+    {
+      "abilities": [
+        "Levitate"
+      ],
+      "base_species": "Flygon",
+      "canonical": "Flygon",
+      "display_name": "沙漠蜻蜓",
+      "display_name_ja": "フライゴン",
+      "is_mega": 0,
+      "national_dex_no": 330,
+      "required_item": null,
+      "stats": {
+        "at": 100,
+        "df": 80,
+        "hp": 80,
+        "sa": 80,
+        "sd": 80,
+        "sp": 100
+      },
+      "types": [
+        "Ground",
+        "Dragon"
+      ],
+      "weight": 82
     },
     {
       "abilities": [
@@ -11346,6 +11636,33 @@
     },
     {
       "abilities": [
+        "Unburden",
+        "Poison Touch",
+        "Prankster"
+      ],
+      "base_species": "Grafaiai",
+      "canonical": "Grafaiai",
+      "display_name": "涂标客",
+      "display_name_ja": "タギングル",
+      "is_mega": 0,
+      "national_dex_no": 945,
+      "required_item": null,
+      "stats": {
+        "at": 95,
+        "df": 65,
+        "hp": 63,
+        "sa": 80,
+        "sd": 72,
+        "sp": 110
+      },
+      "types": [
+        "Poison",
+        "Normal"
+      ],
+      "weight": 27.2
+    },
+    {
+      "abilities": [
         "Limber",
         "Technician"
       ],
@@ -11397,6 +11714,31 @@
     },
     {
       "abilities": [
+        "Battle Bond"
+      ],
+      "base_species": "Greninja",
+      "canonical": "Greninja-Bond",
+      "display_name": "甲贺忍蛙（牵绊变身）",
+      "display_name_ja": "ゲッコウガ（きずなへんげ）",
+      "is_mega": 0,
+      "national_dex_no": 658,
+      "required_item": null,
+      "stats": {
+        "at": 95,
+        "df": 67,
+        "hp": 72,
+        "sa": 103,
+        "sd": 71,
+        "sp": 122
+      },
+      "types": [
+        "Water",
+        "Dark"
+      ],
+      "weight": 40
+    },
+    {
+      "abilities": [
         "Prankster",
         "Frisk",
         "Pickpocket"
@@ -11421,6 +11763,32 @@
         "Fairy"
       ],
       "weight": 61
+    },
+    {
+      "abilities": [
+        "Thick Fat",
+        "Own Tempo",
+        "Gluttony"
+      ],
+      "base_species": "Grumpig",
+      "canonical": "Grumpig",
+      "display_name": "噗噗猪",
+      "display_name_ja": "ブーピッグ",
+      "is_mega": 0,
+      "national_dex_no": 326,
+      "required_item": null,
+      "stats": {
+        "at": 45,
+        "df": 65,
+        "hp": 80,
+        "sa": 90,
+        "sd": 110,
+        "sp": 80
+      },
+      "types": [
+        "Psychic"
+      ],
+      "weight": 71.5
     },
     {
       "abilities": [
@@ -11501,6 +11869,32 @@
         "Flying"
       ],
       "weight": 21.5
+    },
+    {
+      "abilities": [
+        "Flash Fire",
+        "Flame Body"
+      ],
+      "base_species": "Heatran",
+      "canonical": "Heatran",
+      "display_name": "席多蓝恩",
+      "display_name_ja": "ヒードラン",
+      "is_mega": 0,
+      "national_dex_no": 485,
+      "required_item": null,
+      "stats": {
+        "at": 90,
+        "df": 106,
+        "hp": 91,
+        "sa": 130,
+        "sd": 106,
+        "sp": 77
+      },
+      "types": [
+        "Fire",
+        "Steel"
+      ],
+      "weight": 430
     },
     {
       "abilities": [
@@ -11869,6 +12263,31 @@
     },
     {
       "abilities": [
+        "Color Change",
+        "Protean"
+      ],
+      "base_species": "Kecleon",
+      "canonical": "Kecleon",
+      "display_name": "变隐龙",
+      "display_name_ja": "カクレオン",
+      "is_mega": 0,
+      "national_dex_no": 352,
+      "required_item": null,
+      "stats": {
+        "at": 90,
+        "df": 70,
+        "hp": 60,
+        "sa": 60,
+        "sd": 120,
+        "sp": 40
+      },
+      "types": [
+        "Normal"
+      ],
+      "weight": 22
+    },
+    {
+      "abilities": [
         "Defiant",
         "Supreme Overlord",
         "Pressure"
@@ -12000,6 +12419,56 @@
         "Dark"
       ],
       "weight": 96.3
+    },
+    {
+      "abilities": [
+        "Levitate"
+      ],
+      "base_species": "Latias",
+      "canonical": "Latias",
+      "display_name": "拉帝亚斯",
+      "display_name_ja": "ラティアス",
+      "is_mega": 0,
+      "national_dex_no": 380,
+      "required_item": null,
+      "stats": {
+        "at": 80,
+        "df": 90,
+        "hp": 80,
+        "sa": 110,
+        "sd": 130,
+        "sp": 110
+      },
+      "types": [
+        "Dragon",
+        "Psychic"
+      ],
+      "weight": 40
+    },
+    {
+      "abilities": [
+        "Levitate"
+      ],
+      "base_species": "Latios",
+      "canonical": "Latios",
+      "display_name": "拉帝欧斯",
+      "display_name_ja": "ラティオス",
+      "is_mega": 0,
+      "national_dex_no": 381,
+      "required_item": null,
+      "stats": {
+        "at": 90,
+        "df": 80,
+        "hp": 80,
+        "sa": 130,
+        "sd": 110,
+        "sp": 110
+      },
+      "types": [
+        "Dragon",
+        "Psychic"
+      ],
+      "weight": 60
     },
     {
       "abilities": [
@@ -13586,6 +14055,31 @@
     },
     {
       "abilities": [
+        "Water Compaction"
+      ],
+      "base_species": "Heatran",
+      "canonical": "Mega Heatran",
+      "display_name": "超级席多蓝恩",
+      "display_name_ja": "メガヒードラン",
+      "is_mega": 1,
+      "national_dex_no": 485,
+      "required_item": "Heatranite",
+      "stats": {
+        "at": 120,
+        "df": 106,
+        "hp": 91,
+        "sa": 175,
+        "sd": 141,
+        "sp": 67
+      },
+      "types": [
+        "Fire",
+        "Steel"
+      ],
+      "weight": 570
+    },
+    {
+      "abilities": [
         "Skill Link"
       ],
       "base_species": "Heracross",
@@ -13657,6 +14151,56 @@
         "Normal"
       ],
       "weight": 100
+    },
+    {
+      "abilities": [
+        "Levitate"
+      ],
+      "base_species": "Latias",
+      "canonical": "Mega Latias",
+      "display_name": "超级拉帝亚斯",
+      "display_name_ja": "メガラティアス",
+      "is_mega": 1,
+      "national_dex_no": 380,
+      "required_item": "Latiasite",
+      "stats": {
+        "at": 100,
+        "df": 120,
+        "hp": 80,
+        "sa": 140,
+        "sd": 150,
+        "sp": 110
+      },
+      "types": [
+        "Dragon",
+        "Psychic"
+      ],
+      "weight": 52
+    },
+    {
+      "abilities": [
+        "Levitate"
+      ],
+      "base_species": "Latios",
+      "canonical": "Mega Latios",
+      "display_name": "超级拉帝欧斯",
+      "display_name_ja": "メガラティオス",
+      "is_mega": 1,
+      "national_dex_no": 381,
+      "required_item": "Latiosite",
+      "stats": {
+        "at": 130,
+        "df": 100,
+        "hp": 80,
+        "sa": 160,
+        "sd": 120,
+        "sp": 110
+      },
+      "types": [
+        "Dragon",
+        "Psychic"
+      ],
+      "weight": 70
     },
     {
       "abilities": [
@@ -14378,6 +14922,31 @@
         "Ground"
       ],
       "weight": 102
+    },
+    {
+      "abilities": [
+        "Special Order"
+      ],
+      "base_species": "Tatsugiri",
+      "canonical": "Mega Tatsugiri",
+      "display_name": "超级米立龙",
+      "display_name_ja": "メガシャリタツ",
+      "is_mega": 1,
+      "national_dex_no": 978,
+      "required_item": "Tatsugirinite",
+      "stats": {
+        "at": 65,
+        "df": 90,
+        "hp": 68,
+        "sa": 135,
+        "sd": 125,
+        "sp": 92
+      },
+      "types": [
+        "Dragon",
+        "Water"
+      ],
+      "weight": 24
     },
     {
       "abilities": [
@@ -15335,6 +15904,32 @@
     },
     {
       "abilities": [
+        "Adaptability",
+        "Download",
+        "Analytic"
+      ],
+      "base_species": "Porygon-Z",
+      "canonical": "Porygon-Z",
+      "display_name": "多边兽乙型",
+      "display_name_ja": "ポリゴンＺ",
+      "is_mega": 0,
+      "national_dex_no": 474,
+      "required_item": null,
+      "stats": {
+        "at": 80,
+        "df": 70,
+        "hp": 85,
+        "sa": 135,
+        "sd": 75,
+        "sp": 90
+      },
+      "types": [
+        "Normal"
+      ],
+      "weight": 34
+    },
+    {
+      "abilities": [
         "Torrent",
         "Liquid Voice"
       ],
@@ -15513,6 +16108,153 @@
         "Rock"
       ],
       "weight": 102.5
+    },
+    {
+      "abilities": [
+        "Clear Body",
+        "Ice Body"
+      ],
+      "base_species": "Regice",
+      "canonical": "Regice",
+      "display_name": "雷吉艾斯",
+      "display_name_ja": "レジアイス",
+      "is_mega": 0,
+      "national_dex_no": 378,
+      "required_item": null,
+      "stats": {
+        "at": 50,
+        "df": 100,
+        "hp": 80,
+        "sa": 100,
+        "sd": 200,
+        "sp": 50
+      },
+      "types": [
+        "Ice"
+      ],
+      "weight": 175
+    },
+    {
+      "abilities": [
+        "Dragon's Maw"
+      ],
+      "base_species": "Regidrago",
+      "canonical": "Regidrago",
+      "display_name": "雷吉铎拉戈",
+      "display_name_ja": "レジドラゴ",
+      "is_mega": 0,
+      "national_dex_no": 895,
+      "required_item": null,
+      "stats": {
+        "at": 100,
+        "df": 50,
+        "hp": 200,
+        "sa": 100,
+        "sd": 50,
+        "sp": 80
+      },
+      "types": [
+        "Dragon"
+      ],
+      "weight": 200
+    },
+    {
+      "abilities": [
+        "Transistor"
+      ],
+      "base_species": "Regieleki",
+      "canonical": "Regieleki",
+      "display_name": "雷吉艾勒奇",
+      "display_name_ja": "レジエレキ",
+      "is_mega": 0,
+      "national_dex_no": 894,
+      "required_item": null,
+      "stats": {
+        "at": 100,
+        "df": 50,
+        "hp": 80,
+        "sa": 100,
+        "sd": 50,
+        "sp": 200
+      },
+      "types": [
+        "Electric"
+      ],
+      "weight": 145
+    },
+    {
+      "abilities": [
+        "Slow Start"
+      ],
+      "base_species": "Regigigas",
+      "canonical": "Regigigas",
+      "display_name": "雷吉奇卡斯",
+      "display_name_ja": "レジギガス",
+      "is_mega": 0,
+      "national_dex_no": 486,
+      "required_item": null,
+      "stats": {
+        "at": 160,
+        "df": 110,
+        "hp": 110,
+        "sa": 80,
+        "sd": 110,
+        "sp": 100
+      },
+      "types": [
+        "Normal"
+      ],
+      "weight": 420
+    },
+    {
+      "abilities": [
+        "Clear Body",
+        "Sturdy"
+      ],
+      "base_species": "Regirock",
+      "canonical": "Regirock",
+      "display_name": "雷吉洛克",
+      "display_name_ja": "レジロック",
+      "is_mega": 0,
+      "national_dex_no": 377,
+      "required_item": null,
+      "stats": {
+        "at": 100,
+        "df": 200,
+        "hp": 80,
+        "sa": 50,
+        "sd": 100,
+        "sp": 50
+      },
+      "types": [
+        "Rock"
+      ],
+      "weight": 230
+    },
+    {
+      "abilities": [
+        "Clear Body",
+        "Light Metal"
+      ],
+      "base_species": "Registeel",
+      "canonical": "Registeel",
+      "display_name": "雷吉斯奇鲁",
+      "display_name_ja": "レジスチル",
+      "is_mega": 0,
+      "national_dex_no": 379,
+      "required_item": null,
+      "stats": {
+        "at": 75,
+        "df": 150,
+        "hp": 80,
+        "sa": 75,
+        "sd": 150,
+        "sp": 50
+      },
+      "types": [
+        "Steel"
+      ],
+      "weight": 205
     },
     {
       "abilities": [
@@ -16107,6 +16849,31 @@
         "Grass"
       ],
       "weight": 63
+    },
+    {
+      "abilities": [
+        "Shed Skin",
+        "Infiltrator"
+      ],
+      "base_species": "Seviper",
+      "canonical": "Seviper",
+      "display_name": "饭匙蛇",
+      "display_name_ja": "ハブネーク",
+      "is_mega": 0,
+      "national_dex_no": 336,
+      "required_item": null,
+      "stats": {
+        "at": 100,
+        "df": 60,
+        "hp": 73,
+        "sa": 100,
+        "sd": 60,
+        "sp": 65
+      },
+      "types": [
+        "Poison"
+      ],
+      "weight": 52.5
     },
     {
       "abilities": [
@@ -16816,6 +17583,84 @@
     },
     {
       "abilities": [
+        "Commander",
+        "Storm Drain"
+      ],
+      "base_species": "Tatsugiri",
+      "canonical": "Tatsugiri-Curly",
+      "display_name": "米立龙（上弓姿势）",
+      "display_name_ja": "シャリタツ（そったすがた）",
+      "is_mega": 0,
+      "national_dex_no": 978,
+      "required_item": null,
+      "stats": {
+        "at": 50,
+        "df": 60,
+        "hp": 68,
+        "sa": 120,
+        "sd": 95,
+        "sp": 82
+      },
+      "types": [
+        "Dragon",
+        "Water"
+      ],
+      "weight": 8
+    },
+    {
+      "abilities": [
+        "Commander",
+        "Storm Drain"
+      ],
+      "base_species": "Tatsugiri",
+      "canonical": "Tatsugiri-Droopy",
+      "display_name": "米立龙（下垂姿势）",
+      "display_name_ja": "シャリタツ（たれたすがた）",
+      "is_mega": 0,
+      "national_dex_no": 978,
+      "required_item": null,
+      "stats": {
+        "at": 50,
+        "df": 60,
+        "hp": 68,
+        "sa": 120,
+        "sd": 95,
+        "sp": 82
+      },
+      "types": [
+        "Dragon",
+        "Water"
+      ],
+      "weight": 8
+    },
+    {
+      "abilities": [
+        "Commander",
+        "Storm Drain"
+      ],
+      "base_species": "Tatsugiri",
+      "canonical": "Tatsugiri-Stretchy",
+      "display_name": "米立龙（平挺姿势）",
+      "display_name_ja": "シャリタツ（のびたすがた）",
+      "is_mega": 0,
+      "national_dex_no": 978,
+      "required_item": null,
+      "stats": {
+        "at": 50,
+        "df": 60,
+        "hp": 68,
+        "sa": 120,
+        "sd": 95,
+        "sp": 82
+      },
+      "types": [
+        "Dragon",
+        "Water"
+      ],
+      "weight": 8
+    },
+    {
+      "abilities": [
         "Intimidate",
         "Anger Point",
         "Sheer Force"
@@ -16919,6 +17764,31 @@
         "Fighting"
       ],
       "weight": 115
+    },
+    {
+      "abilities": [
+        "Justified"
+      ],
+      "base_species": "Terrakion",
+      "canonical": "Terrakion",
+      "display_name": "代拉基翁",
+      "display_name_ja": "テラキオン",
+      "is_mega": 0,
+      "national_dex_no": 639,
+      "required_item": null,
+      "stats": {
+        "at": 129,
+        "df": 90,
+        "hp": 91,
+        "sa": 72,
+        "sd": 90,
+        "sp": 108
+      },
+      "types": [
+        "Rock",
+        "Fighting"
+      ],
+      "weight": 260
     },
     {
       "abilities": [
@@ -17158,7 +18028,7 @@
         "Electric",
         "Poison"
       ],
-      "weight": 40.0
+      "weight": 40
     },
     {
       "abilities": [
@@ -17472,6 +18342,31 @@
     },
     {
       "abilities": [
+        "Justified"
+      ],
+      "base_species": "Virizion",
+      "canonical": "Virizion",
+      "display_name": "毕力吉翁",
+      "display_name_ja": "ビリジオン",
+      "is_mega": 0,
+      "national_dex_no": 640,
+      "required_item": null,
+      "stats": {
+        "at": 90,
+        "df": 72,
+        "hp": 91,
+        "sa": 90,
+        "sd": 129,
+        "sp": 108
+      },
+      "types": [
+        "Grass",
+        "Fighting"
+      ],
+      "weight": 200
+    },
+    {
+      "abilities": [
         "Shield Dust",
         "Compound Eyes",
         "Friend Guard"
@@ -17655,6 +18550,31 @@
         "Psychic"
       ],
       "weight": 95.1
+    },
+    {
+      "abilities": [
+        "Immunity",
+        "Toxic Boost"
+      ],
+      "base_species": "Zangoose",
+      "canonical": "Zangoose",
+      "display_name": "猫鼬斩",
+      "display_name_ja": "ザングース",
+      "is_mega": 0,
+      "national_dex_no": 335,
+      "required_item": null,
+      "stats": {
+        "at": 115,
+        "df": 60,
+        "hp": 73,
+        "sa": 60,
+        "sd": 60,
+        "sp": 90
+      },
+      "types": [
+        "Normal"
+      ],
+      "weight": 40.3
     },
     {
       "abilities": [

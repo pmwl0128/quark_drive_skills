@@ -1,0 +1,2738 @@
+{
+ "kind": "fallback_frames",
+ "schema_version": 1,
+ "built_for": {
+  "format": "double",
+  "rule": "M-D",
+  "season": "M-9",
+  "built_at": "2026-12-03T10:49:46Z"
+ },
+ "counts": {
+  "history": 141,
+  "partners": 84,
+  "stand_in": 16
+ },
+ "anchors": {
+  "Absol|": {
+   "source": "history",
+   "seasons": [
+    "M-1",
+    "M-2",
+    "M-3",
+    "M-4",
+    "M-5",
+    "M-6",
+    "M-7",
+    "M-8",
+    "M-C-events"
+   ],
+   "teams": 424
+  },
+  "Aegislash-Blade|": {
+   "source": "history",
+   "seasons": [
+    "M-4",
+    "M-6",
+    "M-7",
+    "M-8"
+   ],
+   "teams": 5
+  },
+  "Aegislash-Shield|": {
+   "source": "partners",
+   "partners": [
+    "Charizard",
+    "Terrakion"
+   ],
+   "teams": 4
+  },
+  "Aegislash|": {
+   "source": "history",
+   "seasons": [
+    "M-1",
+    "M-2",
+    "M-3",
+    "M-4",
+    "M-5",
+    "M-6",
+    "M-7",
+    "M-8",
+    "M-A-events",
+    "M-B-events",
+    "M-C-events"
+   ],
+   "teams": 588
+  },
+  "Aerodactyl|": {
+   "source": "history",
+   "seasons": [
+    "M-1",
+    "M-2",
+    "M-3",
+    "M-4",
+    "M-5",
+    "M-6",
+    "M-7",
+    "M-8",
+    "M-A-events",
+    "M-B-events",
+    "M-C-events"
+   ],
+   "teams": 4538
+  },
+  "Aggron|": {
+   "source": "history",
+   "seasons": [
+    "M-1",
+    "M-3",
+    "M-4",
+    "M-5",
+    "M-6",
+    "M-7",
+    "M-8",
+    "M-C-events"
+   ],
+   "teams": 200
+  },
+  "Alakazam|": {
+   "source": "history",
+   "seasons": [
+    "M-1",
+    "M-3",
+    "M-4",
+    "M-5",
+    "M-6",
+    "M-7",
+    "M-8",
+    "M-C-events"
+   ],
+   "teams": 182
+  },
+  "Alcremie|": {
+   "source": "history",
+   "seasons": [
+    "M-1",
+    "M-3",
+    "M-4",
+    "M-5",
+    "M-6",
+    "M-7",
+    "M-8",
+    "M-C-events"
+   ],
+   "teams": 125
+  },
+  "Ampharos|": {
+   "source": "history",
+   "seasons": [
+    "M-1",
+    "M-3",
+    "M-4",
+    "M-5",
+    "M-6",
+    "M-7",
+    "M-8",
+    "M-C-events"
+   ],
+   "teams": 174
+  },
+  "Annihilape|": {
+   "source": "history",
+   "seasons": [
+    "M-3",
+    "M-4",
+    "M-5",
+    "M-6",
+    "M-7",
+    "M-8",
+    "M-B-events",
+    "M-C-events"
+   ],
+   "teams": 1698
+  },
+  "Appletun|": {
+   "source": "history",
+   "seasons": [
+    "M-3",
+    "M-4",
+    "M-5",
+    "M-6",
+    "M-7",
+    "M-8"
+   ],
+   "teams": 33
+  },
+  "Araquanid|": {
+   "source": "history",
+   "seasons": [
+    "M-1",
+    "M-2",
+    "M-3",
+    "M-4",
+    "M-5",
+    "M-6",
+    "M-7",
+    "M-8",
+    "M-A-events",
+    "M-C-events"
+   ],
+   "teams": 329
+  },
+  "Arbok|": {
+   "source": "history",
+   "seasons": [
+    "M-1",
+    "M-4",
+    "M-5",
+    "M-6",
+    "M-7"
+   ],
+   "teams": 14
+  },
+  "Arboliva|": {
+   "source": "history",
+   "seasons": [
+    "M-6",
+    "M-7",
+    "M-8"
+   ],
+   "teams": 25
+  },
+  "Arcanine|": {
+   "source": "history",
+   "seasons": [
+    "M-1",
+    "M-2",
+    "M-3",
+    "M-4",
+    "M-5",
+    "M-6",
+    "M-7",
+    "M-8",
+    "M-A-events",
+    "M-C-events"
+   ],
+   "teams": 155
+  },
+  "Ariados|": {
+   "source": "history",
+   "seasons": [
+    "M-1",
+    "M-3",
+    "M-4",
+    "M-5",
+    "M-6",
+    "M-7",
+    "M-8"
+   ],
+   "teams": 48
+  },
+  "Aromatisse|": {
+   "source": "history",
+   "seasons": [
+    "M-3",
+    "M-4",
+    "M-5",
+    "M-7",
+    "M-8"
+   ],
+   "teams": 53
+  },
+  "Aurorus|": {
+   "source": "history",
+   "seasons": [
+    "M-2",
+    "M-3",
+    "M-4",
+    "M-5",
+    "M-6",
+    "M-7",
+    "M-8",
+    "M-A-events"
+   ],
+   "teams": 78
+  },
+  "Avalugg|": {
+   "source": "history",
+   "seasons": [
+    "M-4",
+    "M-5",
+    "M-7"
+   ],
+   "teams": 5
+  },
+  "Azumarill|": {
+   "source": "history",
+   "seasons": [
+    "M-1",
+    "M-2",
+    "M-3",
+    "M-4",
+    "M-5",
+    "M-6",
+    "M-7",
+    "M-8",
+    "M-A-events",
+    "M-C-events"
+   ],
+   "teams": 247
+  },
+  "Banette|": {
+   "source": "history",
+   "seasons": [
+    "M-1",
+    "M-2",
+    "M-3",
+    "M-4",
+    "M-5",
+    "M-6",
+    "M-7",
+    "M-8"
+   ],
+   "teams": 42
+  },
+  "Barbaracle|": {
+   "source": "history",
+   "seasons": [
+    "M-3",
+    "M-4",
+    "M-5",
+    "M-6",
+    "M-7",
+    "M-8",
+    "M-C-events"
+   ],
+   "teams": 101
+  },
+  "Bastiodon|": {
+   "source": "history",
+   "seasons": [
+    "M-3",
+    "M-4",
+    "M-5",
+    "M-6",
+    "M-7",
+    "M-8"
+   ],
+   "teams": 20
+  },
+  "Beedrill|": {
+   "source": "history",
+   "seasons": [
+    "M-1",
+    "M-3",
+    "M-4",
+    "M-5",
+    "M-6",
+    "M-7",
+    "M-8"
+   ],
+   "teams": 105
+  },
+  "Castform|": {
+   "source": "history",
+   "seasons": [
+    "M-4",
+    "M-5",
+    "M-7",
+    "M-8"
+   ],
+   "teams": 26
+  },
+  "Ceruledge|": {
+   "source": "history",
+   "seasons": [
+    "M-1",
+    "M-2",
+    "M-3",
+    "M-4",
+    "M-5",
+    "M-6",
+    "M-7",
+    "M-8",
+    "M-A-events",
+    "M-C-events"
+   ],
+   "teams": 1316
+  },
+  "Chimecho|": {
+   "source": "history",
+   "seasons": [
+    "M-1",
+    "M-2",
+    "M-3",
+    "M-4",
+    "M-5",
+    "M-6",
+    "M-7",
+    "M-8",
+    "M-C-events"
+   ],
+   "teams": 72
+  },
+  "Clawitzer|": {
+   "source": "history",
+   "seasons": [
+    "M-3",
+    "M-4",
+    "M-5",
+    "M-6",
+    "M-7",
+    "M-8"
+   ],
+   "teams": 105
+  },
+  "Cofagrigus|": {
+   "source": "history",
+   "seasons": [
+    "M-1",
+    "M-3",
+    "M-4",
+    "M-5",
+    "M-6",
+    "M-7",
+    "M-8",
+    "M-A-events"
+   ],
+   "teams": 107
+  },
+  "Crabominable|": {
+   "source": "history",
+   "seasons": [
+    "M-1",
+    "M-2",
+    "M-3",
+    "M-4",
+    "M-5",
+    "M-6",
+    "M-7",
+    "M-8",
+    "M-A-events"
+   ],
+   "teams": 166
+  },
+  "Cryogonal|": {
+   "source": "partners",
+   "partners": [
+    "Latios",
+    "Garchomp",
+    "Ninetales-Alola"
+   ],
+   "teams": 3
+  },
+  "Decidueye|": {
+   "source": "history",
+   "seasons": [
+    "M-4",
+    "M-5",
+    "M-6",
+    "M-7",
+    "M-8"
+   ],
+   "teams": 22
+  },
+  "Dedenne|": {
+   "source": "history",
+   "seasons": [
+    "M-1",
+    "M-3",
+    "M-4",
+    "M-5",
+    "M-6",
+    "M-7"
+   ],
+   "teams": 17
+  },
+  "Diggersby|": {
+   "source": "history",
+   "seasons": [
+    "M-1",
+    "M-3",
+    "M-4",
+    "M-5",
+    "M-6",
+    "M-7",
+    "M-8"
+   ],
+   "teams": 64
+  },
+  "Dragalge|": {
+   "source": "history",
+   "seasons": [
+    "M-3",
+    "M-4",
+    "M-5",
+    "M-6",
+    "M-7",
+    "M-8",
+    "M-C-events"
+   ],
+   "teams": 276
+  },
+  "Drampa|": {
+   "source": "history",
+   "seasons": [
+    "M-1",
+    "M-2",
+    "M-3",
+    "M-4",
+    "M-5",
+    "M-6",
+    "M-7",
+    "M-8",
+    "M-A-events",
+    "M-C-events"
+   ],
+   "teams": 464
+  },
+  "Eelektross|": {
+   "source": "history",
+   "seasons": [
+    "M-3",
+    "M-4",
+    "M-5",
+    "M-6",
+    "M-7",
+    "M-8"
+   ],
+   "teams": 433
+  },
+  "Emboar|": {
+   "source": "history",
+   "seasons": [
+    "M-1",
+    "M-2",
+    "M-3",
+    "M-4",
+    "M-5",
+    "M-6",
+    "M-7",
+    "M-8",
+    "M-C-events"
+   ],
+   "teams": 50
+  },
+  "Emolga|": {
+   "source": "history",
+   "seasons": [
+    "M-3",
+    "M-4",
+    "M-5",
+    "M-6",
+    "M-7",
+    "M-8"
+   ],
+   "teams": 18
+  },
+  "Empoleon|": {
+   "source": "history",
+   "seasons": [
+    "M-1",
+    "M-3",
+    "M-4",
+    "M-5",
+    "M-6",
+    "M-7",
+    "M-8",
+    "M-A-events",
+    "M-C-events"
+   ],
+   "teams": 167
+  },
+  "Espeon|": {
+   "source": "history",
+   "seasons": [
+    "M-2",
+    "M-3",
+    "M-4",
+    "M-5",
+    "M-6",
+    "M-7",
+    "M-8"
+   ],
+   "teams": 31
+  },
+  "Falinks|": {
+   "source": "history",
+   "seasons": [
+    "M-3",
+    "M-4",
+    "M-5",
+    "M-6",
+    "M-7",
+    "M-8"
+   ],
+   "teams": 68
+  },
+  "Farfetch'd|": {
+   "source": "history",
+   "seasons": [
+    "M-6",
+    "M-7",
+    "M-8"
+   ],
+   "teams": 6
+  },
+  "Feraligatr|": {
+   "source": "history",
+   "seasons": [
+    "M-1",
+    "M-2",
+    "M-3",
+    "M-4",
+    "M-5",
+    "M-6",
+    "M-7",
+    "M-8",
+    "M-A-events",
+    "M-C-events"
+   ],
+   "teams": 172
+  },
+  "Flapple|": {
+   "source": "history",
+   "seasons": [
+    "M-4",
+    "M-5",
+    "M-6",
+    "M-7",
+    "M-8"
+   ],
+   "teams": 28
+  },
+  "Flareon|": {
+   "source": "history",
+   "seasons": [
+    "M-4",
+    "M-5",
+    "M-7",
+    "M-8"
+   ],
+   "teams": 12
+  },
+  "Florges|": {
+   "source": "history",
+   "seasons": [
+    "M-3",
+    "M-4",
+    "M-5",
+    "M-6",
+    "M-7",
+    "M-8"
+   ],
+   "teams": 32
+  },
+  "Forretress|": {
+   "source": "history",
+   "seasons": [
+    "M-4",
+    "M-5",
+    "M-6",
+    "M-7",
+    "M-8"
+   ],
+   "teams": 26
+  },
+  "Furfrou|": {
+   "source": "history",
+   "seasons": [
+    "M-3",
+    "M-4",
+    "M-5",
+    "M-7",
+    "M-8"
+   ],
+   "teams": 8
+  },
+  "Gallade|": {
+   "source": "history",
+   "seasons": [
+    "M-1",
+    "M-2",
+    "M-3",
+    "M-4",
+    "M-5",
+    "M-6",
+    "M-7",
+    "M-8",
+    "M-A-events",
+    "M-C-events"
+   ],
+   "teams": 581
+  },
+  "Garbodor|": {
+   "source": "history",
+   "seasons": [
+    "M-3",
+    "M-4",
+    "M-5",
+    "M-6",
+    "M-7"
+   ],
+   "teams": 9
+  },
+  "Garganacl|": {
+   "source": "history",
+   "seasons": [
+    "M-1",
+    "M-2",
+    "M-3",
+    "M-4",
+    "M-5",
+    "M-6",
+    "M-7",
+    "M-8"
+   ],
+   "teams": 56
+  },
+  "Glaceon|": {
+   "source": "history",
+   "seasons": [
+    "M-1",
+    "M-2",
+    "M-3",
+    "M-4",
+    "M-5",
+    "M-6",
+    "M-7",
+    "M-8"
+   ],
+   "teams": 82
+  },
+  "Glalie|": {
+   "source": "history",
+   "seasons": [
+    "M-1",
+    "M-3",
+    "M-4",
+    "M-5",
+    "M-6",
+    "M-7",
+    "M-8",
+    "M-A-events"
+   ],
+   "teams": 37
+  },
+  "Gogoat|": {
+   "source": "history",
+   "seasons": [
+    "M-6",
+    "M-7",
+    "M-8"
+   ],
+   "teams": 15
+  },
+  "Goodra-Hisui|": {
+   "source": "history",
+   "seasons": [
+    "M-1",
+    "M-2",
+    "M-3",
+    "M-4",
+    "M-5",
+    "M-6",
+    "M-7",
+    "M-8",
+    "M-A-events",
+    "M-C-events"
+   ],
+   "teams": 173
+  },
+  "Goodra|": {
+   "source": "history",
+   "seasons": [
+    "M-3",
+    "M-4",
+    "M-5",
+    "M-6",
+    "M-7",
+    "M-8"
+   ],
+   "teams": 33
+  },
+  "Gourgeist-Average|": {
+   "source": "history",
+   "seasons": [
+    "M-3",
+    "M-4",
+    "M-5",
+    "M-6",
+    "M-7",
+    "M-8"
+   ],
+   "teams": 36
+  },
+  "Gourgeist-Large|": {
+   "source": "stand_in",
+   "species": "Sinistcha",
+   "hits": {
+    "types": 2,
+    "lean": 0,
+    "speed_band": 1,
+    "roles": 3,
+    "field": 0
+   },
+   "teams": 18
+  },
+  "Gourgeist-Small|": {
+   "source": "stand_in",
+   "species": "Sinistcha",
+   "hits": {
+    "types": 2,
+    "lean": 0,
+    "speed_band": 0,
+    "roles": 3,
+    "field": 0
+   },
+   "teams": 18
+  },
+  "Gourgeist-Super|": {
+   "source": "partners",
+   "partners": [
+    "Staraptor",
+    "Gholdengo"
+   ],
+   "teams": 8
+  },
+  "Grafaiai|": {
+   "source": "partners",
+   "partners": [
+    "Dondozo",
+    "Tatsugiri-Curly"
+   ],
+   "teams": 30
+  },
+  "Greninja-Bond|": {
+   "source": "partners",
+   "partners": [
+    "Sneasler",
+    "Armarouge"
+   ],
+   "teams": 4
+  },
+  "Grumpig|": {
+   "source": "partners",
+   "partners": [
+    "Staraptor",
+    "Primarina"
+   ],
+   "teams": 6
+  },
+  "Hatterene|": {
+   "source": "history",
+   "seasons": [
+    "M-1",
+    "M-2",
+    "M-3",
+    "M-4",
+    "M-5",
+    "M-6",
+    "M-7",
+    "M-8",
+    "M-A-events",
+    "M-C-events"
+   ],
+   "teams": 626
+  },
+  "Heliolisk|": {
+   "source": "history",
+   "seasons": [
+    "M-1",
+    "M-3",
+    "M-4",
+    "M-5",
+    "M-6",
+    "M-7",
+    "M-8"
+   ],
+   "teams": 179
+  },
+  "Heracross|": {
+   "source": "history",
+   "seasons": [
+    "M-1",
+    "M-2",
+    "M-3",
+    "M-4",
+    "M-5",
+    "M-6",
+    "M-7",
+    "M-8",
+    "M-A-events"
+   ],
+   "teams": 124
+  },
+  "Hippowdon|": {
+   "source": "history",
+   "seasons": [
+    "M-1",
+    "M-2",
+    "M-3",
+    "M-4",
+    "M-5",
+    "M-6",
+    "M-7",
+    "M-8",
+    "M-A-events",
+    "M-C-events"
+   ],
+   "teams": 303
+  },
+  "Houndoom|": {
+   "source": "history",
+   "seasons": [
+    "M-2",
+    "M-3",
+    "M-4",
+    "M-5",
+    "M-6",
+    "M-7",
+    "M-8",
+    "M-C-events"
+   ],
+   "teams": 138
+  },
+  "Hydrapple|": {
+   "source": "history",
+   "seasons": [
+    "M-1",
+    "M-3",
+    "M-4",
+    "M-5",
+    "M-6",
+    "M-7",
+    "M-8"
+   ],
+   "teams": 89
+  },
+  "Infernape|": {
+   "source": "history",
+   "seasons": [
+    "M-2",
+    "M-3",
+    "M-4",
+    "M-5",
+    "M-6",
+    "M-7",
+    "M-8",
+    "M-A-events",
+    "M-C-events"
+   ],
+   "teams": 94
+  },
+  "Inteleon|": {
+   "source": "history",
+   "seasons": [
+    "M-6",
+    "M-7",
+    "M-8"
+   ],
+   "teams": 114
+  },
+  "Kecleon|": {
+   "source": "partners",
+   "partners": [
+    "Camerupt",
+    "Primarina"
+   ],
+   "teams": 3
+  },
+  "Kleavor|": {
+   "source": "history",
+   "seasons": [
+    "M-1",
+    "M-2",
+    "M-3",
+    "M-4",
+    "M-5",
+    "M-6",
+    "M-7",
+    "M-8",
+    "M-A-events",
+    "M-B-events",
+    "M-C-events"
+   ],
+   "teams": 413
+  },
+  "Kommo-o|": {
+   "source": "history",
+   "seasons": [
+    "M-1",
+    "M-2",
+    "M-3",
+    "M-4",
+    "M-5",
+    "M-6",
+    "M-7",
+    "M-8",
+    "M-A-events",
+    "M-B-events",
+    "M-C-events"
+   ],
+   "teams": 1818
+  },
+  "Leafeon|": {
+   "source": "history",
+   "seasons": [
+    "M-3",
+    "M-4",
+    "M-5",
+    "M-6",
+    "M-7",
+    "M-8"
+   ],
+   "teams": 33
+  },
+  "Liepard|": {
+   "source": "history",
+   "seasons": [
+    "M-1",
+    "M-2",
+    "M-3",
+    "M-4",
+    "M-5",
+    "M-6",
+    "M-7",
+    "M-8"
+   ],
+   "teams": 110
+  },
+  "Lopunny|": {
+   "source": "history",
+   "seasons": [
+    "M-1",
+    "M-2",
+    "M-3",
+    "M-4",
+    "M-5",
+    "M-6",
+    "M-7",
+    "M-8",
+    "M-A-events",
+    "M-C-events"
+   ],
+   "teams": 339
+  },
+  "Luxray|": {
+   "source": "history",
+   "seasons": [
+    "M-1",
+    "M-3",
+    "M-4",
+    "M-5",
+    "M-6",
+    "M-7",
+    "M-8",
+    "M-A-events"
+   ],
+   "teams": 44
+  },
+  "Lycanroc-Midday|": {
+   "source": "history",
+   "seasons": [
+    "M-1",
+    "M-2",
+    "M-3",
+    "M-4",
+    "M-5",
+    "M-7",
+    "M-8"
+   ],
+   "teams": 41
+  },
+  "Lycanroc-Midnight|": {
+   "source": "history",
+   "seasons": [
+    "M-3",
+    "M-4",
+    "M-5",
+    "M-6",
+    "M-7"
+   ],
+   "teams": 15
+  },
+  "Mabosstiff|": {
+   "source": "history",
+   "seasons": [
+    "M-6",
+    "M-7",
+    "M-8"
+   ],
+   "teams": 6
+  },
+  "Malamar|": {
+   "source": "history",
+   "seasons": [
+    "M-3",
+    "M-4",
+    "M-5",
+    "M-6",
+    "M-7",
+    "M-8"
+   ],
+   "teams": 306
+  },
+  "Manectric|": {
+   "source": "history",
+   "seasons": [
+    "M-1",
+    "M-3",
+    "M-4",
+    "M-5",
+    "M-6",
+    "M-7",
+    "M-8",
+    "M-A-events",
+    "M-C-events"
+   ],
+   "teams": 139
+  },
+  "Maushold-Four|": {
+   "source": "history",
+   "seasons": [
+    "M-1",
+    "M-2",
+    "M-3",
+    "M-4",
+    "M-5",
+    "M-6",
+    "M-7",
+    "M-8",
+    "M-A-events",
+    "M-B-events",
+    "M-C-events"
+   ],
+   "teams": 217
+  },
+  "Mega Abomasnow|": {
+   "source": "partners",
+   "partners": [
+    "Basculegion",
+    "Kingambit"
+   ],
+   "teams": 11
+  },
+  "Mega Absol Z|": {
+   "source": "partners",
+   "partners": [
+    "Sneasler",
+    "Dondozo",
+    "Tatsugiri-Curly"
+   ],
+   "teams": 8
+  },
+  "Mega Absol|": {
+   "source": "partners",
+   "partners": [
+    "Sneasler",
+    "Dondozo",
+    "Tatsugiri-Curly"
+   ],
+   "teams": 8
+  },
+  "Mega Aerodactyl|": {
+   "source": "partners",
+   "partners": [
+    "Floette-Eternal",
+    "Charizard",
+    "Kingambit"
+   ],
+   "teams": 5
+  },
+  "Mega Aggron|": {
+   "source": "partners",
+   "partners": [
+    "Incineroar",
+    "Primarina"
+   ],
+   "teams": 8
+  },
+  "Mega Alakazam|": {
+   "source": "partners",
+   "partners": [
+    "Basculegion",
+    "Kingambit"
+   ],
+   "teams": 11
+  },
+  "Mega Altaria|": {
+   "source": "partners",
+   "partners": [
+    "Tatsugiri-Curly",
+    "Pelipper",
+    "Archaludon"
+   ],
+   "teams": 6
+  },
+  "Mega Ampharos|": {
+   "source": "partners",
+   "partners": [
+    "Swampert",
+    "Pelipper"
+   ],
+   "teams": 6
+  },
+  "Mega Audino|": {
+   "source": "partners",
+   "partners": [
+    "Incineroar",
+    "Dondozo",
+    "Tatsugiri-Curly"
+   ],
+   "teams": 8
+  },
+  "Mega Banette|": {
+   "source": "partners",
+   "partners": [
+    "Sneasler",
+    "Basculegion",
+    "Kingambit"
+   ],
+   "teams": 3
+  },
+  "Mega Barbaracle|": {
+   "source": "stand_in",
+   "species": "Terrakion",
+   "hits": {
+    "types": 2,
+    "lean": 1,
+    "speed_band": 0,
+    "roles": 2,
+    "field": 0
+   },
+   "teams": 19
+  },
+  "Mega Baxcalibur|": {
+   "source": "partners",
+   "partners": [
+    "Basculegion",
+    "Sylveon"
+   ],
+   "teams": 6
+  },
+  "Mega Beedrill|": {
+   "source": "partners",
+   "partners": [
+    "Indeedee-F",
+    "Armarouge"
+   ],
+   "teams": 7
+  },
+  "Mega Blastoise|": {
+   "source": "partners",
+   "partners": [
+    "Regidrago",
+    "Basculegion"
+   ],
+   "teams": 16
+  },
+  "Mega Blaziken|": {
+   "source": "partners",
+   "partners": [
+    "Gholdengo",
+    "Primarina"
+   ],
+   "teams": 4
+  },
+  "Mega Camerupt|": {
+   "source": "partners",
+   "partners": [
+    "Farigiraf",
+    "Primarina"
+   ],
+   "teams": 11
+  },
+  "Mega Chandelure|": {
+   "source": "partners",
+   "partners": [
+    "Basculegion",
+    "Floette-Eternal"
+   ],
+   "teams": 11
+  },
+  "Mega Charizard X|": {
+   "source": "partners",
+   "partners": [
+    "Whimsicott",
+    "Basculegion",
+    "Kingambit"
+   ],
+   "teams": 8
+  },
+  "Mega Charizard Y|": {
+   "source": "partners",
+   "partners": [
+    "Whimsicott",
+    "Basculegion",
+    "Kingambit"
+   ],
+   "teams": 8
+  },
+  "Mega Chesnaught|": {
+   "source": "partners",
+   "partners": [
+    "Primarina",
+    "Garchomp"
+   ],
+   "teams": 9
+  },
+  "Mega Chimecho|": {
+   "source": "partners",
+   "partners": [
+    "Sinistcha",
+    "Milotic"
+   ],
+   "teams": 3
+  },
+  "Mega Clefable|": {
+   "source": "partners",
+   "partners": [
+    "Raichu",
+    "Basculegion"
+   ],
+   "teams": 14
+  },
+  "Mega Crabominable|": {
+   "source": "partners",
+   "partners": [
+    "Incineroar",
+    "Garchomp"
+   ],
+   "teams": 7
+  },
+  "Mega Delphox|": {
+   "source": "partners",
+   "partners": [
+    "Whimsicott",
+    "Gholdengo",
+    "Staraptor"
+   ],
+   "teams": 4
+  },
+  "Mega Dragalge|": {
+   "source": "partners",
+   "partners": [
+    "Incineroar",
+    "Primarina"
+   ],
+   "teams": 8
+  },
+  "Mega Dragonite|": {
+   "source": "partners",
+   "partners": [
+    "Regieleki",
+    "Gholdengo"
+   ],
+   "teams": 6
+  },
+  "Mega Drampa|": {
+   "source": "partners",
+   "partners": [
+    "Farigiraf",
+    "Staraptor"
+   ],
+   "teams": 5
+  },
+  "Mega Eelektross|": {
+   "source": "partners",
+   "partners": [
+    "Dondozo",
+    "Tatsugiri-Curly",
+    "Garchomp"
+   ],
+   "teams": 6
+  },
+  "Mega Emboar|": {
+   "source": "partners",
+   "partners": [
+    "Kingambit",
+    "Floette-Eternal"
+   ],
+   "teams": 7
+  },
+  "Mega Excadrill|": {
+   "source": "partners",
+   "partners": [
+    "Tyranitar",
+    "Milotic",
+    "Sinistcha"
+   ],
+   "teams": 3
+  },
+  "Mega Falinks|": {
+   "source": "stand_in",
+   "species": "Terrakion",
+   "hits": {
+    "types": 1,
+    "lean": 1,
+    "speed_band": 1,
+    "roles": 2,
+    "field": 0
+   },
+   "teams": 19
+  },
+  "Mega Feraligatr|": {
+   "source": "stand_in",
+   "species": "Tatsugiri-Curly",
+   "hits": {
+    "types": 2,
+    "lean": 0,
+    "speed_band": 1,
+    "roles": 2,
+    "field": 0
+   },
+   "teams": 38
+  },
+  "Mega Floette|": {
+   "source": "stand_in",
+   "species": "Floette-Eternal",
+   "hits": {
+    "types": 1,
+    "lean": 1,
+    "speed_band": 1,
+    "roles": 3,
+    "field": 0
+   },
+   "teams": 29
+  },
+  "Mega Froslass|": {
+   "source": "partners",
+   "partners": [
+    "Basculegion",
+    "Salamence"
+   ],
+   "teams": 9
+  },
+  "Mega Gallade|": {
+   "source": "stand_in",
+   "species": "Sneasler",
+   "hits": {
+    "types": 1,
+    "lean": 1,
+    "speed_band": 1,
+    "roles": 3,
+    "field": 0
+   },
+   "teams": 89
+  },
+  "Mega Garchomp Z|": {
+   "source": "partners",
+   "partners": [
+    "Froslass",
+    "Basculegion"
+   ],
+   "teams": 14
+  },
+  "Mega Garchomp|": {
+   "source": "partners",
+   "partners": [
+    "Froslass",
+    "Basculegion"
+   ],
+   "teams": 14
+  },
+  "Mega Gardevoir|": {
+   "source": "partners",
+   "partners": [
+    "Charizard",
+    "Basculegion"
+   ],
+   "teams": 12
+  },
+  "Mega Gengar|": {
+   "source": "partners",
+   "partners": [
+    "Incineroar",
+    "Dondozo",
+    "Tatsugiri-Curly"
+   ],
+   "teams": 8
+  },
+  "Mega Glalie|": {
+   "source": "partners",
+   "partners": [
+    "Dondozo",
+    "Tatsugiri-Curly"
+   ],
+   "teams": 30
+  },
+  "Mega Glimmora|": {
+   "source": "partners",
+   "partners": [
+    "Dondozo",
+    "Tatsugiri-Curly",
+    "Garchomp"
+   ],
+   "teams": 6
+  },
+  "Mega Golisopod|": {
+   "source": "partners",
+   "partners": [
+    "Archaludon",
+    "Pelipper",
+    "Dondozo"
+   ],
+   "teams": 4
+  },
+  "Mega Golurk|": {
+   "source": "partners",
+   "partners": [
+    "Primarina",
+    "Farigiraf"
+   ],
+   "teams": 11
+  },
+  "Mega Greninja|": {
+   "source": "partners",
+   "partners": [
+    "Farigiraf",
+    "Charizard"
+   ],
+   "teams": 4
+  },
+  "Mega Gyarados|": {
+   "source": "partners",
+   "partners": [
+    "Whimsicott",
+    "Incineroar",
+    "Gholdengo"
+   ],
+   "teams": 5
+  },
+  "Mega Hawlucha|": {
+   "source": "partners",
+   "partners": [
+    "Regieleki",
+    "Sinistcha"
+   ],
+   "teams": 3
+  },
+  "Mega Heatran|": {
+   "source": "partners",
+   "partners": [
+    "Froslass",
+    "Basculegion",
+    "Salamence"
+   ],
+   "teams": 4
+  },
+  "Mega Heracross|": {
+   "source": "partners",
+   "partners": [
+    "Garchomp",
+    "Farigiraf"
+   ],
+   "teams": 3
+  },
+  "Mega Houndoom|": {
+   "source": "partners",
+   "partners": [
+    "Terrakion",
+    "Charizard"
+   ],
+   "teams": 4
+  },
+  "Mega Kangaskhan|": {
+   "source": "partners",
+   "partners": [
+    "Kingambit",
+    "Basculegion"
+   ],
+   "teams": 11
+  },
+  "Mega Latias|": {
+   "source": "partners",
+   "partners": [
+    "Kingambit",
+    "Floette-Eternal",
+    "Basculegion"
+   ],
+   "teams": 5
+  },
+  "Mega Latios|": {
+   "source": "partners",
+   "partners": [
+    "Kingambit",
+    "Basculegion"
+   ],
+   "teams": 11
+  },
+  "Mega Lopunny|": {
+   "source": "partners",
+   "partners": [
+    "Farigiraf",
+    "Torkoal"
+   ],
+   "teams": 4
+  },
+  "Mega Lucario Z|": {
+   "source": "partners",
+   "partners": [
+    "Incineroar",
+    "Garchomp"
+   ],
+   "teams": 7
+  },
+  "Mega Lucario|": {
+   "source": "partners",
+   "partners": [
+    "Incineroar",
+    "Garchomp"
+   ],
+   "teams": 7
+  },
+  "Mega Malamar|": {
+   "source": "partners",
+   "partners": [
+    "Sneasler",
+    "Indeedee-F"
+   ],
+   "teams": 11
+  },
+  "Mega Manectric|": {
+   "source": "partners",
+   "partners": [
+    "Dondozo",
+    "Latias"
+   ],
+   "teams": 4
+  },
+  "Mega Mawile|": {
+   "source": "partners",
+   "partners": [
+    "Farigiraf",
+    "Torkoal"
+   ],
+   "teams": 4
+  },
+  "Mega Medicham|": {
+   "source": "partners",
+   "partners": [
+    "Dondozo",
+    "Tatsugiri-Curly"
+   ],
+   "teams": 30
+  },
+  "Mega Meganium|": {
+   "source": "partners",
+   "partners": [
+    "Indeedee-F",
+    "Armarouge"
+   ],
+   "teams": 7
+  },
+  "Mega Meowstic|": {
+   "source": "partners",
+   "partners": [
+    "Whimsicott",
+    "Dondozo",
+    "Tatsugiri-Curly"
+   ],
+   "teams": 5
+  },
+  "Mega Metagross|": {
+   "source": "partners",
+   "partners": [
+    "Dondozo",
+    "Tatsugiri-Curly"
+   ],
+   "teams": 30
+  },
+  "Mega Pidgeot|": {
+   "source": "stand_in",
+   "species": "Staraptor",
+   "hits": {
+    "types": 2,
+    "lean": 0,
+    "speed_band": 0,
+    "roles": 4,
+    "field": 0
+   },
+   "teams": 24
+  },
+  "Mega Pinsir|": {
+   "source": "stand_in",
+   "species": "Staraptor",
+   "hits": {
+    "types": 1,
+    "lean": 1,
+    "speed_band": 1,
+    "roles": 3,
+    "field": 0
+   },
+   "teams": 24
+  },
+  "Mega Pyroar|": {
+   "source": "partners",
+   "partners": [
+    "Whimsicott",
+    "Basculegion",
+    "Floette-Eternal"
+   ],
+   "teams": 5
+  },
+  "Mega Raichu X|": {
+   "source": "partners",
+   "partners": [
+    "Primarina",
+    "Gholdengo"
+   ],
+   "teams": 4
+  },
+  "Mega Raichu Y|": {
+   "source": "partners",
+   "partners": [
+    "Primarina",
+    "Gholdengo"
+   ],
+   "teams": 4
+  },
+  "Mega Sableye|": {
+   "source": "partners",
+   "partners": [
+    "Archaludon",
+    "Garchomp",
+    "Pelipper"
+   ],
+   "teams": 4
+  },
+  "Mega Salamence|": {
+   "source": "partners",
+   "partners": [
+    "Basculegion",
+    "Froslass"
+   ],
+   "teams": 14
+  },
+  "Mega Sceptile|": {
+   "source": "partners",
+   "partners": [
+    "Tyranitar",
+    "Excadrill"
+   ],
+   "teams": 7
+  },
+  "Mega Scizor|": {
+   "source": "partners",
+   "partners": [
+    "Incineroar",
+    "Primarina"
+   ],
+   "teams": 8
+  },
+  "Mega Scolipede|": {
+   "source": "stand_in",
+   "species": "Sneasler",
+   "hits": {
+    "types": 1,
+    "lean": 1,
+    "speed_band": 0,
+    "roles": 3,
+    "field": 0
+   },
+   "teams": 89
+  },
+  "Mega Scovillain|": {
+   "source": "partners",
+   "partners": [
+    "Dondozo",
+    "Grimmsnarl",
+    "Glimmora"
+   ],
+   "teams": 4
+  },
+  "Mega Scrafty|": {
+   "source": "partners",
+   "partners": [
+    "Charizard",
+    "Basculegion"
+   ],
+   "teams": 12
+  },
+  "Mega Sharpedo|": {
+   "source": "stand_in",
+   "species": "Basculegion",
+   "hits": {
+    "types": 1,
+    "lean": 1,
+    "speed_band": 0,
+    "roles": 3,
+    "field": 0
+   },
+   "teams": 50
+  },
+  "Mega Skarmory|": {
+   "source": "stand_in",
+   "species": "Salamence",
+   "hits": {
+    "types": 1,
+    "lean": 1,
+    "speed_band": 0,
+    "roles": 2,
+    "field": 0
+   },
+   "teams": 33
+  },
+  "Mega Slowbro|": {
+   "source": "partners",
+   "partners": [
+    "Incineroar",
+    "Milotic"
+   ],
+   "teams": 4
+  },
+  "Mega Staraptor|": {
+   "source": "partners",
+   "partners": [
+    "Whimsicott",
+    "Gholdengo"
+   ],
+   "teams": 30
+  },
+  "Mega Starmie|": {
+   "source": "partners",
+   "partners": [
+    "Indeedee-F",
+    "Armarouge"
+   ],
+   "teams": 7
+  },
+  "Mega Steelix|": {
+   "source": "partners",
+   "partners": [
+    "Regidrago",
+    "Terrakion",
+    "Charizard"
+   ],
+   "teams": 4
+  },
+  "Mega Swampert|": {
+   "source": "partners",
+   "partners": [
+    "Archaludon",
+    "Pelipper",
+    "Grimmsnarl"
+   ],
+   "teams": 3
+  },
+  "Mega Tatsugiri|": {
+   "source": "stand_in",
+   "species": "Tatsugiri-Curly",
+   "hits": {
+    "types": 2,
+    "lean": 1,
+    "speed_band": 0,
+    "roles": 3,
+    "field": 0
+   },
+   "teams": 38
+  },
+  "Mega Tyranitar|": {
+   "source": "partners",
+   "partners": [
+    "Excadrill",
+    "Milotic",
+    "Sinistcha"
+   ],
+   "teams": 3
+  },
+  "Mega Venusaur|": {
+   "source": "partners",
+   "partners": [
+    "Dondozo",
+    "Incineroar",
+    "Tatsugiri-Curly"
+   ],
+   "teams": 8
+  },
+  "Mega Victreebel|": {
+   "source": "partners",
+   "partners": [
+    "Salamence",
+    "Basculegion"
+   ],
+   "teams": 9
+  },
+  "Meowstic-F|": {
+   "source": "history",
+   "seasons": [
+    "M-3",
+    "M-4",
+    "M-5",
+    "M-6",
+    "M-7",
+    "M-8",
+    "M-C-events"
+   ],
+   "teams": 150
+  },
+  "Meowstic|": {
+   "source": "history",
+   "seasons": [
+    "M-1",
+    "M-2",
+    "M-3",
+    "M-4",
+    "M-5",
+    "M-6",
+    "M-7",
+    "M-8",
+    "M-C-events"
+   ],
+   "teams": 299
+  },
+  "Mimikyu|": {
+   "source": "history",
+   "seasons": [
+    "M-1",
+    "M-2",
+    "M-3",
+    "M-4",
+    "M-5",
+    "M-6",
+    "M-7",
+    "M-8",
+    "M-A-events",
+    "M-C-events"
+   ],
+   "teams": 463
+  },
+  "Morpeko-Hangry|": {
+   "source": "stand_in",
+   "species": "Grimmsnarl",
+   "hits": {
+    "types": 1,
+    "lean": 1,
+    "speed_band": 0,
+    "roles": 2,
+    "field": 0
+   },
+   "teams": 10
+  },
+  "Morpeko|": {
+   "source": "history",
+   "seasons": [
+    "M-1",
+    "M-2",
+    "M-3",
+    "M-4",
+    "M-5",
+    "M-6",
+    "M-7",
+    "M-8"
+   ],
+   "teams": 64
+  },
+  "Musharna|": {
+   "source": "history",
+   "seasons": [
+    "M-3",
+    "M-4",
+    "M-5",
+    "M-6",
+    "M-7",
+    "M-8",
+    "M-C-events"
+   ],
+   "teams": 59
+  },
+  "Noivern|": {
+   "source": "history",
+   "seasons": [
+    "M-1",
+    "M-3",
+    "M-4",
+    "M-5",
+    "M-6",
+    "M-7",
+    "M-8",
+    "M-C-events"
+   ],
+   "teams": 139
+  },
+  "Orthworm|": {
+   "source": "history",
+   "seasons": [
+    "M-1",
+    "M-2",
+    "M-3",
+    "M-4",
+    "M-5",
+    "M-6",
+    "M-7",
+    "M-8",
+    "M-A-events"
+   ],
+   "teams": 110
+  },
+  "Overqwil|": {
+   "source": "history",
+   "seasons": [
+    "M-3",
+    "M-4",
+    "M-5",
+    "M-6",
+    "M-7",
+    "M-8",
+    "M-C-events"
+   ],
+   "teams": 235
+  },
+  "Palafin-Hero|": {
+   "source": "partners",
+   "partners": [
+    "Indeedee-F",
+    "Gardevoir"
+   ],
+   "teams": 10
+  },
+  "Pangoro|": {
+   "source": "history",
+   "seasons": [
+    "M-3",
+    "M-4",
+    "M-5",
+    "M-6",
+    "M-7",
+    "M-8"
+   ],
+   "teams": 34
+  },
+  "Passimian|": {
+   "source": "history",
+   "seasons": [
+    "M-1",
+    "M-4",
+    "M-5",
+    "M-7",
+    "M-8"
+   ],
+   "teams": 16
+  },
+  "Perrserker|": {
+   "source": "history",
+   "seasons": [
+    "M-6",
+    "M-7",
+    "M-8"
+   ],
+   "teams": 16
+  },
+  "Persian-Alola|": {
+   "source": "history",
+   "seasons": [
+    "M-6",
+    "M-7",
+    "M-8",
+    "M-C-events"
+   ],
+   "teams": 51
+  },
+  "Persian|": {
+   "source": "stand_in",
+   "species": "Farigiraf",
+   "hits": {
+    "types": 1,
+    "lean": 0,
+    "speed_band": 0,
+    "roles": 3,
+    "field": 0
+   },
+   "teams": 29
+  },
+  "Pikachu|": {
+   "source": "history",
+   "seasons": [
+    "M-1",
+    "M-2",
+    "M-3",
+    "M-4",
+    "M-5",
+    "M-6",
+    "M-7",
+    "M-8",
+    "M-C-events"
+   ],
+   "teams": 80
+  },
+  "Pinsir|": {
+   "source": "history",
+   "seasons": [
+    "M-1",
+    "M-2",
+    "M-3",
+    "M-4",
+    "M-5",
+    "M-6",
+    "M-7"
+   ],
+   "teams": 35
+  },
+  "Polteageist|": {
+   "source": "history",
+   "seasons": [
+    "M-3",
+    "M-4",
+    "M-5",
+    "M-6",
+    "M-7",
+    "M-8"
+   ],
+   "teams": 13
+  },
+  "Quaquaval|": {
+   "source": "history",
+   "seasons": [
+    "M-3",
+    "M-4",
+    "M-5",
+    "M-6",
+    "M-7",
+    "M-8",
+    "M-A-events"
+   ],
+   "teams": 84
+  },
+  "Qwilfish|": {
+   "source": "history",
+   "seasons": [
+    "M-3",
+    "M-4",
+    "M-5"
+   ],
+   "teams": 15
+  },
+  "Raichu-Alola|": {
+   "source": "history",
+   "seasons": [
+    "M-3",
+    "M-4",
+    "M-5",
+    "M-6",
+    "M-7",
+    "M-8"
+   ],
+   "teams": 50
+  },
+  "Rampardos|": {
+   "source": "history",
+   "seasons": [
+    "M-3",
+    "M-4",
+    "M-5",
+    "M-6",
+    "M-7",
+    "M-8"
+   ],
+   "teams": 48
+  },
+  "Reuniclus|": {
+   "source": "history",
+   "seasons": [
+    "M-1",
+    "M-3",
+    "M-4",
+    "M-5",
+    "M-6",
+    "M-7",
+    "M-8"
+   ],
+   "teams": 91
+  },
+  "Rhyperior|": {
+   "source": "history",
+   "seasons": [
+    "M-1",
+    "M-3",
+    "M-4",
+    "M-5",
+    "M-6",
+    "M-7",
+    "M-8",
+    "M-A-events",
+    "M-C-events"
+   ],
+   "teams": 115
+  },
+  "Roserade|": {
+   "source": "history",
+   "seasons": [
+    "M-3",
+    "M-4",
+    "M-5",
+    "M-6",
+    "M-7",
+    "M-8"
+   ],
+   "teams": 18
+  },
+  "Rotom-Fan|": {
+   "source": "history",
+   "seasons": [
+    "M-3",
+    "M-4",
+    "M-6",
+    "M-7"
+   ],
+   "teams": 9
+  },
+  "Rotom-Heat|": {
+   "source": "history",
+   "seasons": [
+    "M-1",
+    "M-3",
+    "M-4",
+    "M-5",
+    "M-6",
+    "M-7",
+    "M-8",
+    "M-A-events",
+    "M-C-events"
+   ],
+   "teams": 566
+  },
+  "Rotom-Mow|": {
+   "source": "history",
+   "seasons": [
+    "M-1",
+    "M-3",
+    "M-4",
+    "M-5",
+    "M-6",
+    "M-7",
+    "M-8",
+    "M-A-events"
+   ],
+   "teams": 137
+  },
+  "Rotom-Wash|": {
+   "source": "history",
+   "seasons": [
+    "M-1",
+    "M-2",
+    "M-3",
+    "M-4",
+    "M-5",
+    "M-6",
+    "M-7",
+    "M-8",
+    "M-A-events",
+    "M-C-events"
+   ],
+   "teams": 1581
+  },
+  "Rotom|": {
+   "source": "history",
+   "seasons": [
+    "M-3",
+    "M-5",
+    "M-7"
+   ],
+   "teams": 9
+  },
+  "Runerigus|": {
+   "source": "history",
+   "seasons": [
+    "M-1",
+    "M-3",
+    "M-4",
+    "M-5",
+    "M-6",
+    "M-7",
+    "M-8",
+    "M-C-events"
+   ],
+   "teams": 93
+  },
+  "Salazzle|": {
+   "source": "history",
+   "seasons": [
+    "M-1",
+    "M-3",
+    "M-4",
+    "M-5",
+    "M-6",
+    "M-7",
+    "M-8"
+   ],
+   "teams": 126
+  },
+  "Samurott|": {
+   "source": "history",
+   "seasons": [
+    "M-3",
+    "M-4",
+    "M-7"
+   ],
+   "teams": 4
+  },
+  "Sandaconda|": {
+   "source": "history",
+   "seasons": [
+    "M-1",
+    "M-3",
+    "M-4",
+    "M-5",
+    "M-6",
+    "M-7",
+    "M-8"
+   ],
+   "teams": 16
+  },
+  "Scizor|": {
+   "source": "history",
+   "seasons": [
+    "M-1",
+    "M-2",
+    "M-3",
+    "M-4",
+    "M-5",
+    "M-6",
+    "M-7",
+    "M-8",
+    "M-A-events",
+    "M-C-events"
+   ],
+   "teams": 635
+  },
+  "Scovillain|": {
+   "source": "history",
+   "seasons": [
+    "M-1",
+    "M-2",
+    "M-3",
+    "M-4",
+    "M-5",
+    "M-6",
+    "M-7",
+    "M-8",
+    "M-A-events",
+    "M-B-events",
+    "M-C-events"
+   ],
+   "teams": 1447
+  },
+  "Serperior|": {
+   "source": "history",
+   "seasons": [
+    "M-3",
+    "M-4",
+    "M-5",
+    "M-6",
+    "M-7",
+    "M-8",
+    "M-A-events"
+   ],
+   "teams": 125
+  },
+  "Seviper|": {
+   "source": "partners",
+   "partners": [
+    "Floette-Eternal",
+    "Basculegion"
+   ],
+   "teams": 11
+  },
+  "Sharpedo|": {
+   "source": "history",
+   "seasons": [
+    "M-1",
+    "M-4",
+    "M-5",
+    "M-6",
+    "M-7",
+    "M-8",
+    "M-A-events"
+   ],
+   "teams": 68
+  },
+  "Simipour|": {
+   "source": "history",
+   "seasons": [
+    "M-1",
+    "M-4",
+    "M-5",
+    "M-7",
+    "M-8"
+   ],
+   "teams": 23
+  },
+  "Simisage|": {
+   "source": "history",
+   "seasons": [
+    "M-1",
+    "M-4",
+    "M-5"
+   ],
+   "teams": 8
+  },
+  "Simisear|": {
+   "source": "history",
+   "seasons": [
+    "M-3",
+    "M-4",
+    "M-5",
+    "M-8"
+   ],
+   "teams": 13
+  },
+  "Skarmory|": {
+   "source": "history",
+   "seasons": [
+    "M-1",
+    "M-2",
+    "M-3",
+    "M-4",
+    "M-5",
+    "M-6",
+    "M-7",
+    "M-8",
+    "M-A-events"
+   ],
+   "teams": 204
+  },
+  "Skeledirge|": {
+   "source": "history",
+   "seasons": [
+    "M-2",
+    "M-3",
+    "M-4",
+    "M-5",
+    "M-6",
+    "M-7",
+    "M-8",
+    "M-C-events"
+   ],
+   "teams": 101
+  },
+  "Slowbro-Galar|": {
+   "source": "history",
+   "seasons": [
+    "M-1",
+    "M-2",
+    "M-3",
+    "M-4",
+    "M-5",
+    "M-7",
+    "M-8"
+   ],
+   "teams": 33
+  },
+  "Slowbro|": {
+   "source": "history",
+   "seasons": [
+    "M-1",
+    "M-3",
+    "M-4",
+    "M-5",
+    "M-6",
+    "M-7",
+    "M-8",
+    "M-A-events",
+    "M-C-events"
+   ],
+   "teams": 145
+  },
+  "Slowking-Galar|": {
+   "source": "history",
+   "seasons": [
+    "M-1",
+    "M-2",
+    "M-3",
+    "M-4",
+    "M-5",
+    "M-6",
+    "M-7",
+    "M-8",
+    "M-A-events"
+   ],
+   "teams": 165
+  },
+  "Slurpuff|": {
+   "source": "history",
+   "seasons": [
+    "M-3",
+    "M-4",
+    "M-5",
+    "M-6",
+    "M-7",
+    "M-8"
+   ],
+   "teams": 18
+  },
+  "Spiritomb|": {
+   "source": "history",
+   "seasons": [
+    "M-1",
+    "M-3",
+    "M-4",
+    "M-5",
+    "M-6",
+    "M-7",
+    "M-8"
+   ],
+   "teams": 77
+  },
+  "Squawkabilly-Yellow|": {
+   "source": "partners",
+   "partners": [
+    "Grimmsnarl",
+    "Dondozo",
+    "Tatsugiri-Curly"
+   ],
+   "teams": 3
+  },
+  "Squawkabilly|": {
+   "source": "history",
+   "seasons": [
+    "M-6",
+    "M-7",
+    "M-8"
+   ],
+   "teams": 28
+  },
+  "Stunfisk-Galar|": {
+   "source": "history",
+   "seasons": [
+    "M-5",
+    "M-6",
+    "M-7",
+    "M-8"
+   ],
+   "teams": 10
+  },
+  "Stunfisk|": {
+   "source": "history",
+   "seasons": [
+    "M-3",
+    "M-4",
+    "M-5",
+    "M-6",
+    "M-7",
+    "M-8"
+   ],
+   "teams": 20
+  },
+  "Swalot|": {
+   "source": "history",
+   "seasons": [
+    "M-6",
+    "M-7"
+   ],
+   "teams": 19
+  },
+  "Tauros-Paldea-Blaze|": {
+   "source": "history",
+   "seasons": [
+    "M-1",
+    "M-3",
+    "M-4",
+    "M-5",
+    "M-6",
+    "M-7",
+    "M-8"
+   ],
+   "teams": 29
+  },
+  "Tauros-Paldea-Combat|": {
+   "source": "stand_in",
+   "species": "Terrakion",
+   "hits": {
+    "types": 1,
+    "lean": 1,
+    "speed_band": 1,
+    "roles": 1,
+    "field": 0
+   },
+   "teams": 19
+  },
+  "Tauros|": {
+   "source": "history",
+   "seasons": [
+    "M-4",
+    "M-5",
+    "M-7",
+    "M-8"
+   ],
+   "teams": 11
+  },
+  "Thievul|": {
+   "source": "history",
+   "seasons": [
+    "M-6",
+    "M-7",
+    "M-8"
+   ],
+   "teams": 8
+  },
+  "Torterra|": {
+   "source": "history",
+   "seasons": [
+    "M-1",
+    "M-4",
+    "M-5",
+    "M-6",
+    "M-7",
+    "M-8",
+    "M-A-events"
+   ],
+   "teams": 55
+  },
+  "Toucannon|": {
+   "source": "history",
+   "seasons": [
+    "M-3",
+    "M-4",
+    "M-5",
+    "M-6",
+    "M-7",
+    "M-8"
+   ],
+   "teams": 38
+  },
+  "Toxicroak|": {
+   "source": "history",
+   "seasons": [
+    "M-1",
+    "M-3",
+    "M-4",
+    "M-5",
+    "M-6",
+    "M-7",
+    "M-8",
+    "M-C-events"
+   ],
+   "teams": 68
+  },
+  "Toxtricity|": {
+   "source": "history",
+   "seasons": [
+    "M-6",
+    "M-7",
+    "M-8"
+   ],
+   "teams": 82
+  },
+  "Trevenant|": {
+   "source": "history",
+   "seasons": [
+    "M-3",
+    "M-4",
+    "M-5",
+    "M-6",
+    "M-7",
+    "M-8"
+   ],
+   "teams": 52
+  },
+  "Typhlosion|": {
+   "source": "history",
+   "seasons": [
+    "M-1",
+    "M-3",
+    "M-4",
+    "M-5",
+    "M-6",
+    "M-7",
+    "M-8"
+   ],
+   "teams": 63
+  },
+  "Tyrantrum|": {
+   "source": "history",
+   "seasons": [
+    "M-4",
+    "M-5",
+    "M-6",
+    "M-7",
+    "M-8"
+   ],
+   "teams": 48
+  },
+  "Umbreon|": {
+   "source": "history",
+   "seasons": [
+    "M-1",
+    "M-2",
+    "M-3",
+    "M-4",
+    "M-5",
+    "M-6",
+    "M-7",
+    "M-8",
+    "M-A-events",
+    "M-C-events"
+   ],
+   "teams": 133
+  },
+  "Vanilluxe|": {
+   "source": "history",
+   "seasons": [
+    "M-1",
+    "M-3",
+    "M-4",
+    "M-5",
+    "M-6",
+    "M-7",
+    "M-8",
+    "M-A-events",
+    "M-B-events",
+    "M-C-events"
+   ],
+   "teams": 289
+  },
+  "Watchog|": {
+   "source": "history",
+   "seasons": [
+    "M-1",
+    "M-4",
+    "M-5",
+    "M-6",
+    "M-7",
+    "M-C-events"
+   ],
+   "teams": 11
+  },
+  "Weavile|": {
+   "source": "history",
+   "seasons": [
+    "M-1",
+    "M-2",
+    "M-3",
+    "M-4",
+    "M-5",
+    "M-6",
+    "M-7",
+    "M-8",
+    "M-A-events",
+    "M-B-events",
+    "M-C-events"
+   ],
+   "teams": 311
+  },
+  "Wigglytuff|": {
+   "source": "history",
+   "seasons": [
+    "M-6",
+    "M-7",
+    "M-8"
+   ],
+   "teams": 18
+  },
+  "Wyrdeer|": {
+   "source": "history",
+   "seasons": [
+    "M-1",
+    "M-3",
+    "M-4",
+    "M-5",
+    "M-6",
+    "M-7",
+    "M-8",
+    "M-A-events",
+    "M-C-events"
+   ],
+   "teams": 80
+  }
+ }
+}

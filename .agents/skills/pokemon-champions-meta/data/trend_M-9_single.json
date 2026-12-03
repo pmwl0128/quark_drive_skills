@@ -1,0 +1,2652 @@
+{
+  "season": "M-9",
+  "rule": "M-D",
+  "format": "single",
+  "generated_at": "2026-12-03T09:57:46+00:00",
+  "top_n": 30,
+  "max_periods": 10,
+  "periods": [
+    {
+      "date": "2026-12-02",
+      "updated_at": "2026-12-02T16:02:10+00:00",
+      "ranked": 209
+    },
+    {
+      "date": "2026-12-03",
+      "updated_at": "2026-12-03T09:57:46+00:00",
+      "ranked": 269
+    }
+  ],
+  "ranks": {
+    "garchomp": [
+      1,
+      2
+    ],
+    "heatran": [
+      2,
+      3
+    ],
+    "primarina": [
+      3,
+      1
+    ],
+    "golisopod": [
+      4,
+      4
+    ],
+    "latios": [
+      5,
+      5
+    ],
+    "rillaboom": [
+      6,
+      6
+    ],
+    "salamence": [
+      7,
+      7
+    ],
+    "archaludon": [
+      8,
+      11
+    ],
+    "hippowdon": [
+      9,
+      8
+    ],
+    "dragonite": [
+      10,
+      15
+    ],
+    "dondozo": [
+      11,
+      17
+    ],
+    "basculegion": [
+      12,
+      13
+    ],
+    "mimikyu": [
+      13,
+      9
+    ],
+    "corviknight": [
+      14,
+      18
+    ],
+    "charizard": [
+      15,
+      19
+    ],
+    "lucario": [
+      16,
+      16
+    ],
+    "meowscarada": [
+      17,
+      12
+    ],
+    "latias": [
+      18,
+      10
+    ],
+    "gyarados": [
+      19,
+      22
+    ],
+    "greninja-bond": [
+      20,
+      21
+    ],
+    "metagross": [
+      21,
+      25
+    ],
+    "gholdengo": [
+      22,
+      24
+    ],
+    "regieleki": [
+      23,
+      20
+    ],
+    "gliscor": [
+      24,
+      14
+    ],
+    "gengar": [
+      25,
+      32
+    ],
+    "baxcalibur": [
+      26,
+      23
+    ],
+    "floette-eternal": [
+      27,
+      33
+    ],
+    "blaziken": [
+      28,
+      30
+    ],
+    "tyranitar": [
+      29,
+      26
+    ],
+    "aegislash": [
+      30,
+      28
+    ],
+    "scizor": [
+      31,
+      27
+    ],
+    "meganium": [
+      32,
+      37
+    ],
+    "umbreon": [
+      33,
+      35
+    ],
+    "zangoose": [
+      34,
+      31
+    ],
+    "glimmora": [
+      35,
+      39
+    ],
+    "kingambit": [
+      36,
+      34
+    ],
+    "raichu": [
+      37,
+      48
+    ],
+    "indeedee": [
+      38,
+      42
+    ],
+    "mawile": [
+      39,
+      38
+    ],
+    "rotom-wash": [
+      40,
+      29
+    ],
+    "starmie": [
+      41,
+      47
+    ],
+    "ninetales-alola": [
+      42,
+      40
+    ],
+    "porygon-z": [
+      43,
+      46
+    ],
+    "hydreigon": [
+      44,
+      44
+    ],
+    "greninja": [
+      45,
+      43
+    ],
+    "samurott-hisui": [
+      46,
+      52
+    ],
+    "sneasler": [
+      47,
+      51
+    ],
+    "clefable": [
+      48,
+      63
+    ],
+    "pawmot": [
+      49,
+      54
+    ],
+    "snorlax": [
+      50,
+      65
+    ],
+    "volcarona": [
+      51,
+      61
+    ],
+    "staraptor": [
+      52,
+      50
+    ],
+    "cinderace": [
+      53,
+      36
+    ],
+    "tatsugiri-droopy": [
+      54,
+      71
+    ],
+    "swampert": [
+      55,
+      55
+    ],
+    "rotom-heat": [
+      56,
+      41
+    ],
+    "toxapex": [
+      57,
+      53
+    ],
+    "venusaur": [
+      58,
+      49
+    ],
+    "slowking-galar": [
+      59,
+      45
+    ],
+    "goodra-hisui": [
+      60,
+      57
+    ],
+    "lopunny": [
+      61,
+      59
+    ],
+    "ceruledge": [
+      62,
+      60
+    ],
+    "dragapult": [
+      63,
+      58
+    ],
+    "vanilluxe": [
+      64,
+      83
+    ],
+    "hatterene": [
+      65,
+      74
+    ],
+    "sylveon": [
+      66,
+      72
+    ],
+    "grimmsnarl": [
+      67,
+      56
+    ],
+    "skarmory": [
+      68,
+      69
+    ],
+    "victreebel": [
+      69,
+      90
+    ],
+    "tatsugiri-curly": [
+      70,
+      68
+    ],
+    "regidrago": [
+      71,
+      67
+    ],
+    "terrakion": [
+      72,
+      70
+    ],
+    "pelipper": [
+      73,
+      76
+    ],
+    "regice": [
+      74,
+      79
+    ],
+    "mamoswine": [
+      75,
+      62
+    ],
+    "excadrill": [
+      76,
+      93
+    ],
+    "delphox": [
+      77,
+      78
+    ],
+    "skeledirge": [
+      78,
+      64
+    ],
+    "espathra": [
+      79,
+      84
+    ],
+    "dragalge": [
+      80,
+      101
+    ],
+    "ditto": [
+      81,
+      80
+    ],
+    "absol": [
+      82,
+      88
+    ],
+    "regirock": [
+      83,
+      106
+    ],
+    "milotic": [
+      84,
+      66
+    ],
+    "gallade": [
+      85,
+      82
+    ],
+    "banette": [
+      86,
+      85
+    ],
+    "scovillain": [
+      87,
+      75
+    ],
+    "tatsugiri-stretchy": [
+      88,
+      98
+    ],
+    "azumarill": [
+      89,
+      73
+    ],
+    "blastoise": [
+      90,
+      77
+    ],
+    "kangaskhan": [
+      91,
+      96
+    ],
+    "bellibolt": [
+      92,
+      81
+    ],
+    "scolipede": [
+      93,
+      102
+    ],
+    "diggersby": [
+      94,
+      120
+    ],
+    "cobalion": [
+      95,
+      94
+    ],
+    "gardevoir": [
+      96,
+      97
+    ],
+    "araquanid": [
+      97,
+      92
+    ],
+    "empoleon": [
+      98,
+      87
+    ],
+    "froslass": [
+      99,
+      99
+    ],
+    "sableye": [
+      100,
+      95
+    ],
+    "conkeldurr": [
+      101,
+      103
+    ],
+    "rotom-mow": [
+      102,
+      143
+    ],
+    "armarouge": [
+      103,
+      121
+    ],
+    "tauros-paldea-blaze": [
+      104,
+      105
+    ],
+    "registeel": [
+      105,
+      86
+    ],
+    "talonflame": [
+      106,
+      148
+    ],
+    "orthworm": [
+      107,
+      129
+    ],
+    "emboar": [
+      108,
+      107
+    ],
+    "annihilape": [
+      109,
+      91
+    ],
+    "whimsicott": [
+      110,
+      100
+    ],
+    "sceptile": [
+      111,
+      110
+    ],
+    "chesnaught": [
+      112,
+      111
+    ],
+    "slurpuff": [
+      113,
+      124
+    ],
+    "hawlucha": [
+      114,
+      150
+    ],
+    "noivern": [
+      115,
+      145
+    ],
+    "kleavor": [
+      116,
+      104
+    ],
+    "cryogonal": [
+      117,
+      139
+    ],
+    "zoroark-hisui": [
+      118,
+      89
+    ],
+    "arboliva": [
+      119,
+      125
+    ],
+    "flygon": [
+      120,
+      116
+    ],
+    "heliolisk": [
+      121,
+      140
+    ],
+    "altaria": [
+      122,
+      131
+    ],
+    "incineroar": [
+      123,
+      109
+    ],
+    "overqwil": [
+      124,
+      132
+    ],
+    "flamigo": [
+      125,
+      134
+    ],
+    "serperior": [
+      126,
+      119
+    ],
+    "toucannon": [
+      127,
+      118
+    ],
+    "vivillon": [
+      128,
+      126
+    ],
+    "polteageist": [
+      129,
+      113
+    ],
+    "palafin": [
+      130,
+      122
+    ],
+    "politoed": [
+      131,
+      114
+    ],
+    "kecleon": [
+      132,
+      173
+    ],
+    "regigigas": [
+      133,
+      149
+    ],
+    "lycanroc-dusk": [
+      134,
+      146
+    ],
+    "grafaiai": [
+      135,
+      112
+    ],
+    "slowbro": [
+      136,
+      117
+    ],
+    "heracross": [
+      137,
+      115
+    ],
+    "basculegion-f": [
+      138,
+      123
+    ],
+    "barbaracle": [
+      139,
+      152
+    ],
+    "torkoal": [
+      140,
+      137
+    ],
+    "kommo-o": [
+      141,
+      177
+    ],
+    "medicham": [
+      142,
+      130
+    ],
+    "avalugg": [
+      143,
+      209
+    ],
+    "furfrou": [
+      144,
+      192
+    ],
+    "runerigus": [
+      145,
+      157
+    ],
+    "abomasnow": [
+      146,
+      181
+    ],
+    "virizion": [
+      147,
+      108
+    ],
+    "pangoro": [
+      148,
+      159
+    ],
+    "toxtricity-low-key": [
+      149,
+      160
+    ],
+    "typhlosion-hisui": [
+      150,
+      187
+    ],
+    "ariados": [
+      151,
+      206
+    ],
+    "infernape": [
+      152,
+      179
+    ],
+    "avalugg-hisui": [
+      153,
+      168
+    ],
+    "houndstone": [
+      154,
+      133
+    ],
+    "sinistcha": [
+      155,
+      136
+    ],
+    "vaporeon": [
+      156,
+      141
+    ],
+    "slowking": [
+      157,
+      144
+    ],
+    "roserade": [
+      158,
+      166
+    ],
+    "audino": [
+      159,
+      184
+    ],
+    "trevenant": [
+      160,
+      222
+    ],
+    "toxtricity": [
+      161,
+      142
+    ],
+    "indeedee-f": [
+      162,
+      186
+    ],
+    "beedrill": [
+      163,
+      233
+    ],
+    "persian-alola": [
+      164,
+      153
+    ],
+    "arcanine-hisui": [
+      165,
+      127
+    ],
+    "pyroar": [
+      166,
+      155
+    ],
+    "tinkaton": [
+      167,
+      154
+    ],
+    "luxray": [
+      168,
+      207
+    ],
+    "zoroark": [
+      169,
+      218
+    ],
+    "emolga": [
+      170,
+      167
+    ],
+    "pincurchin": [
+      171,
+      195
+    ],
+    "garganacl": [
+      172,
+      229
+    ],
+    "espeon": [
+      173,
+      161
+    ],
+    "manectric": [
+      174,
+      238
+    ],
+    "gourgeist-super": [
+      175,
+      215
+    ],
+    "slowbro-galar": [
+      176,
+      165
+    ],
+    "rhyperior": [
+      177,
+      204
+    ],
+    "goodra": [
+      178,
+      197
+    ],
+    "morpeko": [
+      179,
+      219
+    ],
+    "aerodactyl": [
+      180,
+      220
+    ],
+    "forretress": [
+      181,
+      158
+    ],
+    "hydrapple": [
+      182,
+      203
+    ],
+    "eelektross": [
+      183,
+      175
+    ],
+    "grapploct": [
+      184,
+      208
+    ],
+    "alcremie": [
+      185,
+      232
+    ],
+    "maushold-four": [
+      186,
+      151
+    ],
+    "aggron": [
+      187,
+      135
+    ],
+    "weavile": [
+      188,
+      182
+    ],
+    "glaceon": [
+      189,
+      138
+    ],
+    "scrafty": [
+      190,
+      217
+    ],
+    "cofagrigus": [
+      191,
+      172
+    ],
+    "chandelure": [
+      192,
+      128
+    ],
+    "decidueye-hisui": [
+      193,
+      169
+    ],
+    "inteleon": [
+      194,
+      214
+    ],
+    "pinsir": [
+      195,
+      176
+    ],
+    "flareon": [
+      196,
+      227
+    ],
+    "typhlosion": [
+      197,
+      201
+    ],
+    "ampharos": [
+      198,
+      156
+    ],
+    "glalie": [
+      199,
+      164
+    ],
+    "bastiodon": [
+      200,
+      216
+    ],
+    "krookodile": [
+      201,
+      171
+    ],
+    "reuniclus": [
+      202,
+      185
+    ],
+    "malamar": [
+      203,
+      162
+    ],
+    "klefki": [
+      204,
+      213
+    ],
+    "lycanroc-midnight": [
+      205,
+      264
+    ],
+    "salazzle": [
+      206,
+      163
+    ],
+    "sirfetchd": [
+      207,
+      199
+    ],
+    "wyrdeer": [
+      208,
+      266
+    ],
+    "quaquaval": [
+      209,
+      240
+    ],
+    "sharpedo": [
+      null,
+      147
+    ],
+    "arcanine": [
+      null,
+      170
+    ],
+    "chimecho": [
+      null,
+      174
+    ],
+    "pidgeot": [
+      null,
+      178
+    ],
+    "alakazam": [
+      null,
+      180
+    ],
+    "machamp": [
+      null,
+      183
+    ],
+    "samurott": [
+      null,
+      188
+    ],
+    "stunfisk": [
+      null,
+      189
+    ],
+    "aurorus": [
+      null,
+      190
+    ],
+    "golurk": [
+      null,
+      191
+    ],
+    "feraligatr": [
+      null,
+      193
+    ],
+    "mudsdale": [
+      null,
+      194
+    ],
+    "ninetales": [
+      null,
+      196
+    ],
+    "steelix": [
+      null,
+      198
+    ],
+    "swalot": [
+      null,
+      200
+    ],
+    "florges": [
+      null,
+      202
+    ],
+    "jolteon": [
+      null,
+      205
+    ],
+    "vileplume": [
+      null,
+      210
+    ],
+    "grumpig": [
+      null,
+      211
+    ],
+    "houndoom": [
+      null,
+      212
+    ],
+    "meowstic": [
+      null,
+      221
+    ],
+    "rotom-frost": [
+      null,
+      223
+    ],
+    "simipour": [
+      null,
+      224
+    ],
+    "falinks": [
+      null,
+      225
+    ],
+    "tauros-paldea-aqua": [
+      null,
+      226
+    ],
+    "torterra": [
+      null,
+      228
+    ],
+    "farigiraf": [
+      null,
+      230
+    ],
+    "rotom-fan": [
+      null,
+      231
+    ],
+    "wigglytuff": [
+      null,
+      234
+    ],
+    "stunfisk-galar": [
+      null,
+      235
+    ],
+    "decidueye": [
+      null,
+      236
+    ],
+    "spiritomb": [
+      null,
+      237
+    ],
+    "crabominable": [
+      null,
+      239
+    ],
+    "leafeon": [
+      null,
+      241
+    ],
+    "liepard": [
+      null,
+      242
+    ],
+    "oranguru": [
+      null,
+      243
+    ],
+    "tyrantrum": [
+      null,
+      244
+    ],
+    "gourgeist-small": [
+      null,
+      245
+    ],
+    "raichu-alola": [
+      null,
+      246
+    ],
+    "seviper": [
+      null,
+      247
+    ],
+    "clawitzer": [
+      null,
+      248
+    ],
+    "simisear": [
+      null,
+      249
+    ],
+    "gourgeist-average": [
+      null,
+      250
+    ],
+    "sandaconda": [
+      null,
+      251
+    ],
+    "mr-rime": [
+      null,
+      252
+    ],
+    "rampardos": [
+      null,
+      253
+    ],
+    "musharna": [
+      null,
+      254
+    ],
+    "lycanroc-midday": [
+      null,
+      255
+    ],
+    "tsareena": [
+      null,
+      256
+    ],
+    "qwilfish": [
+      null,
+      257
+    ],
+    "arbok": [
+      null,
+      258
+    ],
+    "pikachu": [
+      null,
+      259
+    ],
+    "persian": [
+      null,
+      260
+    ],
+    "beartic": [
+      null,
+      261
+    ],
+    "gogoat": [
+      null,
+      262
+    ],
+    "dedenne": [
+      null,
+      263
+    ],
+    "drampa": [
+      null,
+      265
+    ],
+    "squawkabilly": [
+      null,
+      267
+    ],
+    "squawkabilly-yellow": [
+      null,
+      268
+    ],
+    "mabosstiff": [
+      null,
+      269
+    ]
+  },
+  "names": {
+    "garchomp": {
+      "zh": "烈咬陆鲨",
+      "ja": "ガブリアス",
+      "en": "Garchomp"
+    },
+    "heatran": {
+      "zh": "席多蓝恩",
+      "ja": "ヒードラン",
+      "en": "Heatran"
+    },
+    "primarina": {
+      "zh": "西狮海壬",
+      "ja": "アシレーヌ",
+      "en": "Primarina"
+    },
+    "golisopod": {
+      "zh": "具甲武者",
+      "ja": "グソクムシャ",
+      "en": "Golisopod"
+    },
+    "latios": {
+      "zh": "拉帝欧斯",
+      "ja": "ラティオス",
+      "en": "Latios"
+    },
+    "rillaboom": {
+      "zh": "轰擂金刚猩",
+      "ja": "ゴリランダー",
+      "en": "Rillaboom"
+    },
+    "salamence": {
+      "zh": "暴飞龙",
+      "ja": "ボーマンダ",
+      "en": "Salamence"
+    },
+    "archaludon": {
+      "zh": "铝钢桥龙",
+      "ja": "ブリジュラス",
+      "en": "Archaludon"
+    },
+    "hippowdon": {
+      "zh": "河马兽",
+      "ja": "カバルドン",
+      "en": "Hippowdon"
+    },
+    "dragonite": {
+      "zh": "快龙",
+      "ja": "カイリュー",
+      "en": "Dragonite"
+    },
+    "dondozo": {
+      "zh": "吃吼霸",
+      "ja": "ヘイラッシャ",
+      "en": "Dondozo"
+    },
+    "basculegion": {
+      "zh": "幽尾玄鱼",
+      "ja": "イダイトウ",
+      "en": "Basculegion"
+    },
+    "mimikyu": {
+      "zh": "谜拟丘",
+      "ja": "ミミッキュ",
+      "en": "Mimikyu"
+    },
+    "corviknight": {
+      "zh": "钢铠鸦",
+      "ja": "アーマーガア",
+      "en": "Corviknight"
+    },
+    "charizard": {
+      "zh": "喷火龙",
+      "ja": "リザードン",
+      "en": "Charizard"
+    },
+    "lucario": {
+      "zh": "路卡利欧",
+      "ja": "ルカリオ",
+      "en": "Lucario"
+    },
+    "meowscarada": {
+      "zh": "魔幻假面喵",
+      "ja": "マスカーニャ",
+      "en": "Meowscarada"
+    },
+    "latias": {
+      "zh": "拉帝亚斯",
+      "ja": "ラティアス",
+      "en": "Latias"
+    },
+    "gyarados": {
+      "zh": "暴鲤龙",
+      "ja": "ギャラドス",
+      "en": "Gyarados"
+    },
+    "greninja-bond": {
+      "zh": "甲贺忍蛙（牵绊变身）",
+      "ja": "ゲッコウガ（きずなへんげ）",
+      "en": "Greninja-Bond"
+    },
+    "metagross": {
+      "zh": "巨金怪",
+      "ja": "メタグロス",
+      "en": "Metagross"
+    },
+    "gholdengo": {
+      "zh": "赛富豪",
+      "ja": "サーフゴー",
+      "en": "Gholdengo"
+    },
+    "regieleki": {
+      "zh": "雷吉艾勒奇",
+      "ja": "レジエレキ",
+      "en": "Regieleki"
+    },
+    "gliscor": {
+      "zh": "天蝎王",
+      "ja": "グライオン",
+      "en": "Gliscor"
+    },
+    "gengar": {
+      "zh": "耿鬼",
+      "ja": "ゲンガー",
+      "en": "Gengar"
+    },
+    "baxcalibur": {
+      "zh": "戟脊龙",
+      "ja": "セグレイブ",
+      "en": "Baxcalibur"
+    },
+    "floette-eternal": {
+      "zh": "花叶蒂（永恒之花）",
+      "ja": "フラエッテ（えいえんのはな）",
+      "en": "Floette-Eternal"
+    },
+    "blaziken": {
+      "zh": "火焰鸡",
+      "ja": "バシャーモ",
+      "en": "Blaziken"
+    },
+    "tyranitar": {
+      "zh": "班基拉斯",
+      "ja": "バンギラス",
+      "en": "Tyranitar"
+    },
+    "aegislash": {
+      "zh": "坚盾剑怪",
+      "ja": "ギルガルド",
+      "en": "Aegislash"
+    },
+    "scizor": {
+      "zh": "巨钳螳螂",
+      "ja": "ハッサム",
+      "en": "Scizor"
+    },
+    "meganium": {
+      "zh": "大竺葵",
+      "ja": "メガニウム",
+      "en": "Meganium"
+    },
+    "umbreon": {
+      "zh": "月亮伊布",
+      "ja": "ブラッキー",
+      "en": "Umbreon"
+    },
+    "zangoose": {
+      "zh": "猫鼬斩",
+      "ja": "ザングース",
+      "en": "Zangoose"
+    },
+    "glimmora": {
+      "zh": "晶光花",
+      "ja": "キラフロル",
+      "en": "Glimmora"
+    },
+    "kingambit": {
+      "zh": "仆刀将军",
+      "ja": "ドドゲザン",
+      "en": "Kingambit"
+    },
+    "raichu": {
+      "zh": "雷丘",
+      "ja": "ライチュウ",
+      "en": "Raichu"
+    },
+    "indeedee": {
+      "zh": "爱管侍",
+      "ja": "イエッサン",
+      "en": "Indeedee"
+    },
+    "mawile": {
+      "zh": "大嘴娃",
+      "ja": "クチート",
+      "en": "Mawile"
+    },
+    "rotom-wash": {
+      "zh": "清洗洛托姆",
+      "ja": "ウォッシュロトム",
+      "en": "Rotom-Wash"
+    },
+    "starmie": {
+      "zh": "宝石海星",
+      "ja": "スターミー",
+      "en": "Starmie"
+    },
+    "ninetales-alola": {
+      "zh": "九尾（阿罗拉的样子）",
+      "ja": "キュウコン（アローラのすがた）",
+      "en": "Ninetales-Alola"
+    },
+    "porygon-z": {
+      "zh": "多边兽乙型",
+      "ja": "ポリゴンＺ",
+      "en": "Porygon-Z"
+    },
+    "hydreigon": {
+      "zh": "三首恶龙",
+      "ja": "サザンドラ",
+      "en": "Hydreigon"
+    },
+    "greninja": {
+      "zh": "甲贺忍蛙",
+      "ja": "ゲッコウガ",
+      "en": "Greninja"
+    },
+    "samurott-hisui": {
+      "zh": "大剑鬼（洗翠的样子）",
+      "ja": "ダイケンキ（ヒスイのすがた）",
+      "en": "Samurott-Hisui"
+    },
+    "sneasler": {
+      "zh": "大狃拉",
+      "ja": "オオニューラ",
+      "en": "Sneasler"
+    },
+    "clefable": {
+      "zh": "皮可西",
+      "ja": "ピクシー",
+      "en": "Clefable"
+    },
+    "pawmot": {
+      "zh": "巴布土拨",
+      "ja": "パーモット",
+      "en": "Pawmot"
+    },
+    "snorlax": {
+      "zh": "卡比兽",
+      "ja": "カビゴン",
+      "en": "Snorlax"
+    },
+    "volcarona": {
+      "zh": "火神蛾",
+      "ja": "ウルガモス",
+      "en": "Volcarona"
+    },
+    "staraptor": {
+      "zh": "姆克鹰",
+      "ja": "ムクホーク",
+      "en": "Staraptor"
+    },
+    "cinderace": {
+      "zh": "闪焰王牌",
+      "ja": "エースバーン",
+      "en": "Cinderace"
+    },
+    "tatsugiri-droopy": {
+      "zh": "米立龙（下垂姿势）",
+      "ja": "シャリタツ（たれたすがた）",
+      "en": "Tatsugiri-Droopy"
+    },
+    "swampert": {
+      "zh": "巨沼怪",
+      "ja": "ラグラージ",
+      "en": "Swampert"
+    },
+    "rotom-heat": {
+      "zh": "加热洛托姆",
+      "ja": "ヒートロトム",
+      "en": "Rotom-Heat"
+    },
+    "toxapex": {
+      "zh": "超坏星",
+      "ja": "ドヒドイデ",
+      "en": "Toxapex"
+    },
+    "venusaur": {
+      "zh": "妙蛙花",
+      "ja": "フシギバナ",
+      "en": "Venusaur"
+    },
+    "slowking-galar": {
+      "zh": "呆呆王（伽勒尔的样子）",
+      "ja": "ヤドキング（ガラルのすがた）",
+      "en": "Slowking-Galar"
+    },
+    "goodra-hisui": {
+      "zh": "黏美龙（洗翠的样子）",
+      "ja": "ヌメルゴン（ヒスイのすがた）",
+      "en": "Goodra-Hisui"
+    },
+    "lopunny": {
+      "zh": "长耳兔",
+      "ja": "ミミロップ",
+      "en": "Lopunny"
+    },
+    "ceruledge": {
+      "zh": "苍炎刃鬼",
+      "ja": "ソウブレイズ",
+      "en": "Ceruledge"
+    },
+    "dragapult": {
+      "zh": "多龙巴鲁托",
+      "ja": "ドラパルト",
+      "en": "Dragapult"
+    },
+    "vanilluxe": {
+      "zh": "双倍多多冰",
+      "ja": "バイバニラ",
+      "en": "Vanilluxe"
+    },
+    "hatterene": {
+      "zh": "布莉姆温",
+      "ja": "ブリムオン",
+      "en": "Hatterene"
+    },
+    "sylveon": {
+      "zh": "仙子伊布",
+      "ja": "ニンフィア",
+      "en": "Sylveon"
+    },
+    "grimmsnarl": {
+      "zh": "长毛巨魔",
+      "ja": "オーロンゲ",
+      "en": "Grimmsnarl"
+    },
+    "skarmory": {
+      "zh": "盔甲鸟",
+      "ja": "エアームド",
+      "en": "Skarmory"
+    },
+    "victreebel": {
+      "zh": "大食花",
+      "ja": "ウツボット",
+      "en": "Victreebel"
+    },
+    "tatsugiri-curly": {
+      "zh": "米立龙（上弓姿势）",
+      "ja": "シャリタツ（そったすがた）",
+      "en": "Tatsugiri-Curly"
+    },
+    "regidrago": {
+      "zh": "雷吉铎拉戈",
+      "ja": "レジドラゴ",
+      "en": "Regidrago"
+    },
+    "terrakion": {
+      "zh": "代拉基翁",
+      "ja": "テラキオン",
+      "en": "Terrakion"
+    },
+    "pelipper": {
+      "zh": "大嘴鸥",
+      "ja": "ペリッパー",
+      "en": "Pelipper"
+    },
+    "regice": {
+      "zh": "雷吉艾斯",
+      "ja": "レジアイス",
+      "en": "Regice"
+    },
+    "mamoswine": {
+      "zh": "象牙猪",
+      "ja": "マンムー",
+      "en": "Mamoswine"
+    },
+    "excadrill": {
+      "zh": "龙头地鼠",
+      "ja": "ドリュウズ",
+      "en": "Excadrill"
+    },
+    "delphox": {
+      "zh": "妖火红狐",
+      "ja": "マフォクシー",
+      "en": "Delphox"
+    },
+    "skeledirge": {
+      "zh": "骨纹巨声鳄",
+      "ja": "ラウドボーン",
+      "en": "Skeledirge"
+    },
+    "espathra": {
+      "zh": "超能艳鸵",
+      "ja": "クエスパトラ",
+      "en": "Espathra"
+    },
+    "dragalge": {
+      "zh": "毒藻龙",
+      "ja": "ドラミドロ",
+      "en": "Dragalge"
+    },
+    "ditto": {
+      "zh": "百变怪",
+      "ja": "メタモン",
+      "en": "Ditto"
+    },
+    "absol": {
+      "zh": "阿勃梭鲁",
+      "ja": "アブソル",
+      "en": "Absol"
+    },
+    "regirock": {
+      "zh": "雷吉洛克",
+      "ja": "レジロック",
+      "en": "Regirock"
+    },
+    "milotic": {
+      "zh": "美纳斯",
+      "ja": "ミロカロス",
+      "en": "Milotic"
+    },
+    "gallade": {
+      "zh": "艾路雷朵",
+      "ja": "エルレイド",
+      "en": "Gallade"
+    },
+    "banette": {
+      "zh": "诅咒娃娃",
+      "ja": "ジュペッタ",
+      "en": "Banette"
+    },
+    "scovillain": {
+      "zh": "狠辣椒",
+      "ja": "スコヴィラン",
+      "en": "Scovillain"
+    },
+    "tatsugiri-stretchy": {
+      "zh": "米立龙（平挺姿势）",
+      "ja": "シャリタツ（のびたすがた）",
+      "en": "Tatsugiri-Stretchy"
+    },
+    "azumarill": {
+      "zh": "玛力露丽",
+      "ja": "マリルリ",
+      "en": "Azumarill"
+    },
+    "blastoise": {
+      "zh": "水箭龟",
+      "ja": "カメックス",
+      "en": "Blastoise"
+    },
+    "kangaskhan": {
+      "zh": "袋兽",
+      "ja": "ガルーラ",
+      "en": "Kangaskhan"
+    },
+    "bellibolt": {
+      "zh": "电肚蛙",
+      "ja": "ハラバリー",
+      "en": "Bellibolt"
+    },
+    "scolipede": {
+      "zh": "蜈蚣王",
+      "ja": "ペンドラー",
+      "en": "Scolipede"
+    },
+    "diggersby": {
+      "zh": "掘地兔",
+      "ja": "ホルード",
+      "en": "Diggersby"
+    },
+    "cobalion": {
+      "zh": "勾帕路翁",
+      "ja": "コバルオン",
+      "en": "Cobalion"
+    },
+    "gardevoir": {
+      "zh": "沙奈朵",
+      "ja": "サーナイト",
+      "en": "Gardevoir"
+    },
+    "araquanid": {
+      "zh": "滴蛛霸",
+      "ja": "オニシズクモ",
+      "en": "Araquanid"
+    },
+    "empoleon": {
+      "zh": "帝王拿波",
+      "ja": "エンペルト",
+      "en": "Empoleon"
+    },
+    "froslass": {
+      "zh": "雪妖女",
+      "ja": "ユキメノコ",
+      "en": "Froslass"
+    },
+    "sableye": {
+      "zh": "勾魂眼",
+      "ja": "ヤミラミ",
+      "en": "Sableye"
+    },
+    "conkeldurr": {
+      "zh": "修建老匠",
+      "ja": "ローブシン",
+      "en": "Conkeldurr"
+    },
+    "rotom-mow": {
+      "zh": "切割洛托姆",
+      "ja": "カットロトム",
+      "en": "Rotom-Mow"
+    },
+    "armarouge": {
+      "zh": "红莲铠骑",
+      "ja": "グレンアルマ",
+      "en": "Armarouge"
+    },
+    "tauros-paldea-blaze": {
+      "zh": "肯泰罗（帕底亚的样子・火炽种）",
+      "ja": "ケンタロス（パルデアのすがた・ブレイズしゅ）",
+      "en": "Tauros-Paldea-Blaze"
+    },
+    "registeel": {
+      "zh": "雷吉斯奇鲁",
+      "ja": "レジスチル",
+      "en": "Registeel"
+    },
+    "talonflame": {
+      "zh": "烈箭鹰",
+      "ja": "ファイアロー",
+      "en": "Talonflame"
+    },
+    "orthworm": {
+      "zh": "拖拖蚓",
+      "ja": "ミミズズ",
+      "en": "Orthworm"
+    },
+    "emboar": {
+      "zh": "炎武王",
+      "ja": "エンブオー",
+      "en": "Emboar"
+    },
+    "annihilape": {
+      "zh": "弃世猴",
+      "ja": "コノヨザル",
+      "en": "Annihilape"
+    },
+    "whimsicott": {
+      "zh": "风妖精",
+      "ja": "エルフーン",
+      "en": "Whimsicott"
+    },
+    "sceptile": {
+      "zh": "蜥蜴王",
+      "ja": "ジュカイン",
+      "en": "Sceptile"
+    },
+    "chesnaught": {
+      "zh": "布里卡隆",
+      "ja": "ブリガロン",
+      "en": "Chesnaught"
+    },
+    "slurpuff": {
+      "zh": "胖甜妮",
+      "ja": "ペロリーム",
+      "en": "Slurpuff"
+    },
+    "hawlucha": {
+      "zh": "摔角鹰人",
+      "ja": "ルチャブル",
+      "en": "Hawlucha"
+    },
+    "noivern": {
+      "zh": "音波龙",
+      "ja": "オンバーン",
+      "en": "Noivern"
+    },
+    "kleavor": {
+      "zh": "劈斧螳螂",
+      "ja": "バサギリ",
+      "en": "Kleavor"
+    },
+    "cryogonal": {
+      "zh": "几何雪花",
+      "ja": "フリージオ",
+      "en": "Cryogonal"
+    },
+    "zoroark-hisui": {
+      "zh": "索罗亚克（洗翠的样子）",
+      "ja": "ゾロアーク（ヒスイのすがた）",
+      "en": "Zoroark-Hisui"
+    },
+    "arboliva": {
+      "zh": "奥利瓦",
+      "ja": "オリーヴァ",
+      "en": "Arboliva"
+    },
+    "flygon": {
+      "zh": "沙漠蜻蜓",
+      "ja": "フライゴン",
+      "en": "Flygon"
+    },
+    "heliolisk": {
+      "zh": "光电伞蜥",
+      "ja": "エレザード",
+      "en": "Heliolisk"
+    },
+    "altaria": {
+      "zh": "七夕青鸟",
+      "ja": "チルタリス",
+      "en": "Altaria"
+    },
+    "incineroar": {
+      "zh": "炽焰咆哮虎",
+      "ja": "ガオガエン",
+      "en": "Incineroar"
+    },
+    "overqwil": {
+      "zh": "万针鱼",
+      "ja": "ハリーマン",
+      "en": "Overqwil"
+    },
+    "flamigo": {
+      "zh": "缠红鹤",
+      "ja": "カラミンゴ",
+      "en": "Flamigo"
+    },
+    "serperior": {
+      "zh": "君主蛇",
+      "ja": "ジャローダ",
+      "en": "Serperior"
+    },
+    "toucannon": {
+      "zh": "铳嘴大鸟",
+      "ja": "ドデカバシ",
+      "en": "Toucannon"
+    },
+    "vivillon": {
+      "zh": "彩粉蝶",
+      "ja": "ビビヨン",
+      "en": "Vivillon"
+    },
+    "polteageist": {
+      "zh": "怖思壶",
+      "ja": "ポットデス",
+      "en": "Polteageist"
+    },
+    "palafin": {
+      "zh": "海豚侠",
+      "ja": "イルカマン",
+      "en": "Palafin"
+    },
+    "politoed": {
+      "zh": "蚊香蛙皇",
+      "ja": "ニョロトノ",
+      "en": "Politoed"
+    },
+    "kecleon": {
+      "zh": "变隐龙",
+      "ja": "カクレオン",
+      "en": "Kecleon"
+    },
+    "regigigas": {
+      "zh": "雷吉奇卡斯",
+      "ja": "レジギガス",
+      "en": "Regigigas"
+    },
+    "lycanroc-dusk": {
+      "zh": "鬃岩狼人（黄昏的样子）",
+      "ja": "ルガルガン（たそがれのすがた）",
+      "en": "Lycanroc-Dusk"
+    },
+    "grafaiai": {
+      "zh": "涂标客",
+      "ja": "タギングル",
+      "en": "Grafaiai"
+    },
+    "slowbro": {
+      "zh": "呆壳兽",
+      "ja": "ヤドラン",
+      "en": "Slowbro"
+    },
+    "heracross": {
+      "zh": "赫拉克罗斯",
+      "ja": "ヘラクロス",
+      "en": "Heracross"
+    },
+    "basculegion-f": {
+      "zh": "幽尾玄鱼（雌性的样子）",
+      "ja": "イダイトウ（メスのすがた）",
+      "en": "Basculegion-F"
+    },
+    "barbaracle": {
+      "zh": "龟足巨铠",
+      "ja": "ガメノデス",
+      "en": "Barbaracle"
+    },
+    "torkoal": {
+      "zh": "煤炭龟",
+      "ja": "コータス",
+      "en": "Torkoal"
+    },
+    "kommo-o": {
+      "zh": "杖尾鳞甲龙",
+      "ja": "ジャラランガ",
+      "en": "Kommo-o"
+    },
+    "medicham": {
+      "zh": "恰雷姆",
+      "ja": "チャーレム",
+      "en": "Medicham"
+    },
+    "avalugg": {
+      "zh": "冰岩怪",
+      "ja": "クレベース",
+      "en": "Avalugg"
+    },
+    "furfrou": {
+      "zh": "多丽米亚",
+      "ja": "トリミアン",
+      "en": "Furfrou"
+    },
+    "runerigus": {
+      "zh": "迭失板",
+      "ja": "デスバーン",
+      "en": "Runerigus"
+    },
+    "abomasnow": {
+      "zh": "暴雪王",
+      "ja": "ユキノオー",
+      "en": "Abomasnow"
+    },
+    "virizion": {
+      "zh": "毕力吉翁",
+      "ja": "ビリジオン",
+      "en": "Virizion"
+    },
+    "pangoro": {
+      "zh": "霸道熊猫",
+      "ja": "ゴロンダ",
+      "en": "Pangoro"
+    },
+    "toxtricity-low-key": {
+      "zh": "颤弦蝾螈（低调的样子）",
+      "ja": "ストリンダー（ローなすがた）",
+      "en": "Toxtricity-Low Key"
+    },
+    "typhlosion-hisui": {
+      "zh": "火暴兽（洗翠的样子）",
+      "ja": "バクフーン（ヒスイのすがた）",
+      "en": "Typhlosion-Hisui"
+    },
+    "ariados": {
+      "zh": "阿利多斯",
+      "ja": "アリアドス",
+      "en": "Ariados"
+    },
+    "infernape": {
+      "zh": "烈焰猴",
+      "ja": "ゴウカザル",
+      "en": "Infernape"
+    },
+    "avalugg-hisui": {
+      "zh": "冰岩怪（洗翠的样子）",
+      "ja": "クレベース（ヒスイのすがた）",
+      "en": "Avalugg-Hisui"
+    },
+    "houndstone": {
+      "zh": "墓扬犬",
+      "ja": "ハカドッグ",
+      "en": "Houndstone"
+    },
+    "sinistcha": {
+      "zh": "来悲粗茶",
+      "ja": "ヤバソチャ",
+      "en": "Sinistcha"
+    },
+    "vaporeon": {
+      "zh": "水伊布",
+      "ja": "シャワーズ",
+      "en": "Vaporeon"
+    },
+    "slowking": {
+      "zh": "呆呆王",
+      "ja": "ヤドキング",
+      "en": "Slowking"
+    },
+    "roserade": {
+      "zh": "罗丝雷朵",
+      "ja": "ロズレイド",
+      "en": "Roserade"
+    },
+    "audino": {
+      "zh": "差不多娃娃",
+      "ja": "タブンネ",
+      "en": "Audino"
+    },
+    "trevenant": {
+      "zh": "朽木妖",
+      "ja": "オーロット",
+      "en": "Trevenant"
+    },
+    "toxtricity": {
+      "zh": "颤弦蝾螈",
+      "ja": "ストリンダー",
+      "en": "Toxtricity"
+    },
+    "indeedee-f": {
+      "zh": "爱管侍（雌性的样子）",
+      "ja": "イエッサン（メスのすがた）",
+      "en": "Indeedee-F"
+    },
+    "beedrill": {
+      "zh": "大针蜂",
+      "ja": "スピアー",
+      "en": "Beedrill"
+    },
+    "persian-alola": {
+      "zh": "猫老大（阿罗拉的样子）",
+      "ja": "ペルシアン（アローラのすがた）",
+      "en": "Persian-Alola"
+    },
+    "arcanine-hisui": {
+      "zh": "风速狗（洗翠的样子）",
+      "ja": "ウインディ（ヒスイのすがた）",
+      "en": "Arcanine-Hisui"
+    },
+    "pyroar": {
+      "zh": "火炎狮",
+      "ja": "カエンジシ",
+      "en": "Pyroar"
+    },
+    "tinkaton": {
+      "zh": "巨锻匠",
+      "ja": "デカヌチャン",
+      "en": "Tinkaton"
+    },
+    "luxray": {
+      "zh": "伦琴猫",
+      "ja": "レントラー",
+      "en": "Luxray"
+    },
+    "zoroark": {
+      "zh": "索罗亚克",
+      "ja": "ゾロアーク",
+      "en": "Zoroark"
+    },
+    "emolga": {
+      "zh": "电飞鼠",
+      "ja": "エモンガ",
+      "en": "Emolga"
+    },
+    "pincurchin": {
+      "zh": "啪嚓海胆",
+      "ja": "バチンウニ",
+      "en": "Pincurchin"
+    },
+    "garganacl": {
+      "zh": "盐石巨灵",
+      "ja": "キョジオーン",
+      "en": "Garganacl"
+    },
+    "espeon": {
+      "zh": "太阳伊布",
+      "ja": "エーフィ",
+      "en": "Espeon"
+    },
+    "manectric": {
+      "zh": "雷电兽",
+      "ja": "ライボルト",
+      "en": "Manectric"
+    },
+    "gourgeist-super": {
+      "zh": "南瓜怪人（巨颗种）",
+      "ja": "パンプジン（ギガだましゅ）",
+      "en": "Gourgeist-Super"
+    },
+    "slowbro-galar": {
+      "zh": "呆壳兽（伽勒尔的样子）",
+      "ja": "ヤドラン（ガラルのすがた）",
+      "en": "Slowbro-Galar"
+    },
+    "rhyperior": {
+      "zh": "超甲狂犀",
+      "ja": "ドサイドン",
+      "en": "Rhyperior"
+    },
+    "goodra": {
+      "zh": "黏美龙",
+      "ja": "ヌメルゴン",
+      "en": "Goodra"
+    },
+    "morpeko": {
+      "zh": "莫鲁贝可",
+      "ja": "モルペコ",
+      "en": "Morpeko"
+    },
+    "aerodactyl": {
+      "zh": "化石翼龙",
+      "ja": "プテラ",
+      "en": "Aerodactyl"
+    },
+    "forretress": {
+      "zh": "佛烈托斯",
+      "ja": "フォレトス",
+      "en": "Forretress"
+    },
+    "hydrapple": {
+      "zh": "蜜集大蛇",
+      "ja": "カミツオロチ",
+      "en": "Hydrapple"
+    },
+    "eelektross": {
+      "zh": "麻麻鳗鱼王",
+      "ja": "シビルドン",
+      "en": "Eelektross"
+    },
+    "grapploct": {
+      "zh": "八爪武师",
+      "ja": "オトスパス",
+      "en": "Grapploct"
+    },
+    "alcremie": {
+      "zh": "霜奶仙",
+      "ja": "マホイップ",
+      "en": "Alcremie"
+    },
+    "maushold-four": {
+      "zh": "一家鼠（四只家庭）",
+      "ja": "イッカネズミ（４ひきかぞく）",
+      "en": "Maushold-Four"
+    },
+    "aggron": {
+      "zh": "波士可多拉",
+      "ja": "ボスゴドラ",
+      "en": "Aggron"
+    },
+    "weavile": {
+      "zh": "玛狃拉",
+      "ja": "マニューラ",
+      "en": "Weavile"
+    },
+    "glaceon": {
+      "zh": "冰伊布",
+      "ja": "グレイシア",
+      "en": "Glaceon"
+    },
+    "scrafty": {
+      "zh": "头巾混混",
+      "ja": "ズルズキン",
+      "en": "Scrafty"
+    },
+    "cofagrigus": {
+      "zh": "迭失棺",
+      "ja": "デスカーン",
+      "en": "Cofagrigus"
+    },
+    "chandelure": {
+      "zh": "水晶灯火灵",
+      "ja": "シャンデラ",
+      "en": "Chandelure"
+    },
+    "decidueye-hisui": {
+      "zh": "狙射树枭（洗翠的样子）",
+      "ja": "ジュナイパー（ヒスイのすがた）",
+      "en": "Decidueye-Hisui"
+    },
+    "inteleon": {
+      "zh": "千面避役",
+      "ja": "インテレオン",
+      "en": "Inteleon"
+    },
+    "pinsir": {
+      "zh": "凯罗斯",
+      "ja": "カイロス",
+      "en": "Pinsir"
+    },
+    "flareon": {
+      "zh": "火伊布",
+      "ja": "ブースター",
+      "en": "Flareon"
+    },
+    "typhlosion": {
+      "zh": "火暴兽",
+      "ja": "バクフーン",
+      "en": "Typhlosion"
+    },
+    "ampharos": {
+      "zh": "电龙",
+      "ja": "デンリュウ",
+      "en": "Ampharos"
+    },
+    "glalie": {
+      "zh": "冰鬼护",
+      "ja": "オニゴーリ",
+      "en": "Glalie"
+    },
+    "bastiodon": {
+      "zh": "护城龙",
+      "ja": "トリデプス",
+      "en": "Bastiodon"
+    },
+    "krookodile": {
+      "zh": "流氓鳄",
+      "ja": "ワルビアル",
+      "en": "Krookodile"
+    },
+    "reuniclus": {
+      "zh": "人造细胞卵",
+      "ja": "ランクルス",
+      "en": "Reuniclus"
+    },
+    "malamar": {
+      "zh": "乌贼王",
+      "ja": "カラマネロ",
+      "en": "Malamar"
+    },
+    "klefki": {
+      "zh": "钥圈儿",
+      "ja": "クレッフィ",
+      "en": "Klefki"
+    },
+    "lycanroc-midnight": {
+      "zh": "鬃岩狼人（黑夜的样子）",
+      "ja": "ルガルガン（まよなかのすがた）",
+      "en": "Lycanroc-Midnight"
+    },
+    "salazzle": {
+      "zh": "焰后蜥",
+      "ja": "エンニュート",
+      "en": "Salazzle"
+    },
+    "sirfetchd": {
+      "zh": "葱游兵",
+      "ja": "ネギガナイト",
+      "en": "Sirfetch'd"
+    },
+    "wyrdeer": {
+      "zh": "诡角鹿",
+      "ja": "アヤシシ",
+      "en": "Wyrdeer"
+    },
+    "quaquaval": {
+      "zh": "狂欢浪舞鸭",
+      "ja": "ウェーニバル",
+      "en": "Quaquaval"
+    },
+    "sharpedo": {
+      "zh": "巨牙鲨",
+      "ja": "サメハダー",
+      "en": "Sharpedo"
+    },
+    "arcanine": {
+      "zh": "风速狗",
+      "ja": "ウインディ",
+      "en": "Arcanine"
+    },
+    "chimecho": {
+      "zh": "风铃铃",
+      "ja": "チリーン",
+      "en": "Chimecho"
+    },
+    "pidgeot": {
+      "zh": "大比鸟",
+      "ja": "ピジョット",
+      "en": "Pidgeot"
+    },
+    "alakazam": {
+      "zh": "胡地",
+      "ja": "フーディン",
+      "en": "Alakazam"
+    },
+    "machamp": {
+      "zh": "怪力",
+      "ja": "カイリキー",
+      "en": "Machamp"
+    },
+    "samurott": {
+      "zh": "大剑鬼",
+      "ja": "ダイケンキ",
+      "en": "Samurott"
+    },
+    "stunfisk": {
+      "zh": "泥巴鱼",
+      "ja": "マッギョ",
+      "en": "Stunfisk"
+    },
+    "aurorus": {
+      "zh": "冰雪巨龙",
+      "ja": "アマルルガ",
+      "en": "Aurorus"
+    },
+    "golurk": {
+      "zh": "泥偶巨人",
+      "ja": "ゴルーグ",
+      "en": "Golurk"
+    },
+    "feraligatr": {
+      "zh": "大力鳄",
+      "ja": "オーダイル",
+      "en": "Feraligatr"
+    },
+    "mudsdale": {
+      "zh": "重泥挽马",
+      "ja": "バンバドロ",
+      "en": "Mudsdale"
+    },
+    "ninetales": {
+      "zh": "九尾",
+      "ja": "キュウコン",
+      "en": "Ninetales"
+    },
+    "steelix": {
+      "zh": "大钢蛇",
+      "ja": "ハガネール",
+      "en": "Steelix"
+    },
+    "swalot": {
+      "zh": "吞食兽",
+      "ja": "マルノーム",
+      "en": "Swalot"
+    },
+    "florges": {
+      "zh": "花洁夫人",
+      "ja": "フラージェス",
+      "en": "Florges"
+    },
+    "jolteon": {
+      "zh": "雷伊布",
+      "ja": "サンダース",
+      "en": "Jolteon"
+    },
+    "vileplume": {
+      "zh": "霸王花",
+      "ja": "ラフレシア",
+      "en": "Vileplume"
+    },
+    "grumpig": {
+      "zh": "噗噗猪",
+      "ja": "ブーピッグ",
+      "en": "Grumpig"
+    },
+    "houndoom": {
+      "zh": "黑鲁加",
+      "ja": "ヘルガー",
+      "en": "Houndoom"
+    },
+    "meowstic": {
+      "zh": "超能妙喵",
+      "ja": "ニャオニクス",
+      "en": "Meowstic"
+    },
+    "rotom-frost": {
+      "zh": "结冰洛托姆",
+      "ja": "フロストロトム",
+      "en": "Rotom-Frost"
+    },
+    "simipour": {
+      "zh": "冷水猿",
+      "ja": "ヒヤッキー",
+      "en": "Simipour"
+    },
+    "falinks": {
+      "zh": "列阵兵",
+      "ja": "タイレーツ",
+      "en": "Falinks"
+    },
+    "tauros-paldea-aqua": {
+      "zh": "肯泰罗（帕底亚的样子・水澜种）",
+      "ja": "ケンタロス（パルデアのすがた・ウォーターしゅ）",
+      "en": "Tauros-Paldea-Aqua"
+    },
+    "torterra": {
+      "zh": "土台龟",
+      "ja": "ドダイトス",
+      "en": "Torterra"
+    },
+    "farigiraf": {
+      "zh": "奇麒麟",
+      "ja": "リキキリン",
+      "en": "Farigiraf"
+    },
+    "rotom-fan": {
+      "zh": "旋转洛托姆",
+      "ja": "スピンロトム",
+      "en": "Rotom-Fan"
+    },
+    "wigglytuff": {
+      "zh": "胖可丁",
+      "ja": "プクリン",
+      "en": "Wigglytuff"
+    },
+    "stunfisk-galar": {
+      "zh": "泥巴鱼（伽勒尔的样子）",
+      "ja": "マッギョ（ガラルのすがた）",
+      "en": "Stunfisk-Galar"
+    },
+    "decidueye": {
+      "zh": "狙射树枭",
+      "ja": "ジュナイパー",
+      "en": "Decidueye"
+    },
+    "spiritomb": {
+      "zh": "花岩怪",
+      "ja": "ミカルゲ",
+      "en": "Spiritomb"
+    },
+    "crabominable": {
+      "zh": "好胜毛蟹",
+      "ja": "ケケンカニ",
+      "en": "Crabominable"
+    },
+    "leafeon": {
+      "zh": "叶伊布",
+      "ja": "リーフィア",
+      "en": "Leafeon"
+    },
+    "liepard": {
+      "zh": "酷豹",
+      "ja": "レパルダス",
+      "en": "Liepard"
+    },
+    "oranguru": {
+      "zh": "智挥猩",
+      "ja": "ヤレユータン",
+      "en": "Oranguru"
+    },
+    "tyrantrum": {
+      "zh": "怪颚龙",
+      "ja": "ガチゴラス",
+      "en": "Tyrantrum"
+    },
+    "gourgeist-small": {
+      "zh": "南瓜怪人（小颗种）",
+      "ja": "パンプジン（こだましゅ）",
+      "en": "Gourgeist-Small"
+    },
+    "raichu-alola": {
+      "zh": "雷丘（阿罗拉的样子）",
+      "ja": "ライチュウ（アローラのすがた）",
+      "en": "Raichu-Alola"
+    },
+    "seviper": {
+      "zh": "饭匙蛇",
+      "ja": "ハブネーク",
+      "en": "Seviper"
+    },
+    "clawitzer": {
+      "zh": "钢炮臂虾",
+      "ja": "ブロスター",
+      "en": "Clawitzer"
+    },
+    "simisear": {
+      "zh": "爆香猿",
+      "ja": "バオッキー",
+      "en": "Simisear"
+    },
+    "gourgeist-average": {
+      "zh": "南瓜怪人（中颗种）",
+      "ja": "パンプジン（ちゅうだましゅ）",
+      "en": "Gourgeist-Average"
+    },
+    "sandaconda": {
+      "zh": "沙螺蟒",
+      "ja": "サダイジャ",
+      "en": "Sandaconda"
+    },
+    "mr-rime": {
+      "zh": "踏冰人偶",
+      "ja": "バリコオル",
+      "en": "Mr. Rime"
+    },
+    "rampardos": {
+      "zh": "战槌龙",
+      "ja": "ラムパルド",
+      "en": "Rampardos"
+    },
+    "musharna": {
+      "zh": "梦梦蚀",
+      "ja": "ムシャーナ",
+      "en": "Musharna"
+    },
+    "lycanroc-midday": {
+      "zh": "鬃岩狼人（白昼的样子）",
+      "ja": "ルガルガン（まひるのすがた）",
+      "en": "Lycanroc-Midday"
+    },
+    "tsareena": {
+      "zh": "甜冷美后",
+      "ja": "アマージョ",
+      "en": "Tsareena"
+    },
+    "qwilfish": {
+      "zh": "千针鱼",
+      "ja": "ハリーセン",
+      "en": "Qwilfish"
+    },
+    "arbok": {
+      "zh": "阿柏怪",
+      "ja": "アーボック",
+      "en": "Arbok"
+    },
+    "pikachu": {
+      "zh": "皮卡丘",
+      "ja": "ピカチュウ",
+      "en": "Pikachu"
+    },
+    "persian": {
+      "zh": "猫老大",
+      "ja": "ペルシアン",
+      "en": "Persian"
+    },
+    "beartic": {
+      "zh": "冻原熊",
+      "ja": "ツンベアー",
+      "en": "Beartic"
+    },
+    "gogoat": {
+      "zh": "坐骑山羊",
+      "ja": "ゴーゴート",
+      "en": "Gogoat"
+    },
+    "dedenne": {
+      "zh": "咚咚鼠",
+      "ja": "デデンネ",
+      "en": "Dedenne"
+    },
+    "drampa": {
+      "zh": "老翁龙",
+      "ja": "ジジーロン",
+      "en": "Drampa"
+    },
+    "squawkabilly": {
+      "zh": "怒鹦哥",
+      "ja": "イキリンコ",
+      "en": "Squawkabilly"
+    },
+    "squawkabilly-yellow": {
+      "zh": "怒鹦哥（黄羽毛）",
+      "ja": "イキリンコ（イエローフェザー）",
+      "en": "Squawkabilly-Yellow"
+    },
+    "mabosstiff": {
+      "zh": "獒教父",
+      "ja": "マフィティフ",
+      "en": "Mabosstiff"
+    }
+  },
+  "series": [
+    {
+      "slug": "primarina",
+      "reason": "top30",
+      "latest_rank": 1
+    },
+    {
+      "slug": "garchomp",
+      "reason": "top30",
+      "latest_rank": 2
+    },
+    {
+      "slug": "heatran",
+      "reason": "top30",
+      "latest_rank": 3
+    },
+    {
+      "slug": "golisopod",
+      "reason": "top30",
+      "latest_rank": 4
+    },
+    {
+      "slug": "latios",
+      "reason": "top30",
+      "latest_rank": 5
+    },
+    {
+      "slug": "rillaboom",
+      "reason": "top30",
+      "latest_rank": 6
+    },
+    {
+      "slug": "salamence",
+      "reason": "top30",
+      "latest_rank": 7
+    },
+    {
+      "slug": "hippowdon",
+      "reason": "top30",
+      "latest_rank": 8
+    },
+    {
+      "slug": "mimikyu",
+      "reason": "top30+mover",
+      "latest_rank": 9
+    },
+    {
+      "slug": "latias",
+      "reason": "top30+mover",
+      "latest_rank": 10
+    },
+    {
+      "slug": "archaludon",
+      "reason": "top30+mover",
+      "latest_rank": 11
+    },
+    {
+      "slug": "meowscarada",
+      "reason": "top30+mover",
+      "latest_rank": 12
+    },
+    {
+      "slug": "basculegion",
+      "reason": "top30",
+      "latest_rank": 13
+    },
+    {
+      "slug": "gliscor",
+      "reason": "top30+mover",
+      "latest_rank": 14
+    },
+    {
+      "slug": "dragonite",
+      "reason": "top30+mover",
+      "latest_rank": 15
+    },
+    {
+      "slug": "lucario",
+      "reason": "top30",
+      "latest_rank": 16
+    },
+    {
+      "slug": "dondozo",
+      "reason": "top30+mover",
+      "latest_rank": 17
+    },
+    {
+      "slug": "corviknight",
+      "reason": "top30",
+      "latest_rank": 18
+    },
+    {
+      "slug": "charizard",
+      "reason": "top30",
+      "latest_rank": 19
+    },
+    {
+      "slug": "regieleki",
+      "reason": "top30",
+      "latest_rank": 20
+    },
+    {
+      "slug": "greninja-bond",
+      "reason": "top30",
+      "latest_rank": 21
+    },
+    {
+      "slug": "gyarados",
+      "reason": "top30",
+      "latest_rank": 22
+    },
+    {
+      "slug": "baxcalibur",
+      "reason": "top30",
+      "latest_rank": 23
+    },
+    {
+      "slug": "gholdengo",
+      "reason": "top30",
+      "latest_rank": 24
+    },
+    {
+      "slug": "metagross",
+      "reason": "top30",
+      "latest_rank": 25
+    },
+    {
+      "slug": "tyranitar",
+      "reason": "top30",
+      "latest_rank": 26
+    },
+    {
+      "slug": "scizor",
+      "reason": "top30",
+      "latest_rank": 27
+    },
+    {
+      "slug": "aegislash",
+      "reason": "top30",
+      "latest_rank": 28
+    },
+    {
+      "slug": "rotom-wash",
+      "reason": "top30+mover",
+      "latest_rank": 29
+    },
+    {
+      "slug": "blaziken",
+      "reason": "top30",
+      "latest_rank": 30
+    },
+    {
+      "slug": "gengar",
+      "reason": "top30+mover",
+      "latest_rank": 32
+    },
+    {
+      "slug": "floette-eternal",
+      "reason": "top30+mover",
+      "latest_rank": 33
+    },
+    {
+      "slug": "cinderace",
+      "reason": "mover",
+      "latest_rank": 36
+    },
+    {
+      "slug": "rotom-heat",
+      "reason": "mover",
+      "latest_rank": 41
+    },
+    {
+      "slug": "slowking-galar",
+      "reason": "mover",
+      "latest_rank": 45
+    },
+    {
+      "slug": "raichu",
+      "reason": "mover",
+      "latest_rank": 48
+    },
+    {
+      "slug": "grimmsnarl",
+      "reason": "mover",
+      "latest_rank": 56
+    },
+    {
+      "slug": "volcarona",
+      "reason": "mover",
+      "latest_rank": 61
+    },
+    {
+      "slug": "clefable",
+      "reason": "mover",
+      "latest_rank": 63
+    },
+    {
+      "slug": "snorlax",
+      "reason": "mover",
+      "latest_rank": 65
+    },
+    {
+      "slug": "tatsugiri-droopy",
+      "reason": "mover",
+      "latest_rank": 71
+    }
+  ]
+}

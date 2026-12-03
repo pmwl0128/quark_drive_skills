@@ -120,31 +120,58 @@ def _form_of(member: dict) -> str:
     species, item = member.get("species"), member.get("item")
     if isinstance(species, str) and isinstance(item, str) and not species.startswith("Mega "):
         try:
-            row = mappers._conn().execute(
-                "select canonical from pokemon where is_mega = 1 and base_species = ? and required_item = ?",
-                (species, item)).fetchone()
+            conn = mappers._conn()
+            row = conn.execute(
+                "select base_species from pokemon where canonical = ? and is_mega = 0",
+                (species,)).fetchone()
+            if row is not None:
+                for mf in mappers._dex.mega_forms_for(conn, species, row[0]):
+                    if mf.get("required_item") == item:
+                        return str(mf["name"])
         except Exception:
-            row = None
-        if row:
-            return row[0]
+            pass
     return species if isinstance(species, str) else ""
 
 
 def _mega_forms(bases: list[str], form: BuilderForm) -> list[str]:
     conn = mappers._conn()
     anchor_base = _base_of(form.anchor) if form.anchor else None
+    owned_megas: set[str] | None = None
+    if form.owned:
+        owned_megas = set(form.owned)
+        for owned in form.owned:
+            if owned.startswith("Mega "):
+                continue
+            orow = conn.execute(
+                "select base_species from pokemon where canonical = ? and is_mega = 0",
+                (owned,)).fetchone()
+            if orow is not None:
+                for mf in mappers._dex.mega_forms_for(conn, owned, orow[0]):
+                    owned_megas.add(str(mf["name"]))
     out: list[str] = []
     for base in bases:
-        rows = conn.execute(
-            "select canonical, base_species from pokemon where is_mega = 1 and "
-            + ("canonical = ?" if base.startswith("Mega ") else "base_species = ? order by canonical"),
-            (base,)).fetchall()
+        if base.startswith("Mega "):
+            rows = conn.execute(
+                "select canonical, base_species from pokemon where is_mega = 1 and canonical = ?",
+                (base,)).fetchall()
+        else:
+            brow = conn.execute(
+                "select base_species from pokemon where canonical = ? and is_mega = 0",
+                (base,)).fetchone()
+            if brow is None:
+                rows = conn.execute(
+                    "select canonical, base_species from pokemon where is_mega = 1 and base_species = ? order by canonical",
+                    (base,)).fetchall()
+            else:
+                megas = mappers._dex.mega_forms_for(conn, base, brow[0])
+                root = brow[0] or base
+                rows = [(str(mf["name"]), str(root)) for mf in megas]
         for name, root in rows:
-            if name in out or name in form.avoid or root in form.avoid:
+            if name in out or name in form.avoid or root in form.avoid or base in form.avoid:
                 continue
             if root == anchor_base and name != form.anchor:
                 continue
-            if form.owned and name not in form.owned and root not in form.owned:
+            if owned_megas is not None and name not in owned_megas:
                 continue
             out.append(name)
     return out
