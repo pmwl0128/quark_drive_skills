@@ -10,7 +10,7 @@ import { useSharedT } from "../messages.ts";
 import type { DexIndexEntry } from "../../runtime/adapter.ts";
 import type { ItemRef } from "../../runtime/projection.ts";
 import { MonPicker } from "./MonPicker.tsx";
-import { megaFor } from "../../lib/lookup.ts";
+import { megaFor, megaFormsOf, megaHostsOf } from "../../lib/lookup.ts";
 /** The mon's portrait on a soft wash of its primary type, beside the name row of a build. With
  * `member` it can be dragged into the library dock's boxes (design §2.4). */
 export function MonPortrait({ entry, name, member }: {
@@ -54,15 +54,25 @@ export function MonNameRow({ slug, item, dex, items, actions, identityShown = fa
   const literal = dex.find((e) => e.slug === slug);
   const mega = literal?.isMega ? literal : megaFor(slug, item, dex, items);
   const entry = mega ?? literal;
-  // Forme picker: the base species plus every Mega form the dex lists for it. Derived from the
+  // Forme picker: the base form plus every Mega form the dex lists for it. Derived from the
   // browse index that is already loaded — a forme switch must not cost a round trip.
-  const baseName = entry?.isMega ? entry.baseSpecies : entry?.name;
   const formes = useMemo(() => {
-    if (!baseName) return [];
-    const base = dex.find((e) => e.name === baseName && !e.isMega);
-    const megas = dex.filter((e) => e.isMega && e.baseSpecies === baseName);
-    return megas.length && base ? [base, ...megas] : [];
-  }, [dex, baseName]);
+    if (!entry) return [];
+    if (literal && !literal.isMega) {
+      const megas = megaFormsOf(literal, dex);
+      return megas.length ? [literal, ...megas] : [];
+    }
+    if (entry.isMega) {
+      const hosts = megaHostsOf(entry, dex);
+      const megas = new Map<string, DexIndexEntry>([[entry.slug, entry]]);
+      for (const host of hosts) {
+        for (const form of megaFormsOf(host, dex)) megas.set(form.slug, form);
+      }
+      return hosts.length ? [...hosts, ...megas.values()] : [];
+    }
+    const megas = megaFormsOf(entry, dex);
+    return megas.length ? [entry, ...megas] : [];
+  }, [dex, entry, literal]);
   const actionBox = actions ? <span className="mon-editor-actions">{actions}</span> : null;
 
   return (

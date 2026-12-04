@@ -10,7 +10,7 @@
 import type { FormatId, MetaDetailDto, RankingDto } from "@pokemon-champions/protocol";
 import { useMemo } from "react";
 import { useDetail, useDexIndex, useRanking } from "../hooks.ts";
-import { dexLookup } from "./lookup.ts";
+import { dexLookup, primaryMegaHost } from "./lookup.ts";
 
 /** Name -> share (0-100). An entry the source ranks without a share holds minus its rank, so it
  * still leads the list, after every entry with a share, in the source's order. */
@@ -64,7 +64,7 @@ export function useMetaUsage(slug: string, formats: readonly FormatId[]): MetaUs
     if (!slug || dex.status !== "ready") return "";
     const { bySlug } = dexLookup(dex.data);
     const entry = bySlug.get(slug);
-    return entry?.isMega && entry.baseSpecies ? entry.baseSpecies : entry?.name ?? "";
+    return entry?.isMega ? (primaryMegaHost(entry, dex.data)?.name ?? entry.baseSpecies ?? entry.name) : entry?.name ?? "";
   }, [slug, dex]);
   const singles = useRanking("single", formats.includes("single"));
   const doubles = useRanking("double", formats.includes("double"));

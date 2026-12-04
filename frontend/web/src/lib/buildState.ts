@@ -4,7 +4,7 @@ import type { MetaDetailDto, OppSetCatalogDto, OppSetDto } from "@pokemon-champi
 import { STAT_KEYS } from "@pokemon-champions/protocol";
 import type { DexIndexEntry } from "../runtime/adapter.ts";
 import type { ItemRef } from "../runtime/projection.ts";
-import { dexLookup, megaFor } from "./lookup.ts";
+import { dexLookup, megaFor, primaryMegaHost } from "./lookup.ts";
 
 export const STATUSES = [
   "Healthy", "Burned", "Paralyzed", "Poisoned", "Badly Poisoned", "Asleep", "Frozen",
@@ -200,8 +200,7 @@ export function observedBuildOptions(
 ): BuildOption[] {
   if (!catalog) return [];
   const entry = dex.find((e) => e.slug === slug);
-  const base = entry?.isMega && entry.baseSpecies
-    ? dex.find((e) => e.name === entry.baseSpecies) : entry;
+  const base = entry?.isMega ? primaryMegaHost(entry, dex) : entry;
   const row = catalog.species.find((s) => s.slug === (base?.slug ?? slug));
   if (!row) return [];
   const stone = entry?.isMega

@@ -122,9 +122,24 @@ function loadCalculator() {
   ].forEach(file => runFile(ctx, file));
 
   ctx.gen = 10;
-  ctx.pokedex = ctx.POKEDEX_CHAMPIONS;
+  // Clone the top-level maps so Champions Dex compatibility shims never mutate vendored globals.
+  ctx.pokedex = Object.assign({}, ctx.POKEDEX_CHAMPIONS);
+  // Greninja-Bond (ROM 0658001) shares Greninja's stats/types/weight and Mega Stone; only Battle Bond differs.
+  if (ctx.pokedex.Greninja && !ctx.pokedex['Greninja-Bond']) {
+    ctx.pokedex['Greninja-Bond'] = Object.assign({}, ctx.pokedex.Greninja, { ab: 'Battle Bond' });
+  }
+  vm.runInContext(
+    "if (typeof MEGA_STONE_USER_LOOKUP !== 'undefined' && MEGA_STONE_USER_LOOKUP['Greninjite'] === 'Greninja') {" +
+    " MEGA_STONE_USER_LOOKUP['Greninjite'] = ['Greninja', 'Greninja-Bond']; }",
+    ctx,
+  );
   ctx.typeChart = ctx.TYPE_CHART_SV;
-  ctx.moves = ctx.MOVES_CHAMPIONS;
+  ctx.moves = Object.assign({}, ctx.MOVES_CHAMPIONS);
+  // Spit Up is legal in Champions learnsets but commented out upstream (no Stockpile counter);
+  // register at 0 BP (true 0-Stockpile damage) so it does not fail calcs and honors explicit `power` overrides.
+  if (!ctx.moves['Spit Up']) {
+    ctx.moves['Spit Up'] = { bp: 0, type: 'Normal', category: 'Special' };
+  }
   ctx.items = ctx.ITEMS_CHAMPIONS;
   ctx.abilities = ctx.ABILITIES_CHAMPIONS;
   ctx.STATS = ctx.STATS_GSC;
@@ -358,9 +373,22 @@ function moveDetails(name, ctx, overrides = {}) {
 const ABILITY_TOGGLE_OFF = new Set(['Flash Fire', 'Plus', 'Minus', 'Trace', 'Stakeout', 'Sand Spit',
                                     'Battle Bond', 'Electromorphosis', 'Wind Power', 'Seed Sower']);
 
+// Champions Dex canonical spellings that differ from vendored POKEDEX_CHAMPIONS keys (kept as
+// lookup aliases instead of extra ctx.pokedex keys so speedTable does not emit duplicate rows).
+const POKEDEX_ALIASES = {
+  'Toxtricity-Low Key': 'Toxtricity-Low-Key',
+};
+
+function lookupPokedex(ctx, name) {
+  if (!name || !ctx || !ctx.pokedex) return undefined;
+  if (Object.prototype.hasOwnProperty.call(ctx.pokedex, name)) return ctx.pokedex[name];
+  const alias = POKEDEX_ALIASES[name];
+  return alias && Object.prototype.hasOwnProperty.call(ctx.pokedex, alias) ? ctx.pokedex[alias] : undefined;
+}
+
 function buildPokemon(input, ctx) {
   const name = input.name;
-  const dex = ctx.pokedex[name];
+  const dex = lookupPokedex(ctx, name);
   if (!dex) throw new Error(`Unknown Pokémon: ${name}`);
   const sps = Object.assign({ hp: 0, at: 0, df: 0, sa: 0, sd: 0, sp: 0 }, toShortStats(input.sps, true));
   const boosts = Object.assign({ at: 0, df: 0, sa: 0, sd: 0, sp: 0 }, toShortStats(input.boosts, false));
@@ -856,4 +884,4 @@ function main() {
 }
 
 if (require.main === module) main();
-module.exports = { calculate, loadCalculator, buildPokemon, champStat, champHP, toShortStats, errorObj, normFormat };
+module.exports = { calculate, loadCalculator, buildPokemon, lookupPokedex, champStat, champHP, toShortStats, errorObj, normFormat };

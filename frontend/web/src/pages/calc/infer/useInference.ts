@@ -10,6 +10,7 @@ import type { MoveRef } from "../../../runtime/projection.ts";
 import { natureMult, type FieldState, type MonState } from "../duel/state.ts";
 import { useBuildOptions } from "../../../components/build/inputs.tsx";
 import { withMega, type BuildOption } from "../../../lib/buildState.ts";
+import { dexLookup, primaryMegaHost } from "../../../lib/lookup.ts";
 import { useDamageStore } from "../tune/useDamageStore.ts";
 import {
   bulkUse, buildSpace, frameOf, frameIssueOf, hitRequests, liveFrame, offenseUse,
@@ -86,10 +87,16 @@ export function useInference({ adapter, kit, moves, foe, mine, mineTeam, observa
   const format = field.format;
   const facts = known ?? EMPTY_KNOWN;
 
-  // Usage data lives on the base species (a Mega folds into it).
+  // Usage data lives on the base species (a Mega folds into it). Keep a non-mega multi-host form
+  // (e.g. Greninja-Bond holding Greninjite) on its own detail slug, and map explicit Mega picks
+  // whose bare baseSpecies is absent from the roster (Mega Floette -> Floette-Eternal).
   const { entry, mega } = withMega(foe, dex, items);
-  const baseSlug = entry?.isMega && entry.baseSpecies
-    ? dex.find((candidate) => candidate.name === entry.baseSpecies)?.slug ?? foe.slug : entry?.slug ?? "";
+  const literal = dexLookup(dex).bySlug.get(foe.slug);
+  const baseSlug = literal && !literal.isMega
+    ? literal.slug
+    : entry?.isMega
+      ? primaryMegaHost(entry, dex)?.slug ?? foe.slug
+      : entry?.slug ?? "";
   const detail = useAsync<MetaDetailDto | null>(() => baseSlug
     ? adapter.detail(format, baseSlug).catch((error) => {
       if (error instanceof HttpError && error.status === 404) return null;

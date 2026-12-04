@@ -32,14 +32,57 @@ function itemLookup(items: readonly ItemRef[]): Map<string, ItemRef> {
 
 /** The Mega form this side's held stone unlocks for its species, or null. The engine does
  * NOT auto-mega on a held stone (measured: Garchomp+Garchompite still computes base-102
- * Speed), so the tabs substitute the Mega form themselves and badge the sprite. */
+ * Speed), so the tabs substitute the Mega form themselves and badge the sprite.
+ *
+ * Prefers the dex-authoritative `base.megaForms` host mapping (`champdex.mega_forms_for`), which
+ * covers multi-host stones (Greninja-Bond, Meowstic-F, Floette-Eternal, Tatsugiri-*) while keeping
+ * regional non-hosts (Raichu-Alola, Slowbro-Galar) excluded. Falls back to `item.requiredBy` +
+ * `mega.baseSpecies === base.name` for fixtures that omit `megaForms`. */
 export function megaFor(slug: string, item: string, dex: DexIndexEntry[],
                         items: ItemRef[]): DexIndexEntry | null {
   if (!slug || !item) return null;
   const { bySlug, byName } = dexLookup(dex);
   const base = bySlug.get(slug);
+  if (!base || base.isMega) return null;
+  const declared = base.megaForms?.find((mf) => mf.requiredItem === item);
+  if (declared) {
+    const mega = byName.get(declared.name);
+    return mega && mega.isMega ? mega : null;
+  }
   const target = itemLookup(items).get(item)?.requiredBy?.[0];
-  if (!base || !target) return null;
+  if (!target) return null;
   const mega = byName.get(target);
   return mega && mega.isMega && mega.baseSpecies === base.name ? mega : null;
+}
+
+/** All Mega forms a non-mega roster form can evolve into. */
+export function megaFormsOf(entry: DexIndexEntry | undefined, dex: readonly DexIndexEntry[]): DexIndexEntry[] {
+  if (!entry || entry.isMega) return [];
+  if (entry.megaForms?.length) {
+    const { byName } = dexLookup(dex);
+    return entry.megaForms
+      .map((mf) => byName.get(mf.name))
+      .filter((mega): mega is DexIndexEntry => !!mega && mega.isMega);
+  }
+  return dex.filter((candidate) => candidate.isMega && candidate.baseSpecies === entry.name);
+}
+
+/** All non-mega roster forms that can Mega Evolve into `mega`. */
+export function megaHostsOf(mega: DexIndexEntry | undefined, dex: readonly DexIndexEntry[]): DexIndexEntry[] {
+  if (!mega || !mega.isMega) return [];
+  const declared = dex.filter((candidate) => !candidate.isMega
+    && candidate.megaForms?.some((mf) => mf.name === mega.name));
+  if (declared.length) return declared;
+  return mega.baseSpecies
+    ? dex.filter((candidate) => !candidate.isMega && candidate.name === mega.baseSpecies)
+    : [];
+}
+
+/** Default non-mega host for a Mega form (used for usage/detail fallback when bare `baseSpecies`
+ * is absent from the roster, e.g. Mega Floette -> Floette-Eternal, Mega Tatsugiri -> Tatsugiri-Curly). */
+export function primaryMegaHost(mega: DexIndexEntry | undefined,
+                                dex: readonly DexIndexEntry[]): DexIndexEntry | undefined {
+  const hosts = megaHostsOf(mega, dex);
+  if (!hosts.length) return undefined;
+  return (mega?.baseSpecies ? hosts.find((host) => host.name === mega.baseSpecies) : undefined) ?? hosts[0];
 }

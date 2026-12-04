@@ -60,28 +60,42 @@ def _default_dex_fn(names: list[str]) -> dict[str, dict[str, Any]]:
 
 
 def mega_run_form(species: str, item: str | None, *,
-                  item_fn: Callable[[list[str]], dict] | None = None) -> str | None:
+                  item_fn: Callable[[list[str]], dict] | None = None,
+                  dex_fn: Callable[[list[str]], dict] | None = None) -> str | None:
     """The Mega form `species` battles as while holding `item`, or None.
 
-    The dex `required_by` mapping is authoritative (it distinguishes X/Y stones and rejects a stone
-    belonging to another species). Memoized per (species, item) — an opponent battery resolves the
-    same handful of stones repeatedly."""
+    Prefers the dex-authoritative `mega_forms` host mapping (`champdex.mega_forms_for`), which
+    covers multi-host stones (Greninja-Bond, Meowstic-F, Floette-Eternal, Tatsugiri-*) while
+    excluding non-host regional forms (Raichu-Alola, Slowbro-Galar). Falls back to `required_by`
+    for callers injecting an `item_fn` stub without dex facts. Memoized per (species, item)."""
     if not species or not item:
         return None
+    custom_lookup = item_fn is not None or dex_fn is not None
     key = (species, item)
-    if key in _MEGA_MEMO:
+    if not custom_lookup and key in _MEGA_MEMO:
         return _MEGA_MEMO[key]
-    fn = item_fn or _default_item_fn
     form = None
-    try:
-        info = (fn([item]) or {}).get(item) or {}
-        for candidate in info.get("required_by") or []:
-            if base_of_form_name(candidate) == species:
-                form = candidate
-                break
-    except Exception:
-        form = None                            # dex unavailable -> no remap, never a guess
-    _MEGA_MEMO[key] = form
+    if dex_fn is not None or item_fn is None:
+        try:
+            own = ((dex_fn or _default_dex_fn)([species]) or {}).get(species) or {}
+            for mf in own.get("mega_forms") or []:
+                if mf.get("required_item") == item and mf.get("name"):
+                    form = str(mf["name"])
+                    break
+        except Exception:
+            form = None
+    if form is None:
+        fn = item_fn or _default_item_fn
+        try:
+            info = (fn([item]) or {}).get(item) or {}
+            for candidate in info.get("required_by") or []:
+                if base_of_form_name(candidate) == species:
+                    form = candidate
+                    break
+        except Exception:
+            form = None                            # dex unavailable -> no remap, never a guess
+    if not custom_lookup:
+        _MEGA_MEMO[key] = form
     return form
 
 

@@ -444,7 +444,13 @@ function BoxPane({ state, box, cell, setBox, setCell, dragStart, dragEnd, onDrop
   const picked = cells[cell] ?? null;
   // The Mega its stone makes it, so the card's stats and badge are the form it battles as.
   const megaOf = (record: BoxRecord) => {
-    const form = record.member.item ? items.get(record.member.item)?.requiredBy?.[0] : undefined;
+    if (!record.member.item) return null;
+    const entry = dex.get(record.member.species);
+    if (entry && !entry.isMega) {
+      const declared = entry.megaForms?.find((mf) => mf.requiredItem === record.member.item);
+      if (declared) return declared.name;
+    }
+    const form = items.get(record.member.item)?.requiredBy?.[0];
     return form && dex.get(form)?.baseSpecies === record.member.species ? form : null;
   };
   return (

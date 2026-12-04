@@ -1,6 +1,6 @@
 #!/usr/bin/env node
 const fs = require('fs');
-const { loadCalculator, buildPokemon, toShortStats, errorObj } = require('./ncp-calc-api.js');
+const { loadCalculator, buildPokemon, lookupPokedex, toShortStats, errorObj } = require('./ncp-calc-api.js');
 
 function natureMod(ctx, nature, stat) {
   const mods = ctx.NATURES[nature || 'Timid'] || ['', ''];
@@ -27,7 +27,7 @@ function champSpeed(base, input, ctx) {
 
 function speedOne(input, ctx = loadCalculator()) {
   const name = input.name || input.pokemon;
-  const dex = ctx.pokedex[name];
+  const dex = lookupPokedex(ctx, name);
   if (!dex) throw new Error(`Unknown Pokemon: ${name}`);
 
   // Canonical contract: callers send smogon stat keys; normalize to the engine's short keys here.
@@ -110,8 +110,8 @@ function speedTable(input, ctx = loadCalculator()) {
   const names = input.pokemon || input.names || Object.keys(ctx.pokedex);
   const rows = [];
   for (const name of names) {
-    if (!ctx.pokedex[name]) continue;
-    const dex = ctx.pokedex[name];
+    const dex = lookupPokedex(ctx, name);
+    if (!dex) continue;
     const row = speedOne(Object.assign({}, defaults, {
       name,
       ability: defaults.ability ?? (defaults.useDefaultAbility ? defaultAbility(dex) : ''),

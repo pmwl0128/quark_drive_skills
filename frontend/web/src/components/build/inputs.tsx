@@ -19,6 +19,7 @@ import { itemOrder } from "../../lib/buildLabels.ts";
 import { ItemLock } from "./FieldLabels.tsx";
 import { useLocalizedDraft } from "./useLocalizedDraft.ts";
 import { modalForEntry, observedBuildOptions, toModalSet, type BuildOption, type ModalSet } from "../../lib/buildState.ts";
+import { primaryMegaHost } from "../../lib/lookup.ts";
 
 /** Cached Meta fallback loader. A 404 (unranked this period) resolves to null; observed builds can
  * still be offered independently by `useBuildOptions`.
@@ -42,8 +43,7 @@ function useMetaFill(): (slug: string, fmt: FormatId) => Promise<ModalSet | null
       const dex = dexIndex.status === "ready" ? dexIndex.data : null;
       const items = itemVocab.status === "ready" ? itemVocab.data : null;
       const entry = dex?.find((e) => e.slug === slug);
-      const base = entry?.isMega && entry.baseSpecies
-        ? dex?.find((e) => e.name === entry.baseSpecies) : undefined;
+      const base = entry?.isMega && dex ? primaryMegaHost(entry, dex) : undefined;
       const stone = entry?.isMega && items
         ? items.find((i) => i.requiredBy?.includes(entry.name)) : undefined;
       // A 404 is only a DEFINITIVE "no build" once we could rule a base fallback in or out. With the

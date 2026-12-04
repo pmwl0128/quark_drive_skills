@@ -39,6 +39,7 @@ import type { ItemRef } from "../../runtime/projection.ts";
 import { useRoster } from "./roster.tsx";
 import { useBuildOptions } from "../../components/build/inputs.tsx";
 import { buildConfigSig, observedBuildOptions, withMega, type BuildOption } from "../../lib/buildState.ts";
+import { megaFormsOf, megaHostsOf } from "../../lib/lookup.ts";
 import { FieldPanel, useFieldOffers } from "./duel/FieldPanel.tsx";
 import { buildCardOptionForMon } from "./duel/MonEditor.tsx";
 import { monsFromPaste } from "./duel/paste.ts";
@@ -338,13 +339,16 @@ export function SpeedTab({ dex, natures, items, onRailApi, active: visible = tru
       push(entry, ranked.rank);
       // A Mega's Speed differs from its base (Garchomp 102 → Mega 92), and the ranking lists only
       // the base species, so each Mega gets its own rung.
-      dex.filter((m) => m.isMega && m.baseSpecies === entry.name).forEach((mega) => push(mega, ranked.rank));
+      megaFormsOf(entry, dex).forEach((mega) => push(mega, ranked.rank));
     });
     for (const slug of rosterSlugs) {
       const entry = entryOf(slug);
       if (!entry) continue;
-      const baseSlug = entry.isMega ? dex.find((e) => e.name === entry.baseSpecies)?.slug : entry.slug;
-      push(entry, rankingRows.find((r) => r.slug === baseSlug)?.rank ?? null);
+      const hostSlugs = entry.isMega
+        ? megaHostsOf(entry, dex).map((host) => host.slug)
+        : [entry.slug];
+      const rank = rankingRows.find((r) => hostSlugs.includes(r.slug))?.rank ?? null;
+      push(entry, rank);
     }
     const inputs: SpeedInputDto[] = [];
     const desc: Array<{ row: number; col: Tier | Mod | "real" | "lo" | "hi"; real?: number }> = [];

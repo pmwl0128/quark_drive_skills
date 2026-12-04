@@ -93,27 +93,38 @@ def _file_sha256(path: Path) -> str:
     return hashlib.sha256(path.read_bytes().replace(b"\r\n", b"\n")).hexdigest()
 
 
+def _index_matching(index: dict, fmt: str, rule: str) -> list[dict]:
+    return [
+        entry for entry in index.values()
+        if isinstance(entry, dict)
+        and entry.get("format") == fmt
+        and entry.get("rule") == rule
+        and int(entry.get("count") or 0) > 0
+    ]
+
+
+def _index_sp_total(matching: list[dict]) -> int | None:
+    """SP-configured team count from the shipped index, or None when any entry predates sp_count."""
+    if not matching or any("sp_count" not in entry for entry in matching):
+        return None
+    return sum(int(entry.get("sp_count") or 0) for entry in matching)
+
+
 def team_seasons_for_rule(fmt: str, rule: str) -> list[str]:
     """Season labels that currently contribute to a rule-scoped team pool.
 
-    Prefer the shipped index when native current-rule sample >= MIN_NATIVE_TEAMS so a newly created
-    partition invalidates the cache before a consumer has to load the full library. Fall back to the
-    loaded rule pool when native sample is sparse or for custom/test data directories without an index.
+    The index fast path is used only when every matching entry carries `sp_count` and the
+    SP-configured native total exceeds MIN_NATIVE_SP_TEAMS. Otherwise the loaded rule pool decides,
+    which is also the only path that can add the previous rule's partitions.
     """
     index_path = repset.data_dir() / "index.json"
     if index_path.exists():
         try:
             index = json.loads(index_path.read_text(encoding="utf-8"))
             if isinstance(index, dict):
-                matching = [
-                    entry for entry in index.values()
-                    if isinstance(entry, dict)
-                    and entry.get("format") == fmt
-                    and entry.get("rule") == rule
-                    and int(entry.get("count") or 0) > 0
-                ]
-                native_count = sum(int(entry.get("count") or 0) for entry in matching)
-                if native_count >= repset.MIN_NATIVE_TEAMS:
+                matching = _index_matching(index, fmt, rule)
+                sp_total = _index_sp_total(matching)
+                if sp_total is not None and sp_total > repset.MIN_NATIVE_SP_TEAMS:
                     return sorted({str(entry["season"]) for entry in matching if entry.get("season")})
         except (json.JSONDecodeError, OSError, TypeError, ValueError):
             pass
@@ -127,21 +138,15 @@ def team_partitions_for_rule(fmt: str, rule: str) -> list[str]:
         try:
             index = json.loads(index_path.read_text(encoding="utf-8"))
             if isinstance(index, dict):
-                matching = [
-                    entry for entry in index.values()
-                    if isinstance(entry, dict)
-                    and entry.get("format") == fmt
-                    and entry.get("rule") == rule
-                    and int(entry.get("count") or 0) > 0
-                    and (entry.get("partition") or entry.get("season"))
-                ]
-                native_count = sum(int(entry.get("count") or 0) for entry in matching)
-                if native_count >= repset.MIN_NATIVE_TEAMS:
-                    return sorted({str(entry.get("partition") or entry.get("season")) for entry in matching})
+                matching = _index_matching(index, fmt, rule)
+                sp_total = _index_sp_total(matching)
+                if sp_total is not None and sp_total > repset.MIN_NATIVE_SP_TEAMS:
+                    return sorted({str(entry.get("partition") or entry.get("season"))
+                                   for entry in matching if (entry.get("partition") or entry.get("season"))})
         except (json.JSONDecodeError, OSError, TypeError, ValueError):
             pass
     partitions: set[str] = set()
-    native_total = 0
+    native_sp = 0
     prior_rule = rules.previous_rule(rule) if rules.is_reviewed(rule) else None
     prior_candidates: list[tuple[str, list[dict[str, Any]]]] = []
     for path in sorted(repset.data_dir().glob(f"*_{fmt}.jsonl")):
@@ -150,12 +155,12 @@ def team_partitions_for_rule(fmt: str, rule: str) -> list[str]:
         native_rows = [team for team in rows if team.get("rule") == rule]
         if native_rows:
             partitions.add(part)
-            native_total += len(native_rows)
+            native_sp += repset.sp_team_count(native_rows)
         elif prior_rule:
             cand = [team for team in rows if team.get("rule") == prior_rule]
             if cand:
                 prior_candidates.append((part, cand))
-    if native_total < repset.MIN_NATIVE_TEAMS and prior_candidates:
+    if native_sp <= repset.MIN_NATIVE_SP_TEAMS and prior_candidates:
         for part, cand in prior_candidates:
             if repset._filter_prior_rule_teams(cand, fmt, rule, prior_rule):
                 partitions.add(part)

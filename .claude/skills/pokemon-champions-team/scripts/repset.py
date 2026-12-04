@@ -44,7 +44,21 @@ from mega import base_of_form_name
 SCRIPTS = Path(__file__).resolve().parent
 DEFAULT_DATA = SCRIPTS.parent / "data" / "teams"   # ships WITH a snapshot (tracked); maintainer refreshes via dev/update/team
 _SEASON_RULE = rules.SEASON_RULE          # single source (rules.py); do not re-declare a local copy
-MIN_NATIVE_TEAMS = 20                     # borrow legal prior-rule teams on demand only below this bar
+MIN_NATIVE_SP_TEAMS = 100                 # per-format; borrow prior-rule teams until native teams with full SP exceed this
+
+
+def has_full_sp(team: dict[str, Any]) -> bool:
+    """True when all six members carry a complete observed set with a non-empty SP spread."""
+    members = team.get("pokemon") or []
+    return (len(members) == 6
+            and all(m.get("completeness") == "observed_full_set" for m in members)
+            and all(isinstance(m.get("spread"), dict) and sum(m["spread"].values()) > 0
+                    for m in members))
+
+
+def sp_team_count(teams: list[dict[str, Any]]) -> int:
+    """Native teams that can feed the KO/matchup tables with six real SP spreads."""
+    return sum(1 for team in teams if has_full_sp(team))
 
 # --------------------------------------------------------------------------- #
 # Sample-sufficiency criteria (the M5 trigger, resolved 2026-06-25).
@@ -111,6 +125,34 @@ _TEAM_CACHE: dict[tuple[str, str, str | None], list[dict[str, Any]]] = {}
 # (data_dir, format, rule) -> (validity token, pool). See `cached_teams_for_rule` for the token.
 _RULE_TEAM_CACHE: dict[tuple[str, str, str],
                        tuple[tuple[Any, ...], list[dict[str, Any]]]] = {}
+# (resolved_path, mtime_ns, size, want_rule) -> True when raw bytes cannot contain `want_rule`.
+_RULE_ABSENT_CACHE: dict[tuple[str, int, int, str], bool] = {}
+
+
+def _read_jsonl_for_rule(path: Path, file_rule: str | None, want_rule: str) -> list[dict[str, Any]]:
+    """Read rows matching `want_rule`, skipping JSON parsing when an unrelated partition cannot match."""
+    if file_rule != want_rule and want_rule.isascii():
+        st = path.stat()
+        key = (str(path.resolve()), st.st_mtime_ns, st.st_size, want_rule)
+        absent = _RULE_ABSENT_CACHE.get(key)
+        if absent is True:
+            return []
+        if absent is None:
+            raw = path.read_bytes()
+            needle = f'"{want_rule}"'.encode("ascii")
+            if needle not in raw and b"\\u" not in raw:
+                _RULE_ABSENT_CACHE[key] = True
+                return []
+            _RULE_ABSENT_CACHE[key] = False
+            teams: list[dict[str, Any]] = []
+            for line in raw.decode("utf-8").splitlines():
+                line = line.strip()
+                if line:
+                    row = json.loads(line)
+                    if (row.get("rule") or file_rule) == want_rule:
+                        teams.append(row)
+            return teams
+    return [t for t in _read_jsonl(path) if (t.get("rule") or file_rule) == want_rule]
 
 
 def cached_teams(fmt: str, season: str | None = None) -> list[dict[str, Any]]:
@@ -172,8 +214,10 @@ def _filter_prior_rule_teams(candidates: list[dict[str, Any]], fmt: str, rule: s
 def load_teams_for_rule(fmt: str, rule: str, *, native_only: bool = False) -> list[dict[str, Any]]:
     """All stored teams for a format matching `rule`.
 
-    When the current rule has fewer than MIN_NATIVE_TEAMS (20) native teams, directly reads the
-    immediately preceding rule's partitions and filters them through `validate_team` (zero receipt).
+    The per-format fallback is driven by usable native evidence, not row count: while the current
+    rule has at most MIN_NATIVE_SP_TEAMS (100) teams whose six members all carry an observed SP
+    spread, directly read the immediately preceding rule's partitions and filter them through
+    `validate_team` (zero receipt). A species-only row does not satisfy the bar.
     """
     d = data_dir()
     if not d.exists() or not rule:
@@ -183,15 +227,15 @@ def load_teams_for_rule(fmt: str, rule: str, *, native_only: bool = False) -> li
     for jf in files:
         season, _ = jf.stem.rsplit("_", 1)
         file_rule = _SEASON_RULE.get(season)
-        teams.extend(t for t in _read_jsonl(jf) if (t.get("rule") or file_rule) == rule)
-    if not native_only and len(teams) < MIN_NATIVE_TEAMS and rules.is_reviewed(rule):
+        teams.extend(_read_jsonl_for_rule(jf, file_rule, rule))
+    if not native_only and rules.is_reviewed(rule) and sp_team_count(teams) <= MIN_NATIVE_SP_TEAMS:
         prev = rules.previous_rule(rule)
         if prev:
             prior: list[dict[str, Any]] = []
             for jf in files:
                 season, _ = jf.stem.rsplit("_", 1)
                 file_rule = _SEASON_RULE.get(season)
-                prior.extend(t for t in _read_jsonl(jf) if (t.get("rule") or file_rule) == prev)
+                prior.extend(_read_jsonl_for_rule(jf, file_rule, prev))
             teams.extend(_filter_prior_rule_teams(prior, fmt, rule, prev))
     return teams
 
@@ -214,6 +258,7 @@ def clear_cached_teams_for_rule(fmt: str, rule: str) -> None:
     base = str(data_dir())
     _RULE_TEAM_CACHE.pop((base, fmt, rule), None)
     _RULE_TEAM_CACHE.pop((base, fmt, f"{rule}:native"), None)
+    _RULE_ABSENT_CACHE.clear()
 
 
 def seasons_in(teams: list[dict[str, Any]]) -> list[str]:
