@@ -193,6 +193,48 @@ def jp_skeleton(s: str) -> str:
     return norm(folded)
 
 
+def _is_cjk2(s: str) -> bool:
+    return len(s) == 2 and all('\u4e00' <= ch <= '\u9fff' for ch in s)
+
+
+def _is_unique_cjk2_match(
+    raw_cands_with_conf: list[tuple[str, float]],
+    chosen: str | None,
+    allowed,
+    idx_map: dict[str, list[tuple[str, str]]],
+    *,
+    min_ocr_conf: float = 0.45,
+) -> bool:
+    """Return True when a 2-char Chinese OCR reading with a 1-char glyph slip uniquely identifies `chosen`
+    inside the already-locked species' legal move/ability set (no runner-up >= 0.45)."""
+    if not chosen or not raw_cands_with_conf:
+        return False
+    chosen_cjk2 = [cn for cn, _ in idx_map.get(chosen, ()) if _is_cjk2(cn)]
+    if not chosen_cjk2:
+        return False
+    for raw_txt, ocr_conf in raw_cands_with_conf:
+        if float(ocr_conf or 0.0) < min_ocr_conf:
+            continue
+        nr = norm(clean_ocr_noise(raw_txt))
+        if not _is_cjk2(nr):
+            continue
+        if not any((nr[0] == cn[0]) ^ (nr[1] == cn[1]) for cn in chosen_cjk2):
+            continue
+        sk = jp_skeleton(raw_txt)
+        runner_up = 0.0
+        for cand in allowed:
+            if cand == chosen:
+                continue
+            c_sc = max((field_similarity(nr, sk, cn, cs) for cn, cs in idx_map.get(cand, ())), default=0.0)
+            if c_sc > runner_up:
+                runner_up = c_sc
+                if runner_up >= 0.45:
+                    break
+        if runner_up < 0.45:
+            return True
+    return False
+
+
 def field_similarity(raw_norm: str, raw_skel: str, cand_norm: str, cand_skel: str) -> float:
     if not raw_norm or not cand_norm:
         return 0.0
@@ -1253,6 +1295,33 @@ class TeamImageOCR:
             for mv in move_slots:
                 if mv and mv not in dedup_moves:
                     dedup_moves.append(mv)
+            # For 2-char Chinese move/ability names on compressed 720p/bordered captures, a single
+            # homoglyph slip caps SequenceMatcher at 0.50 (< 0.62). Once the species is locked by
+            # all 6 exact Lv.50 stats (`hits == 6`), promote strictly unique positional matches
+            # inside that species' legal learnset / ability list so valid sets do not false-warn.
+            mv_scs_eff = list(mv_scs)
+            ab_sc_eff = ab_sc
+            if lang == 'zh' and hits == 6:
+                sp_abilities = dex.by_canonical[sp_can]['abilities']
+                if ab_sc_eff < self.vlm_score_threshold and len(sp_abilities) > 1:
+                    ab_pairs = [
+                        (t, c)
+                        for t, c in (ab[slot]['ability'], reread_ab[slot].get('ability', ('', 0.0)))
+                        if t
+                    ]
+                    if _is_unique_cjk2_match(ab_pairs, ab_can, sp_abilities, dex.ability_idx):
+                        ab_sc_eff = max(ab_sc_eff, 0.72)
+                if len(dedup_moves) == 4:
+                    sp_learnset = dex.learnsets.get(sp_can, set())
+                    for j, (mv_j, sc_j) in enumerate(zip(move_slots, mv_scs_eff)):
+                        if mv_j and sc_j < self.vlm_score_threshold:
+                            mv_pairs = [
+                                (t, c)
+                                for t, c in (ab[slot][f'move{j}'], reread_ab[slot].get(f'move{j}', ('', 0.0)))
+                                if t
+                            ]
+                            if _is_unique_cjk2_match(mv_pairs, mv_j, sp_learnset, dex.move_idx):
+                                mv_scs_eff[j] = max(sc_j, 0.72)
             members.append({
                 'species': sp_can,
                 'item': it_can or '',
@@ -1262,8 +1331,8 @@ class TeamImageOCR:
                 'spread': {k: int(solved_sp[k]) for k in STATS},
             })
             debug_slots.append({
-                'hits': hits, 'math_ok': math_ok, 'ab_sc': ab_sc, 'it_sc': it_sc,
-                'mv_scs': list(mv_scs), 'move_slots': list(move_slots),
+                'hits': hits, 'math_ok': math_ok, 'ab_sc': ab_sc_eff, 'it_sc': it_sc,
+                'mv_scs': mv_scs_eff, 'move_slots': list(move_slots),
                 'raw_item': raw_it, 'raw_ab': raw_ab_cands, 'raw_moves': raw_move_cands,
             })
 

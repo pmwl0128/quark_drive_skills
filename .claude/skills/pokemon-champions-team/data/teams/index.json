@@ -101,29 +101,29 @@
     "season": "M-8",
     "rule": "M-C",
     "format": "double",
-    "count": 6190,
-    "sp_count": 114
+    "count": 6203,
+    "sp_count": 122
   },
   "M-8_single": {
     "season": "M-8",
     "rule": "M-C",
     "format": "single",
-    "count": 714,
-    "sp_count": 271
+    "count": 739,
+    "sp_count": 295
   },
   "M-9_double": {
     "season": "M-9",
     "rule": "M-D",
     "format": "double",
-    "count": 367,
-    "sp_count": 36
+    "count": 834,
+    "sp_count": 45
   },
   "M-9_single": {
     "season": "M-9",
     "rule": "M-D",
     "format": "single",
-    "count": 70,
-    "sp_count": 10
+    "count": 93,
+    "sp_count": 27
   },
   "M-A-events_double": {
     "partition": "M-A-events",
@@ -176,8 +176,8 @@
     "season": null,
     "rule": "M-C",
     "format": "single",
-    "count": 135,
-    "sp_count": 66
+    "count": 137,
+    "sp_count": 68
   },
   "M-C-unassigned_double": {
     "partition": "M-C-unassigned",
@@ -194,7 +194,7 @@
     "season": null,
     "rule": "M-C",
     "format": "single",
-    "count": 8,
-    "sp_count": 8
+    "count": 65,
+    "sp_count": 10
   }
 }

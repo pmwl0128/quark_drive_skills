@@ -57,7 +57,7 @@ capability 注入能力（预留名 `mobile.teamcode`、`mobile.capture`、`mobi
 
 产品品牌命名遵循根目录 [AGENTS.md](../AGENTS.md#通用铁律)。顶栏、页脚与分享卡统一署名 Quark Drive，首页主标题按语言使用夸克充能／Quark Drive／クォークチャージ；在线首页中文标题为「夸克充能 · 宝可梦冠军Skills」，本地首页以品牌名和「本地工作台」组织标题。浏览器标签页标题在线版固定为 Quark Drive Web，本地版固定为 Quark Drive Console，不随语言切换或追加其他文字；由 runtime bootstrap 按配置设置，与页内一级标题分开。本地首页使用独立工作台，复用通用工具组件。标志为 `frontend/assets/brand/logo.png`（站点图标与分享卡水印共用），以驱劲能量的橙黑能量容器与紫蓝核心为参考重新绘制，浏览器与主屏图标使用同源尺寸导出。HTML 中的图标使用 release-scoped URL；常规 `/favicon.ico` 入口跟随 current 并禁止缓存，以便浏览器更新收藏栏图标。
 
-在线与本地运行时共享视觉 token 和组件语言。属性色表达宝可梦属性、倍率和等级等数据语义；配置编辑器与配置悬停卡的头部允许用当前宝可梦的双属性色渐变作为身份背景，并保证明暗主题下文字对比度。配置编号、错误和操作状态使用各自的语义 token，不能混为属性或强弱评分。实心操作按钮（主按钮及悬停后填满的同类按钮）统一读 `--action` token：浅色为品牌蓝，深色为深一档的实心蓝配普通暗投影，不用品牌色光晕。配置来源只公开第一层（真实队配置 / Meta 回填 / 自定义 / 估算），由同一组件映射线上来源值并统一着色与说明，页面不各自解释；样本量、置信度和具体来源属于更深层，逐项评估必要性后才进入公开 DTO。动效只提示层级与状态，避免布局动画和持续动画；`prefers-reduced-motion` 必须关闭非必要动画。焦点、选中和错误不能只靠颜色或动画表达。
+在线与本地运行时共享视觉 token 和组件语言。属性色表达宝可梦属性、倍率和等级等数据语义；配置编辑器与配置悬停卡的头部允许用当前宝可梦的双属性色渐变作为身份背景，并保证明暗主题下文字对比度。配置编号、错误和操作状态使用各自的语义 token，不能混为属性或强弱评分。实心操作按钮（主按钮及悬停后填满的同类按钮）统一读 `--action` token：浅色为品牌蓝，深色为深一档的实心蓝配普通暗投影，不用品牌色光晕。配置来源只公开第一层（真实队配置 / Meta 回填 / 自定义 / 估算），由同一组件映射线上来源值并统一着色与说明，页面不各自解释；样本量、置信度和具体来源属于更深层，逐项评估必要性后才进入公开 DTO。数据、列表与表单页动效只提示层级与状态，避免布局动画和持续动画；对战与复盘舞台视口（`battle-stage`）允许受控的精灵待机与招式演出动画，但必须同时遵守系统 `prefers-reduced-motion`（开启即降级为静态首帧与瞬时状态切换）及后台/离屏停帧门禁。焦点、选中和错误不能只靠颜色或动画表达。
 
 顶栏主题入口按日间、夜间、自动排列，外框与环境和语言控件等高。自动是未设置偏好时的默认值，实时跟随
 系统配色；已有明确日／夜偏好保留。系统变更只更新 CSS 主题，不触发计算重算。全站页底随语言切换，保留
@@ -68,7 +68,7 @@ capability 注入能力（预留名 `mobile.teamcode`、`mobile.capture`、`mobi
 
 资料 repository 共用记录结构和业务规则，由 adapter 选择存储。在线版使用浏览器 IndexedDB，公开服务不保存用户资料和历史。本地版经已认证的 bridge 保存到用户工作区文件夹，不向在线服务上传。
 
-本地工作区默认是启动命令工作目录下的 `storage`；预构建包会随更新整体替换，其启动脚本经 `PCUI_DEFAULT_WORKSPACE` 把默认位置放到解压目录之外的 `~/.pokemon-champions/workspace`。`pcui serve --workspace <目录>` 可指定位置，前端存储页可直接打开目录，或把当前资料复制到空目录后切换；算子仍在运行时拒绝切换，完成后可重试。所选绝对路径保存在统一的 `~/.pokemon-champions/pc.env` 的 `PCUI_WORKSPACE_DIR`；记住的目录不存在时 bridge 拒绝启动（CLI 直写同样拒绝），不静默新建空资料库，只有显式 `--workspace` 才在该处重新创建。`library.json` 保存队伍、宝可梦和布局，`records.json` 保存历史结果，`sessions.db` 保存 AI 会话与工件。原目录与旧浏览器资料均保留；首次启动将旧的用户级会话库复制到工作区，浏览器资料由用户在前端迁移到空资料库。
+本地工作区默认是启动命令工作目录下的 `storage`；预构建包会随更新整体替换，其启动脚本经 `PCUI_DEFAULT_WORKSPACE` 把默认位置放到解压目录之外的 `~/.pokemon-champions/workspace`。`pcui serve --workspace <目录>` 可指定位置，前端存储页可直接打开目录，或把当前资料复制到空目录后切换；算子仍在运行时拒绝切换，完成后可重试。所选绝对路径保存在统一的 `~/.pokemon-champions/config.env`（向后兼容旧 `pc.env`）的 `PCUI_WORKSPACE_DIR`；记住的目录不存在时 bridge 拒绝启动（CLI 直写同样拒绝），不静默新建空资料库，只有显式 `--workspace` 才在该处重新创建。`library.json` 保存队伍、宝可梦和布局，`records.json` 保存历史结果，`sessions.db` 保存 AI 会话与工件。原目录与旧浏览器资料均保留；首次启动将旧的用户级会话库复制到工作区，浏览器资料由用户在前端迁移到空资料库。
 
 存储位置在同一行显示和修改：路径右侧的文件夹按钮调用本机系统目录选择器，初始位置固定为启动时打开的项目根目录，不随存储目录切换。空目标目录自动复制当前资料并切换；已有资料时需显式选择打开，避免覆盖。原生选择器在独立进程运行，不阻塞 bridge 事件循环或跨线程共享会话连接。
 
@@ -203,7 +203,7 @@ raw skill 只在 bridge mapper 转换；projection 构建复用同一 mapper。�
 
 FastAPI 使用单主进程。dex、meta、calc 和 speedline 走通用 NDJSON worker；worker 失败可回退一次性子进程，结果必须等价。🚩 常驻 meta worker 在整个生命周期内缓存已读的面板文件：部署切换会重启进程所以安全，开发机原地刷新数据后需重启 bridge（问答常见配置缓存在检测到快照变化时会回收空闲 worker，其他路径不会）。team 请求通过 `team.py session` 批处理，使批内 sibling 复用；不得把私有 dispatch 当长期接口。
 
-用户配置统一位于 `~/.pokemon-champions/pc.env`。端口、provider、密钥和主机路径不写入仓库，也不按运行目标拆成多个 env 文件；本地进程只读取自身需要的项。API 只接受白名单操作和受控参数；文件内容由客户端内联。工作区接口接受用户选择的目录，并只操作固定资料文件；其余 daemon 操作不接收任意路径或 argv。
+本机非敏感配置统一位于 `~/.pokemon-champions/config.env`（端口、provider、主机路径等），敏感密钥加密保存于 `~/.pokemon-champions/secrets.enc`（向后兼容旧 `pc.env`），由 `pcui.config` 在内存自动合并加载，不写入仓库；本地进程只读取自身需要的项。API 只接受白名单操作和受控参数；文件内容由客户端内联。工作区接口接受用户选择的目录，并只操作固定资料文件；其余 daemon 操作不接收任意路径或 argv。
 
 ### 4.2 会话与 artifact
 
@@ -446,7 +446,7 @@ floor，未倒下时最少 1%；我方 HP 精确。
 
 在线版把问答、建队向导和确定性的队伍诊断收在“辅助”页面，问答是默认子页；诊断不耗模型额度，可选的 AI 解读留在报告内。存储页与建队结果的“诊断这支队伍”带着队伍切到这个子页。辅助入口在 `llm.qa`、`llm.builder` 或 `team.validate` 任一可用时出现；诊断单独由 `team.validate` 门控，不依赖模型 provider。各子页保留自己的 capability 门控、浏览器会话草稿和本地运行记录，不因切换标签取消在途任务。建队与诊断的记录以“队伍卡片条”列在输入区上方，选中记录时输入区折叠为一行条件摘要，可展开修改或按原条件重跑。顶栏导航依次为 环境 / 图鉴 / 计算 / 模拟 / 辅助 / 存储 / 对战（各页标题为 环境模拟、AI 辅助、宝可梦存储；存储页路由仍是 `/teams`；末位「对战」是指向 Battle Lab `https://battle.mpan.top` 的外链，独立应用、独立登录，不带客户端路由或预取）。模拟页与辅助页的页头只把标题与标签吸顶，说明文字随页面滚动。
 
-provider key 只在服务端。模型、base URL 和额度由部署配置决定。问答、建队和诊断解读共用 OpenCode Go 订阅档的 DeepSeek Flash，DeepSeek 官方 API 作二路回退。回答使用英文 canonical 实体和界面语言 prose；配置缺省须披露来源与假设。
+provider key 只在服务端。模型、base URL 和额度由部署配置决定（默认主路 OpenCode Go 订阅档 DeepSeek Flash，二路回退 DeepSeek 官方 API）。回答使用英文 canonical 实体和界面语言 prose；配置缺省须披露来源与假设。
 
 直接点名的宝可梦固定为该形态：裸名取非 Mega，明确的 Mega／超级／メガ、X/Y/Z 标记或题目点名的超级石才选择 Mega；名称、口语别称与全半角统一经过 dex。dex 的近似拼写匹配要在工具结果中披露读法，回答说明读成了谁，明显不是同一对象时按未找到处理。查不到的名称不能直接断言为本规则不可用：完整正式名按不可用回答，可能是昵称或简称时说明未识别并请用户给出正式名。dex 的歧义、未收录的道具/招式/特性等拒绝本身就是查询事实，计入 `toolTrace`（没有展示坐标时省略 `params`），回答按有依据处理。伤害、速度和代表配置查询不能因使用率众数持有超级石而替换用户的形态。裸名的使用率配置若被超级石占据，改取真实队非 Mega 联合配置（至多读 12 个配置簇），不能只摘石头、保留另一形态的性格与 SP。没有相应观测时明确采用中性、零 SP、无道具假设；读取失败的降级不缓存。明确的 Mega 保留自己的石头与特性。完整使用率配分未列出的 SP 轴为 0，已知的 0 与未知配分分开处理。环境速度梯的其他行仍代表实际常见配置及其进化后的形态，不能把“目标默认为本体”应用到整个环境。
 
@@ -497,7 +497,7 @@ normalize -> frame + grounding -> LLM assembly (A, B [, 目标候选])
 
 成本口径：单次建队与一轮诊断复验的 token 量级相近，多候选大致按候选数线性增长；多候选先用普通模式完成闭环，思考模式只用于最终取舍说明，额度在完整流程并扩样后统一重估，不把首版保护值当设计约束（§7.4）。
 
-在线建队明确不做（CPU 开销大或非本站数据）：单套题设配置对整个环境的对位、`select --with-check` 逐个选出阵容的覆盖、旧规则赛季数据、比赛名称与日期、配置反推的服务端移植（问答引导到计算页）、视频审阅／Battle Lab 与训练数据；按锚点过滤的格式结构只在构建期预计算（`landscape` 单次约 35 秒，只做整格式的构建期预计算）。这些工具与检查反哺本地 team skill 的计划见 `dev/product-roadmap.md` §11：本地只迁移能力，不迁移线上为上下文与额度设的流程约束。
+在线建队明确不做（CPU 开销大或非本站数据）：单套题设配置对整个环境的对位、`select --with-check` 逐个选出阵容的覆盖、旧规则赛季数据、比赛名称与日期、配置反推的服务端移植（问答引导到计算页）、视频审阅／Battle Lab 与训练数据；按锚点过滤的格式结构只在构建期预计算（整格式 `landscape` 只做构建期预计算）。这些工具与检查反哺本地 team skill 的计划见 `dev/product-roadmap.md`：本地只迁移能力，不迁移线上为上下文与额度设的流程约束。
 
 ### 7.4 限流、预算与隐私
 
@@ -545,17 +545,17 @@ roles 的公开值表达注意等级，不是强制模板。AI 解读失败只�
 
 ### 7.6 公开复盘推演 API（`/api/replay/v1`）
 
-`/api/replay/v1` 面向外部桌面端、录像拆解工具与第三方复盘客户端提供逐回合对局推演（协议见 `frontend/protocol/src/replay.ts`），与在线浏览页共享主机但使用独立的身份、线程通道与会话边界：
+`/api/replay/v1` 面向外部桌面端、录像拆解工具与第三方复盘客户端提供逐回合对局推演（协议见 `frontend/protocol/src/replay.ts`），与在线浏览页共享主机但使用独立的身份、线程通道与会话边界；**当前默认关闭**（需 `PCUI_ENABLE_REPLAY_API=1` 显式开启，前端 `/replay` 另受构建期 `VITE_ENABLE_REPLAY=1` 与运行期 `replay.workbench` capability 双重门控），且 `replay/`、`replay_video/`、对应路由与 `web/src/pages/replay/` 默认从公开仓与 VPS 生产构建排除：
 
 - **主视角与官方信息披露为一等模型**：开局必须提交完整已知的我方配置（`mineTeam`，含显式 SP/性格/特性/道具/招式）与对手预览名单（`foePreview`，可选 `foeKnownSets`）。我方 HP 使用精确整数，对手 HP 以官方游戏向下取整百分比与血条颜色（`green`/`yellow`/`red` + 可选容差）表达；Showdown 协议行与完整日志导入（`/sessions/from-showdown-log`）作为兼容适配层建立在同一规范事件模型之上。
-- **机制推演、全回合校验与计算边界**：回合状态机从有序事件流提取显式暴露、逻辑排除（Item Clause、每场单次 Mega、讲究锁招、气球/浮游/防尘护目镜等）、临场状态（`volatile`、`hitCount`）与五类速度顺序约束（Mega 动画前速、出场特性、主动换人、同优先级出招、同组回合末结算），联合伤害读数、血条色界与非直接 HP 线索在 66-SP 预算内求解。底层推演与对位计算采用自包含于 `bridge/pcui/replay/` 的 Pokémon Showdown Champions（`mod: champions`）`quickjs-ng` 单文件构建（由 `dev/update/calc/build_showdown_bundle.mjs` 生成，运行期零 Node.js 依赖；保留 `@smogon/calc` 单文件作为交叉对照基准），完整覆盖双打队友特性（如 `Friend Guard`）、临场效果（`Helping Hand`、`Unburden` 等）、`Parental Bond` 与多段招式、以及全回合候选复验（`showdown_verifier` 自动淘汰与观测 HP/顺序/必发道具触发矛盾的候选配置）与无副作用 1–4 回合 What-If 分支推演（`POST /sessions/{session_id}/simulate`）。不修改既有 `ncp` skill 或 `opponent_cache`，也不引入 `model_train/` 或已搁置的独立模拟器。
+- **机制推演、全回合校验与计算边界**：外层观测状态机不以正向模拟器取代（对手配置半盲且采集会漏帧）；Pokémon Showdown Champions（`mod: champions`）`quickjs-ng` 单文件构建（由 `dev/update/calc/build_showdown_bundle.mjs` 生成，单进程共享、不建多上下文副本以免多份 bundle 常驻内存，运行期零 Node.js 依赖）只承担三项职责：同源导出 `dex_mechanics.json`、通过污染闸门后的全回合选择性复核（`showdown_verifier` 淘汰与观测矛盾的候选）及无副作用 1–4 回合 `/simulate`，并完整覆盖双打队友特性、临场效果与多段招式；`matchup_engine.py` 的权威 KO 展示（含回血感知）经 `NcpEnginePool.ncp_calc_batch()` 路由至 NCP，`@smogon/calc` 单文件仅作交叉对照基准。不修改既有 `ncp` skill 或 `opponent_cache`，也不引入 `model_train/` 或已搁置的独立模拟器。
 - **双视角先验与分档响应**：真实队库按 6 人预览共现条件加权计算团队与成员后验，官方天梯统计独立提供边际后验，两者分开呈现而不合成综合分。响应按 `detailLevel`（`full`/`standard`/`compact`）、`matchupScope`（`active`/`brought`/`full_team`/`none`）与 `includeMatchedTeams` 分档，允许经授权 API Key 读取去 provenance 标识的脱敏匹配真实队参考；这属于 API Key 能力边界，不放宽公开 Web projection 的无单队披露规则。
-- **有状态会话、可移植快照与修订补丁**：服务端按 `revision` CAS 与幂等重试维护内存 LRU+TTL 会话，提供 `/export`、`/import`（`restore_session` / `batch_timeline`）、`/from-showdown-log`、支持从任意回合重演的 `POST /sessions/{session_id}/patch`（共享内容寻址观测缓存、原子回滚与单调 `revision`），以及不修改会话修订号的 `/simulate`（含结构化 RNG `draws[]` 与单骰子 `rngOverrides[]`）。`/turn`、`/patch`、`/import`、`/from-showdown-log`、`/simulate`、`/end` 在 `Accept: application/x-ndjson` 下支持 5 秒心跳流。开局支持 `mineKnowledgeLevel`（`exact`/`progressive`/`species_only`），渐进模式下未知我方攻防项绝不硬剪枝，可通过逐回合 `mineUpdates` 单调补全。
-- **仅限外部 API Key 鉴权与成本隔离**：在线端不开放匿名调用，使用独立 SQLite 库（`api-keys.db`）管理 `Authorization: Bearer qdk_...` / `X-Quark-API-Key`，按 Key 控制并发会话数、每分钟速率、UTC 每日回合预算、可选脱敏真队可见性、CORS `Origin` 白名单以及默认关闭的 `/end` LLM 复盘授权与 token 预算；绕过浏览器 cookie 与 `public_origin` CSRF 闸门，并入 `/api/pool` 摘要与 `access-log.db`。本地 bridge（`pcui serve`）挂同一路由集用于本机调试与复盘工作台；`pcui replay run|eval|benchmark` 提供离线与远端测试入口。
-- **本地流式感知与 Quark Drive Console 工作台边界（仅本机）**：本地视频采集与三线程流式运行时（`DesktopCaptureSource`、`CaptureCardSource`、`LiveStreamSource`、`FileFrameSource`、`ViewportCalibrator`、`FramePerceptionEngine`、`IncrementalTurnAssembler`、`LocalReplayStreamRunner`）通过 `/api/local/replay-stream/v1/{sources,status,latest,calibrate,start,stop,events}` **仅挂载在本地 `pcui serve`**，与本地 `ReplaySessionStore` 共享会话句柄以便实时纠错与 What-If 分支推演；公网 `online/server.py` 严格不注册该前缀并一律返回 404。前端工作台位于独立懒加载分块 `web/src/pages/replay/`（路由 `/replay`，经 `RuntimeAdapter.replay` 仅由 `LocalAdapter` 暴露、`OnlineAdapter` 永不加载），提供源标定预览、动画期 `provisional_hint` 亮标、选招期伤害预览与速度泳道、对手 6 员「实战已揭示 / 后验推测 / 逻辑已排除」分层视图与剩余 PP、回合时间轴与同窗 `patch_turns` 纠错，以及基于 `/simulate` `draws[]`/`rngOverrides[]` 的纯前端 What-If 分支树。工作台保持对战分析与复盘定位，不演进为直播推流套件，不在本地实时感知环路引入付费 VLM，也不引入脱离 Showdown 同源构建的第三方引擎。
+- **有状态会话、可移植快照与修订补丁**：服务端按 `revision` CAS 与幂等重试维护内存 LRU+TTL 会话，提供 `/export`、`/import`（`restore_session` / `batch_timeline`）、`/from-showdown-log`、支持从任意回合重演的 `POST /sessions/{session_id}/patch`（伤害似然缓存按规范观测内容摘要寻址而非会话自增 `obs_id`，支持跨重放安全复用与原子回滚），以及不修改会话修订号的 `/simulate`（含结构化 RNG `draws[]` 与单骰子 `rngOverrides[]`）。`/turn`、`/patch`、`/import`、`/from-showdown-log`、`/simulate`、`/end` 在 `Accept: application/x-ndjson` 下支持 5 秒心跳流。开局支持 `mineKnowledgeLevel`（`exact`/`progressive`/`species_only`），渐进模式下未知我方攻防项绝不硬剪枝，可通过逐回合 `mineUpdates` 单调补全。
+- **仅限外部 API Key 鉴权与成本隔离**：在线端不开放匿名调用，使用独立 SQLite 库（`api-keys.db`）管理 `Authorization: Bearer qdk_...` / `X-Quark-API-Key`，按 Key 控制并发会话数、每分钟速率、UTC 每日回合预算、可选脱敏真队可见性、CORS `Origin` 白名单以及默认关闭的 `/end` LLM 复盘授权与 token 预算；绕过浏览器 cookie 与 `public_origin` CSRF 闸门，并入 `/api/pool` 摘要与 `access-log.db`。本地 bridge（`pcui serve`）在开启 `PCUI_ENABLE_REPLAY_API=1` 时挂同一路由集用于本机调试与复盘工作台；`pcui replay run|eval|benchmark` 提供离线与远端测试入口。
+- **本地流式感知与 Quark Drive Console 工作台边界（仅本机）**：离线与本地实时流共享 L1–L4 内核，差异止步于 L0 `FrameSource`（`DesktopCaptureSource`、`CaptureCardSource`、`LiveStreamSource`、`FileFrameSource`）与 `ViewportCalibrator`（1280×720 Full-Range BGR 归一、与模板库同缩放核、Limited Range LUT 拉伸、血条色相与填充宽度 `>53%`/`<=18%` 交叉校验）。因 iOS ReplayKit 内存上限与 Android 采集维护/发热成本，明确不做端侧手机原生伴侣 App，移动端经投屏抓窗、采集卡/OBS 虚拟摄像头或局域网流接入。三线程流式运行时通过 `/api/local/replay-stream/v1/{sources,status,latest,calibrate,start,stop,events}` **仅挂载在本地 `pcui serve`**，与本地 `ReplaySessionStore` 共享会话句柄以便实时纠错与 What-If 分支推演；公网 `online/server.py` 严格不注册该前缀并一律返回 404。前端工作台位于独立懒加载分块 `web/src/pages/replay/`（路由 `/replay`，经 `RuntimeAdapter.replay` 仅由 `LocalAdapter` 暴露、`OnlineAdapter` 永不加载），保持对战分析与复盘定位，不演进为直播推流套件，不在本地实时感知环路引入付费 VLM，也不引入脱离 Showdown 同源构建的第三方引擎。
 - **审计隔离与无误杀推演不变量**：
   - `dex_mechanics.json` 由 `build_showdown_bundle.mjs` 与 `showdown_sim.bundle.js` 同源导出并计入 `engine_digest()`，装配层与推演层不得硬编码当前图鉴之外的实体常量。
-  - `GlobalStateAuditor` 仅对隔离类发现将回合标为 `tainted`（计时或自动到期等非隔离发现保留在 `findings` 中、不触发观测隔离）；粘性污染按发现所在事件时刻的槽位占有者传播；客户端复盘与纠错只能降级展示，不得覆盖服务端已确认事实。
+  - `GlobalStateAuditor` 覆盖生命周期、因果前提、数值与槽位连续及动作合法性四族不变式，仅对隔离类发现将回合标为 `tainted`（计时或自动到期等非隔离发现保留在 `findings` 中、不触发观测隔离）；区分单回合归因污染与 `sticky` 漏动作污染，后者按发现所在事件时刻的槽位占有者传播，仅在离场、濒死或 `battle_overlay` 校准时清除；客户端复盘与纠错只能降级展示，不得覆盖服务端已确认事实。
   - 静默证据（未触发出场特性、无命玉反伤、回合末未回血等）一律走校准软似然因子（绝不写入 `excluded_*`），并遵守机制前提：残余结算后才进场的倒下补位不记“无剩饭”软证据；无命玉反伤按 `(turn, move_event)` 去重；行动期回血仅绑定使用者即时回复招式（排除 `Wish`、`Healing Wish`、`Revival Blessing`、`Heal Pulse` 等延迟或他方回复）；剧毒 HP 线索步长按 `max(1, maxHP // 16) * stage` 对齐 Showdown；Showdown 全回合复核严禁追加合成探针候选绕过“全部真实候选失败视为输入不干净、不惩罚”保护阀。
   - 离线定向 ROI 回查环缓暂不建设，流式残余脏数据优先走上游归因治理与 `GlobalStateAuditor` 槽位隔离。
 
@@ -628,6 +628,8 @@ NCP 可由进程内 quickjs-ng、常驻 Node 或 Node one-shot 承载。无 Node
 浏览器 resolver 只读取该紧凑索引，以 dex canonical slug 为主键，不另造图片身份或路径规则。
 
 resolver 返回 `exact`、`base_fallback` 或 `placeholder`。形态页不得把 base fallback 伪装成 exact；无法确认时用占位图。第三方图片记录 provider、URL/revision、获取时间和 rights note；运行时不热链。新增来源或 roster 变化后重建并校验，不得 fuzzy 猜图。发布用 pack 必须与当前 dex canonical Pokémon/item 集合精确相等，每个 payload 的 size/hash 复验通过；projection 构建同时要求当前 rule 的 single/double opponent cache 都存在、非空且源指纹有效。
+
+对战与复盘舞台使用的动态/静态精灵、特效原语（`fx/`）及内置合成音效归入独立按需缓存的 `battle-media-pack`（不进入首屏 `assets/pack`），同样须维护逐文件 SHA-256 manifest 与 provenance 台账，剔除或净室重绘非兼容许可素材，严禁在运行时热链外部对战服务器媒体。
 
 ## §13 开放问题与准入条件
 

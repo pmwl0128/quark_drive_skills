@@ -10,7 +10,7 @@
 </p>
 
 <p align="center">
-  <b>Metagame snapshot</b> · M-9 / M-D · updated <b>2026-12-04</b>
+  <b>Metagame snapshot</b> · M-9 / M-D · updated <b>2026-12-06</b>
 </p>
 
 <p align="center">
@@ -133,7 +133,7 @@ chmod +x start-local.sh
 ./start-local.sh
 ```
 
-Open the `http://127.0.0.1:<port>/` address printed by the launcher in your browser. To change the port, set `PCUI_LOCAL_PORT` in `~/.pokemon-champions/pc.env`.
+Open the `http://127.0.0.1:<port>/` address printed by the launcher in your browser. To change the port, set `PCUI_LOCAL_PORT` in `~/.pokemon-champions/config.env` (also reads legacy `pc.env`).
 
 For assistant collaboration, follow the local home page's setup card. `python bridge/pcui install-agent` installs the companion instructions; add `--target codex` for Codex. Send the handoff from a session page to your assistant, then answer questions and checkpoint decisions on that page. MCP clients can use `python bridge/pcui mcp`; `--print-config` prints registrations for Claude Code and Codex.
 
@@ -176,7 +176,7 @@ The rolling [data-latest release](https://github.com/pmwl0128/quark_drive_skills
 
 | Data | Sources |
 |---|---|
-| Metagame | [Silph Scope](https://silph-scope.com/) is the primary source; [GameWith](https://gamewith.jp/), [PokeChamp DB](https://pokechamdb.com/), and [MetaRoll](https://metaroll.app/ladder) provide fallback data. |
+| Metagame | [ChampionsBattleData](https://championsbattledata.com/) is the primary source; [MetaRoll](https://metaroll.app/ladder) provides doubles KO data; [PokeChamp DB](https://pokechamdb.com/) and [GameWith](https://gamewith.jp/) serve as fallbacks. |
 | Dex and names | [Serebii](https://www.serebii.net/), [52Poke](https://wiki.52poke.com/), [PokéAPI](https://pokeapi.co/) |
 | Calculation engine | Bundled [NCP VGC Damage Calculator](https://github.com/nerd-of-now/NCP-VGC-Damage-Calculator) core, independently checked against [smogon/damage-calc](https://github.com/smogon/damage-calc). |
 | Singles teams | [Yakkun](https://yakkun.com/), [OP.GG](https://op.gg/), [GameWith](https://gamewith.jp/), [Game8](https://game8.jp/), [POCH](https://poch.ms/en) |

@@ -2,7 +2,7 @@
   "season": "M-9",
   "rule": "M-D",
   "format": "single",
-  "generated_at": "2026-12-04T08:00:59+00:00",
+  "generated_at": "2026-12-06T07:39:20+00:00",
   "top_n": 30,
   "max_periods": 10,
   "periods": [
@@ -20,30 +20,40 @@
       "date": "2026-12-04",
       "updated_at": "2026-12-04T08:00:59+00:00",
       "ranked": 282
+    },
+    {
+      "date": "2026-12-06",
+      "updated_at": "2026-12-06T07:39:20+00:00",
+      "ranked": 288
     }
   ],
   "ranks": {
     "garchomp": [
       1,
       2,
+      3,
       3
     ],
     "heatran": [
       2,
       3,
+      4,
       4
     ],
     "primarina": [
       3,
+      1,
       1,
       1
     ],
     "golisopod": [
       4,
       4,
+      2,
       2
     ],
     "latios": [
+      5,
       5,
       5,
       5
@@ -51,9 +61,11 @@
     "rillaboom": [
       6,
       6,
+      6,
       6
     ],
     "salamence": [
+      7,
       7,
       7,
       7
@@ -61,1377 +73,1688 @@
     "archaludon": [
       8,
       11,
-      12
+      12,
+      13
     ],
     "hippowdon": [
       9,
       8,
+      9,
       9
     ],
     "dragonite": [
       10,
       15,
-      13
+      13,
+      11
     ],
     "dondozo": [
       11,
       17,
-      21
+      21,
+      30
     ],
     "basculegion": [
       12,
       13,
+      14,
       14
     ],
     "mimikyu": [
       13,
       9,
-      10
+      10,
+      12
     ],
     "corviknight": [
       14,
       18,
-      19
+      19,
+      15
     ],
     "charizard": [
       15,
       19,
-      18
+      18,
+      17
     ],
     "lucario": [
       16,
       16,
-      17
+      17,
+      18
     ],
     "meowscarada": [
       17,
       12,
-      11
+      11,
+      8
     ],
     "latias": [
       18,
       10,
-      8
+      8,
+      10
     ],
     "gyarados": [
       19,
       22,
-      22
+      22,
+      20
     ],
     "greninja-bond": [
       20,
       21,
-      20
+      20,
+      22
     ],
     "metagross": [
       21,
       25,
-      23
+      23,
+      26
     ],
     "gholdengo": [
       22,
       24,
-      25
+      25,
+      21
     ],
     "regieleki": [
       23,
       20,
-      16
+      16,
+      19
     ],
     "gliscor": [
       24,
       14,
-      15
+      15,
+      16
     ],
     "gengar": [
       25,
       32,
+      31,
       31
     ],
     "baxcalibur": [
       26,
       23,
+      24,
       24
     ],
     "floette-eternal": [
       27,
       33,
-      41
+      41,
+      50
     ],
     "blaziken": [
       28,
       30,
-      29
+      29,
+      27
     ],
     "tyranitar": [
       29,
       26,
-      28
+      28,
+      29
     ],
     "aegislash": [
       30,
       28,
-      27
+      27,
+      25
     ],
     "scizor": [
       31,
       27,
-      33
+      33,
+      37
     ],
     "meganium": [
       32,
       37,
-      39
+      39,
+      34
     ],
     "umbreon": [
       33,
       35,
-      38
+      38,
+      40
     ],
     "zangoose": [
       34,
       31,
-      26
+      26,
+      23
     ],
     "glimmora": [
       35,
       39,
-      40
+      40,
+      41
     ],
     "kingambit": [
       36,
       34,
-      36
+      36,
+      38
     ],
     "raichu": [
       37,
       48,
-      45
+      45,
+      48
     ],
     "indeedee": [
       38,
       42,
-      43
+      43,
+      47
     ],
     "mawile": [
       39,
       38,
-      34
+      34,
+      33
     ],
     "rotom-wash": [
       40,
       29,
+      32,
       32
     ],
     "starmie": [
       41,
       47,
-      54
+      54,
+      61
     ],
     "ninetales-alola": [
       42,
       40,
-      37
+      37,
+      36
     ],
     "porygon-z": [
       43,
       46,
-      47
+      47,
+      42
     ],
     "hydreigon": [
       44,
       44,
-      50
+      50,
+      52
     ],
     "greninja": [
       45,
       43,
-      44
+      44,
+      53
     ],
     "samurott-hisui": [
       46,
       52,
-      57
+      57,
+      65
     ],
     "sneasler": [
       47,
       51,
-      46
+      46,
+      43
     ],
     "clefable": [
       48,
       63,
-      64
+      64,
+      54
     ],
     "pawmot": [
       49,
       54,
-      59
+      59,
+      63
     ],
     "snorlax": [
       50,
       65,
-      65
+      65,
+      62
     ],
     "volcarona": [
       51,
       61,
-      61
+      61,
+      59
     ],
     "staraptor": [
       52,
       50,
-      42
+      42,
+      45
     ],
     "cinderace": [
       53,
       36,
-      30
+      30,
+      28
     ],
     "tatsugiri-droopy": [
       54,
       71,
-      82
+      82,
+      99
     ],
     "swampert": [
       55,
       55,
-      49
+      49,
+      46
     ],
     "rotom-heat": [
       56,
       41,
+      35,
       35
     ],
     "toxapex": [
       57,
       53,
+      56,
       56
     ],
     "venusaur": [
       58,
       49,
-      53
+      53,
+      55
     ],
     "slowking-galar": [
       59,
       45,
-      52
+      52,
+      49
     ],
     "goodra-hisui": [
       60,
       57,
-      51
+      51,
+      39
     ],
     "lopunny": [
       61,
       59,
-      63
+      63,
+      64
     ],
     "ceruledge": [
       62,
       60,
-      55
+      55,
+      51
     ],
     "dragapult": [
       63,
       58,
-      58
+      58,
+      60
     ],
     "vanilluxe": [
       64,
       83,
+      90,
       90
     ],
     "hatterene": [
       65,
       74,
-      83
+      83,
+      82
     ],
     "sylveon": [
       66,
       72,
-      67
+      67,
+      68
     ],
     "grimmsnarl": [
       67,
       56,
-      48
+      48,
+      44
     ],
     "skarmory": [
       68,
       69,
-      69
+      69,
+      67
     ],
     "victreebel": [
       69,
       90,
-      96
+      96,
+      104
     ],
     "tatsugiri-curly": [
       70,
       68,
-      70
+      70,
+      71
     ],
     "regidrago": [
       71,
       67,
-      68
+      68,
+      72
     ],
     "terrakion": [
       72,
       70,
-      71
+      71,
+      69
     ],
     "pelipper": [
       73,
       76,
-      72
+      72,
+      70
     ],
     "regice": [
       74,
       79,
-      73
+      73,
+      74
     ],
     "mamoswine": [
       75,
       62,
+      66,
       66
     ],
     "excadrill": [
       76,
       93,
-      85
+      85,
+      83
     ],
     "delphox": [
       77,
       78,
-      80
+      80,
+      81
     ],
     "skeledirge": [
       78,
       64,
-      62
+      62,
+      58
     ],
     "espathra": [
       79,
       84,
-      91
+      91,
+      95
     ],
     "dragalge": [
       80,
       101,
-      95
+      95,
+      85
     ],
     "ditto": [
       81,
       80,
-      76
+      76,
+      75
     ],
     "absol": [
       82,
       88,
-      87
+      87,
+      92
     ],
     "regirock": [
       83,
       106,
-      105
+      105,
+      108
     ],
     "milotic": [
       84,
       66,
-      60
+      60,
+      57
     ],
     "gallade": [
       85,
       82,
-      81
+      81,
+      84
     ],
     "banette": [
       86,
       85,
-      86
+      86,
+      88
     ],
     "scovillain": [
       87,
       75,
-      77
+      77,
+      76
     ],
     "tatsugiri-stretchy": [
       88,
       98,
-      104
+      104,
+      109
     ],
     "azumarill": [
       89,
       73,
-      74
+      74,
+      77
     ],
     "blastoise": [
       90,
       77,
-      79
+      79,
+      78
     ],
     "kangaskhan": [
       91,
       96,
-      94
+      94,
+      93
     ],
     "bellibolt": [
       92,
       81,
-      89
+      89,
+      86
     ],
     "scolipede": [
       93,
       102,
-      103
+      103,
+      102
     ],
     "diggersby": [
       94,
       120,
-      124
+      124,
+      130
     ],
     "cobalion": [
       95,
       94,
-      99
+      99,
+      101
     ],
     "gardevoir": [
       96,
       97,
-      92
+      92,
+      89
     ],
     "araquanid": [
       97,
       92,
-      93
+      93,
+      97
     ],
     "empoleon": [
       98,
       87,
-      75
+      75,
+      73
     ],
     "froslass": [
       99,
       99,
-      107
+      107,
+      103
     ],
     "sableye": [
       100,
       95,
-      98
+      98,
+      91
     ],
     "conkeldurr": [
       101,
       103,
-      101
+      101,
+      100
     ],
     "rotom-mow": [
       102,
       143,
-      160
+      160,
+      177
     ],
     "armarouge": [
       103,
       121,
-      116
+      116,
+      117
     ],
     "tauros-paldea-blaze": [
       104,
       105,
-      108
+      108,
+      105
     ],
     "registeel": [
       105,
       86,
-      78
+      78,
+      79
     ],
     "talonflame": [
       106,
       148,
-      139
+      139,
+      141
     ],
     "orthworm": [
       107,
       129,
-      127
+      127,
+      125
     ],
     "emboar": [
       108,
       107,
-      102
+      102,
+      96
     ],
     "annihilape": [
       109,
       91,
-      84
+      84,
+      80
     ],
     "whimsicott": [
       110,
       100,
-      100
+      100,
+      98
     ],
     "sceptile": [
       111,
       110,
-      109
+      109,
+      110
     ],
     "chesnaught": [
       112,
       111,
-      115
+      115,
+      146
     ],
     "slurpuff": [
       113,
       124,
-      120
+      120,
+      133
     ],
     "hawlucha": [
       114,
       150,
-      166
+      166,
+      169
     ],
     "noivern": [
       115,
       145,
-      167
+      167,
+      172
     ],
     "kleavor": [
       116,
       104,
-      97
+      97,
+      94
     ],
     "cryogonal": [
       117,
       139,
-      136
+      136,
+      137
     ],
     "zoroark-hisui": [
       118,
       89,
-      88
+      88,
+      87
     ],
     "arboliva": [
       119,
       125,
-      126
+      126,
+      113
     ],
     "flygon": [
       120,
       116,
-      112
+      112,
+      111
     ],
     "heliolisk": [
       121,
       140,
-      157
+      157,
+      163
     ],
     "altaria": [
       122,
       131,
-      149
+      149,
+      156
     ],
     "incineroar": [
       123,
       109,
+      106,
       106
     ],
     "overqwil": [
       124,
       132,
-      130
+      130,
+      129
     ],
     "flamigo": [
       125,
       134,
-      138
+      138,
+      139
     ],
     "serperior": [
       126,
       119,
-      128
+      128,
+      134
     ],
     "toucannon": [
       127,
       118,
-      113
+      113,
+      116
     ],
     "vivillon": [
       128,
       126,
-      121
+      121,
+      114
     ],
     "polteageist": [
       129,
       113,
-      110
+      110,
+      107
     ],
     "palafin": [
       130,
       122,
-      117
+      117,
+      128
     ],
     "politoed": [
       131,
       114,
-      119
+      119,
+      127
     ],
     "kecleon": [
       132,
       173,
-      143
+      143,
+      121
     ],
     "regigigas": [
       133,
       149,
-      141
+      141,
+      148
     ],
     "lycanroc-dusk": [
       134,
       146,
-      163
+      163,
+      181
     ],
     "grafaiai": [
       135,
       112,
-      111
+      111,
+      112
     ],
     "slowbro": [
       136,
       117,
-      134
+      134,
+      132
     ],
     "heracross": [
       137,
       115,
-      114
+      114,
+      118
     ],
     "basculegion-f": [
       138,
       123,
-      123
+      123,
+      124
     ],
     "barbaracle": [
       139,
       152,
+      176,
       176
     ],
     "torkoal": [
       140,
       137,
-      142
+      142,
+      149
     ],
     "kommo-o": [
       141,
       177,
-      146
+      146,
+      147
     ],
     "medicham": [
       142,
       130,
-      133
+      133,
+      143
     ],
     "avalugg": [
       143,
       209,
-      242
+      242,
+      229
     ],
     "furfrou": [
       144,
       192,
-      246
+      246,
+      266
     ],
     "runerigus": [
       145,
       157,
-      161
+      161,
+      159
     ],
     "abomasnow": [
       146,
       181,
-      186
+      186,
+      198
     ],
     "virizion": [
       147,
       108,
-      122
+      122,
+      131
     ],
     "pangoro": [
       148,
       159,
-      183
+      183,
+      211
     ],
     "toxtricity-low-key": [
       149,
       160,
-      164
+      164,
+      162
     ],
     "typhlosion-hisui": [
       150,
       187,
-      202
+      202,
+      187
     ],
     "ariados": [
       151,
       206,
-      203
+      203,
+      210
     ],
     "infernape": [
       152,
       179,
-      154
+      154,
+      144
     ],
     "avalugg-hisui": [
       153,
       168,
-      194
+      194,
+      224
     ],
     "houndstone": [
       154,
       133,
-      140
+      140,
+      135
     ],
     "sinistcha": [
       155,
       136,
-      135
+      135,
+      120
     ],
     "vaporeon": [
       156,
       141,
-      129
+      129,
+      122
     ],
     "slowking": [
       157,
       144,
-      131
+      131,
+      119
     ],
     "roserade": [
       158,
       166,
-      169
+      169,
+      186
     ],
     "audino": [
       159,
       184,
-      178
+      178,
+      182
     ],
     "trevenant": [
       160,
       222,
-      245
+      245,
+      232
     ],
     "toxtricity": [
       161,
       142,
-      125
+      125,
+      136
     ],
     "indeedee-f": [
       162,
       186,
-      170
+      170,
+      167
     ],
     "beedrill": [
       163,
       233,
-      184
+      184,
+      142
     ],
     "persian-alola": [
       164,
       153,
-      158
+      158,
+      178
     ],
     "arcanine-hisui": [
       165,
       127,
-      118
+      118,
+      115
     ],
     "pyroar": [
       166,
       155,
-      159
+      159,
+      160
     ],
     "tinkaton": [
       167,
       154,
-      132
+      132,
+      126
     ],
     "luxray": [
       168,
       207,
-      232
+      232,
+      236
     ],
     "zoroark": [
       169,
       218,
-      222
+      222,
+      213
     ],
     "emolga": [
       170,
       167,
-      207
+      207,
+      199
     ],
     "pincurchin": [
       171,
       195,
-      211
+      211,
+      225
     ],
     "garganacl": [
       172,
       229,
-      236
+      236,
+      219
     ],
     "espeon": [
       173,
       161,
-      147
+      147,
+      157
     ],
     "manectric": [
       174,
       238,
-      231
+      231,
+      209
     ],
     "gourgeist-super": [
       175,
       215,
-      225
+      225,
+      247
     ],
     "slowbro-galar": [
       176,
       165,
-      155
+      155,
+      153
     ],
     "rhyperior": [
       177,
       204,
-      189
+      189,
+      175
     ],
     "goodra": [
       178,
       197,
-      190
+      190,
+      185
     ],
     "morpeko": [
       179,
       219,
+      200,
       200
     ],
     "aerodactyl": [
       180,
       220,
-      214
+      214,
+      201
     ],
     "forretress": [
       181,
       158,
+      191,
       191
     ],
     "hydrapple": [
       182,
       203,
-      205
+      205,
+      217
     ],
     "eelektross": [
       183,
       175,
+      150,
       150
     ],
     "grapploct": [
       184,
       208,
-      179
+      179,
+      161
     ],
     "alcremie": [
       185,
       232,
-      255
+      255,
+      234
     ],
     "maushold-four": [
       186,
       151,
-      145
+      145,
+      158
     ],
     "aggron": [
       187,
       135,
-      144
+      144,
+      138
     ],
     "weavile": [
       188,
       182,
-      172
+      172,
+      145
     ],
     "glaceon": [
       189,
       138,
-      148
+      148,
+      165
     ],
     "scrafty": [
       190,
       217,
-      174
+      174,
+      155
     ],
     "cofagrigus": [
       191,
       172,
-      162
+      162,
+      171
     ],
     "chandelure": [
       192,
       128,
-      137
+      137,
+      123
     ],
     "decidueye-hisui": [
       193,
       169,
-      173
+      173,
+      189
     ],
     "inteleon": [
       194,
       214,
-      197
+      197,
+      194
     ],
     "pinsir": [
       195,
       176,
-      188
+      188,
+      203
     ],
     "flareon": [
       196,
       227,
-      212
+      212,
+      197
     ],
     "typhlosion": [
       197,
       201,
-      206
+      206,
+      221
     ],
     "ampharos": [
       198,
       156,
-      192
+      192,
+      196
     ],
     "glalie": [
       199,
       164,
-      175
+      175,
+      173
     ],
     "bastiodon": [
       200,
       216,
-      224
+      224,
+      240
     ],
     "krookodile": [
       201,
       171,
-      165
+      165,
+      170
     ],
     "reuniclus": [
       202,
       185,
-      153
+      153,
+      152
     ],
     "malamar": [
       203,
       162,
-      195
+      195,
+      208
     ],
     "klefki": [
       204,
       213,
-      187
+      187,
+      168
     ],
     "lycanroc-midnight": [
       205,
       264,
-      277
+      277,
+      274
     ],
     "salazzle": [
       206,
       163,
-      171
+      171,
+      154
     ],
     "sirfetchd": [
       207,
       199,
-      168
+      168,
+      166
     ],
     "wyrdeer": [
       208,
       266,
-      234
+      234,
+      248
     ],
     "quaquaval": [
       209,
       240,
-      199
+      199,
+      180
     ],
     "sharpedo": [
       null,
       147,
-      156
+      156,
+      164
     ],
     "arcanine": [
       null,
       170,
-      152
+      152,
+      140
     ],
     "chimecho": [
       null,
       174,
+      151,
       151
     ],
     "pidgeot": [
       null,
       178,
-      185
+      185,
+      184
     ],
     "alakazam": [
       null,
       180,
-      198
+      198,
+      204
     ],
     "machamp": [
       null,
       183,
-      210
+      210,
+      216
     ],
     "samurott": [
       null,
       188,
-      237
+      237,
+      254
     ],
     "stunfisk": [
       null,
       189,
-      220
+      220,
+      235
     ],
     "aurorus": [
       null,
       190,
-      215
+      215,
+      212
     ],
     "golurk": [
       null,
       191,
-      208
+      208,
+      206
     ],
     "feraligatr": [
       null,
       193,
-      177
+      177,
+      193
     ],
     "mudsdale": [
       null,
       194,
-      204
+      204,
+      183
     ],
     "ninetales": [
       null,
       196,
-      193
+      193,
+      205
     ],
     "steelix": [
       null,
       198,
-      230
+      230,
+      223
     ],
     "swalot": [
       null,
       200,
-      258
+      258,
+      264
     ],
     "florges": [
       null,
       202,
-      182
+      182,
+      215
     ],
     "jolteon": [
       null,
       205,
-      219
+      219,
+      192
     ],
     "vileplume": [
       null,
       210,
-      180
+      180,
+      174
     ],
     "grumpig": [
       null,
       211,
-      218
+      218,
+      207
     ],
     "houndoom": [
       null,
       212,
-      221
+      221,
+      202
     ],
     "meowstic": [
       null,
       221,
-      250
+      250,
+      231
     ],
     "rotom-frost": [
       null,
       223,
-      217
+      217,
+      227
     ],
     "simipour": [
       null,
       224,
-      240
+      240,
+      268
     ],
     "falinks": [
       null,
       225,
-      256
+      256,
+      261
     ],
     "tauros-paldea-aqua": [
       null,
       226,
-      213
+      213,
+      230
     ],
     "torterra": [
       null,
       228,
-      233
+      233,
+      214
     ],
     "farigiraf": [
       null,
       230,
-      223
+      223,
+      233
     ],
     "rotom-fan": [
       null,
       231,
-      209
+      209,
+      222
     ],
     "wigglytuff": [
       null,
       234,
-      247
+      247,
+      241
     ],
     "stunfisk-galar": [
       null,
       235,
-      253
+      253,
+      256
     ],
     "decidueye": [
       null,
       236,
-      235
+      235,
+      218
     ],
     "spiritomb": [
       null,
       237,
-      239
+      239,
+      195
     ],
     "crabominable": [
       null,
       239,
-      216
+      216,
+      226
     ],
     "leafeon": [
       null,
       241,
-      238
+      238,
+      220
     ],
     "liepard": [
       null,
       242,
-      252
+      252,
+      238
     ],
     "oranguru": [
       null,
       243,
-      227
+      227,
+      265
     ],
     "tyrantrum": [
       null,
       244,
-      243
+      243,
+      237
     ],
     "gourgeist-small": [
       null,
       245,
-      228
+      228,
+      259
     ],
     "raichu-alola": [
       null,
       246,
-      251
+      251,
+      253
     ],
     "seviper": [
       null,
       247,
-      181
+      181,
+      188
     ],
     "clawitzer": [
       null,
       248,
-      226
+      226,
+      228
     ],
     "simisear": [
       null,
       249,
-      272
+      272,
+      280
     ],
     "gourgeist-average": [
       null,
       250,
-      241
+      241,
+      258
     ],
     "sandaconda": [
       null,
       251,
-      248
+      248,
+      246
     ],
     "mr-rime": [
       null,
       252,
-      257
+      257,
+      249
     ],
     "rampardos": [
       null,
       253,
-      249
+      249,
+      243
     ],
     "musharna": [
       null,
       254,
-      261
+      261,
+      252
     ],
     "lycanroc-midday": [
       null,
       255,
-      270
+      270,
+      279
     ],
     "tsareena": [
       null,
       256,
-      201
+      201,
+      179
     ],
     "qwilfish": [
       null,
       257,
-      262
+      262,
+      257
     ],
     "arbok": [
       null,
       258,
-      254
+      254,
+      250
     ],
     "pikachu": [
       null,
       259,
-      196
+      196,
+      190
     ],
     "persian": [
       null,
       260,
-      281
+      281,
+      287
     ],
     "beartic": [
       null,
       261,
-      274
+      274,
+      271
     ],
     "gogoat": [
       null,
       262,
-      275
+      275,
+      262
     ],
     "dedenne": [
       null,
       263,
-      244
+      244,
+      267
     ],
     "drampa": [
       null,
       265,
-      264
+      264,
+      242
     ],
     "squawkabilly": [
       null,
       267,
-      260
+      260,
+      255
     ],
     "squawkabilly-yellow": [
       null,
       268,
-      259
+      259,
+      244
     ],
     "mabosstiff": [
       null,
       269,
-      267
+      267,
+      270
     ],
     "camerupt": [
       null,
       null,
-      229
+      229,
+      239
     ],
     "meowstic-f": [
       null,
       null,
-      263
+      263,
+      260
     ],
     "gourgeist-large": [
       null,
       null,
-      265
+      265,
+      283
     ],
     "castform": [
       null,
       null,
-      266
+      266,
+      282
     ],
     "appletun": [
       null,
       null,
-      268
+      268,
+      278
     ],
     "watchog": [
       null,
       null,
-      269
+      269,
+      245
     ],
     "flapple": [
       null,
       null,
-      271
+      271,
+      281
     ],
     "garbodor": [
       null,
       null,
-      273
+      273,
+      276
     ],
     "toxicroak": [
       null,
       null,
-      276
+      276,
+      251
     ],
     "rotom": [
       null,
       null,
-      278
+      278,
+      272
     ],
     "tauros": [
       null,
       null,
-      279
+      279,
+      269
     ],
     "thievul": [
       null,
       null,
-      280
+      280,
+      284
     ],
     "simisage": [
       null,
       null,
-      282
+      282,
+      286
+    ],
+    "mr-mime": [
+      null,
+      null,
+      null,
+      263
+    ],
+    "farfetchd": [
+      null,
+      null,
+      null,
+      273
+    ],
+    "passimian": [
+      null,
+      null,
+      null,
+      275
+    ],
+    "perrserker": [
+      null,
+      null,
+      null,
+      277
+    ],
+    "aromatisse": [
+      null,
+      null,
+      null,
+      285
+    ],
+    "tauros-paldea-combat": [
+      null,
+      null,
+      null,
+      288
     ]
   },
   "names": {
@@ -2844,6 +3167,36 @@
       "zh": "花椰猿",
       "ja": "ヤナッキー",
       "en": "Simisage"
+    },
+    "mr-mime": {
+      "zh": "魔墙人偶",
+      "ja": "バリヤード",
+      "en": "Mr. Mime"
+    },
+    "farfetchd": {
+      "zh": "大葱鸭",
+      "ja": "カモネギ",
+      "en": "Farfetch'd"
+    },
+    "passimian": {
+      "zh": "投掷猴",
+      "ja": "ナゲツケサル",
+      "en": "Passimian"
+    },
+    "perrserker": {
+      "zh": "喵头目",
+      "ja": "ニャイキング",
+      "en": "Perrserker"
+    },
+    "aromatisse": {
+      "zh": "芳香精",
+      "ja": "フレフワン",
+      "en": "Aromatisse"
+    },
+    "tauros-paldea-combat": {
+      "zh": "肯泰罗（帕底亚的样子・斗战种）",
+      "ja": "ケンタロス（パルデアのすがた・コンバットしゅ）",
+      "en": "Tauros-Paldea-Combat"
     }
   },
   "series": [
@@ -2883,7 +3236,7 @@
       "latest_rank": 7
     },
     {
-      "slug": "latias",
+      "slug": "meowscarada",
       "reason": "top30+mover",
       "latest_rank": 8
     },
@@ -2893,22 +3246,22 @@
       "latest_rank": 9
     },
     {
-      "slug": "mimikyu",
+      "slug": "latias",
       "reason": "top30+mover",
       "latest_rank": 10
     },
     {
-      "slug": "meowscarada",
+      "slug": "dragonite",
       "reason": "top30+mover",
       "latest_rank": 11
     },
     {
-      "slug": "archaludon",
+      "slug": "mimikyu",
       "reason": "top30+mover",
       "latest_rank": 12
     },
     {
-      "slug": "dragonite",
+      "slug": "archaludon",
       "reason": "top30+mover",
       "latest_rank": 13
     },
@@ -2918,48 +3271,48 @@
       "latest_rank": 14
     },
     {
-      "slug": "gliscor",
-      "reason": "top30+mover",
+      "slug": "corviknight",
+      "reason": "top30",
       "latest_rank": 15
     },
     {
-      "slug": "regieleki",
-      "reason": "top30",
+      "slug": "gliscor",
+      "reason": "top30+mover",
       "latest_rank": 16
-    },
-    {
-      "slug": "lucario",
-      "reason": "top30",
-      "latest_rank": 17
     },
     {
       "slug": "charizard",
       "reason": "top30",
+      "latest_rank": 17
+    },
+    {
+      "slug": "lucario",
+      "reason": "top30",
       "latest_rank": 18
     },
     {
-      "slug": "corviknight",
+      "slug": "regieleki",
       "reason": "top30",
       "latest_rank": 19
     },
     {
-      "slug": "greninja-bond",
+      "slug": "gyarados",
       "reason": "top30",
       "latest_rank": 20
     },
     {
-      "slug": "dondozo",
-      "reason": "top30+mover",
+      "slug": "gholdengo",
+      "reason": "top30",
       "latest_rank": 21
     },
     {
-      "slug": "gyarados",
+      "slug": "greninja-bond",
       "reason": "top30",
       "latest_rank": 22
     },
     {
-      "slug": "metagross",
-      "reason": "top30",
+      "slug": "zangoose",
+      "reason": "top30+mover",
       "latest_rank": 23
     },
     {
@@ -2968,32 +3321,32 @@
       "latest_rank": 24
     },
     {
-      "slug": "gholdengo",
+      "slug": "aegislash",
       "reason": "top30",
       "latest_rank": 25
     },
     {
-      "slug": "zangoose",
-      "reason": "top30+mover",
+      "slug": "metagross",
+      "reason": "top30",
       "latest_rank": 26
-    },
-    {
-      "slug": "aegislash",
-      "reason": "top30",
-      "latest_rank": 27
-    },
-    {
-      "slug": "tyranitar",
-      "reason": "top30",
-      "latest_rank": 28
     },
     {
       "slug": "blaziken",
       "reason": "top30",
-      "latest_rank": 29
+      "latest_rank": 27
     },
     {
       "slug": "cinderace",
+      "reason": "top30+mover",
+      "latest_rank": 28
+    },
+    {
+      "slug": "tyranitar",
+      "reason": "top30",
+      "latest_rank": 29
+    },
+    {
+      "slug": "dondozo",
       "reason": "top30+mover",
       "latest_rank": 30
     },
@@ -3008,54 +3361,59 @@
       "latest_rank": 32
     },
     {
-      "slug": "scizor",
-      "reason": "top30+mover",
-      "latest_rank": 33
-    },
-    {
       "slug": "rotom-heat",
       "reason": "mover",
       "latest_rank": 35
     },
     {
-      "slug": "floette-eternal",
+      "slug": "scizor",
       "reason": "top30+mover",
-      "latest_rank": 41
+      "latest_rank": 37
     },
     {
-      "slug": "raichu",
+      "slug": "goodra-hisui",
       "reason": "mover",
-      "latest_rank": 45
+      "latest_rank": 39
     },
     {
       "slug": "grimmsnarl",
+      "reason": "mover",
+      "latest_rank": 44
+    },
+    {
+      "slug": "raichu",
       "reason": "mover",
       "latest_rank": 48
     },
     {
       "slug": "slowking-galar",
       "reason": "mover",
-      "latest_rank": 52
+      "latest_rank": 49
     },
     {
-      "slug": "volcarona",
-      "reason": "mover",
-      "latest_rank": 61
+      "slug": "floette-eternal",
+      "reason": "top30+mover",
+      "latest_rank": 50
     },
     {
       "slug": "clefable",
       "reason": "mover",
-      "latest_rank": 64
+      "latest_rank": 54
+    },
+    {
+      "slug": "volcarona",
+      "reason": "mover",
+      "latest_rank": 59
     },
     {
       "slug": "snorlax",
       "reason": "mover",
-      "latest_rank": 65
+      "latest_rank": 62
     },
     {
       "slug": "tatsugiri-droopy",
       "reason": "mover",
-      "latest_rank": 82
+      "latest_rank": 99
     }
   ]
 }

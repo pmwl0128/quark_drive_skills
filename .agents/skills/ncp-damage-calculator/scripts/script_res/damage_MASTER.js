@@ -595,10 +595,10 @@ function checkIntimidate(source, target) {
 }
 
 function checkSwordShield(pokemon) {
-    if (pokemon.ability === "Intrepid Sword" && (gen < 9 || pokemon.abilityOn)) {
+    if (pokemon.ability === "Intrepid Sword" && (gen !== 9 || pokemon.abilityOn)) {
         pokemon.boosts[AT] = Math.min(6, pokemon.boosts[AT] + 1);
     }
-    else if (pokemon.ability === "Dauntless Shield" && (gen < 9 || pokemon.abilityOn)) {
+    else if (pokemon.ability === "Dauntless Shield" && (gen !== 9 || pokemon.abilityOn)) {
         pokemon.boosts[DF] = Math.min(6, pokemon.boosts[DF] + 1);
     }
     else if (pokemon.ability === "Special Order") {
@@ -1153,7 +1153,7 @@ function immunityChecks(move, attacker, defender, field, description, defAbility
         description.defenderAbility = defAbility;
         return { "damage": [0], "description": buildDescription(description) };
     }
-    if (move.name === "Fling" && cantFlingItem(attacker.item, attacker.name, defAbility)) {
+    if (move.name === "Fling" && cantFlingItem(attacker.item, attacker.name, defAbility, attacker.ability)) {
         description.attackerItem = attacker.item;
         return { "damage": [0], "description": buildDescription(description) };
     }
@@ -2180,8 +2180,9 @@ function calcBaseDamage(attacker, basePower, attack, defense) {
 //8. General Damage Mods
 function calcGeneralMods(baseDamage, move, attacker, defender, defAbility, field, description, isCritical, typeEffectiveness, isQuarteredByProtect, hitsPhysical) {
     //a. Spread Move mod
-    if (field.format !== "Singles" && move.isSpread) {
+    if (field.format !== "Singles" && move.isSpread && !field.isSingleTarget) {
         baseDamage = pokeRound(baseDamage * 0xC00 / 0x1000);
+        //description.isSingleTarget = field.isSingleTarget;
     }
     //b. Parental Bond mod
     var childMod = gen >= 7 ? 0x0400 : 0x0800;
@@ -2294,8 +2295,10 @@ function calcGeneralMods(baseDamage, move, attacker, defender, defAbility, field
             damage[i] = Math.floor(Math.floor(damage[i] * 70) / 100);
         }
         //l. Min Damage Check
-        if (gen != 9.5) {
+        if (gen <= 9) {
             damage[i] = Math.max(1, damage[i]);
+        } else if (gen == 10 && damage[i] === 0) {
+            damage[i] = 1;
         }
         //m. Max Damage Check
         if (gen <= 9 && damage[i] > 65535 && !turnOffOverflow) {
@@ -2482,7 +2485,7 @@ function checkAddCalcQualifications(attacker, defender, move, field, hitsPhysica
         resistBerry: false,
         multiscale: false,
         weakArmor: false,
-        parentalBond: attacker.ability === "Parental Bond" && move.hits === 1 && !move.hitRange && (field.format === "Singles" || !move.isSpread),
+        parentalBond: attacker.ability === "Parental Bond" && move.hits === 1 && !move.hitRange && (field.format === "Singles" || !move.isSpread || field.isSingleTarget),
         gooey: false,
         kee: false,
         maranga: false,

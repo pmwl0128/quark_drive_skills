@@ -1,7 +1,5 @@
 <h1 align="center">Quark Drive Skills · クォークチャージ </h1>
 
-Web・Console のチーム入力欄とインポートメニュー、AI 質問・チーム診断で公開チームコードを利用できます。1 回につき 1 コードを入力してください。運用者による独自の照会用アカウントまたはゲートウェイの設定が必要です。設定と追加依存関係は[チームコードガイド](.agents/skills/pokemon-champions-team/references/team-codes.md)を参照してください。
-
 <p align="center">
   <img alt="skills" src="https://img.shields.io/badge/skills-4-blue"/>
   <img alt="modes" src="https://img.shields.io/badge/single%20%26%20double-supported-success"/>
@@ -12,7 +10,7 @@ Web・Console のチーム入力欄とインポートメニュー、AI 質問・
 </p>
 
 <p align="center">
-  <b>環境スナップショット</b> · M-9 / M-D · 更新日 <b>2026-12-04</b>
+  <b>環境スナップショット</b> · M-9 / M-D · 更新日 <b>2026-12-06</b>
 </p>
 
 <p align="center">
@@ -73,6 +71,8 @@ python -m pip install "quickjs-ng>=0.15"
 
 やりたいことを普段の言葉で伝えてください。Showdown形式のテキストや読み取れるスクリーンショットを渡すほか、手持ちや構築を記録したローカルファイルを指定することもできます。
 
+Web・Console のチーム入力欄とインポートメニュー、AI 質問・チーム診断では公開チームコードも利用できます（1 回につき 1 コード、運用者による独自の照会用アカウントまたはゲートウェイの設定が必要；詳細は[チームコードガイド](.agents/skills/pokemon-champions-team/references/team-codes.md)を参照）。
+
 ```text
 メガメタグロスを軸に、追い風を使うダブルの構築を組んで。
 team.txtの構築を、現環境の上位30匹との相性から見直して。ガオガエンは残して、入れ替える理由と失う役割も説明して。
@@ -131,7 +131,7 @@ chmod +x start-local.sh
 ./start-local.sh
 ```
 
-起動時に表示される `http://127.0.0.1:<port>/` をそのままブラウザで開いてください。ポートは `~/.pokemon-champions/pc.env` の `PCUI_LOCAL_PORT` で変更できます。
+起動時に表示される `http://127.0.0.1:<port>/` をそのままブラウザで開いてください。ポートは `~/.pokemon-champions/config.env`（旧 `pc.env` 互換）の `PCUI_LOCAL_PORT` で変更できます。
 
 アシスタントとの連携は、ホーム画面の案内に従って設定します。`python bridge/pcui install-agent`で連携用の指示を導入でき、Codexでは`--target codex`を付けます。会話ページの引き継ぎ文をアシスタントに送り、その後の質問や確認にはページ上で回答してください。MCP対応クライアントでは`python bridge/pcui mcp`も使えます。`--print-config`を付けるとClaude Code・Codex用の登録設定を表示します。
 
@@ -174,7 +174,7 @@ Linux/macOSでは`frontend/build-ui.sh`と`frontend/start-ui.sh`に実行権限�
 
 | 用途 | 参照元 |
 |---|---|
-| 環境データ | 主な参照元は[Silph Scope](https://silph-scope.com/)。[GameWith](https://gamewith.jp/)、[PokeChamp DB](https://pokechamdb.com/)、[MetaRoll](https://metaroll.app/ladder)は予備の参照元です。 |
+| 環境データ | 主な参照元は[ChampionsBattleData](https://championsbattledata.com/)、ダブルのKOデータは[MetaRoll](https://metaroll.app/ladder)。[PokeChamp DB](https://pokechamdb.com/)、[GameWith](https://gamewith.jp/)は予備の参照元です。 |
 | 図鑑・名称 | [Serebii](https://www.serebii.net/)、[52Poke](https://wiki.52poke.com/)、[PokéAPI](https://pokeapi.co/) |
 | 計算 | [NCP VGC Damage Calculator](https://github.com/nerd-of-now/NCP-VGC-Damage-Calculator)のエンジンを同梱。[smogon/damage-calc](https://github.com/smogon/damage-calc)で独立に照合します。 |
 | シングルの構築例 | [ポケモン徹底攻略](https://yakkun.com/)、[OP.GG](https://op.gg/)、[GameWith](https://gamewith.jp/)、[Game8](https://game8.jp/)、[POCH](https://poch.ms/en) |

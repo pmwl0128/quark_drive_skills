@@ -10,7 +10,7 @@
 </p>
 
 <p align="center">
-  <b>环境快照</b> · M-9 / M-D · 更新于 <b>2026-12-04</b>
+  <b>环境快照</b> · M-9 / M-D · 更新于 <b>2026-12-06</b>
 </p>
 
 <p align="center">
@@ -133,7 +133,7 @@ chmod +x start-local.sh
 ./start-local.sh
 ```
 
-直接在浏览器打开启动时打印的 `http://127.0.0.1:<port>/` 地址即可使用。端口可在 `~/.pokemon-champions/pc.env` 中通过 `PCUI_LOCAL_PORT` 修改。
+直接在浏览器打开启动时打印的 `http://127.0.0.1:<port>/` 地址即可使用。端口可在 `~/.pokemon-champions/config.env`（兼容旧 `pc.env`）中通过 `PCUI_LOCAL_PORT` 修改。
 
 连接助手时按本地首页的引导卡操作。`python bridge/pcui install-agent` 安装配套指令；Codex 加 `--target codex`。把会话页的交接指令发给助手，之后可在页面回答问题和确认方案。支持 MCP 的客户端也可连接 `python bridge/pcui mcp`，加 `--print-config` 可打印 Claude Code、Codex 的注册配置。
 
@@ -176,7 +176,7 @@ Linux/macOS 将对应的 `frontend/build-ui.sh`、`frontend/start-ui.sh` 设为�
 
 | 内容 | 来源 |
 |---|---|
-| 环境数据 | 主源 [Silph Scope](https://silph-scope.com/)；[GameWith](https://gamewith.jp/)、[PokeChamp DB](https://pokechamdb.com/)、[MetaRoll](https://metaroll.app/ladder) 作备用。 |
+| 环境数据 | 主源 [ChampionsBattleData](https://championsbattledata.com/)；双打 KO 源 [MetaRoll](https://metaroll.app/ladder)；[PokeChamp DB](https://pokechamdb.com/)、[GameWith](https://gamewith.jp/) 作备用。 |
 | 图鉴与名称 | [Serebii](https://www.serebii.net/)、[神奇宝贝百科](https://wiki.52poke.com/)、[PokéAPI](https://pokeapi.co/) |
 | 伤害计算 | 内置 [NCP VGC Damage Calculator](https://github.com/nerd-of-now/NCP-VGC-Damage-Calculator) 核心；[smogon/damage-calc](https://github.com/smogon/damage-calc) 独立核验 |
 | 单打队伍 | [ポケモン徹底攻略](https://yakkun.com/)、[OP.GG](https://op.gg/)、[GameWith](https://gamewith.jp/)、[Game8](https://game8.jp/)、[POCH](https://poch.ms/en) |

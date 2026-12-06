@@ -83,7 +83,7 @@ export type SessionChange =
  * gone); `offline`: the bridge does not answer at all. Both keep retrying. */
 export type LiveStatus = "connecting" | "live" | "offline" | "signedOut";
 
-/** Local-only Replay & Live-Stream Workbench surface (`replay-v2-design.md §7.3 & §8 Phase 3`).
+/** Local-only Replay & Live-Stream Workbench surface (`frontend/design.md` §7.6).
  * Present ONLY on `LocalAdapter` — `OnlineAdapter` omits it so online deployments never expose
  * or bundle `/api/local/replay-stream/*`. */
 export type ReplayStreamEvent =
