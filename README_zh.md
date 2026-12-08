@@ -10,7 +10,7 @@
 </p>
 
 <p align="center">
-  <b>环境快照</b> · M-9 / M-D · 更新于 <b>2026-12-06</b>
+  <b>环境快照</b> · M-9 / M-D · 更新于 <b>2026-12-08</b>
 </p>
 
 <p align="center">
@@ -18,7 +18,7 @@
 </p>
 
 <p align="center">
-  <a href="https://champion.mpan.top">打开 Quark Drive Web</a> · <a href="https://github.com/pmwl0128/quark_drive_skills/releases/tag/data-latest">下载与数据表</a>
+  <a href="https://champion.mpan.top">打开 Quark Drive Web</a> · <a href="https://github.com/pmwl0128/quark_drive_skills/releases/tag/data-latest">本地版下载</a>
 </p>
 
 ---
@@ -164,13 +164,9 @@ Linux/macOS 将对应的 `frontend/build-ui.sh`、`frontend/start-ui.sh` 设为�
 
 ## 环境数据与下载
 
-技能日常查询读取随包附带的本地数据。环境会变化，使用前请核对页首或界面里的赛季、规则和快照日期，需要新数据时更新整套技能。历史赛季数据可以通过excel查询，当前最新发行版本的 Skills 不会携带历史规则和数据。
+技能日常查询读取随包附带的本地数据。环境会变化，使用前请核对页首或界面里的赛季、规则和快照日期，需要新数据时更新整套技能。单双打排名与使用率趋势图可在 **[Quark Drive Web](https://champion.mpan.top)** 与本地工作台中交互查看。KO 目标与威胁列表显示名次，不是使用率百分比；采集时间和覆盖范围也可能不同。
 
-[data-latest](https://github.com/pmwl0128/quark_drive_skills/releases/tag/data-latest) 滚动提供：
-
-- [中文](https://github.com/pmwl0128/quark_drive_skills/releases/download/data-latest/workbook_zh.xlsx)、[英文](https://github.com/pmwl0128/quark_drive_skills/releases/download/data-latest/workbook_en.xlsx)、[日文](https://github.com/pmwl0128/quark_drive_skills/releases/download/data-latest/workbook_ja.xlsx) 环境工作簿，含单双打完整表和本次变化记录，只列事实，不加 AI 解读。自行执行 `export-excel` 时需安装 `openpyxl>=3.1`。
-- [单打](https://github.com/pmwl0128/quark_drive_skills/releases/download/data-latest/trend_single_zh.png)、[双打](https://github.com/pmwl0128/quark_drive_skills/releases/download/data-latest/trend_double_zh.png) 排名趋势图，最多显示最近十次更新，另有英日版本。KO 目标与威胁列表显示名次，不是使用率百分比；采集时间和覆盖范围也可能不同。
-- 上述本地运行包。滚动文件随发布替换。
+[data-latest](https://github.com/pmwl0128/quark_drive_skills/releases/tag/data-latest) 滚动提供预构建的本地运行包 [Quark_Drive_Web.zip](https://github.com/pmwl0128/quark_drive_skills/releases/download/data-latest/Quark_Drive_Web.zip)，随完整发布替换。当前最新发行版本的 Skills 不会携带历史规则和数据（早期历史归档保留在过往 GitHub Release 中）。
 
 ### 来源与致谢
 

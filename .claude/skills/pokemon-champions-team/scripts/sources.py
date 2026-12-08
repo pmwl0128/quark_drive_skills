@@ -23,6 +23,7 @@ result is byte-identical to the meta path, which is exactly how the no-real-data
 """
 from __future__ import annotations
 
+from collections import Counter
 import json
 import sys
 from pathlib import Path
@@ -30,6 +31,7 @@ from typing import Any, Callable
 from urllib.parse import quote
 
 sys.path.insert(0, str(Path(__file__).resolve().parent))
+import query_identity  # noqa: E402
 import repset  # noqa: E402
 import evidence  # noqa: E402
 from mega import base_of_form_name  # noqa: E402
@@ -128,7 +130,29 @@ def _merge_set(species: str, rep: dict | None, meta: dict | None,
         return meta
 
     rep_sps = rep.get("sps") or {}
-    if rep_sps:
+    rep_spread_origin = rep.get("spread_origin")
+    if rep_sps and rep_spread_origin == "real-team-cluster":
+        # Same-(item, ability, nature) cluster fallback when exact-4-move winners carried no SP
+        # (e.g. tournament OTS rows dominated the exact move count). Much closer than a species-wide
+        # meta marginal, but still capped at `medium` because the 4th move wasn't verified to co-occur.
+        sps = rep_sps
+        spread_conf = rep.get("spread_confidence") or rep["confidence"]
+        conf = _cap(_cap(rep["confidence"], spread_conf), "medium")
+        spread_origin = "real-team-cluster"
+        source = "real-team+cluster-spread"
+        sc, ss = rep.get("spread_count"), rep.get("spread_sample")
+        shape, shc = rep.get("spread_shape"), rep.get("spread_shape_count")
+        if shape is not None and shc:
+            basis = (f"shape {repset.shape_label(shape)} {shc}/{ss} same-cluster same-nature teams, "
+                     f"exact line {sc}/{shc}")
+        elif sc:
+            basis = f"{sc}/{ss} same-cluster same-nature spread-carrying teams"
+        else:
+            basis = f"{rep['count']}/{rep['sample']}"
+        spread_prov = f"real-team same-cluster same-nature fallback ({basis}; {spread_conf})"
+        spread_note = (" | spread from same-cluster same-nature real teams (exact 4-move winners "
+                       "carried no SP; confidence capped)")
+    elif rep_sps:
         # The spread is part of the SAME real joint set (it co-occurs with the modal ability/item/
         # nature/moves), so a real spread is ALWAYS used when one exists — never swapped for a meta
         # marginal, no threshold fallback; all present, legal spreads are treated uniformly. But it has
@@ -139,7 +163,7 @@ def _merge_set(species: str, rep: dict | None, meta: dict | None,
         sps = rep_sps
         spread_conf = rep.get("spread_confidence") or rep["confidence"]
         conf = _cap(rep["confidence"], spread_conf)
-        spread_origin = rep.get("spread_origin") or "real-team"
+        spread_origin = rep_spread_origin or "real-team"
         source = "real-team"
         sc, ss = rep.get("spread_count"), rep.get("spread_sample")
         shape, shc = rep.get("spread_shape"), rep.get("spread_shape_count")
@@ -183,16 +207,21 @@ def _merge_set(species: str, rep: dict | None, meta: dict | None,
     # before it Mega evolves (Staraptor's Intimidate), which is illegal on the Mega and would price
     # the wrong ability-driven effects. Only override when the dex actually answers.
     effective_form = run_form if (run_form and run_form != species) else None
-    # Doubles registers a Mega as BASE species + stone, so the real-team row's ability is the
-    # pre-Mega ability that actually applies on switch-in.  Once `ability` below is rewritten to the
-    # Mega form's battle ability, preserve that joint base ability explicitly.  Singles commonly
-    # stores the Mega form itself; in that shape the row ability is already the run-form ability and
-    # must not be mislabeled as a pre-Mega fact.
-    rep_form = rep.get("_form") or rep.get("species")
-    base_ability = rep.get("ability") if effective_form and rep_form == species else None
     ability = rep["ability"]
     if effective_form:
         ability = mega_ability(effective_form) or ability
+    # Preserve a real pre-Mega base ability ONLY when verified:
+    #  - battle-form projection passes `_verified_base_ability` (filtered strictly to dex-legal
+    #    base-species abilities; None means unknown, e.g. singles Mega-named rows);
+    #  - legacy/injected callers without `_verified_base_ability` keep `rep["ability"]` only when
+    #    the row was stored under the base species and the ability isn't the post-Mega ability.
+    if "_verified_base_ability" in rep:
+        base_ability = rep["_verified_base_ability"] if effective_form else None
+    else:
+        rep_form = rep.get("_form") or rep.get("species")
+        raw_ab = rep.get("ability")
+        base_ability = (raw_ab if effective_form and rep_form == species and raw_ab != ability
+                        else None)
     out = {
         "species": species,
         # The form actually RUN, when it differs from the meta label. Two library shapes reach this:
@@ -252,6 +281,17 @@ def _rep_for(species: str, fmt: str, season: str | None, rule: str | None,
             # shortcut) would query 'Mega Staraptor' against a doubles partition that only has
             # 'Staraptor' rows and read back as "no real data".
             lib_key = repset.dominant_form_from_teams(species, fmt, teams)
+            if lib_key == species:
+                raw_forms, _ = _species_host_megas(species, teams)
+                extra_megas = [f for f in raw_forms if f != species]
+                if extra_megas:
+                    base_n = len(repset._members_of(species, teams))
+                    best_form, best_n = max(
+                        ((f, len(repset._members_of(f, teams))) for f in extra_megas),
+                        key=lambda kv: (kv[1], kv[0]),
+                    )
+                    if best_n >= repset.MIN_SAMPLE and best_n >= base_n:
+                        lib_key = best_form
             rep = repset.representative_set_from_teams(lib_key, fmt, teams)
             run_form = lib_key
             if lib_key == species and rep:
@@ -307,6 +347,115 @@ def _variant_rep(arch: dict[str, Any]) -> dict[str, Any]:
     return {**arch, "note": note}
 
 
+def _species_host_megas(species: str, teams: list[dict[str, Any]],
+                        dex_fn: Callable[[list[str]], dict] | None = None) -> tuple[list[str], dict[str, Any]]:
+    """Return `(raw_forms_in_teams, sp_fact)` belonging to `species`.
+
+    Combines `repset.library_forms(species, teams)` (which honors monkeypatches and standard
+    `Mega <base>` names) with dex-backed unique/default Mega hosts (e.g. `Floette-Eternal` ->
+    `Mega Floette`, whose `base_species` is the alias `"Floette"` rather than `"Floette-Eternal"`).
+    Multi-host siblings like `Tatsugiri-Droopy` / `Meowstic-F` / `Greninja-Bond` do NOT absorb
+    unattributed singles `Mega X` rows that belong to the default host.
+    """
+    raw_forms = list(repset.library_forms(species, teams))
+    sp_fact: dict[str, Any] = {}
+    try:
+        fn = dex_fn or _default_dex_fn
+        sp_fact = (fn([species]) or {}).get(species) or {}
+        if sp_fact.get("found") is True and sp_fact.get("mega_forms"):
+            present = {m.get("species") for t in teams for m in t.get("pokemon", [])
+                       if isinstance(m.get("species"), str) and m.get("species")}
+            candidates = [str(mf["name"]) for mf in sp_fact.get("mega_forms") or []
+                          if mf.get("name") and str(mf["name"]) in present
+                          and str(mf["name"]) not in raw_forms]
+            if candidates:
+                mega_facts = fn(candidates) or {}
+                raw_bases = sorted({str((mega_facts.get(c) or {}).get("base_species") or base_of_form_name(c) or "")
+                                    for c in candidates} - {""})
+                base_facts = fn(raw_bases) if raw_bases else {}
+                for cand in sorted(candidates):
+                    rb = str((mega_facts.get(cand) or {}).get("base_species") or base_of_form_name(cand) or "")
+                    canon_host = (base_facts.get(rb) or {}).get("name") or rb
+                    if canon_host == species:
+                        raw_forms.append(cand)
+    except Exception:
+        sp_fact = {}
+    return raw_forms, sp_fact
+
+
+def _project_species_teams(species: str, teams: list[dict[str, Any]], raw_forms: list[str],
+                           sp_fact: dict[str, Any]) -> tuple[list[dict[str, Any]], list[str]]:
+    """Scope `teams` to `raw_forms` of `species` and project onto dex battle forms.
+
+    Aligns `resolve_opponent_variants` with `query_identity.battle_view` (already used by
+    `repset` CLI, `frame`, `landscape`, and `replay`): a base+stone row carrying either the
+    pre-Mega ability OR a source-supplied Mega ability, plus any singles `Mega X` row, all land
+    on the same `(battle_form, item, battle_ability)` cluster with original registration preserved
+    in `_registration`. Non-dex synthetic test fixtures pass through untouched.
+    """
+    raw_set = set(raw_forms) or {species}
+    scoped: list[dict[str, Any]] = []
+    for t in teams:
+        matched = [m for m in t.get("pokemon", []) if m.get("species") in raw_set]
+        if matched:
+            scoped.append({**t, "pokemon": matched, "_team_has_item": repset._team_has_item(t)})
+    if not scoped:
+        return [], (raw_forms or [species])
+    if sp_fact.get("found") is not True:
+        return scoped, (raw_forms or [species])
+    try:
+        projected, _ = query_identity.battle_view(scoped)
+    except Exception:
+        return scoped, (raw_forms or [species])
+    present: set[str] = set()
+    for t in projected:
+        for m in t.get("pokemon", []):
+            sp = m.get("species")
+            if isinstance(sp, str) and sp:
+                present.add(sp)
+    forms = [species] if species in present else []
+    forms += sorted(sp for sp in present if sp != species)
+    return projected, (forms or raw_forms or [species])
+
+
+def _verified_mega_base_ability(species: str, form: str, arch: dict[str, Any],
+                                projected_teams: list[dict[str, Any]],
+                                sp_fact: dict[str, Any]) -> str | None:
+    """Derive a Mega cluster's verified pre-Mega ability strictly from dex-legal base abilities.
+
+    Counts `_registration.ability` across every template-eligible member in the cluster whose
+    observed registration was the base `species` with an ability legal on `species` (ignoring
+    source-supplied post-Mega abilities such as `Aerilate` on Salamence). Returns the modal legal
+    base ability only when at least half of the cluster carries an observed legal base ability;
+    otherwise returns None (honest unknown, e.g. singles `Mega X` partitions).
+    """
+    if form == species:
+        return None
+    base_abilities = set(sp_fact.get("abilities") or [])
+    if not base_abilities:
+        return None
+    cl = arch.get("cluster") or {}
+    c_item, c_ability = cl.get("item"), cl.get("ability")
+    cluster_members = repset._members_of(form, projected_teams)
+    if cl:
+        cluster_members = [m for m in cluster_members
+                           if m.get("item") == c_item and m.get("ability") == c_ability]
+    if not cluster_members:
+        return None
+    valid_counts: Counter[str] = Counter()
+    for m in cluster_members:
+        reg = m.get("_registration") or {}
+        reg_sp = reg.get("species") or m.get("species")
+        reg_ab = reg.get("ability")
+        if reg_sp == species and isinstance(reg_ab, str) and reg_ab in base_abilities:
+            valid_counts[reg_ab] += 1
+    valid_total = sum(valid_counts.values())
+    if valid_total * 2 < len(cluster_members):
+        return None
+    top_ab, _ = min(valid_counts.items(), key=lambda kv: (-kv[1], kv[0]))
+    return top_ab
+
+
 def resolve_opponent_variants(species: str, fmt: str, *, season: str | None = None,
                               rule: str | None = None,
                               repset_fn: Callable[..., list | None] | None = None,
@@ -322,16 +471,19 @@ def resolve_opponent_variants(species: str, fmt: str, *, season: str | None = No
     Mega-evolves, so they differ in typing, stats, ability and speed tier. Collapsing them to the
     modal made the Scarf build invisible.
 
-    Each variant resolves its OWN `run_form`, because the archetype's ITEM is what decides
-    Mega-vs-base. `is_modal` marks the highest-coverage variant (what a caller shows by default) and
-    `coverage` is that archetype's share of the species' team pool — surfaced so a 2%-coverage row is
-    never read as an equal-weight fact next to an 88% one.
+    Each variant projects through `query_identity.battle_view` before clustering so every Mega
+    stone forms one clean battle-form cluster regardless of whether a source stored the base form
+    with pre-Mega ability, the base form with Mega ability, or the `Mega X` species name. `is_modal`
+    marks the highest-coverage variant (what a caller shows by default) and `coverage` is that
+    archetype's share of the species' whole template-eligible pool.
 
     Returns [] when the species has no real-team read at all (below MIN_SAMPLE); callers fall back to
     `resolve_opponent_set` for the meta-only path.
     """
     if not fmt:
         raise ValueError("resolve_opponent_variants requires an explicit format")
+    sp_fact: dict[str, Any] = {}
+    projected_teams: list[dict[str, Any]] = []
     if repset_fn is not None:
         arches = repset_fn(species, fmt, season=season) or []
     else:
@@ -340,28 +492,32 @@ def resolve_opponent_variants(species: str, fmt: str, *, season: str | None = No
         try:
             if teams is None:
                 teams = repset.cached_teams_for_rule(fmt, rule) if rule else repset.cached_teams(fmt, season)
-            # Collect across EVERY library form of the species, not just its dominant one.
-            # Clustering is per species-NAME, and the singles partition files a registered Mega under
-            # its own name ('Mega Greninja'), so querying only the dominant form made the other half
-            # of the species invisible: singles Greninja is ~36 base / ~38 Mega, and only the Mega
-            # was ever shown. Doubles stores base+stone, where (item,ability) already separates them.
+            raw_forms, sp_fact = _species_host_megas(species, teams)
+            projected_teams, projected_forms = _project_species_teams(species, teams, raw_forms, sp_fact)
             arches = []
-            for form in repset.library_forms(species, teams) or [species]:
-                for a in repset.representative_sets_from_teams(form, fmt, teams) or []:
-                    arches.append({**a, "_form": form})
-            # Coverage arrives denominated on each FORM's own pool, which would read as
-            # "100% of Mega Greninja" next to "100% of Greninja". Re-denominate on the combined pool
-            # so the shares are comparable and sum to the species.
-            #
-            # The numerator is the CLUSTER's size, recovered as coverage x that form's sample.
-            # `count` is a different number — the exact joint set within the cluster — and using it
-            # collapsed every share to a few percent AND inverted the ranking: singles Charizard is
-            # 35 Mega-Y vs 17 Mega-X, but their exact-joint counts are 4 and 5, so X sorted ahead
-            # of a build twice its size.
-            total = 0
-            for form in {a["_form"] for a in arches}:
-                first = next(a for a in arches if a["_form"] == form)
-                total += int(first.get("species_sample") or 0)
+            for form in projected_forms:
+                for a in repset.representative_sets_from_teams(form, fmt, projected_teams) or []:
+                    entry = {**a, "_form": form}
+                    if sp_fact.get("found") is True and form != species:
+                        entry["_verified_base_ability"] = _verified_mega_base_ability(
+                            species, form, entry, projected_teams, sp_fact)
+                    arches.append(entry)
+            # A per-form fragmented fallback (e.g. 4 scattered base Staraptor teams beside 52 Mega
+            # Staraptor teams) must never emit a coverage=None ghost card when another form of the
+            # same species already produced real clusters.
+            if any(not a.get("fragmented") for a in arches):
+                arches = [a for a in arches if not a.get("fragmented")]
+            elif len(arches) > 1:
+                arches = [max(arches, key=lambda a: (int(a.get("species_sample") or 0),
+                                                     int(a.get("count") or 0)))]
+            # Re-denominate coverage over the WHOLE species pool across all projected forms
+            # (including forms below MIN_SAMPLE), so shares stay honest and comparable.
+            total = sum(len(repset._members_of(form, projected_teams)) for form in projected_forms)
+            if total == 0:
+                # Injected/monkeypatched unit tests with empty `teams` fall back to form samples.
+                for form in {a["_form"] for a in arches}:
+                    first = next(a for a in arches if a["_form"] == form)
+                    total += int(first.get("species_sample") or 0)
             if total > 0:
                 for a in arches:
                     cov, samp = a.get("coverage"), a.get("species_sample")
@@ -401,12 +557,15 @@ def resolve_opponent_variants(species: str, fmt: str, *, season: str | None = No
         if not merged:
             continue
         merged["variant_id"] = variant_id(species, arch.get("item"), arch.get("ability"))
-        # The PRE-Mega ability, kept whenever it differs from the battle ability. Two archetypes can
-        # share a stone yet differ only here (Staraptite|Intimidate vs Staraptite|Reckless both fight
-        # as Contrary) — and that is NOT a duplicate row: the mon enters in its base form, so
-        # Intimidate still fires on switch-in before it Mega evolves. Damage is priced on the Mega's
-        # ability; this field is what lets a reader tell the two apart.
-        if run_form != species and arch.get("ability") != merged.get("ability"):
+        # Preserve a verified pre-Mega base ability when it differs from the battle ability
+        # (never emit a post-Mega ability such as Aerilate as `base_ability`).
+        if "_verified_base_ability" in arch:
+            v_base = arch["_verified_base_ability"]
+            if run_form != species and v_base:
+                merged["base_ability"] = v_base
+            else:
+                merged.pop("base_ability", None)
+        elif run_form != species and arch.get("ability") != merged.get("ability"):
             merged["base_ability"] = arch.get("ability")
         merged["coverage"] = arch.get("coverage")
         merged["variant_sample"] = arch.get("sample")

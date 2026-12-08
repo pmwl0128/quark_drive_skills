@@ -10,7 +10,7 @@
 </p>
 
 <p align="center">
-  <b>Metagame snapshot</b> · M-9 / M-D · updated <b>2026-12-06</b>
+  <b>Metagame snapshot</b> · M-9 / M-D · updated <b>2026-12-08</b>
 </p>
 
 <p align="center">
@@ -164,13 +164,9 @@ To update the bundle, extract a complete new download into a new folder. If you 
 
 ## Data and downloads
 
-Normal skill queries read the bundled data locally. Check the season, regulation, and snapshot date above or in the UI, and update the package when you need newer data. Historical seasons can be consulted through the Excel workbooks; the latest Skills release does not include historical regulations or datasets.
+Normal skill queries read the bundled data locally. Check the season, regulation, and snapshot date above or in the UI, and update the package when you need newer data. Interactive Singles and Doubles rank and usage trends are available in **[Quark Drive Web](https://champion.mpan.top)** and Quark Drive Console. KO lists show ranks, not usage percentages; their coverage and capture dates can differ from usage data.
 
-The rolling [data-latest release](https://github.com/pmwl0128/quark_drive_skills/releases/tag/data-latest) includes:
-
-- Workbooks in [English](https://github.com/pmwl0128/quark_drive_skills/releases/download/data-latest/workbook_en.xlsx), [Chinese](https://github.com/pmwl0128/quark_drive_skills/releases/download/data-latest/workbook_zh.xlsx), and [Japanese](https://github.com/pmwl0128/quark_drive_skills/releases/download/data-latest/workbook_ja.xlsx), with Singles/Doubles tables and a factual update report. No AI commentary is added. Running `export-excel` yourself requires `openpyxl>=3.1`.
-- [Singles](https://github.com/pmwl0128/quark_drive_skills/releases/download/data-latest/trend_single_en.png) and [Doubles](https://github.com/pmwl0128/quark_drive_skills/releases/download/data-latest/trend_double_en.png) rank charts covering up to ten recent refreshes, also available in Chinese and Japanese. KO lists show ranks, not usage percentages; their coverage and capture dates can differ from usage data.
-- The prebuilt local interface linked above. Rolling files are replaced with each release.
+The rolling [data-latest release](https://github.com/pmwl0128/quark_drive_skills/releases/tag/data-latest) provides the prebuilt [Quark_Drive_Web.zip](https://github.com/pmwl0128/quark_drive_skills/releases/download/data-latest/Quark_Drive_Web.zip) local runtime bundle, replaced on each full release. The latest Skills release does not include historical regulations or datasets (earlier archived snapshots remain in past GitHub Releases).
 
 ### Sources and thanks
 

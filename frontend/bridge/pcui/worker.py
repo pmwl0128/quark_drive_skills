@@ -15,7 +15,7 @@ import time
 from pathlib import Path
 
 from . import runner
-from .paths import CLIS, PROJECT_ROOT, WORKER_CLIS
+from .paths import CLIS, WORKER_CLIS, python_script_cmd, skill_cwd
 
 _SERVE = Path(__file__).with_name("_serve.py")
 
@@ -47,10 +47,12 @@ class _Worker:
             self.lock.release()
 
     def _spawn(self) -> None:
+        creationflags = getattr(subprocess, "CREATE_NO_WINDOW", 0) if sys.platform == "win32" else 0
         self.proc = subprocess.Popen(
-            [sys.executable, str(_SERVE), str(CLIS[self.cli_id])],
+            python_script_cmd(_SERVE, str(CLIS[self.cli_id])),
             stdin=subprocess.PIPE, stdout=subprocess.PIPE, stderr=subprocess.DEVNULL,
-            text=True, encoding="utf-8", bufsize=1, cwd=PROJECT_ROOT,
+            text=True, encoding="utf-8", bufsize=1, cwd=skill_cwd(),
+            creationflags=creationflags,
         )
 
     def _kill(self) -> None:

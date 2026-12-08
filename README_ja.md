@@ -10,7 +10,7 @@
 </p>
 
 <p align="center">
-  <b>環境スナップショット</b> · M-9 / M-D · 更新日 <b>2026-12-06</b>
+  <b>環境スナップショット</b> · M-9 / M-D · 更新日 <b>2026-12-08</b>
 </p>
 
 <p align="center">
@@ -160,15 +160,11 @@ Linux/macOSでは`frontend/build-ui.sh`と`frontend/start-ui.sh`に実行権限�
 
 更新は新しい配布物を別のフォルダーへ展開して行ってください。ワークスペースを旧アプリのフォルダー内に置いた場合は、削除する前に移動します。ソース版はcheckoutを更新してビルド・起動スクリプトを実行します。生成物の一部だけを上書きすると、版がそろわなくなることがあります。
 
-## データの更新日と配布資料
+## データの更新日と配布物
 
-通常のスキル実行は同梱データをローカルで参照します。ページ上部や画面内のシーズン・ルール・更新日を確認し、新しいデータが必要な場合はパッケージを更新してください。過去シーズンのデータはExcel資料で確認できます。最新版のSkillsには、過去のルールやデータセットは同梱していません。
+通常のスキル実行は同梱データをローカルで参照します。ページ上部や画面内のシーズン・ルール・更新日を確認し、新しいデータが必要な場合はパッケージを更新してください。シングル・ダブルの順位や採用率の推移グラフは **[Quark Drive Web](https://champion.mpan.top)** およびローカル版で確認できます。KO対象・脅威リストの数字は採用率ではなく順位です。取得日時や対象範囲も採用率とは異なる場合があります。
 
-[data-latest](https://github.com/pmwl0128/quark_drive_skills/releases/tag/data-latest)では、次のファイルを最新版に差し替えて配布しています。
-
-- 環境表：[日本語](https://github.com/pmwl0128/quark_drive_skills/releases/download/data-latest/workbook_ja.xlsx)・[English](https://github.com/pmwl0128/quark_drive_skills/releases/download/data-latest/workbook_en.xlsx)・[中文](https://github.com/pmwl0128/quark_drive_skills/releases/download/data-latest/workbook_zh.xlsx)。シングル・ダブルの一覧と更新前後の変化を収録し、AIによる考察は加えていません。自分で`export-excel`を実行する場合のみ`openpyxl>=3.1`が必要です。
-- 順位推移：[シングル](https://github.com/pmwl0128/quark_drive_skills/releases/download/data-latest/trend_single_ja.png)・[ダブル](https://github.com/pmwl0128/quark_drive_skills/releases/download/data-latest/trend_double_ja.png)。直近最大10回分の更新を表示し、英語・中国語版もあります。KO対象・脅威リストの数字は採用率ではなく順位です。取得日時や対象範囲も採用率とは異なる場合があります。
-- 上記のローカル実行パッケージ。
+[data-latest](https://github.com/pmwl0128/quark_drive_skills/releases/tag/data-latest) では、ビルド済みのローカル実行パッケージ [Quark_Drive_Web.zip](https://github.com/pmwl0128/quark_drive_skills/releases/download/data-latest/Quark_Drive_Web.zip) を最新版に差し替えて配布しています。最新版の Skills には過去のルールやデータセットを同梱していません（過去のアーカイブは以前の GitHub Release に残っています）。
 
 ### 参照元・謝辞
 

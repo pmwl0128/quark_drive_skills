@@ -237,6 +237,16 @@ const STRINGS = {
   "nav.sessions": { zh: "会话", en: "Sessions", ja: "セッション" },
   "nav.assistant": { zh: "辅助", en: "Assist", ja: "サポート" },
   "nav.battle": { zh: "对战", en: "Battle", ja: "対戦" },
+  "nav.battleBeta": { zh: "内测", en: "Beta", ja: "β" },
+  "battle.beta.badge": { zh: "邀请码内测", en: "Invite-only beta", ja: "招待制βテスト" },
+  "battle.beta.body": {
+    zh: "模型对战实验室暂未开放公开注册，欢迎加入交流群申请邀请码参与内测。",
+    en: "Battle Lab isn’t open for public sign-up yet. Join our QQ group to request an invite code for the model battle beta.",
+    ja: "Battle Lab は現在一般登録を受け付けていません。交流グループに参加して招待コードをお申し込みください。" },
+  "battle.beta.join": { zh: "打开加群链接", en: "Join QQ group", ja: "グループに参加" },
+  "battle.beta.enter": { zh: "已有邀请码？前往 Battle Lab", en: "Have an invite code? Open Battle Lab", ja: "招待コードをお持ちの方：Battle Lab へ" },
+  "battle.beta.close": { zh: "关闭对战内测提示", en: "Close Battle Lab notice", ja: "Battle Lab の案内を閉じる" },
+  "battle.beta.qrToggle": { zh: "展开或收起进群二维码", en: "Show or hide QQ group QR code", ja: "QRコードを表示／非表示" },
 } as const satisfies Record<string, Record<Lang, string>>;
 
 /** Effect/description text for the interface language; English is the permanent

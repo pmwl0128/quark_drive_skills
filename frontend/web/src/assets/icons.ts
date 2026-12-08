@@ -29,14 +29,19 @@ const TYPE_COLORS: Record<string, string> = Object.fromEntries(
 const CATEGORY_COLORS: Record<string, string> = Object.fromEntries(
   Object.entries((typeIconIndex as IconIndex).move_categories).map(([key, meta]) => [key, meta.color]));
 
+function normalizeTypeKey(type: string): string {
+  const clean = type.trim();
+  return clean === "???" ? "typeless" : clean.toLowerCase();
+}
+
 /** Canonical type color (lowercase key); falls back to the neutral typeless ink. */
 export function typeColor(type: string): string {
-  return TYPE_COLORS[type.toLowerCase()] ?? "#68A090";
+  return TYPE_COLORS[normalizeTypeKey(type)] ?? "#68A090";
 }
 
 /** Lowercase canonical key (design §12: resolvers lowercase first). */
 export function typeIconUrl(type: string): string | undefined {
-  return TYPE_ICONS[type.toLowerCase()];
+  return TYPE_ICONS[normalizeTypeKey(type)];
 }
 
 export function categoryIconUrl(category: string): string | undefined {

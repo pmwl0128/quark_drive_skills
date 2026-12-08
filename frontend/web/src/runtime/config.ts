@@ -7,13 +7,21 @@ import { configureProjection } from "./projection.ts";
 
 let cache: Promise<RuntimeConfig> | null = null;
 
+export function parseRuntimeConfig(raw: Partial<RuntimeConfig> & Record<string, unknown>): RuntimeConfig {
+  const battleMediaBase = typeof raw.battleMediaBase === "string" && raw.battleMediaBase.trim()
+    ? raw.battleMediaBase.trim()
+    : undefined;
+  return {
+    runtime: raw.runtime === "online" ? "online" : "local",
+    apiBase: typeof raw.apiBase === "string" && raw.apiBase.trim() ? raw.apiBase : "/api",
+    projectionBase: typeof raw.projectionBase === "string" && raw.projectionBase.trim() ? raw.projectionBase : "/projection",
+    ...(battleMediaBase ? { battleMediaBase } : {}),
+  };
+}
+
 export function loadRuntimeConfig(): Promise<RuntimeConfig> {
-  cache ??= fetchJson<Partial<RuntimeConfig>>("/runtime-config.json").then((raw) => {
-    const cfg: RuntimeConfig = {
-      runtime: raw.runtime === "online" ? "online" : "local",
-      apiBase: raw.apiBase ?? "/api",
-      projectionBase: raw.projectionBase ?? "/projection",
-    };
+  cache ??= fetchJson<Partial<RuntimeConfig> & Record<string, unknown>>("/runtime-config.json").then((raw) => {
+    const cfg = parseRuntimeConfig(raw);
     configureAssets(cfg.projectionBase);
     configureProjection(cfg.projectionBase);
     return cfg;

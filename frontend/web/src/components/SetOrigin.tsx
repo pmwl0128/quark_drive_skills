@@ -25,7 +25,7 @@ export function buildSourceOrigin(source: "aggregate" | "meta" | "custom"): SetO
 /** The tune operator's attacker-set source. A real-team set with a metagame spread is still a
  * real-team set at this tier; the exact mix stays in the label. */
 export function tuneSourceOrigin(source: string | undefined): SetOrigin {
-  if (source === "real-team" || source === "real-team+meta-spread") return "real-team";
+  if (source === "real-team" || source === "real-team+cluster-spread" || source === "real-team+meta-spread") return "real-team";
   if (source === "meta") return "meta";
   if (source === "explicit") return "custom";
   return "estimate";

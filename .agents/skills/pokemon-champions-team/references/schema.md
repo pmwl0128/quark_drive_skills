@@ -93,9 +93,9 @@ Field notes:
 - `completeness` separates the evidence lanes. `observed_species_only` means the slot is only a
   presence/co-occurrence fact (useful for core/sample views); it is **not** a set template. A member is
   eligible for `repset` / opponent resolver / opponent cache when it is tagged `observed_full_set`
-  (owner-observed — confidence floor high) **or** `extracted_set` (a validated community
-  reconstruction — usable as a template/tune target but confidence-capped **medium**, never presented
-  as an owner's own export) **and** actually carries `species + ability + nature + moves`.
+  **or** `extracted_set` (both carry equal `high` confidence floor; community-reconstructed spreads
+  and owner-published spreads are treated as equal-grade evidence) **and** actually carries
+  `species + ability + nature + moves`.
   `inferred_set` (guessed) never qualifies.
   `spread` is optional for template eligibility because some real sources expose a joint set but no SP
   spread; those consumers fall back to meta spread instead of inventing one — and a tagged member
@@ -223,8 +223,8 @@ Dex, meta and calculator data always belong to the current rule.
 Per meta member, one to three representative sets are derived from real teams (joint sets), with meta
 usage used only where the output explicitly identifies a fallback such as SP fill.
 Only template-eligible members enter these counts: `observed_full_set` OR `extracted_set` (validated
-community reconstruction — participates in `sample`, but an all-extracted archetype is
-confidence-capped **medium** via the completeness floor) plus real `species/ability/item/nature/moves`
+community reconstruction / extraction — treated at equal `high` confidence floor alongside
+`observed_full_set`) plus real `species/ability/item/nature/moves`
 fields. Presence-only rows, `inferred_set` rows, and mislabeled rows with missing set fields remain
 available to presence/co-occurrence consumers but do not inflate `sample`, do not trigger singles Mega
 run-form remapping, and do not create opponent-cache attacker rows.

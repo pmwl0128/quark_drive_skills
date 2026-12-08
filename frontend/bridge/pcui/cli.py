@@ -231,6 +231,10 @@ def cmd_online_serve(ns) -> int:
     from .online.access_log import AccessLog
     from .online.api_keys import ApiKeyStore
     from .online.tester_keys import TesterKeyStore
+    try:
+        from .online.client_keys import ClientKeyStore
+    except ImportError:
+        ClientKeyStore = None
     from .worker import WorkerPool
 
     _load_env_file(Path(ns.env_file))
@@ -299,6 +303,7 @@ def cmd_online_serve(ns) -> int:
     smoke_key = os.environ.get("PCUI_SMOKE_KEY") or None
     tester_keys = TesterKeyStore(data_dir() / "tester-keys.db")
     api_keys = ApiKeyStore(data_dir() / "api-keys.db")
+    client_keys = ClientKeyStore(data_dir() / "client-keys.db") if ClientKeyStore is not None else None
     access_log = AccessLog(data_dir() / "access-log.db")
     pool = WorkerPool()
     app = create_online_app(
@@ -313,6 +318,7 @@ def cmd_online_serve(ns) -> int:
         smoke_key=smoke_key,
         tester_keys=tester_keys,
         api_keys=api_keys,
+        client_keys=client_keys,
         access_log=access_log,
         unmetered=unmetered,
         # web_jobs (§7.3): transient builder-job rows share online.db — same retention

@@ -4,10 +4,9 @@
 `completeness` records how much of a member's set we actually know / trust:
   - observed_full_set      : full set observed (moves+item+ability; spread when the source carries
                              one — some real sources don't, see `spread_authoritative`) — high.
-  - extracted_set          : reconstructed from a real team but not the owner's own export (community
-                             reverse-engineered spread / LLM-from-prose). VALIDATED and usable as a
-                             template / tune target — the owner-published pool is too thin to rely on
-                             alone — but capped at MEDIUM confidence, never presented as high.
+  - extracted_set          : reconstructed / extracted from a real team (community reverse-engineered
+                             spread or verified image extraction). Treated as equal-grade authoritative
+                             evidence (`high` floor) alongside `observed_full_set`.
   - observed_species_only  : only the species is known (usage list / team preview) — no moveset.
   - inferred_set           : guessed — neither moves nor set are authoritative.
 
@@ -29,7 +28,7 @@ KNOWN_LEVELS = {"observed_full_set", "observed_species_only", "extracted_set", "
 
 _CONF_FLOOR = {
     "observed_full_set": "high",
-    "extracted_set": "medium",
+    "extracted_set": "high",
     "observed_species_only": "low",
     "inferred_set": "low",
 }
@@ -49,18 +48,15 @@ def moveset_authoritative(level: str | None, *, has_moves: bool) -> bool:
     return has_moves and lvl in ("observed_full_set", "extracted_set")
 
 
-# Trustworthy enough to build a template / tune a spread off of. `extracted_set` qualifies (a validated
-# community reconstruction — the owner-published pool is too thin to lean on alone); it is usable, just
-# floored to MEDIUM confidence (confidence_floor), never claiming high. `observed_species_only` (no set)
-# and `inferred_set` (guessed) stay out. (audit 2026-07-01, user directive: extracted may be tune/
-# template-authoritative while staying medium-confidence.)
+# Trustworthy enough to build a template / tune a spread off of. Both `observed_full_set` and
+# `extracted_set` (validated community reconstruction / extraction) carry equal `high` confidence floor;
+# `observed_species_only` (no set) and `inferred_set` (guessed) stay out.
 _AUTHORITATIVE = frozenset({"observed_full_set", "extracted_set"})
 
 
 def set_authoritative(level: str | None, *, has_moves: bool) -> bool:
-    """True when item/ability/nature are trustworthy enough to tune off of. Includes
-    `extracted_set` (validated reconstruction); the confidence it earns is still its floor (medium),
-    not high — `confidence_floor` carries that, so a caller must not read authoritative as 'high'.
+    """True when item/ability/nature are trustworthy enough to tune off of. Includes both
+    `observed_full_set` and `extracted_set` at equal (`high`) confidence floor.
     The SPREAD is judged separately (`spread_authoritative`): an authoritative set may still carry
     no spread at all."""
     return effective_level(level, has_moves=has_moves) in _AUTHORITATIVE

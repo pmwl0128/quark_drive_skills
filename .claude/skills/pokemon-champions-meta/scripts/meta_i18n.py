@@ -4,9 +4,6 @@ Localizes ONLY the human-readable md table headers / field labels / panel-sectio
 The canonical JSON contract is NEVER localized (name / slug / panel keys are cross-skill join keys), so
 `--output json` is identical in every language. Precedence: `--lang` flag > `POKEMON_CHAMPIONS_LANG`
 env > default en. Same one-file pattern as dex_i18n.py (unique module name avoids cross-skill collision).
-
-The xlsx export uses its own trilingual workbook catalog in meta_query.py. Internal data-sheet keys
-remain language-invariant.
 """
 from __future__ import annotations
 

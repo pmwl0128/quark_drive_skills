@@ -2470,7 +2470,8 @@ def _format_repset_md(species: str, fmt: str, archetypes: list[dict], resolved: 
             ru = a.get("spread_shape_runner_up")
             if ru:
                 basis += f"; 2nd shape {repset.shape_label(ru['shape'])} {ru['count']}/{ss}"
-            lines.append(f"  - {i18n.t('team_repset_sp_real', sps=sps)}  _[spread_origin=real-team{basis}]_")
+            origin = a.get("spread_origin") or "real-team"
+            lines.append(f"  - {i18n.t('team_repset_sp_real', sps=sps)}  _[spread_origin={origin}{basis}]_")
         else:
             lines.append(f"  - {i18n.t('team_repset_sp_none')}")
     return "\n".join(lines)

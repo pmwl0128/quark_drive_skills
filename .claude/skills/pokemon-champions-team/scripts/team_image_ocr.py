@@ -197,6 +197,144 @@ def _is_cjk2(s: str) -> bool:
     return len(s) == 2 and all('\u4e00' <= ch <= '\u9fff' for ch in s)
 
 
+_VISUAL_FONT_CACHE: dict[str, Any] = {}
+_VISUAL_TPL_CACHE: dict[tuple[str, str], Any] = {}
+
+
+def _get_visual_font(lang: str):
+    """Lazily locate a bold sans-serif system font matching `lang` (returns None if PIL/font unavailable)."""
+    if lang in _VISUAL_FONT_CACHE:
+        return _VISUAL_FONT_CACHE[lang]
+    font_obj = None
+    try:
+        from PIL import ImageFont  # type: ignore[import-not-found]
+        if lang == 'zh':
+            paths = (
+                'C:/Windows/Fonts/msyhbd.ttc', 'C:/Windows/Fonts/msyh.ttc', 'C:/Windows/Fonts/simhei.ttf',
+                '/usr/share/fonts/opentype/noto/NotoSansCJK-Bold.ttc',
+                '/usr/share/fonts/noto-cjk/NotoSansCJK-Bold.ttc',
+                '/usr/share/fonts/truetype/noto/NotoSansCJK-Regular.ttc',
+                '/System/Library/Fonts/PingFang.ttc',
+            )
+        elif lang == 'ja':
+            paths = (
+                'C:/Windows/Fonts/meiryob.ttc', 'C:/Windows/Fonts/msgothic.ttc', 'C:/Windows/Fonts/msyhbd.ttc',
+                '/usr/share/fonts/opentype/noto/NotoSansCJK-Bold.ttc',
+                '/usr/share/fonts/noto-cjk/NotoSansCJK-Bold.ttc',
+                '/System/Library/Fonts/Hiragino Sans GB.ttc',
+            )
+        else:
+            paths = (
+                'C:/Windows/Fonts/segoeuib.ttf', 'C:/Windows/Fonts/arialbd.ttf', 'C:/Windows/Fonts/msyhbd.ttc',
+                '/usr/share/fonts/truetype/dejavu/DejaVuSans-Bold.ttf',
+                '/usr/share/fonts/truetype/liberation/LiberationSans-Bold.ttf',
+            )
+        for fp in paths:
+            if os.path.isfile(fp):
+                font_obj = ImageFont.truetype(fp, 48)
+                break
+    except Exception:
+        font_obj = None
+    _VISUAL_FONT_CACHE[lang] = font_obj
+    return font_obj
+
+
+def _visual_match_legal_label(
+    raw_crop,
+    candidates: list[str],
+    name_map: dict[str, list[str]],
+    lang: str,
+    *,
+    min_score: float = 0.60,
+    min_margin: float = 0.12,
+) -> tuple[str | None, float, float]:
+    """Compare a tight-cropped ability/move ROI against rendered glyphs of ONLY a locked species' legal set.
+
+    Rescues rare CJK/Kana characters that PP-OCRv4 drops or garbles (e.g. Mr. Rime's `蹒跚` vs `除障` / `冰冻之躯`)
+    using ink aspect ratio + zero-mean normalized cross-correlation with zero extra ML models.
+    Returns `(best_canonical, best_score, margin)` or `(None, 0.0, 0.0)` when ambiguous/unavailable.
+    """
+    font = _get_visual_font(lang)
+    if font is None or not candidates or raw_crop is None or raw_crop.size == 0:
+        return None, 0.0, 0.0
+    try:
+        import cv2
+        import numpy as np
+        from PIL import Image, ImageDraw  # type: ignore[import-not-found]
+    except Exception:
+        return None, 0.0, 0.0
+
+    sub, empty = smart_tight_crop(raw_crop, is_number=False, allow_empty=False)
+    if empty or sub is None or sub.size == 0:
+        return None, 0.0, 0.0
+    g = cv2.cvtColor(sub, cv2.COLOR_BGR2GRAY).astype(np.float32)
+    border = np.concatenate([g[0, :], g[-1, :], g[:, 0], g[:, -1]])
+    bg = float(np.median(border))
+    fg = np.clip(g - bg, 0.0, 255.0)
+    if float(fg.max()) < 20.0:
+        fg = np.clip(bg - g, 0.0, 255.0)
+    mx = float(fg.max())
+    if mx < 18.0:
+        return None, 0.0, 0.0
+    fg = fg / mx
+    ys, xs = np.where(fg > 0.30)
+    if len(xs) < 6 or len(ys) < 6:
+        return None, 0.0, 0.0
+    obs = fg[int(ys.min()):int(ys.max()) + 1, int(xs.min()):int(xs.max()) + 1]
+    oh, ow = obs.shape
+    oa = ow / max(1.0, float(oh))
+    H_STD = 32
+    W_STD = max(12, min(260, int(round(H_STD * oa))))
+    o_res = cv2.resize(obs, (W_STD, H_STD), interpolation=cv2.INTER_CUBIC)
+    o_pad = cv2.copyMakeBorder(o_res, 2, 2, 3, 3, cv2.BORDER_CONSTANT, value=0.0)
+
+    lang_idx = {'en': 0, 'zh': 1, 'ja': 2}.get(lang, 1)
+    scored: list[tuple[float, str]] = []
+    for cand in candidates:
+        row = name_map.get(cand)
+        if not row:
+            continue
+        label = (row[lang_idx] if lang_idx < len(row) and row[lang_idx] else row[0]).strip()
+        if not label:
+            continue
+        # Fast aspect pre-filter when scanning larger legal move sets (>6 candidates)
+        if len(candidates) > 6 and lang in ('zh', 'ja'):
+            est_chars = oa
+            if abs(len(label) - est_chars) > max(1.4, 0.45 * est_chars):
+                continue
+        ck = (lang, label)
+        tpl = _VISUAL_TPL_CACHE.get(ck)
+        if tpl is None:
+            im = Image.new('L', (720, 110), 0)
+            ImageDraw.Draw(im).text((20, 15), label, fill=255, font=font)
+            arr = np.asarray(im, dtype=np.float32) / 255.0
+            tys, txs = np.where(arr > 0.15)
+            if len(txs) < 4 or len(tys) < 4:
+                continue
+            tpl = arr[int(tys.min()):int(tys.max()) + 1, int(txs.min()):int(txs.max()) + 1]
+            _VISUAL_TPL_CACHE[ck] = tpl
+        th, tw = tpl.shape
+        ta = tw / max(1.0, float(th))
+        asp = min(oa, ta) / max(oa, ta)
+        if asp < 0.55:
+            scored.append((0.0, cand))
+            continue
+        t_res = cv2.resize(tpl, (W_STD, H_STD), interpolation=cv2.INTER_AREA)
+        t_res = cv2.GaussianBlur(t_res, (3, 3), 0.9)
+        ncc = float(cv2.matchTemplate(o_pad, t_res, cv2.TM_CCOEFF_NORMED).max())
+        scored.append((asp * max(0.0, ncc), cand))
+
+    if not scored:
+        return None, 0.0, 0.0
+    scored.sort(key=lambda x: -x[0])
+    best_sc, best_can = scored[0]
+    second_sc = scored[1][0] if len(scored) > 1 else 0.0
+    margin = best_sc - second_sc
+    if best_sc >= min_score and (len(scored) == 1 or margin >= min_margin):
+        return best_can, best_sc, margin
+    return None, best_sc, margin
+
+
 def _is_unique_cjk2_match(
     raw_cands_with_conf: list[tuple[str, float]],
     chosen: str | None,
@@ -629,6 +767,10 @@ class DexIndex:
                 self.lettered_mega_groups.setdefault(base, []).append(item)
                 if base in self.item_names and base not in self.lettered_mega_groups[base]:
                     self.lettered_mega_groups[base].append(base)
+        # Derive gender-dimorphic male base species directly from the dex (every `X-F` form's base)
+        self.male_dimorphic_bases: set[str] = {
+            p['base_species'] for p in self.pokemon if p['canonical'].endswith('-F') and p['base_species']
+        }
         for p in self.pokemon:
             labels = [p['canonical'], p['zh'], p['ja'], *(p.get('aliases') or [])]
             seen = set()
@@ -798,6 +940,9 @@ def _read_vlm_config() -> dict[str, str] | None:
     return {'api_key': api_key, 'base_url': base_url.rstrip('/'), 'model': model}
 
 
+_ORT_INIT_LOCK = threading.Lock()
+
+
 class TeamImageOCR:
     """Thread-safe, lazily-initialized dual-screenshot OCR engine."""
 
@@ -811,14 +956,21 @@ class TeamImageOCR:
         enable_vlm_fallback: bool = True,
         vlm_score_threshold: float = 0.62,
         vlm_timeout: float = 75.0,
+        shared_rec_getter: Callable[[str], Any | None] | None = None,
     ):
+        try:
+            import cv2  # type: ignore[import-not-found]
+            cv2.setNumThreads(1)
+        except Exception:
+            pass
         self.model_dir = model_dir if model_dir is not None else default_model_dir()
         self.dex_db = dex_db if dex_db is not None else default_dex_db()
-        self.threads = max(1, min(4, int(threads)))
+        self.threads = max(1, min(2, int(threads)))
         self.enable_vlm_fallback = enable_vlm_fallback
         self._vlm_config = vlm_config
         self.vlm_score_threshold = vlm_score_threshold
         self.vlm_timeout = vlm_timeout
+        self._shared_rec_getter = shared_rec_getter
         self._lock = threading.Lock()
         self._dex: DexIndex | None = None
         self._engines: dict[str, Any] = {}
@@ -853,26 +1005,35 @@ class TeamImageOCR:
             fn, sha = MODEL_FILES[key]
             model_path = self.model_dir / fn
             _verify_model_sha256(model_path, sha)
+            if self._shared_rec_getter is not None:
+                try:
+                    shared_eng = self._shared_rec_getter(key)
+                    if shared_eng is not None and hasattr(shared_eng, 'text_recognizer'):
+                        self._engines[key] = shared_eng
+                        return shared_eng
+                except Exception:
+                    pass
             try:
                 from rapidocr_onnxruntime import RapidOCR
                 import rapidocr_onnxruntime.utils as utils
             except ImportError as exc:
                 raise TeamOcrError('not_configured') from exc
-            orig = utils.SessionOptions
             threads = self.threads
+            with _ORT_INIT_LOCK:
+                orig = utils.SessionOptions
 
-            def opts():
-                v = orig()
-                v.log_severity_level = 3
-                v.intra_op_num_threads = threads
-                v.inter_op_num_threads = 1
-                return v
+                def opts():
+                    v = orig()
+                    v.log_severity_level = 3
+                    v.intra_op_num_threads = threads
+                    v.inter_op_num_threads = 1
+                    return v
 
-            utils.SessionOptions = opts
-            try:
-                eng = RapidOCR(use_angle_cls=False, use_text_det=False, rec_model_path=str(model_path))
-            finally:
-                utils.SessionOptions = orig
+                utils.SessionOptions = opts
+                try:
+                    eng = RapidOCR(use_angle_cls=False, use_text_det=False, rec_model_path=str(model_path))
+                finally:
+                    utils.SessionOptions = orig
             self._engines[key] = eng
             return eng
 
@@ -1275,12 +1436,13 @@ class TeamImageOCR:
                 cname = p['canonical']
                 if cues['gender'] == 'F' and cname.endswith('-F'):
                     form_bonus = 1.0
-                elif cues['gender'] == 'M' and cname in ('Indeedee', 'Meowstic', 'Basculegion', 'Oinkologne'):
+                elif cues['gender'] == 'M' and cname in dex.male_dimorphic_bases:
                     form_bonus = 1.0
-                if cname == 'Toxtricity-Low Key' and cues['spr_blue'] > cues['spr_yellow'] * 1.5 and cues['spr_blue'] >= 15:
-                    form_bonus = 1.0
-                elif cname == 'Toxtricity' and cues['spr_yellow'] > cues['spr_blue'] * 1.5 and cues['spr_yellow'] >= 15:
-                    form_bonus = 1.0
+                if 'Toxtricity-Low Key' in dex.by_canonical:
+                    if cname == 'Toxtricity-Low Key' and cues['spr_blue'] > cues['spr_yellow'] * 1.5 and cues['spr_blue'] >= 15:
+                        form_bonus = 1.0
+                    elif cname == 'Toxtricity' and cues['spr_yellow'] > cues['spr_blue'] * 1.5 and cues['spr_yellow'] >= 15:
+                        form_bonus = 1.0
 
                 total = nat_score + 1.1 * sp_sc + 1.8 * ab_sc + 3.4 * mv_sc + item_bonus + form_bonus
                 cand = (total, hits, math_ok, cname, nat, ab_can, [x[1] for x in mv_res], solved_sp, ab_sc, [x[0] for x in mv_res])
@@ -1301,27 +1463,57 @@ class TeamImageOCR:
             # inside that species' legal learnset / ability list so valid sets do not false-warn.
             mv_scs_eff = list(mv_scs)
             ab_sc_eff = ab_sc
-            if lang == 'zh' and hits == 6:
+            if hits == 6:
                 sp_abilities = dex.by_canonical[sp_can]['abilities']
                 if ab_sc_eff < self.vlm_score_threshold and len(sp_abilities) > 1:
-                    ab_pairs = [
-                        (t, c)
-                        for t, c in (ab[slot]['ability'], reread_ab[slot].get('ability', ('', 0.0)))
-                        if t
-                    ]
-                    if _is_unique_cjk2_match(ab_pairs, ab_can, sp_abilities, dex.ability_idx):
-                        ab_sc_eff = max(ab_sc_eff, 0.72)
-                if len(dedup_moves) == 4:
-                    sp_learnset = dex.learnsets.get(sp_can, set())
+                    if lang == 'zh':
+                        ab_pairs = [
+                            (t, c)
+                            for t, c in (ab[slot]['ability'], reread_ab[slot].get('ability', ('', 0.0)))
+                            if t
+                        ]
+                        if _is_unique_cjk2_match(ab_pairs, ab_can, sp_abilities, dex.ability_idx):
+                            ab_sc_eff = max(ab_sc_eff, 0.72)
+                    # Rendered-glyph visual verification strictly over this locked species' 2..3 legal abilities
+                    # rescues rare CJK/Kana characters dropped by PP-OCRv4 (e.g. Mr. Rime's `蹒跚`).
+                    if ab_sc_eff < self.vlm_score_threshold:
+                        vis_ab, vis_sc, _vis_m = _visual_match_legal_label(
+                            raw_ab_boxes[(slot, 'ability')],
+                            sp_abilities,
+                            dex.ability_names,
+                            lang,
+                        )
+                        if vis_ab:
+                            ab_can = vis_ab
+                            ab_sc_eff = max(ab_sc_eff, min(0.88, vis_sc + 0.10))
+                sp_learnset = dex.learnsets.get(sp_can, set())
+                if sp_learnset:
                     for j, (mv_j, sc_j) in enumerate(zip(move_slots, mv_scs_eff)):
-                        if mv_j and sc_j < self.vlm_score_threshold:
-                            mv_pairs = [
-                                (t, c)
-                                for t, c in (ab[slot][f'move{j}'], reread_ab[slot].get(f'move{j}', ('', 0.0)))
-                                if t
-                            ]
-                            if _is_unique_cjk2_match(mv_pairs, mv_j, sp_learnset, dex.move_idx):
-                                mv_scs_eff[j] = max(sc_j, 0.72)
+                        if sc_j < self.vlm_score_threshold:
+                            if lang == 'zh' and mv_j and len(dedup_moves) == 4:
+                                mv_pairs = [
+                                    (t, c)
+                                    for t, c in (ab[slot][f'move{j}'], reread_ab[slot].get(f'move{j}', ('', 0.0)))
+                                    if t
+                                ]
+                                if _is_unique_cjk2_match(mv_pairs, mv_j, sp_learnset, dex.move_idx):
+                                    mv_scs_eff[j] = max(sc_j, 0.72)
+                                    continue
+                            vis_mv, vis_msc, _ = _visual_match_legal_label(
+                                raw_ab_boxes[(slot, f'move{j}')],
+                                sorted(sp_learnset),
+                                dex.move_names,
+                                lang,
+                                min_score=0.66,
+                                min_margin=0.14,
+                            )
+                            if vis_mv and (vis_mv == mv_j or vis_mv not in dedup_moves):
+                                move_slots[j] = vis_mv
+                                mv_scs_eff[j] = max(sc_j, min(0.88, vis_msc + 0.08))
+                    dedup_moves = []
+                    for mv in move_slots:
+                        if mv and mv not in dedup_moves:
+                            dedup_moves.append(mv)
             members.append({
                 'species': sp_can,
                 'item': it_can or '',

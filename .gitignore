@@ -6,8 +6,7 @@ frontend/web/dist/
 frontend/web/public/projection/
 frontend/protocol/dist/
 
-# Generated binaries ship on the rolling data-latest release, not in Git history.
-*.xlsx
+# Generated archives ship on the rolling data-latest release, not in Git history.
 *.zip
 
 # The real-team library (data/teams/*.jsonl + index.json) IS shipped data and is tracked here.

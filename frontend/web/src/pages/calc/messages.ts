@@ -422,6 +422,7 @@ const CALC_MESSAGES = {
   "tune.source.explicit": { zh: "用户指定配置", en: "Specified set", ja: "指定された型" },
   "tune.source.meta": { zh: "环境常见配置", en: "Common metagame set", ja: "環境の標準的な型" },
   "tune.source.real-team": { zh: "实战队伍配置", en: "Observed team set", ja: "実戦構築で確認された型" },
+  "tune.source.real-team+cluster-spread": { zh: "实战配置与同簇配分", en: "Observed set with cluster spread", ja: "実戦型＋同クラスタSP配分" },
   "tune.source.real-team+meta-spread": { zh: "实战配置与环境配分", en: "Observed set with metagame spread", ja: "実戦型＋環境SP配分" },
   "tune.kind.survive": { zh: "抗住", en: "Survive", ja: "耐える" },
   "tune.kind.outspeed": { zh: "快过", en: "Outspeed", ja: "抜く" },

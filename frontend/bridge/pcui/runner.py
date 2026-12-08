@@ -5,7 +5,7 @@ from __future__ import annotations
 import subprocess
 import sys
 
-from .paths import CLIS, PROJECT_ROOT
+from .paths import CLIS, python_script_cmd, skill_cwd
 
 
 class SkillError(RuntimeError):
@@ -18,10 +18,11 @@ def run_cli(cli_id: str, argv: list[str], stdin: str | None = None,
     CLI printed — callers json.loads it (error shapes included; conventions §3 keeps
     graceful misses as parseable JSON with exit 0)."""
     cli = CLIS[cli_id]
+    creationflags = getattr(subprocess, "CREATE_NO_WINDOW", 0) if sys.platform == "win32" else 0
     proc = subprocess.run(
-        [sys.executable, str(cli), *argv],
+        python_script_cmd(cli, *argv),
         input=stdin, capture_output=True, text=True, encoding="utf-8",
-        timeout=timeout, cwd=PROJECT_ROOT,
+        timeout=timeout, cwd=skill_cwd(), creationflags=creationflags,
     )
     if not proc.stdout.strip() and proc.returncode != 0:
         raise SkillError(f"{cli_id} {argv[:2]} failed (exit {proc.returncode}): "

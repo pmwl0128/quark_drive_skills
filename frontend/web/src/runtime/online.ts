@@ -28,16 +28,40 @@ import {
 import { engineDamage, engineDamageBatch, engineSpeedBatch } from "../lib/calc-engine/index.ts";
 import { loadTeamEvidence } from "./teamEvidence.ts";
 import {
-  AsyncFacts, AsyncOnce, HttpError, fetchJson, postNdjson, versionParam,
-  type BuilderApi, type DexIndexEntry, type RuntimeAdapter, type RuntimeConfig,
+  AsyncFacts, AsyncOnce, HttpError, fetchJson, getNdjson, postNdjson, versionParam,
+  type BuilderApi, type DexIndexEntry, type ReplayInferenceApi, type RuntimeAdapter, type RuntimeConfig,
 } from "./adapter.ts";
 
 import { loadCards, loadProjectionDexIndex } from "./projection.ts";
-import { TeamCodeResultDtoSchema, TeamOcrResultDtoSchema } from "@pokemon-champions/protocol";
+import {
+  ReplayEndResponseDtoSchema, ReplayImportResponseDtoSchema, ReplayPortableSnapshotDtoSchema,
+  ReplayResponseDtoSchema, ReplaySimulateResponseDtoSchema,
+  TeamCodeResultDtoSchema, TeamOcrResultDtoSchema,
+} from "@pokemon-champions/protocol";
 export { loadProjectionDexIndex } from "./projection.ts";
 
+const REPLAY_API_KEY_STORAGE = "qd-replay-api-key";
+
+function readStoredReplayApiKey(): string {
+  try {
+    return (typeof localStorage !== "undefined" ? localStorage.getItem(REPLAY_API_KEY_STORAGE) : null)?.trim() ?? "";
+  } catch {
+    return "";
+  }
+}
+
+function writeStoredReplayApiKey(key: string): void {
+  try {
+    if (typeof localStorage === "undefined") return;
+    if (key) localStorage.setItem(REPLAY_API_KEY_STORAGE, key);
+    else localStorage.removeItem(REPLAY_API_KEY_STORAGE);
+  } catch {
+    // Ignore storage restrictions in private browsing / headless tests
+  }
+}
+
 const API_ONLY_CAPABILITIES = new Set([
-  "llm.qa", "llm.builder", "team.validate", "team.tune", "team.code", "team.ocr",
+  "llm.qa", "llm.builder", "team.validate", "team.tune", "team.code", "team.ocr", "replay.api", "replay.workbench",
 ]);
 
 function invalidBuilderSnapshot(): HttpError {
@@ -72,8 +96,78 @@ export class OnlineAdapter implements RuntimeAdapter {
   private cards = new AsyncOnce<Map<string, PokemonCardDto>>();
   private details = new AsyncFacts<import("@pokemon-champions/protocol").MetaDetailDto>();
   private quotaPending: Promise<OnlineQuotaDto> | null = null;
+  private replayApiKey = readStoredReplayApiKey();
 
   constructor(private cfg: RuntimeConfig) {}
+
+  private replayHeaders(): Record<string, string> {
+    return this.replayApiKey ? { "X-Quark-API-Key": this.replayApiKey } : {};
+  }
+
+  /** Online pure-inference Replay API (`/api/replay/v1/*`, NDJSON for CDN 10s TTFB).
+   * Intentionally omits `localStream` so online deployments never touch `/api/local/*`. */
+  readonly replay: ReplayInferenceApi = {
+    getApiKey: () => this.replayApiKey,
+    setApiKey: (key: string) => {
+      this.replayApiKey = key.trim();
+      writeStoredReplayApiKey(this.replayApiKey);
+    },
+    importSnapshot: async (body) =>
+      ReplayImportResponseDtoSchema.parse(
+        await postNdjson(`${this.cfg.apiBase}/replay/v1/sessions/import`, body, undefined, this.replayHeaders()),
+      ),
+    fromShowdownLog: async (body) =>
+      ReplayImportResponseDtoSchema.parse(
+        await postNdjson(`${this.cfg.apiBase}/replay/v1/sessions/from-showdown-log`, body, undefined, this.replayHeaders()),
+      ),
+    exportSnapshot: async (sessionId) =>
+      ReplayPortableSnapshotDtoSchema.parse(
+        await fetchJson(`${this.cfg.apiBase}/replay/v1/sessions/${encodeURIComponent(sessionId)}/export`, {
+          headers: this.replayHeaders(),
+          cache: "no-store",
+        }),
+      ),
+    patchTurns: async (sessionId, body) =>
+      ReplayResponseDtoSchema.parse(
+        await postNdjson(
+          `${this.cfg.apiBase}/replay/v1/sessions/${encodeURIComponent(sessionId)}/patch`,
+          body,
+          undefined,
+          this.replayHeaders(),
+        ),
+      ),
+    simulate: async (sessionId, body) =>
+      ReplaySimulateResponseDtoSchema.parse(
+        await postNdjson(
+          `${this.cfg.apiBase}/replay/v1/sessions/${encodeURIComponent(sessionId)}/simulate`,
+          body,
+          undefined,
+          this.replayHeaders(),
+        ),
+      ),
+    queryState: async (sessionId, params) => {
+      const qs = new URLSearchParams();
+      for (const [k, v] of Object.entries(params ?? {})) {
+        if (v !== undefined && v !== null) qs.set(k, String(v));
+      }
+      const suffix = qs.toString() ? `?${qs.toString()}` : "";
+      return ReplayResponseDtoSchema.parse(
+        await getNdjson(
+          `${this.cfg.apiBase}/replay/v1/sessions/${encodeURIComponent(sessionId)}/state${suffix}`,
+          this.replayHeaders(),
+        ),
+      );
+    },
+    endSession: async (sessionId, body) =>
+      ReplayEndResponseDtoSchema.parse(
+        await postNdjson(
+          `${this.cfg.apiBase}/replay/v1/sessions/${encodeURIComponent(sessionId)}/end`,
+          body ?? {},
+          undefined,
+          this.replayHeaders(),
+        ),
+      ),
+  };
 
   // Content URLs carry the deployment version (cache-bust, see versionParam). The identity files
   // (capabilities/manifest) are fetched no-store BEFORE the handshake sets the version, so they never

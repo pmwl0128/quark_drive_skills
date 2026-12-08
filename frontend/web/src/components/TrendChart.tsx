@@ -1,9 +1,8 @@
-/** Rank bump chart over the trend DTO — the interactive sibling of the shipped PNG charts, and
- * kept in RANGE-lockstep with them (design/CLAUDE sync): it renders EVERY series the trend store
- * carries (all Top-30 + big movers that reached top 60 — the membership `trend.py` already baked
- * in), never a second client-side top-N filter. It reuses the PNG's piecewise rank axis (1–30
- * uniform, 30–60 compressed, deep tail squeezed) and its up/down/swing/flat coloring so the two
- * read the same: movers are the loud colored lines, stable mons are thin grey context.
+/** Rank bump chart over the trend DTO: it renders EVERY series the trend store carries
+ * (all Top-30 + big movers that reached top 60 — the membership `trend.py` already baked in),
+ * never a second client-side top-N filter. It uses a piecewise rank axis (1–30 uniform, 30–60
+ * compressed, deep tail squeezed) and up/down/swing/flat coloring: movers are the loud colored
+ * lines, stable mons are thin grey context.
  *
  * Drawn as plain SVG. A trend document does not change between data refreshes, so everything the
  * chart derives from it — each line's kind, colour, end label and transformed ranks — is computed
@@ -18,8 +17,8 @@ import { useSharedT, optionalSharedKey } from "./messages.ts";
 import { dexLookup } from "../lib/lookup.ts";
 import type { DexIndexEntry } from "../runtime/adapter.ts";
 
-// Piecewise-linear rank transform — the SAME zones as the PNG (dev/update/meta/trend_chart.py):
-// ranks 1–30 uniform (the zone that matters), 30–60 compressed, past 60 squeezed to context.
+// Piecewise-linear rank transform: ranks 1–30 uniform (the zone that matters),
+// 30–60 compressed, past 60 squeezed to context.
 const BREAK = 30, BREAK2 = 60, DENSE = 5, SPARSE = 10, TAIL = 25;
 function fwd(rank: number): number {
   if (rank <= BREAK) return rank / DENSE;

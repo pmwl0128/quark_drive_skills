@@ -48,6 +48,8 @@ interface RuntimeState {
   adapter: RuntimeAdapter;
   capabilities: Capabilities;
   can: (id: KnownCapability) => boolean;
+  /** Optional `battle-media-pack` base URL loaded once from `runtime-config.json`. */
+  battleMediaBase?: string;
 }
 
 const RuntimeContext = createContext<RuntimeState | null>(null);
@@ -106,7 +108,12 @@ export function RuntimeProvider({ children }: { children: ReactNode }) {
         configureUserStorage(adapter.storage);
         setBoot({
           phase: "ready",
-          state: { adapter, capabilities, can: (id) => hasCapability(capabilities, id) },
+          state: {
+            adapter,
+            capabilities,
+            can: (id) => hasCapability(capabilities, id),
+            ...(cfg.battleMediaBase ? { battleMediaBase: cfg.battleMediaBase } : {}),
+          },
         });
       } catch (e) {
         if (!cancelled) {

@@ -41,6 +41,7 @@ const TYPE_SHORT_LABELS: Record<string, { zh: string; en: string; ja: string }> 
   Dark: { zh: "恶", en: "DAR", ja: "悪" },
   Steel: { zh: "钢", en: "STE", ja: "鋼" },
   Fairy: { zh: "妖精", en: "FAI", ja: "妖" },
+  Typeless: { zh: "无", en: "???", ja: "なし" },
 };
 const CATEGORY_LABELS: Record<string, { zh: string; en: string; ja: string }> = {
   Physical: { zh: "物理", en: "Physical", ja: "ぶつり" },
@@ -55,12 +56,20 @@ const CATEGORY_SHORT_LABELS: Record<string, { zh: string; en: string; ja: string
 
 import { useLang, type Lang } from "../i18n.ts";
 
+function canonicalTypeName(type: string): string {
+  const clean = type.trim();
+  if (clean === "???" || clean.toLowerCase() === "typeless") return "Typeless";
+  return type;
+}
+
 export function typeLabel(type: string, lang: Lang): string {
-  return TYPE_LABELS[type]?.[lang] ?? type;
+  const key = canonicalTypeName(type);
+  return TYPE_LABELS[key]?.[lang] ?? type;
 }
 
 export function typeShortLabel(type: string, lang: Lang): string {
-  return TYPE_SHORT_LABELS[type]?.[lang] ?? typeLabel(type, lang);
+  const key = canonicalTypeName(type);
+  return TYPE_SHORT_LABELS[key]?.[lang] ?? typeLabel(type, lang);
 }
 
 export function TypeBadge({ type, iconOnly = false }: { type: string; iconOnly?: boolean }) {

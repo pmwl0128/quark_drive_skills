@@ -398,6 +398,25 @@ class ApiKeyStore:
             )
             self._log_event(reservation.key_id, "llm_spend", {"route": reservation.route, "tokens": spent})
 
+    def usage_today(self, key_id: str) -> dict[str, int]:
+        """Return today's UTC usage snapshot for a single key without mutating state."""
+        day = _day()
+        with self._lock:
+            row = self._con.execute(
+                "SELECT turns_used, llm_reserved, llm_spent FROM api_key_usage WHERE key_id=? AND day=?",
+                (key_id, day),
+            ).fetchone()
+            krow = self._con.execute(
+                "SELECT total_llm_spent FROM api_keys WHERE id=?",
+                (key_id,),
+            ).fetchone()
+        return {
+            "turns": int(row["turns_used"]) if row else 0,
+            "llmReserved": int(row["llm_reserved"]) if row else 0,
+            "llmSpent": int(row["llm_spent"]) if row else 0,
+            "totalLlmSpent": int(krow["total_llm_spent"]) if krow else 0,
+        }
+
     def list(self) -> list[dict[str, Any]]:
         day = _day()
         with self._lock:

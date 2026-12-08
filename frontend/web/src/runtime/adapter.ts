@@ -17,6 +17,7 @@ import { OnlineErrorDetailSchema } from "@pokemon-champions/protocol";
 import type { TeamCodeResultDto, TeamOcrResultDto } from "@pokemon-champions/protocol";
 import type {
   ReplayEndResponseDto,
+  ReplayEventInput,
   ReplayImportResponseDto,
   ReplayPortableSnapshotDto,
   ReplayResponseDto,
@@ -83,21 +84,21 @@ export type SessionChange =
  * gone); `offline`: the bridge does not answer at all. Both keep retrying. */
 export type LiveStatus = "connecting" | "live" | "offline" | "signedOut";
 
-/** Local-only Replay & Live-Stream Workbench surface (`frontend/design.md` §7.6).
- * Present ONLY on `LocalAdapter` — `OnlineAdapter` omits it so online deployments never expose
- * or bundle `/api/local/replay-stream/*`. */
+/** Local-only live capture & SSE surface (`/api/local/replay-stream/v1/*`).
+ * Present ONLY on `LocalAdapter.replay.localStream` — `OnlineAdapter` never implements or
+ * references any `/api/local/*` endpoint (`frontend/design.md` §7.6). */
 export type ReplayStreamEvent =
   | { type: "stream_status"; data: Record<string, unknown> }
   | { type: "provisional_hint"; data: Record<string, unknown> }
-  | { type: "battle_start"; data: ReplayResponseDto & { streamRunId?: string; battleIndex?: number; turnEvents?: Array<Record<string, unknown>>; inferenceMs?: number } }
-  | { type: "turn_update"; data: ReplayResponseDto & { streamRunId?: string; battleIndex?: number; turnEvents?: Array<Record<string, unknown>>; inferenceMs?: number; cmdToPushMs?: number } }
-  | { type: "turn_patch"; data: ReplayResponseDto & { streamRunId?: string; battleIndex?: number; turnEvents?: Array<Record<string, unknown>>; patchedFromTurn?: number; patchReason?: string; inferenceMs?: number } }
+  | { type: "battle_start"; data: ReplayResponseDto & { streamRunId?: string; battleIndex?: number; turnEvents?: ReplayEventInput[]; inferenceMs?: number } }
+  | { type: "turn_update"; data: ReplayResponseDto & { streamRunId?: string; battleIndex?: number; turnEvents?: ReplayEventInput[]; inferenceMs?: number; cmdToPushMs?: number } }
+  | { type: "turn_patch"; data: ReplayResponseDto & { streamRunId?: string; battleIndex?: number; turnEvents?: ReplayEventInput[]; patchedFromTurn?: number; patchReason?: string; inferenceMs?: number } }
   | { type: "battle_end"; data: ReplayEndResponseDto & { streamRunId?: string; battleIndex?: number } }
   | { type: "battle_pruned"; data: { streamRunId?: string; battleIndex?: number; sessionId?: string; reason?: string } }
   | { type: "session_reset"; data: { streamRunId?: string; reason?: string } }
   | { type: "sse_state"; state: "connecting" | "open" | "error" };
 
-export interface ReplayWorkbenchApi {
+export interface ReplayLocalStreamApi {
   sources(): Promise<Record<string, unknown>>;
   status(): Promise<Record<string, unknown>>;
   latest(): Promise<{
@@ -115,6 +116,12 @@ export interface ReplayWorkbenchApi {
   resumeStream(): Promise<Record<string, unknown>>;
   stopStream(): Promise<Record<string, unknown>>;
   subscribeStream(onEvent: (event: ReplayStreamEvent) => void): () => void;
+}
+
+/** Pure Replay inference API (`/api/replay/v1/*`). Available on both `LocalAdapter` (with
+ * `localStream`) and `OnlineAdapter` (inference-only, NDJSON streaming for CDN 10s TTFB,
+ * optional `qdk_...` API key header, zero `/api/local/*` calls). */
+export interface ReplayInferenceApi {
   importSnapshot(body: Record<string, unknown>): Promise<ReplayImportResponseDto>;
   fromShowdownLog(body: Record<string, unknown>): Promise<ReplayImportResponseDto>;
   exportSnapshot(sessionId: string): Promise<ReplayPortableSnapshotDto>;
@@ -122,7 +129,15 @@ export interface ReplayWorkbenchApi {
   simulate(sessionId: string, body: Record<string, unknown>): Promise<ReplaySimulateResponseDto>;
   queryState(sessionId: string, params?: Record<string, string | number | boolean>): Promise<ReplayResponseDto>;
   endSession(sessionId: string, body?: Record<string, unknown>): Promise<ReplayEndResponseDto>;
+  /** Optional API key accessors for key-protected online `/api/replay/v1/*` deployments. */
+  getApiKey?(): string;
+  setApiKey?(key: string): void;
+  /** Local-only capture & SSE controls; undefined on online/import-only runtimes. */
+  readonly localStream?: ReplayLocalStreamApi;
 }
+
+/** Backward-compatible alias for pure replay inference surface + optional `localStream`. */
+export type ReplayWorkbenchApi = ReplayInferenceApi;
 
 /** Online-only builder wizard (llm.builder, design §7.3): one form -> a queued server-side
  * job -> one confirmed team. The client holds only the job id and read-only progress. */
@@ -187,8 +202,8 @@ export interface RuntimeAdapter {
   tuneFrontier(req: TuneFrontierRequestDto): Promise<TuneFrontierResultDto>;
   /** UEP session store — LocalAdapter only (team.uep); absent on the online runtime. */
   readonly sessions?: SessionApi;
-  /** Local Replay & Live-Stream Workbench — LocalAdapter only; absent on the online runtime. */
-  readonly replay?: ReplayWorkbenchApi;
+  /** Replay inference surface (`/api/replay/v1/*`); `localStream` is populated only on `LocalAdapter`. */
+  readonly replay?: ReplayInferenceApi;
   /** Online-only fact QA (llm.qa, design §7.2): one question, one tool-grounded answer, no
    * history. Absent on the local runtime — a local user has a real agent instead. */
   qa?(req: QaRequestDto, onProgress?: (progress: QaProgressDto) => void): Promise<QaAnswerDto>;
@@ -220,6 +235,8 @@ export interface RuntimeConfig {
   runtime: "local" | "online";
   apiBase: string;
   projectionBase: string;
+  /** Optional base URL/path for `battle-media-pack` 3D animated sprites (omitted = safe classic fallback). */
+  battleMediaBase?: string;
 }
 
 /** HTTP failure carrying the status code, so callers can tell a 404 (e.g. "not ranked this
@@ -279,14 +296,11 @@ export async function fetchJson<T>(url: string, init?: RequestInit): Promise<T> 
  * intermediate snapshot handed to `onReport`), `done` (the final payload) and `error` (rethrown
  * with the status the plain JSON response would have carried).
  */
-export async function postNdjson(url: string, body: unknown,
-                                 onReport?: (report: unknown) => void,
-                                 extraHeaders?: Record<string, string>): Promise<unknown> {
-  const response = await fetch(url, {
-    method: "POST",
-    headers: { "Content-Type": "application/json", "Accept": "application/x-ndjson", ...extraHeaders },
-    body: JSON.stringify(body),
-  });
+async function readNdjsonResponse(
+  response: Response,
+  url: string,
+  onReport?: (report: unknown) => void,
+): Promise<unknown> {
   if (!response.ok) throw await responseError(response, url);
   // A deployment that answered plain JSON (an older origin, or a proxy that stripped the
   // stream) still carries the whole payload in the body.
@@ -330,6 +344,29 @@ export async function postNdjson(url: string, body: unknown,
   } finally {
     reader.releaseLock();
   }
+}
+
+export async function postNdjson(url: string, body: unknown,
+                                 onReport?: (report: unknown) => void,
+                                 extraHeaders?: Record<string, string>): Promise<unknown> {
+  const response = await fetch(url, {
+    method: "POST",
+    headers: { "Content-Type": "application/json", "Accept": "application/x-ndjson", ...extraHeaders },
+    body: JSON.stringify(body),
+  });
+  return readNdjsonResponse(response, url, onReport);
+}
+
+/** GET one potentially slow online request (e.g. `/replay/v1/sessions/{id}/state`) over NDJSON for CDN TTFB safety. */
+export async function getNdjson(url: string,
+                                extraHeaders?: Record<string, string>,
+                                onReport?: (report: unknown) => void): Promise<unknown> {
+  const response = await fetch(url, {
+    method: "GET",
+    headers: { "Accept": "application/x-ndjson", ...extraHeaders },
+    cache: "no-store",
+  });
+  return readNdjsonResponse(response, url, onReport);
 }
 
 /** Single-flight promise cache that DROPS a rejected result so a transient failure can be

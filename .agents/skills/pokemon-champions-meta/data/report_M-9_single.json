@@ -2,7 +2,7 @@
   "season": "M-9",
   "rule": "M-D",
   "format": "single",
-  "generated_at": "2026-12-06T07:39:20+00:00",
+  "generated_at": "2026-12-08T01:45:48+00:00",
   "thresholds": {
     "tiers": [
       {
@@ -50,114 +50,42 @@
   },
   "baseline": {
     "kind": "git-HEAD",
-    "ranking_updated_at": "2026-12-04T08:00:59+00:00",
-    "details_updated_at": "2026-12-04T08:00:59+00:00"
-  },
-  "current": {
     "ranking_updated_at": "2026-12-06T07:39:20+00:00",
     "details_updated_at": "2026-12-06T07:39:20+00:00"
   },
-  "rank_moves": [
-    {
-      "slug": "meowscarada",
-      "name": "魔幻假面喵",
-      "old": 11,
-      "new": 8,
-      "delta": 3,
-      "tier": "S"
-    },
-    {
-      "slug": "dondozo",
-      "name": "吃吼霸",
-      "old": 21,
-      "new": 30,
-      "delta": -9,
-      "tier": "A"
-    },
-    {
-      "slug": "goodra-hisui",
-      "name": "黏美龙（洗翠的样子）",
-      "old": 51,
-      "new": 39,
-      "delta": 12,
-      "tier": "B"
-    },
-    {
-      "slug": "clefable",
-      "name": "皮可西",
-      "old": 64,
-      "new": 54,
-      "delta": 10,
-      "tier": "B"
-    }
-  ],
+  "current": {
+    "ranking_updated_at": "2026-12-08T01:45:48+00:00",
+    "details_updated_at": "2026-12-08T01:45:48+00:00"
+  },
+  "rank_moves": [],
   "new_entries": [],
   "dropped": [],
   "config_changes": [
     {
-      "slug": "garchomp",
-      "name": "烈咬陆鲨",
-      "rank": 3,
-      "tier": "S",
-      "panel": "moves",
-      "item": "岩石封锁",
-      "old_pct": 16.8,
-      "new_pct": 0.0,
-      "delta": -16.8,
-      "kind": "消失",
-      "rank_triggered": false
-    },
-    {
-      "slug": "garchomp",
-      "name": "烈咬陆鲨",
-      "rank": 3,
-      "tier": "S",
-      "panel": "moves",
-      "item": "毒击",
-      "old_pct": 0.0,
-      "new_pct": 16.8,
-      "delta": 16.8,
-      "kind": "新增",
-      "rank_triggered": false
-    },
-    {
       "slug": "dragonite",
       "name": "快龙",
-      "rank": 11,
-      "tier": "A",
+      "rank": 10,
+      "tier": "S",
       "panel": "moves",
-      "item": "龙之波动",
-      "old_pct": 20.7,
+      "item": "流星群",
+      "old_pct": 18.3,
       "new_pct": 0.0,
-      "delta": -20.7,
+      "delta": -18.3,
       "kind": "消失",
       "rank_triggered": false
     },
     {
       "slug": "dragonite",
       "name": "快龙",
-      "rank": 11,
-      "tier": "A",
+      "rank": 10,
+      "tier": "S",
       "panel": "moves",
-      "item": "雷电拳",
+      "item": "冰旋",
       "old_pct": 0.0,
-      "new_pct": 19.4,
-      "delta": 19.4,
+      "new_pct": 18.2,
+      "delta": 18.2,
       "kind": "新增",
       "rank_triggered": false
-    },
-    {
-      "slug": "goodra-hisui",
-      "name": "黏美龙（洗翠的样子）",
-      "rank": 39,
-      "tier": "B",
-      "panel": "moves",
-      "item": "地震",
-      "old_pct": 17.0,
-      "new_pct": 37.4,
-      "delta": 20.4,
-      "kind": "上升",
-      "rank_triggered": true
     }
   ]
 }

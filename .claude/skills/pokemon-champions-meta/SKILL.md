@@ -21,8 +21,7 @@ how is it used?"; canonical battle facts remain the responsibility of `$pokemon-
    single-vs-double ranks and per-Pokemon panel shares. `search` handles more general filters.
 4. Use `ko` for the knock-out axis — whom a Pokémon knocks out and who knocks it out.
 5. Use `trend` for one Pokemon's stored rank/panel history, `movers` for this season's top-30
-   risers/fallers, and `report` for changes since the latest snapshot. Use `export-excel` only
-   when the user requests workbooks.
+   risers/fallers, and `report` for changes since the latest snapshot.
    For team-level format structure (speed control, signals, Mega slots and common pairs), use
    the sibling team skill's `landscape --game-format <single|double> --format json`; it reads
    real joint teams, not in-game usage marginals. Add `--scope high` for high-level structure;
@@ -123,20 +122,9 @@ python scripts/meta_query.py schema
 ```
 
 Canonical JSON is language-independent. Human-readable output language precedence is `--lang`, then
-`POKEMON_CHAMPIONS_LANG`, then `en`. Read `references/api.md` for detailed command usage and
-`references/schema.md` only when the bundled cache layout matters.
-
-## Excel Export
-
-`export-excel` always writes three standalone single-language workbooks (`zh`, `ja`, `en`) to the
-chosen output directory, independently of `--lang`:
-
-```bash
-python scripts/meta_query.py export-excel --season M-4 --rule M-B
-```
-
-This is the only command requiring `openpyxl`; install `requirements.txt` when export is needed. All
-query commands use the Python standard library.
+`POKEMON_CHAMPIONS_LANG`, then `en`. All query commands use the Python standard library only. Read
+`references/api.md` for detailed command usage and `references/schema.md` only when the bundled
+cache layout matters.
 
 ## Boundaries
 

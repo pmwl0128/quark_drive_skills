@@ -143,18 +143,88 @@ button, input {
 .topbar .logo { text-decoration: none; border-radius: 8px; }
 .topbar .logo img { width: 30px; height: 30px; filter: drop-shadow(0 3px 6px rgb(36 87 223 / 0.18)); }
 .topbar .logo-sub { margin-left: 5px; color: var(--sub); font-weight: 600; }
-.topbar nav { display: flex; gap: 4px; flex: 1; min-width: 0; overflow-x: auto; scrollbar-width: none; }
-.topbar nav a { flex-shrink: 0; }
-.topbar nav a {
+.topbar nav { display: flex; align-items: center; gap: 4px; flex: 1; min-width: 0; overflow-x: auto; scrollbar-width: none; }
+.topbar nav a, .topbar nav .nav-battle-trigger {
+  flex-shrink: 0;
   position: relative; padding: 9px 12px; border-radius: 7px; color: var(--sub); font-weight: 600;
   white-space: nowrap;
 }
-.topbar nav a::after { content: ""; position: absolute; left: 12px; right: 12px; bottom: 1px;
+.topbar nav .nav-battle-trigger {
+  display: inline-flex; align-items: center; gap: 5px; border: 0; background: transparent;
+  font: inherit; font-weight: 600; cursor: pointer;
+}
+.topbar nav a::after, .topbar nav .nav-battle-trigger::after { content: ""; position: absolute; left: 12px; right: 12px; bottom: 1px;
   height: 2px; border-radius: 2px; background: var(--brand); transform: scaleX(0); opacity: 0;
   transition: transform 180ms var(--ease-out), opacity 140ms ease; }
-.topbar nav a.active { background: transparent; color: var(--ink); }
-.topbar nav a.active::after { transform: scaleX(1); opacity: 1; }
-.topbar nav a:hover { text-decoration: none; color: var(--ink); }
+.topbar nav a.active, .topbar nav .nav-battle-trigger.open { background: transparent; color: var(--ink); }
+.topbar nav a.active::after, .topbar nav .nav-battle-trigger.open::after { transform: scaleX(1); opacity: 1; }
+.topbar nav a:hover, .topbar nav .nav-battle-trigger:hover { text-decoration: none; color: var(--ink); }
+.topbar nav .nav-battle-trigger:focus-visible { outline: 2px solid var(--focus); outline-offset: -2px; }
+.nav-beta-tag {
+  display: inline-flex; align-items: center; height: 16px; padding: 0 5px; border-radius: 999px;
+  background: var(--brand-soft); color: var(--brand-strong); font-size: 10px; font-weight: 700;
+  line-height: 1; letter-spacing: 0.01em;
+}
+/* Anchored invite-only notice for Battle Lab (portalled to body; non-blocking, no scrim). */
+.battle-beta-popover {
+  z-index: 2050; overflow: auto; padding: 13px 14px; border: 1px solid var(--line-strong);
+  border-radius: 12px; background: var(--panel); color: var(--ink); box-shadow: var(--shadow-raised);
+  animation: surfaceEnter 150ms var(--ease-out) both;
+}
+.battle-beta-head { display: flex; align-items: center; justify-content: space-between; gap: 8px; }
+.battle-beta-title { display: inline-flex; align-items: center; gap: 7px; min-width: 0; }
+.battle-beta-title strong { font-size: 13.5px; font-weight: 750; letter-spacing: -0.01em; }
+.battle-beta-pill {
+  display: inline-flex; align-items: center; padding: 2px 7px; border-radius: 999px;
+  background: var(--brand-soft); color: var(--brand-strong); font-size: 11px; font-weight: 650;
+  white-space: nowrap;
+}
+.battle-beta-close {
+  flex: none; display: grid; place-items: center; width: 24px; height: 24px; padding: 0;
+  border: 0; border-radius: 6px; background: transparent; color: var(--sub); cursor: pointer;
+}
+.battle-beta-close:hover { color: var(--ink); background: var(--panel-2); }
+.battle-beta-close svg { width: 15px; height: 15px; }
+.battle-beta-body { margin: 8px 0 0; font-size: 12.5px; line-height: 1.65; color: var(--sub); }
+.battle-beta-group {
+  margin-top: 11px; padding: 9px 10px; border: 1px solid var(--line); border-radius: 9px;
+  background: color-mix(in srgb, var(--panel-2) 72%, var(--panel));
+}
+.battle-beta-group-row { display: flex; align-items: center; justify-content: space-between; gap: 8px; }
+.battle-beta-qq-link {
+  display: inline-flex; align-items: center; gap: 6px; font-size: 12.5px; font-weight: 600;
+  color: var(--ink); white-space: nowrap;
+}
+.battle-beta-qq-link:hover { color: var(--brand); text-decoration: none; }
+.battle-beta-group-actions { display: inline-flex; align-items: center; gap: 4px; flex: none; }
+.battle-beta-icon-btn, .battle-beta-qr-btn {
+  display: inline-flex; align-items: center; justify-content: center; gap: 4px; height: 26px;
+  border: 1px solid transparent; border-radius: 6px; background: transparent; color: var(--brand);
+  font: inherit; font-size: 11.5px; font-weight: 600; cursor: pointer;
+}
+.battle-beta-icon-btn { padding: 0 7px; }
+.battle-beta-qr-btn { width: 26px; padding: 0; color: var(--sub); }
+.battle-beta-icon-btn:hover { background: var(--brand-soft); }
+.battle-beta-qr-btn:hover, .battle-beta-qr-btn.on {
+  color: var(--brand); background: var(--panel); border-color: var(--line);
+}
+.battle-beta-icon-btn svg, .battle-beta-qr-btn svg { width: 14px; height: 14px; }
+.battle-beta-qr-wrap {
+  margin-top: 9px; padding: 6px; border-radius: 8px; background: #1b1b1b;
+  display: grid; place-items: center;
+}
+.battle-beta-qr-wrap img { display: block; width: 156px; height: 156px; object-fit: contain; }
+.battle-beta-enter {
+  margin-top: 10px; display: flex; align-items: center; justify-content: space-between; gap: 8px;
+  padding: 8px 11px; border: 1px solid var(--line); border-radius: 8px;
+  background: var(--panel); color: var(--ink); font-size: 12.5px; font-weight: 600;
+  transition: border-color 140ms ease, color 140ms ease, background-color 140ms ease;
+}
+.battle-beta-enter:hover {
+  border-color: color-mix(in srgb, var(--brand) 42%, var(--line));
+  background: var(--brand-soft); color: var(--brand-strong); text-decoration: none;
+}
+.battle-beta-enter svg { width: 15px; height: 15px; flex: none; }
 .topbar .env {
   font-family: var(--font-mono); font-size: 12px; color: var(--sub);
   display: inline-flex; align-items: center; height: 32px;
@@ -269,7 +339,7 @@ button, input {
     scrollbar-width: none;
   }
   .topbar nav::-webkit-scrollbar { display: none; }
-  .topbar nav a { flex: none; padding: 5px 10px; white-space: nowrap; }
+  .topbar nav a, .topbar nav .nav-battle-trigger { flex: none; padding: 5px 10px; white-space: nowrap; }
   .topbar .library-entry { order: 4; }
   .topbar-tool { height: 32px; min-width: 32px; }
 }
@@ -288,7 +358,7 @@ button, input {
   .topbar .logo img { width: 27px; height: 27px; }
   .topbar nav { min-width: 0; gap: 0; overflow-x: auto; scrollbar-width: none; }
   .topbar nav::-webkit-scrollbar { display: none; }
-  .topbar nav a { flex: none; padding: 7px 8px; }
+  .topbar nav a, .topbar nav .nav-battle-trigger { flex: none; padding: 7px 8px; }
   .topbar .env { flex: none; padding: 5px 7px; font-size: 10.5px; }
   .topbar .adaptive-select { flex: none; max-width: 94px; padding-left: 8px; }
 }

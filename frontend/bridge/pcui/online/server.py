@@ -115,13 +115,19 @@ def create_online_app(pool, provider: LlmProvider | None, limits: OnlineLimits, 
                       smoke_key: str | None = None,
                       tester_keys: TesterKeyStore | None = None,
                       api_keys: ApiKeyStore | None = None,
+                      client_keys=None,
                       access_log: AccessLog | None = None,
                       unmetered: bool = False,
                       jobs: JobStore | None = None,
-                      enable_replay: bool | None = None) -> FastAPI:
+                      enable_replay: bool | None = None,
+                      battle_media_base: str | None = None) -> FastAPI:
     replay_enabled = (
         os.environ.get("PCUI_ENABLE_REPLAY_API") == "1"
         if enable_replay is None else bool(enable_replay)
+    )
+    media_base = (
+        (battle_media_base if battle_media_base is not None else os.environ.get("PCUI_BATTLE_MEDIA_BASE", ""))
+        .strip() or None
     )
     replay_prefix = "/api/replay/v1"
     replay_max_body = 2 * 1024 * 1024
@@ -511,7 +517,7 @@ def create_online_app(pool, provider: LlmProvider | None, limits: OnlineLimits, 
         # THIS process. A missing provider/job store must remove stale optional LLM capabilities from
         # the static document instead of leaving visible UI routes whose endpoints only return 503.
         advertised = [cap for cap in (doc.get("capabilities") or [])
-                      if cap not in ("llm.qa", "llm.builder")]
+                      if cap not in ("llm.qa", "llm.builder", "replay.workbench", "replay.api")]
         if "team.validate" not in advertised:
             advertised.append("team.validate")
         if "team.tune" not in advertised:
@@ -528,6 +534,8 @@ def create_online_app(pool, provider: LlmProvider | None, limits: OnlineLimits, 
         if provider is not None:
             if jobs is not None and "llm.builder" not in advertised:
                 advertised.append("llm.builder")
+        if replay_enabled and "replay.api" not in advertised:
+            advertised.append("replay.api")
         return {**doc, "capabilities": advertised}
 
     def _quota_for(device_id: str, client_ip: str, device_prefix: str,
@@ -1511,6 +1519,8 @@ def create_online_app(pool, provider: LlmProvider | None, limits: OnlineLimits, 
         doc = {"runtime": "online", "apiBase": "/api", "projectionBase": projection_base}
         if deployment_id:
             doc["deploymentId"] = deployment_id
+        if media_base:
+            doc["battleMediaBase"] = media_base
         return doc
 
     if replay_enabled:
@@ -1532,6 +1542,51 @@ def create_online_app(pool, provider: LlmProvider | None, limits: OnlineLimits, 
             ndjson_wrapper=_ndjson_stream,
             wants_ndjson=_wants_ndjson,
         )
+
+    if client_keys is not None:
+        from .client_keys import ClientKeyError
+
+        @app.get("/api/client-license/v1/pubkey")
+        async def client_license_pubkey(response: Response):
+            response.headers["Cache-Control"] = "no-store"
+            return {"algorithm": "Ed25519", "pubkey": client_keys.pubkey_b64}
+
+        @app.post("/api/client-license/v1/verify")
+        async def client_license_verify(request: Request, response: Response):
+            response.headers["Cache-Control"] = "no-store"
+            try:
+                body = await request.json()
+            except Exception:
+                raise HTTPException(400, _err("bad_input", "invalid JSON body")) from None
+            if not isinstance(body, dict):
+                raise HTTPException(400, _err("bad_input", "JSON object required"))
+            client_ip = request.client.host if request.client else "unknown"
+            ip_bucket = limits.ip_hash(client_ip)[:16]
+            try:
+                verified = client_keys.verify(
+                    str(body.get("key") or ""),
+                    device_id=str(body.get("deviceId") or ""),
+                    app=str(body.get("app") or ""),
+                    app_version=str(body.get("appVersion") or ""),
+                    platform_info=str(body.get("platform") or ""),
+                    rate_bucket=ip_bucket,
+                )
+            except ClientKeyError as exc:
+                raise HTTPException(exc.status, _err(exc.code, str(exc))) from None
+            return {
+                "ok": True,
+                "keyId": verified.key_id,
+                "holder": verified.holder,
+                "label": verified.label,
+                "scope": verified.scope,
+                "app": verified.app,
+                "deviceTag": verified.device_tag,
+                "devicesUsed": verified.devices_used,
+                "maxDevices": verified.max_devices,
+                "issuedAt": verified.issued_at,
+                "expiresAt": verified.expires_at,
+                "lease": verified.lease,
+            }
 
     if packaged_release:
         async def removed_stable_static():

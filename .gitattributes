@@ -4,8 +4,7 @@
 
 * text=auto eol=lf
 
-# Binary types: never normalize (the dex ships a SQLite db; the env-change xlsx is a zip; cover assets).
-*.xlsx    binary
+# Binary types: never normalize (the dex ships a SQLite db; cover/UI assets).
 *.sqlite  binary
 *.db      binary
 *.parquet binary

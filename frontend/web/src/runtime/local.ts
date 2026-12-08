@@ -17,10 +17,14 @@ import {
   type SpeedInputDto, type TopMetaScopeId, type TuneFrontierRequestDto,
 } from "@pokemon-champions/protocol";
 import { z } from "zod";
-import { TeamCodeResultDtoSchema, TeamOcrResultDtoSchema } from "@pokemon-champions/protocol";
+import {
+  ReplayEndResponseDtoSchema, ReplayImportResponseDtoSchema, ReplayPortableSnapshotDtoSchema,
+  ReplayResponseDtoSchema, ReplaySimulateResponseDtoSchema,
+  TeamCodeResultDtoSchema, TeamOcrResultDtoSchema,
+} from "@pokemon-champions/protocol";
 import {
   HttpError, fetchJson, postNdjson,
-  type DexIndexEntry, type ReplayStreamEvent, type ReplayWorkbenchApi,
+  type DexIndexEntry, type ReplayInferenceApi, type ReplayLocalStreamApi, type ReplayStreamEvent,
   type RuntimeAdapter, type RuntimeConfig, type SessionApi, type WorkspaceApi,
 } from "./adapter.ts";
 import { loadProjectionDexIndex } from "./online.ts";
@@ -251,8 +255,8 @@ export class LocalAdapter implements RuntimeAdapter {
       await this.post("/team/tune/frontier", req));
   }
 
-  /** Local Replay & Live-Stream Workbench (`/api/local/replay-stream/v1/*` + `/api/replay/v1/*`). */
-  readonly replay: ReplayWorkbenchApi = {
+  /** Local-only live capture & SSE controls (`/api/local/replay-stream/v1/*`). */
+  private readonly replayLocalStream: ReplayLocalStreamApi = {
     sources: () => this.get("/local/replay-stream/v1/sources"),
     status: () => this.get("/local/replay-stream/v1/status"),
     latest: () => this.get("/local/replay-stream/v1/latest"),
@@ -282,19 +286,32 @@ export class LocalAdapter implements RuntimeAdapter {
       es.onerror = () => onEvent({ type: "sse_state", state: "error" });
       return () => { es.close(); };
     },
-    importSnapshot: (body) => this.post("/replay/v1/sessions/import", body),
-    fromShowdownLog: (body) => this.post("/replay/v1/sessions/from-showdown-log", body),
-    exportSnapshot: (sessionId) => this.get(`/replay/v1/sessions/${encodeURIComponent(sessionId)}/export`),
-    patchTurns: (sessionId, body) => this.post(`/replay/v1/sessions/${encodeURIComponent(sessionId)}/patch`, body),
-    simulate: (sessionId, body) => this.post(`/replay/v1/sessions/${encodeURIComponent(sessionId)}/simulate`, body),
-    queryState: (sessionId, params) => {
+  };
+
+  /** Local Replay & Live-Stream Workbench (`/api/replay/v1/*` + local `localStream`). */
+  readonly replay: ReplayInferenceApi = {
+    localStream: this.replayLocalStream,
+    importSnapshot: async (body) =>
+      ReplayImportResponseDtoSchema.parse(await this.post("/replay/v1/sessions/import", body)),
+    fromShowdownLog: async (body) =>
+      ReplayImportResponseDtoSchema.parse(await this.post("/replay/v1/sessions/from-showdown-log", body)),
+    exportSnapshot: async (sessionId) =>
+      ReplayPortableSnapshotDtoSchema.parse(await this.get(`/replay/v1/sessions/${encodeURIComponent(sessionId)}/export`)),
+    patchTurns: async (sessionId, body) =>
+      ReplayResponseDtoSchema.parse(await this.post(`/replay/v1/sessions/${encodeURIComponent(sessionId)}/patch`, body)),
+    simulate: async (sessionId, body) =>
+      ReplaySimulateResponseDtoSchema.parse(await this.post(`/replay/v1/sessions/${encodeURIComponent(sessionId)}/simulate`, body)),
+    queryState: async (sessionId, params) => {
       const qs = new URLSearchParams();
       for (const [k, v] of Object.entries(params ?? {})) {
         if (v !== undefined && v !== null) qs.set(k, String(v));
       }
       const suffix = qs.toString() ? `?${qs.toString()}` : "";
-      return this.get(`/replay/v1/sessions/${encodeURIComponent(sessionId)}/state${suffix}`);
+      return ReplayResponseDtoSchema.parse(
+        await this.get(`/replay/v1/sessions/${encodeURIComponent(sessionId)}/state${suffix}`),
+      );
     },
-    endSession: (sessionId, body) => this.post(`/replay/v1/sessions/${encodeURIComponent(sessionId)}/end`, body ?? {}),
+    endSession: async (sessionId, body) =>
+      ReplayEndResponseDtoSchema.parse(await this.post(`/replay/v1/sessions/${encodeURIComponent(sessionId)}/end`, body ?? {})),
   };
 }

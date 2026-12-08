@@ -138,10 +138,15 @@ def create_app(store: Store, pool: WorkerPool, security: Security,
                dist_dir: Path | None = None,
                projection_dir: Path | None = None,
                bind_host: str = "127.0.0.1", workspace=None,
-               enable_replay: bool | None = None) -> FastAPI:
+               enable_replay: bool | None = None,
+               battle_media_base: str | None = None) -> FastAPI:
     replay_enabled = (
         os.environ.get("PCUI_ENABLE_REPLAY_API") == "1"
         if enable_replay is None else bool(enable_replay)
+    )
+    media_base = (
+        (battle_media_base if battle_media_base is not None else os.environ.get("PCUI_BATTLE_MEDIA_BASE", ""))
+        .strip() or None
     )
     if deployment_id is not None and not _DEPLOYMENT_ID_RE.fullmatch(deployment_id):
         raise ValueError(f"invalid deployment id: {deployment_id!r}")
@@ -380,7 +385,10 @@ def create_app(store: Store, pool: WorkerPool, security: Security,
 
     @app.get("/runtime-config.json")
     async def runtime_config():
-        return {"runtime": "local", "apiBase": "/api", "projectionBase": "/projection"}
+        doc = {"runtime": "local", "apiBase": "/api", "projectionBase": "/projection"}
+        if media_base:
+            doc["battleMediaBase"] = media_base
+        return doc
 
     @app.get("/api/health")
     async def health():

@@ -48,10 +48,10 @@ MIN_NATIVE_SP_TEAMS = 100                 # per-format; borrow prior-rule teams 
 
 
 def has_full_sp(team: dict[str, Any]) -> bool:
-    """True when all six members carry a complete observed set with a non-empty SP spread."""
+    """True when all six members carry a complete authoritative set with a non-empty SP spread."""
     members = team.get("pokemon") or []
     return (len(members) == 6
-            and all(m.get("completeness") == "observed_full_set" for m in members)
+            and all(m.get("completeness") in ("observed_full_set", "extracted_set") for m in members)
             and all(isinstance(m.get("spread"), dict) and sum(m["spread"].values()) > 0
                     for m in members))
 
@@ -350,29 +350,57 @@ def _spread_shape(spread: dict[str, int]) -> frozenset:
     return frozenset(k for k, v in spread.items() if k in _SPS_KEYS and int(v or 0) >= _SHAPE_MAJOR_SP)
 
 
+_CANONICAL_NATURES: dict[str, str] = {
+    n.lower(): n for n in (
+        "Hardy", "Lonely", "Brave", "Adamant", "Naughty",
+        "Bold", "Docile", "Relaxed", "Impish", "Lax",
+        "Timid", "Hasty", "Serious", "Jolly", "Naive",
+        "Modest", "Mild", "Quiet", "Bashful", "Rash",
+        "Calm", "Gentle", "Sassy", "Careful", "Quirky",
+    )
+}
+
+
+def _normalize_nature(value: Any) -> str | None:
+    """Normalize casing/whitespace of a canonical nature; keep non-empty synthetic test strings intact."""
+    if not isinstance(value, str):
+        return None
+    text = value.strip()
+    if not text:
+        return None
+    return _CANONICAL_NATURES.get(text.lower(), text)
+
+
+def _canonical_spread_key(spread: dict[str, Any]) -> tuple[tuple[str, int], ...]:
+    """Sparse canonical key for a legal spread: drop zero-value axes so zero-padded 6-key pastes
+    and sparse pastes count as the same exact SP line."""
+    return tuple(sorted((k, int(v)) for k, v in spread.items() if k in _SPS_KEYS and int(v or 0) > 0))
+
+
 def _modal_spread(members: list[dict[str, Any]]) -> dict[str, Any] | None:
     """Representative REAL spread among `members` + its sample stats, or None when none carry a legal
-    spread. Called only on the teams running the modal joint set, so the spread co-occurs with that
-    set (not a marginal).
+    spread. Called only on the teams running the modal joint set (or same-cluster same-nature fallback),
+    so the spread co-occurs with the build (not a species-wide marginal).
 
     Aggregation is per SHAPE (`_spread_shape`), then the modal EXACT line WITHIN the dominant shape
     cluster is emitted — always a real observed line, never a per-stat average (a synthesis nobody
     runs, poisoned by bimodality). Exact-modal picking alone is also systematically biased toward
     offensive lines (they standardize, e.g. 2/32/32, while defensive lines are per-calc bespoke), so
-    the shape cluster decides the direction first. Members with no spread or an illegal one are
-    skipped — `sample` is the spread-carrying subset, the honest denominator for the
+    the shape cluster decides the direction first. Members with no spread, all-zero spread, or an
+    illegal one are skipped — `sample` is the spread-carrying subset, the honest denominator for the
     spread's confidence (share axis = shape coverage). A runner-up shape clearing MIN_SAMPLE is
     surfaced for bimodality disclosure. Legality = the shared `rules.legal_spread` (sources store the
     paste's stat line verbatim, so an EV-format 0–252 or corrupt line must never become the modal
     Champions spread — only spreads that exist AND are legal count)."""
-    pairs = [(m, m["spread"]) for m in members if m.get("spread") and rules.legal_spread(m["spread"])]
+    pairs = [(m, m["spread"]) for m in members
+             if m.get("spread") and rules.legal_spread(m["spread"]) and _canonical_spread_key(m["spread"])]
     if not pairs:
         return None
     shapes = Counter(_spread_shape(s) for _, s in pairs)
     top_shape, shape_cnt = shapes.most_common(1)[0]
     cluster = [(m, s) for m, s in pairs if _spread_shape(s) == top_shape]
-    top, cnt = Counter(tuple(sorted(s.items())) for _, s in cluster).most_common(1)[0]
-    sps = {_SPS_KEYS[k]: int(v) for k, v in top if k in _SPS_KEYS}
+    top, cnt = Counter(_canonical_spread_key(s) for _, s in cluster).most_common(1)[0]
+    sps = {_SPS_KEYS[k]: v for k, v in top}
     if not sps:
         return None
     runner = next(((sh, c) for sh, c in shapes.most_common()[1:] if c >= MIN_SAMPLE), None)
@@ -396,7 +424,7 @@ def shape_label(shape: list[str]) -> str:
 
 def _joint_key(m: dict[str, Any]) -> tuple:
     """A member's full REAL JOINT identity: ability+item+nature+sorted moves co-occur (no stitch)."""
-    return (m.get("ability"), m.get("item"), m.get("nature"),
+    return (m.get("ability"), m.get("item"), _normalize_nature(m.get("nature")),
             tuple(sorted(mv for mv in (m.get("moves") or []) if mv)))
 
 
@@ -405,6 +433,8 @@ def _team_has_item(team: dict[str, Any]) -> bool:
     this team. Used to tell an INTENTIONAL itemless set (a member with no item on a team that DID record
     items elsewhere — e.g. an Acrobatics/Unburden user) from a team whose items were simply never
     scraped (every member itemless)."""
+    if "_team_has_item" in team:
+        return bool(team["_team_has_item"])
     return any(m.get("item") for m in team.get("pokemon", []))
 
 
@@ -469,7 +499,8 @@ def _members_of(species: str, teams: list[dict[str, Any]]) -> list[dict[str, Any
     return [*native, *transitioned]
 
 
-def _build_modal_set(species: str, fmt: str, members: list[dict[str, Any]]) -> dict[str, Any]:
+def _build_modal_set(species: str, fmt: str, members: list[dict[str, Any]], *,
+                     allow_cluster_spread_fallback: bool = False) -> dict[str, Any]:
     """Modal joint set over `members`, with share/confidence denominated by len(members). Reused by the
     global-modal path (members = ALL of the species) and the per-cluster path (members = one cluster),
     so a cluster's `share`/`confidence` reflect the archetype's own density. Assumes members non-empty."""
@@ -477,10 +508,22 @@ def _build_modal_set(species: str, fmt: str, members: list[dict[str, Any]]) -> d
     counts = Counter(_joint_key(m) for m in members)
     top_key, cnt = counts.most_common(1)[0]
     ability, item, nature, moves = top_key
-    # Spread is taken ONLY over the teams running this exact set, so it co-occurs with it (real joint).
+    # Spread is taken FIRST over the teams running this exact joint set (real joint). When a concrete
+    # (item, ability) cluster's exact 4-move winners have no SP (e.g. tournament OTS entries won the
+    # exact-move count), fall back to real spreads from the SAME (item, ability, nature) cluster
+    # before upstream resorts to a species-wide meta marginal. Tagged distinctly (`real-team-cluster`)
+    # so strict exact-joint consumers (fill_trials / fill_answers) keep their exact-set gate intact.
     winners = [m for m in members if _joint_key(m) == top_key]
     ms = _modal_spread(winners)
-    # The spread earns its OWN confidence from its OWN sample: only the winners carrying a legal spread
+    spread_origin: str | None = "real-team" if ms else None
+    if ms is None and allow_cluster_spread_fallback:
+        same_nature = [m for m in members
+                       if m.get("item") == item and m.get("ability") == ability
+                       and _normalize_nature(m.get("nature")) == nature]
+        ms = _modal_spread(same_nature)
+        if ms is not None:
+            spread_origin = "real-team-cluster"
+    # The spread earns its OWN confidence from its OWN sample: only the carriers with a legal spread
     # count, and its share axis is the dominant SHAPE's coverage (exact lines fragment; the direction is
     # the consensus), capped by the shape carriers' completeness. It never inherits the set's high
     # (audit 2026-07-02). The claim `spread_confidence` backs is therefore "invests in this direction,
@@ -491,8 +534,11 @@ def _build_modal_set(species: str, fmt: str, members: list[dict[str, Any]]) -> d
         spread_conf = _cap_by_completeness(
             _confidence(ms["sample"], ms["shape_count"] / ms["sample"]), ms["carriers"])
         ru = ms["runner_up"]
+        scope_desc = ("same-cluster same-nature spread-carrying members"
+                      if spread_origin == "real-team-cluster"
+                      else "the spread-carrying set")
         spread_note = (f"spread shape {shape_label(ms['shape'])} covers {ms['shape_count']}/"
-                       f"{ms['sample']} of the spread-carrying set ({spread_conf}); sps = the modal "
+                       f"{ms['sample']} of {scope_desc} ({spread_conf}); sps = the modal "
                        f"real line within it ({ms['count']}/{ms['shape_count']})"
                        + (f"; second shape {shape_label(ru['shape'])} {ru['count']}/{ms['sample']}"
                           if ru else "") + ".")
@@ -510,7 +556,7 @@ def _build_modal_set(species: str, fmt: str, members: list[dict[str, Any]]) -> d
         "species": species, "source": "real-team", "format": fmt,
         "ability": ability, "item": item, "nature": nature, "moves": list(moves),
         "sps": sps,                               # real co-occurring LEGAL spread, or None
-        "spread_origin": "real-team" if sps else None,
+        "spread_origin": spread_origin if sps else None,
         # The spread's OWN sample stats — its confidence basis, distinct from count/sample (the set's).
         # spread_count = teams running exactly `sps`; spread_shape_count = teams in its shape cluster.
         "spread_count": ms["count"] if ms else 0,
@@ -604,12 +650,14 @@ def representative_sets_from_teams(species: str, fmt: str, teams: list[dict[str,
         coverage = len(cms) / sample
         if len(cms) < min_sample or coverage < MIN_CLUSTER_COVERAGE:
             continue
-        s = _build_modal_set(species, fmt, cms)
+        s = _build_modal_set(species, fmt, cms, allow_cluster_spread_fallback=True)
         s["cluster"] = {"item": c_item, "ability": ability}
         s["coverage"] = round(coverage, 4)
         speed_rows = [(m.get("spread") or {}).get("spe") for m in cms
                       if isinstance((m.get("spread") or {}).get("spe"), int)]
-        speed_natures = sorted({str(m.get("nature")) for m in cms if m.get("nature")})
+        raw_natures = [n for m in cms if (n := _normalize_nature(m.get("nature")))]
+        canon_natures = sorted({n for n in raw_natures if n.lower() in _CANONICAL_NATURES})
+        speed_natures = canon_natures if canon_natures else sorted(set(raw_natures))
         s["speed_profile"] = {
             "sample": len(speed_rows),
             "min_spe_sp": min(speed_rows) if speed_rows else None,
@@ -620,9 +668,13 @@ def representative_sets_from_teams(species: str, fmt: str, teams: list[dict[str,
         s["species_sample"] = sample                  # the queried pool (filtered subpool when item-filtered)
         s["species_sample_total"] = species_total     # the whole-species count (== species_sample if no filter)
         s["item_filter"] = item
+        spread_tail = ("spread from same-cluster same-nature fallback."
+                       if s["spread_origin"] == "real-team-cluster"
+                       else "spread co-occurs." if s["sps"]
+                       else "spread not in source.")
         s["note"] = (f"real-team archetype item={c_item!r}/ability={ability!r}: covers {len(cms)}/{sample}"
                      f" of {pool_label} real teams ({fmt}); modal joint set {s['count']}/{len(cms)} within"
-                     f" it (co-occur). {'spread co-occurs.' if s['sps'] else 'spread not in source.'}")
+                     f" it (co-occur). {spread_tail}")
         out.append(s)
     if not out:
         g = _build_modal_set(species, fmt, members)

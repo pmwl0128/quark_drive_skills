@@ -15,7 +15,7 @@ import { HomePage } from "./pages/HomePage.tsx";
 import { RuntimeProvider, useRuntime } from "./runtime/context.tsx";
 import { ToastProvider } from "./components/Toast.tsx";
 import { preloadable } from "./lib/preloadable.ts";
-import { BATTLE_LAB_URL } from "./lib/links.ts";
+import { BattleNavItem } from "./components/BattleNavItem.tsx";
 import { StorageFailureNotice } from "./components/StorageFailureNotice.tsx";
 
 // Keep the home launchpad in the entry chunk and split every other surface. Navigation intent
@@ -54,7 +54,7 @@ const LibraryDock = preloadable(() => import("./components/library/LibraryDock.t
 // Both local UEP pages intentionally share one chunk; online runtimes never request it.
 const SessionsPage = lazy(() => loadUepPages().then((m) => ({ default: m.SessionsPage })));
 const SessionPage = lazy(() => loadUepPages().then((m) => ({ default: m.SessionPage })));
-// Local-only Replay & Live-Stream Workbench chunk; online runtimes and public builds omit it.
+// Opt-in Replay Workbench chunk (VITE_ENABLE_REPLAY=1); default public builds omit it completely.
 const ReplayWorkbenchPage = loadReplayPage
   ? lazy(() => loadReplayPage().then((m) => ({ default: m.ReplayWorkbenchPage })))
   : null;
@@ -199,6 +199,12 @@ function Shell({ theme, setTheme }: { theme: ThemePreference; setTheme: (theme: 
   const showAssistant = (can("team.validate") && !!adapter.diagnose)
     || (can("llm.qa") && !!adapter.qa)
     || (can("llm.builder") && !!adapter.builder);
+  const showReplay = Boolean(
+    ReplayWorkbenchPage
+    && adapter.replay
+    && (capabilities.capabilities.includes("replay.workbench")
+      || capabilities.capabilities.includes("replay.api")),
+  );
   return (
     <div className="shell">
       <EscapeLayers />
@@ -228,13 +234,12 @@ function Shell({ theme, setTheme }: { theme: ThemePreference; setTheme: (theme: 
           {can("team.uep") && (
             <NavItem to="/sessions" label={t("nav.sessions")} preload={loadUepPages} />
           )}
-          {ReplayWorkbenchPage && adapter.runtime === "local" && adapter.replay
-            && capabilities.capabilities.includes("replay.workbench") && (
+          {showReplay && (
             <NavItem to="/replay" label={t("nav.replay")} preload={loadReplayPage} />
           )}
-          {/* Battle Lab is a separate app on its own origin with its own login, so this stays a plain
-              external link in the same rail: no client route, no preload of another app's chunk. */}
-          <a href={BATTLE_LAB_URL} target="_blank" rel="noopener noreferrer">{t("nav.battle")}</a>
+          {/* Battle Lab is invite-only beta on its own origin: open a gentle anchored popover with
+              the community QQ group for invite requests plus a direct link for existing testers. */}
+          <BattleNavItem />
         </nav>
         <span className="env num" title={capabilities.deploymentId}>
           <span>{capabilities.environment.season} · {capabilities.environment.rule}</span>
@@ -279,8 +284,7 @@ function Shell({ theme, setTheme }: { theme: ThemePreference; setTheme: (theme: 
               <Route path="/sessions/:id" element={<SessionPage />} />
             </>
           )}
-          {ReplayWorkbenchPage && adapter.runtime === "local" && adapter.replay
-            && capabilities.capabilities.includes("replay.workbench") && (
+          {showReplay && ReplayWorkbenchPage && (
             <Route path="/replay" element={<ReplayWorkbenchPage />} />
           )}
           <Route path="*" element={<MissingRoute />} />

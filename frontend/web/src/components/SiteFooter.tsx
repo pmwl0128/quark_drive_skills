@@ -4,10 +4,8 @@ import { useT } from "../i18n.ts";
 import { usePopover } from "../lib/popover.ts";
 import { useToast } from "./Toast.tsx";
 import qqCode from "../../../assets/community/qq-group-857634818.webp";
+import { QQ_GROUP, QQ_INVITE_URL } from "../lib/links.ts";
 import { useRuntime } from "../runtime/context.tsx";
-
-const QQ_GROUP = "857634818";
-const QQ_INVITE = "https://qm.qq.com/q/YZjOlkaViK";
 
 function QQCommunity() {
   const t = useT();
@@ -25,7 +23,7 @@ function QQCommunity() {
       onPointerLeave={(event) => {
         if (event.pointerType === "mouse" && !event.currentTarget.contains(document.activeElement)) pop.setOpen(false);
       }}>
-      <a href={QQ_INVITE} target="_blank" rel="noopener noreferrer" onFocus={() => pop.setOpen(true)}>
+      <a href={QQ_INVITE_URL} target="_blank" rel="noopener noreferrer" onFocus={() => pop.setOpen(true)}>
         {t("footer.qqGroup")} <span className="num">{QQ_GROUP}</span>
       </a>
       <button type="button" ref={pop.trigger} className="footer-qr-toggle" title={t("footer.qqScan")}

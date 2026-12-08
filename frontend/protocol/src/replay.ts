@@ -49,6 +49,7 @@ export const ReplayHpReadingSchema = z.discriminatedUnion("kind", [
   ReplayPercentHpSchema,
 ]);
 export type ReplayHpReading = z.infer<typeof ReplayHpReadingSchema>;
+export type ReplayHpReadingInput = z.input<typeof ReplayHpReadingSchema>;
 
 export const ReplayDetailLevelSchema = z.enum(["full", "standard", "compact"]);
 export type ReplayDetailLevel = z.infer<typeof ReplayDetailLevelSchema>;
@@ -320,6 +321,7 @@ export const ReplayEventSchema = z.discriminatedUnion("type", [
   }).strict(),
 ]);
 export type ReplayEvent = z.infer<typeof ReplayEventSchema>;
+export type ReplayEventInput = z.input<typeof ReplayEventSchema>;
 
 export const ReplayAuditFindingSchema = z.object({
   code: z.string().min(1).max(80),
@@ -437,7 +439,14 @@ export const ReplayPatchRequestDtoSchema = z.object({
   expectedRevision: z.number().int().nonnegative(),
   fromTurn: z.number().int().nonnegative(),
   turns: z.array(ReplayPatchTurnEntrySchema).max(150),
+  mineTeam: z.array(TeamMemberDocSchema).min(0).max(6).optional(),
+  mineKnowledgeLevel: ReplayMineKnowledgeLevelSchema.optional(),
   foePreview: z.array(z.string().min(1).max(100)).min(1).max(6).optional(),
+  foeKnownSets: z.array(ReplayFoeKnownSetSchema).max(6).optional(),
+  initialLeads: z.object({
+    mine: z.array(z.string().min(1).max(100)).max(2).optional(),
+    foe: z.array(z.string().min(1).max(100)).max(2).optional(),
+  }).strict().optional(),
   detailLevel: ReplayDetailLevelSchema.optional(),
   matchupScope: ReplayMatchupScopeSchema.optional(),
   topKSets: z.number().int().min(1).max(5).optional(),
@@ -484,6 +493,7 @@ export type ReplayPortableSnapshotDto = z.infer<typeof ReplayPortableSnapshotDto
 export const ReplayImportRequestDtoSchema = z.object({
   snapshot: ReplayPortableSnapshotDtoSchema,
   mode: z.enum(["restore_session", "batch_timeline"]).default("restore_session"),
+  includeTimeline: z.boolean().optional(),
   detailLevel: ReplayDetailLevelSchema.optional(),
   matchupScope: ReplayMatchupScopeSchema.optional(),
   includeMatchedTeams: z.boolean().optional(),
@@ -523,13 +533,70 @@ export const ReplaySessionMetaDtoSchema = z.object({
   patchedFromTurn: z.number().int().nonnegative().optional(),
 }).strict();
 
+export const ReplayBattleMemberDtoSchema = z.object({
+  index: z.number().int().nonnegative(),
+  species: z.string(),
+  baseSpecies: z.string().optional(),
+  battleForm: z.string().optional(),
+  activeSlot: ReplaySlotSchema.nullable().optional(),
+  brought: z.boolean().optional(),
+  fainted: z.boolean().optional(),
+  megaEvolved: z.boolean().optional(),
+  hp: ReplayHpReadingSchema.optional(),
+  status: z.union([ReplayStatusSchema, z.literal("")]).optional(),
+  boosts: z.record(z.string(), z.number()).optional(),
+  confirmedItem: z.string().nullable().optional(),
+  confirmedAbility: z.string().nullable().optional(),
+  revealedMoves: z.array(z.string()).optional(),
+  excludedItems: z.array(z.string()).optional(),
+  excludedAbilities: z.array(z.string()).optional(),
+}).passthrough();
+export type ReplayBattleMemberDto = z.infer<typeof ReplayBattleMemberDtoSchema>;
+
+export const ReplayBattleSideDtoSchema = z.object({
+  active: z.record(z.string(), z.number().int().nonnegative().nullable()).optional(),
+  conditions: z.record(z.string(), z.unknown()).optional(),
+  megaUsed: z.boolean().optional(),
+  team: z.array(ReplayBattleMemberDtoSchema),
+}).passthrough();
+
+export const ReplayBattleStateDtoSchema = z.object({
+  format: FormatIdSchema,
+  turn: z.number().int().nonnegative(),
+  ended: z.boolean().optional(),
+  field: z.object({
+    weather: z.string(),
+    terrain: z.string(),
+    trickRoom: z.boolean().optional(),
+    gravity: z.boolean().optional(),
+    magicRoom: z.boolean().optional(),
+    wonderRoom: z.boolean().optional(),
+  }).passthrough().optional(),
+  sides: z.object({
+    mine: ReplayBattleSideDtoSchema,
+    foe: ReplayBattleSideDtoSchema,
+  }).passthrough(),
+}).passthrough();
+export type ReplayBattleStateDto = z.infer<typeof ReplayBattleStateDtoSchema>;
+
+export const ReplayFoeAnalysisDtoSchema = z.object({
+  foeIndex: z.number().int().nonnegative(),
+  species: z.string(),
+  battleForm: z.string().optional(),
+  activeSlot: ReplaySlotSchema.nullable().optional(),
+  brought: z.boolean().optional(),
+  fainted: z.boolean().optional(),
+  hp: ReplayHpReadingSchema.optional(),
+}).passthrough();
+export type ReplayFoeAnalysisDto = z.infer<typeof ReplayFoeAnalysisDtoSchema>;
+
 export const ReplayResponseDtoSchema = z.object({
   schema: z.literal("quark_drive_replay_turn.v1"),
   session: ReplaySessionMetaDtoSchema,
   environment: ReplayEnvironmentDtoSchema,
-  battleState: z.record(z.string(), z.unknown()),
+  battleState: ReplayBattleStateDtoSchema,
   turnDelta: z.record(z.string(), z.unknown()).optional(),
-  foeAnalysis: z.array(z.record(z.string(), z.unknown())),
+  foeAnalysis: z.array(ReplayFoeAnalysisDtoSchema),
   teamPriors: z.record(z.string(), z.unknown()),
   matchups: z.record(z.string(), z.unknown()).nullable().optional(),
   deductions: z.array(ReplayDeductionNoteDtoSchema),
@@ -583,6 +650,7 @@ export const ReplayFromShowdownLogRequestDtoSchema = z.object({
   mineTeam: z.array(TeamMemberDocSchema).min(1).max(6),
   perspective: z.enum(["p1", "p2"]).default("p1"),
   mode: z.enum(["restore_session", "batch_timeline"]).default("restore_session"),
+  includeTimeline: z.boolean().optional(),
   options: ReplayOptionsSchema.partial().optional(),
   detailLevel: ReplayDetailLevelSchema.optional(),
   matchupScope: ReplayMatchupScopeSchema.optional(),
@@ -680,6 +748,44 @@ export const ReplaySimulateResponseDtoSchema = z.object({
   warnings: z.array(z.string()),
 }).strict();
 export type ReplaySimulateResponseDto = z.infer<typeof ReplaySimulateResponseDtoSchema>;
+
+/** GET /api/replay/v1/meta — Auth check, rule watermark, service limits, and API key quota summary. */
+export const ReplayMetaResponseDtoSchema = z.object({
+  schema: z.literal("quark_drive_replay_meta.v1"),
+  apiVersion: z.literal("v1"),
+  schemaVersion: z.number().int().positive(),
+  environment: z.object({
+    season: z.string(),
+    rule: z.string(),
+    asOf: z.string().nullable().optional(),
+    supportedFormats: z.array(FormatIdSchema),
+    calcEngineDigest: z.string(),
+    engine: z.string(),
+  }).strict(),
+  limits: z.object({
+    maxBodyBytes: z.number().int().positive(),
+    ndjsonHeartbeatSec: z.number().int().positive(),
+    maxTurnsPerSnapshot: z.number().int().positive(),
+    maxSimulateSteps: z.number().int().positive(),
+    sessionIdleTtlSec: z.number().int().positive(),
+  }).strict(),
+  key: z.object({
+    keyId: z.string(),
+    label: z.string(),
+    accessKind: z.enum(["api_key", "local", "dev", "smoke"]),
+    activeSessions: z.number().int().nonnegative(),
+    maxConcurrentSessions: z.number().int().nonnegative(),
+    ratePerMinute: z.number().int().nonnegative(),
+    dailyTurnBudget: z.number().int().nonnegative().nullable(),
+    turnsUsedToday: z.number().int().nonnegative(),
+    turnsRemainingToday: z.number().int().nonnegative().nullable(),
+    allowMatchedTeams: z.boolean(),
+    allowLlmReview: z.boolean(),
+    dailyLlmTokenBudget: z.number().int().nonnegative().nullable(),
+    totalLlmTokenBudget: z.number().int().nonnegative().nullable(),
+  }).strict(),
+}).strict();
+export type ReplayMetaResponseDto = z.infer<typeof ReplayMetaResponseDtoSchema>;
 
 /** Compile-time check helper keeping StatKey referenced for protocol consumers. */
 export type ReplaySpKey = StatKey;
