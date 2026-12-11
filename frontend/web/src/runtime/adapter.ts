@@ -139,6 +139,51 @@ export interface ReplayInferenceApi {
 /** Backward-compatible alias for pure replay inference surface + optional `localStream`. */
 export type ReplayWorkbenchApi = ReplayInferenceApi;
 
+/** Local-only unified battle transport proxy (`/api/local/battle/v1/*`).
+ * Present ONLY on `LocalAdapter.battle` — `OnlineAdapter` never implements or references any
+ * `/api/local/*` endpoint (`frontend/design.md` §7.6). */
+export interface BattleServerProfile {
+  id: string;
+  kind: "battle_lab" | "showdown";
+  name: string;
+  httpBase: string;
+  wsUrl: string;
+  loginServer?: string;
+  builtin?: boolean;
+  description?: string;
+}
+
+export type BattleWsEvent =
+  | { type: "connecting" }
+  | { type: "connected"; serverId: string; upstreamUrl: string }
+  | { type: "frame"; data: string }
+  | { type: "error"; code: string; message: string }
+  | { type: "closed"; reason?: string };
+
+export interface BattleWsHandle {
+  send(rawProtocolFrame: string): void;
+  close(): void;
+}
+
+export interface BattleClientApi {
+  listServers(): Promise<{ servers: BattleServerProfile[] }>;
+  saveServer(body: Partial<BattleServerProfile> & { name: string; kind: "battle_lab" | "showdown" }): Promise<{ ok: boolean; server: BattleServerProfile; servers: BattleServerProfile[] }>;
+  deleteServer(serverId: string): Promise<{ ok: boolean; servers: BattleServerProfile[] }>;
+  labMe(serverId: string): Promise<{ authenticated: boolean; me: Record<string, unknown> | null; status?: number }>;
+  labLogin(body: { serverId: string; username: string; password: string; remember?: boolean }): Promise<{ ok: boolean; authenticated: boolean; me: Record<string, unknown> | null }>;
+  labRegister(body: { serverId: string; username: string; password: string; invite_code: string; remember?: boolean }): Promise<{ ok: boolean; authenticated: boolean; me: Record<string, unknown> | null }>;
+  labLogout(serverId: string): Promise<{ ok: boolean; authenticated: boolean }>;
+  labSwitchUser(serverId: string, username: string | null): Promise<{ ok: boolean; me: Record<string, unknown> }>;
+  labTrial(serverId: string, includePresets?: boolean): Promise<Record<string, unknown>>;
+  labPool(serverId: string, path: string): Promise<Record<string, unknown>>;
+  labOpponentTeam(serverId: string, body: Record<string, unknown>): Promise<Record<string, unknown>>;
+  labLiveDecisions(serverId: string, room: string): Promise<Record<string, unknown>>;
+  labGameClock(serverId: string, room: string): Promise<Record<string, unknown>>;
+  labExtendClock(serverId: string, room: string): Promise<Record<string, unknown>>;
+  showdownAssertion(body: { serverId: string; challstr: string; name: string; password?: string }): Promise<{ ok: boolean; assertion: string; actionsuccess?: boolean; curuser?: unknown }>;
+  connectWs(serverId: string, onEvent: (ev: BattleWsEvent) => void): BattleWsHandle;
+}
+
 /** Online-only builder wizard (llm.builder, design §7.3): one form -> a queued server-side
  * job -> one confirmed team. The client holds only the job id and read-only progress. */
 export interface BuilderApi {
@@ -204,6 +249,11 @@ export interface RuntimeAdapter {
   readonly sessions?: SessionApi;
   /** Replay inference surface (`/api/replay/v1/*`); `localStream` is populated only on `LocalAdapter`. */
   readonly replay?: ReplayInferenceApi;
+  /** Local-only Showdown / Battle Lab desktop client transport (`/api/local/battle/v1/*`). */
+  readonly battle?: BattleClientApi;
+  /** The Windows desktop client's own surface (`/api/local/desktop/v1/*`): present only when the
+   * desktop daemon serves this SPA (`runtime-config.json` `shell: "desktop"`). */
+  readonly desktop?: DesktopApi;
   /** Online-only fact QA (llm.qa, design §7.2): one question, one tool-grounded answer, no
    * history. Absent on the local runtime — a local user has a real agent instead. */
   qa?(req: QaRequestDto, onProgress?: (progress: QaProgressDto) => void): Promise<QaAnswerDto>;
@@ -237,6 +287,37 @@ export interface RuntimeConfig {
   projectionBase: string;
   /** Optional base URL/path for `battle-media-pack` 3D animated sprites (omitted = safe classic fallback). */
   battleMediaBase?: string;
+  /** Whether the mounted `battle-media-pack` actually ships Champions 3D sprites (undefined = check manifest). */
+  battleMedia3d?: boolean;
+  /** Set by the desktop client's daemon; absent for `pcui serve` and the online site. */
+  shell?: "desktop";
+}
+
+export interface DesktopInfo {
+  daemonVersion: string;
+  dataPack: { source: string; season?: string | null; rule?: string | null; asOf?: string | null };
+}
+
+export interface DesktopLicense {
+  enforced: boolean;
+  licensed: boolean;
+  state: string;
+  scope?: string | null;
+  expiresAt?: number | null;
+  offlineDaysLeft?: number | null;
+}
+
+/** Folders the client may open in the file manager; a closed set, never a caller path. */
+export type DesktopFolder = "data" | "logs" | "diagnostics";
+
+export interface DesktopApi {
+  info(): Promise<DesktopInfo>;
+  license(): Promise<DesktopLicense>;
+  /** Writes a redacted diagnostics zip under the data folder; resolves to its file name. */
+  exportDiagnostics(): Promise<string>;
+  reveal(folder: DesktopFolder): Promise<void>;
+  /** Native window actions, present only inside the desktop shell's own window (not a browser tab). */
+  readonly window?: { toggleMiniHud(): void };
 }
 
 /** HTTP failure carrying the status code, so callers can tell a 404 (e.g. "not ranked this

@@ -127,6 +127,12 @@ _RULE_TEAM_CACHE: dict[tuple[str, str, str],
                        tuple[tuple[Any, ...], list[dict[str, Any]]]] = {}
 # (resolved_path, mtime_ns, size, want_rule) -> True when raw bytes cannot contain `want_rule`.
 _RULE_ABSENT_CACHE: dict[tuple[str, int, int, str], bool] = {}
+# (data_dir, format, target_rule, prev_rule) -> (pool_token, [(partition, accepted prior row), ...]).
+# The previous-rule fallback is the expensive half of a rule pool (a dex prefetch plus one
+# validate_team per candidate); the pool, its season list and the partition inventory all share it.
+_PRIOR_RULE_CACHE: dict[tuple[str, str, str, str],
+                        tuple[tuple[Any, ...], list[tuple[str, dict[str, Any]]]]] = {}
+_MISSING = object()
 
 
 def _read_jsonl_for_rule(path: Path, file_rule: str | None, want_rule: str) -> list[dict[str, Any]]:
@@ -211,7 +217,58 @@ def _filter_prior_rule_teams(candidates: list[dict[str, Any]], fmt: str, rule: s
     return accepted
 
 
-def load_teams_for_rule(fmt: str, rule: str, *, native_only: bool = False) -> list[dict[str, Any]]:
+def _is_filtered_copy(raw: dict[str, Any], row: dict[str, Any]) -> bool:
+    """True when `row` is `raw` as returned by `_filter_prior_rule_teams` (itself, or a copy plus tags)."""
+    return raw is row or all(row.get(k, _MISSING) == v for k, v in raw.items()
+                             if k not in ("evidence_rule", "target_rule"))
+
+
+def _prior_rule_rows(files: list[Path], fmt: str, rule: str,
+                     prev: str) -> list[tuple[str, dict[str, Any]]]:
+    """Every `prev`-rule row accepted for `rule`, paired with the partition it was read from.
+
+    All partitions go through ONE `_filter_prior_rule_teams` call, so the dex prefetch runs once
+    instead of once per partition. The filter keeps candidate order, so accepted rows are attributed
+    back to their partition by an ordered walk instead of tagging the rows being validated."""
+    parts: list[str] = []
+    prior: list[dict[str, Any]] = []
+    for jf in files:
+        part, _ = jf.stem.rsplit("_", 1)
+        rows = _read_jsonl_for_rule(jf, _SEASON_RULE.get(part), prev)
+        prior.extend(rows)
+        parts.extend([part] * len(rows))
+    out: list[tuple[str, dict[str, Any]]] = []
+    i = 0
+    for row in _filter_prior_rule_teams(prior, fmt, rule, prev):
+        while i < len(prior) and not _is_filtered_copy(prior[i], row):
+            i += 1
+        if i == len(prior):
+            raise RuntimeError("_filter_prior_rule_teams must return its candidates in order")
+        out.append((parts[i], row))
+        i += 1
+    return out
+
+
+def prior_rule_rows(fmt: str, rule: str, prev: str, *,
+                    reuse: bool = True) -> list[tuple[str, dict[str, Any]]]:
+    """`(partition, row)` for each previous-rule team accepted into `rule`'s pool.
+
+    Process-cached on `pool_token` (the same stat-change invalidation as `cached_teams_for_rule`;
+    `clear_cached_teams_for_rule` drops it). reuse=False recomputes and refreshes the entry."""
+    team_dir = data_dir()
+    key = (str(team_dir), fmt, rule, prev)
+    token = pool_token(team_dir, fmt, rule)
+    hit = _PRIOR_RULE_CACHE.get(key)
+    if reuse and hit is not None and hit[0] == token:
+        return hit[1]
+    files = sorted(team_dir.glob(f"*_{fmt}.jsonl")) if team_dir.exists() else []
+    rows = _prior_rule_rows(files, fmt, rule, prev)
+    _PRIOR_RULE_CACHE[key] = (token, rows)
+    return rows
+
+
+def load_teams_for_rule(fmt: str, rule: str, *, native_only: bool = False,
+                        reuse_prior_filter: bool = False) -> list[dict[str, Any]]:
     """All stored teams for a format matching `rule`.
 
     The per-format fallback is driven by usable native evidence, not row count: while the current
@@ -231,12 +288,8 @@ def load_teams_for_rule(fmt: str, rule: str, *, native_only: bool = False) -> li
     if not native_only and rules.is_reviewed(rule) and sp_team_count(teams) <= MIN_NATIVE_SP_TEAMS:
         prev = rules.previous_rule(rule)
         if prev:
-            prior: list[dict[str, Any]] = []
-            for jf in files:
-                season, _ = jf.stem.rsplit("_", 1)
-                file_rule = _SEASON_RULE.get(season)
-                prior.extend(_read_jsonl_for_rule(jf, file_rule, prev))
-            teams.extend(_filter_prior_rule_teams(prior, fmt, rule, prev))
+            # A direct (fresh) load re-validates; the process-cached pool reuses the shared result.
+            teams.extend(row for _, row in prior_rule_rows(fmt, rule, prev, reuse=reuse_prior_filter))
     return teams
 
 
@@ -248,7 +301,7 @@ def cached_teams_for_rule(fmt: str, rule: str, *, native_only: bool = False) -> 
     cached = _RULE_TEAM_CACHE.get(key)
     if cached is not None and cached[0] == token:
         return cached[1]
-    teams = load_teams_for_rule(fmt, rule, native_only=native_only)
+    teams = load_teams_for_rule(fmt, rule, native_only=native_only, reuse_prior_filter=True)
     _RULE_TEAM_CACHE[key] = (token, teams)
     return teams
 
@@ -258,6 +311,8 @@ def clear_cached_teams_for_rule(fmt: str, rule: str) -> None:
     base = str(data_dir())
     _RULE_TEAM_CACHE.pop((base, fmt, rule), None)
     _RULE_TEAM_CACHE.pop((base, fmt, f"{rule}:native"), None)
+    for key in [k for k in _PRIOR_RULE_CACHE if k[:3] == (base, fmt, rule)]:
+        _PRIOR_RULE_CACHE.pop(key, None)
     _RULE_ABSENT_CACHE.clear()
 
 

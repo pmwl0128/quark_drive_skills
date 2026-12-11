@@ -6,6 +6,7 @@ import {
   type Capabilities, type KnownCapability,
 } from "@pokemon-champions/protocol";
 import { createContext, useContext, useEffect, useState, type ReactNode } from "react";
+import { signalAppReady } from "../appReady.ts";
 import { useT } from "../i18n.ts";
 import { HttpError, setProjectionVersion, type RuntimeAdapter } from "./adapter.ts";
 import { loadRuntimeConfig } from "./config.ts";
@@ -50,6 +51,8 @@ interface RuntimeState {
   can: (id: KnownCapability) => boolean;
   /** Optional `battle-media-pack` base URL loaded once from `runtime-config.json`. */
   battleMediaBase?: string;
+  /** Whether the mounted `battle-media-pack` includes Champions 3D sprites (false = pixel-only pack). */
+  battleMedia3d?: boolean;
 }
 
 const RuntimeContext = createContext<RuntimeState | null>(null);
@@ -75,7 +78,9 @@ export function RuntimeProvider({ children }: { children: ReactNode }) {
     (async () => {
       try {
         const cfg = await loadRuntimeConfig();
-        document.title = cfg.runtime === "online" ? "Quark Drive Web" : "Quark Drive Console";
+        // The desktop client is a product of its own: its window, taskbar and installer say "Quark Drive".
+        document.title = cfg.runtime === "online" ? "Quark Drive Web"
+          : cfg.shell === "desktop" ? "Quark Drive" : "Quark Drive Console";
         let adapter: RuntimeAdapter;
         if (cfg.runtime === "local") {
           const local = new LocalAdapter(cfg);
@@ -113,6 +118,7 @@ export function RuntimeProvider({ children }: { children: ReactNode }) {
             capabilities,
             can: (id) => hasCapability(capabilities, id),
             ...(cfg.battleMediaBase ? { battleMediaBase: cfg.battleMediaBase } : {}),
+            ...(typeof cfg.battleMedia3d === "boolean" ? { battleMedia3d: cfg.battleMedia3d } : {}),
           },
         });
       } catch (e) {
@@ -127,6 +133,11 @@ export function RuntimeProvider({ children }: { children: ReactNode }) {
     })();
     return () => { cancelled = true; };
   }, []);
+
+  // These screens are final: let a startup screen covering the load step aside so they are seen.
+  useEffect(() => {
+    if (boot.phase === "incompatible" || boot.phase === "error") signalAppReady();
+  }, [boot.phase]);
 
   if (boot.phase === "loading") return <div className="spinner">{t("state.loading")}</div>;
   if (boot.phase === "incompatible") {

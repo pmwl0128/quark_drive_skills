@@ -8,6 +8,8 @@ import asyncio
 import json
 import os
 import re
+import sys
+import threading
 import time
 import hashlib
 import math
@@ -49,6 +51,24 @@ PANEL_KINDS = ("decision", "intake-answer")
 def _iso(epoch: float) -> str:
     return datetime.fromtimestamp(epoch, timezone.utc).isoformat(timespec="seconds")
 _DEPLOYMENT_ID_RE = re.compile(r"[A-Za-z0-9][A-Za-z0-9._-]{2,80}\Z")
+
+# The startup prewarm's GIL-heavy stage waits this long without a new request (the first page has
+# finished loading), but never longer than the cap.
+PREWARM_QUIET_S = 1.0
+PREWARM_QUIET_MAX_S = 15.0
+
+
+class _RequestClock:
+    """Notes when the latest HTTP request arrived. Pure ASGI, so streamed bodies (NDJSON, SSE)
+    pass through untouched; installed only when the bridge prewarms."""
+
+    def __init__(self, app: Any, clock: dict[str, float]) -> None:
+        self.app, self.clock = app, clock
+
+    async def __call__(self, scope: Any, receive: Any, send: Any) -> None:
+        if scope["type"] == "http":
+            self.clock["last"] = time.monotonic()
+        await self.app(scope, receive, send)
 
 DEX_KINDS = ("pokemon", "move", "item", "ability", "nature")
 DEX_MAPPERS = {"pokemon": mappers.map_pokemon, "move": mappers.map_move,
@@ -133,21 +153,56 @@ class _SpaStaticFiles(StaticFiles):
         return response
 
 
+def battle_media_pack_sprites(pack_dir: Path) -> tuple[bool, bool]:
+    """Return `(has_champions_3d, has_classic_pixel)` for a local `battle-media-pack`.
+
+    Manifest flags win; a missing/unreadable manifest or a false flag falls back to the sprite
+    directory actually shipped (`sprites/champions-static`, `sprites/gen5`). Shared by `pcui serve`
+    and the desktop sidecar so both gate `/battle-media` identically."""
+    doc: dict[str, Any] = {}
+    mpath = pack_dir / "manifest.json"
+    if mpath.is_file():
+        try:
+            loaded = json.loads(mpath.read_text(encoding="utf-8"))
+            doc = loaded if isinstance(loaded, dict) else {}
+        except (OSError, ValueError):
+            doc = {}
+    has_3d = bool(doc.get("hasChampions3d")) or (pack_dir / "sprites" / "champions-static").is_dir()
+    has_pixel = bool(doc.get("hasClassicPixel")) or (pack_dir / "sprites" / "gen5").is_dir()
+    return has_3d, has_pixel
+
+
+def _battle_media_has_sprites(pack_dir: Path) -> bool:
+    """Return True when a local `battle-media-pack` ships uniform 3D or crisp pixel front/back sprites."""
+    return any(battle_media_pack_sprites(pack_dir))
+
+
 def create_app(store: Store, pool: WorkerPool, security: Security,
                deployment_id: str | None = None,
                dist_dir: Path | None = None,
                projection_dir: Path | None = None,
                bind_host: str = "127.0.0.1", workspace=None,
                enable_replay: bool | None = None,
-               battle_media_base: str | None = None) -> FastAPI:
+               enable_battle: bool | None = None,
+               capabilities_filter: Any = None,
+               battle_media_base: str | None = None,
+               battle_media_dir: Path | None = None,
+               runtime_extra: dict[str, Any] | None = None,
+               prewarm: bool = False) -> FastAPI:
     replay_enabled = (
         os.environ.get("PCUI_ENABLE_REPLAY_API") == "1"
         if enable_replay is None else bool(enable_replay)
+    )
+    battle_enabled = (
+        os.environ.get("PCUI_ENABLE_BATTLE_API") == "1"
+        if enable_battle is None else bool(enable_battle)
     )
     media_base = (
         (battle_media_base if battle_media_base is not None else os.environ.get("PCUI_BATTLE_MEDIA_BASE", ""))
         .strip() or None
     )
+    if media_base is None and battle_media_dir is not None and battle_media_dir.is_dir() and _battle_media_has_sprites(battle_media_dir):
+        media_base = "/battle-media"
     if deployment_id is not None and not _DEPLOYMENT_ID_RE.fullmatch(deployment_id):
         raise ValueError(f"invalid deployment id: {deployment_id!r}")
     app = FastAPI(title="pcui bridge", docs_url=None, redoc_url=None, openapi_url=None)
@@ -385,9 +440,12 @@ def create_app(store: Store, pool: WorkerPool, security: Security,
 
     @app.get("/runtime-config.json")
     async def runtime_config():
-        doc = {"runtime": "local", "apiBase": "/api", "projectionBase": "/projection"}
+        # Host-specific hints (the desktop client adds `shell`) never override the core keys.
+        doc = {**(runtime_extra or {}), "runtime": "local", "apiBase": "/api", "projectionBase": "/projection"}
         if media_base:
             doc["battleMediaBase"] = media_base
+            if "battleMedia3d" not in doc and battle_media_dir is not None and battle_media_dir.is_dir():
+                doc["battleMedia3d"] = battle_media_pack_sprites(battle_media_dir)[0]
         return doc
 
     @app.get("/api/health")
@@ -406,13 +464,56 @@ def create_app(store: Store, pool: WorkerPool, security: Security,
                     assemble, pool, deployment_id, None, report)
                 if replay_enabled and "replay.workbench" not in caps.get("capabilities", []):
                     caps = {**caps, "capabilities": [*caps.get("capabilities", []), "replay.workbench"]}
+                if battle_enabled and "battle.client" not in caps.get("capabilities", []):
+                    caps = {**caps, "capabilities": [*caps.get("capabilities", []), "battle.client"]}
                 state["capabilities"] = caps
                 state["projection_stale"] = bool(report.get("projectionStale"))
         return state["capabilities"]
 
     @app.get("/api/capabilities")
     async def capabilities():
-        return await assembled_capabilities()
+        base = await assembled_capabilities()
+        if callable(capabilities_filter):
+            return capabilities_filter({**base, "capabilities": list(base.get("capabilities", []))})
+        return base
+
+    if prewarm:
+        # Do the first pages' expensive reads while the UI is still loading, the way a release does
+        # them at build time (build_projection): the handshake, then the opponent-cache views.
+        # Each stage's own lock makes a request that arrives early wait for this pass rather than
+        # start a second one; a failure leaves that cache empty, so the request retries and reports.
+        activity = {"last": time.monotonic()}
+        app.add_middleware(_RequestClock, clock=activity)
+
+        async def _prewarm() -> None:
+            try:
+                await assembled_capabilities()
+            except Exception as exc:  # noqa: BLE001 - the first request retries it
+                print(f"WARNING: capabilities prewarm failed: {exc!r}", file=sys.stderr, flush=True)
+            # After the handshake on purpose: its source fingerprints leave the prior-rule
+            # validation process-cached, which the opponent-cache load then reuses instead of
+            # racing it. Parsing and mapping that cache holds the GIL for seconds, so it also waits
+            # for the first page to stop requesting (it delayed the home page's first paint ~0.4 s);
+            # a page that needs the cache sooner loads it itself under the same lock.
+            deadline = time.monotonic() + PREWARM_QUIET_MAX_S
+            while time.monotonic() < deadline and time.monotonic() - activity["last"] < PREWARM_QUIET_S:
+                await asyncio.sleep(0.1)
+            for fmt in ("single", "double"):     # single first, every page's default format
+                try:
+                    await asyncio.to_thread(oppcache_view, fmt, "sets")
+                except Exception as exc:  # noqa: BLE001 - the first request retries it
+                    print(f"WARNING: opponent cache prewarm ({fmt}) failed: {exc!r}",
+                          file=sys.stderr, flush=True)
+
+        @app.on_event("startup")
+        async def _start_prewarm() -> None:
+            state["prewarm"] = asyncio.create_task(_prewarm())
+
+        @app.on_event("shutdown")
+        async def _stop_prewarm() -> None:
+            task = state.pop("prewarm", None)
+            if task is not None and not task.done():
+                task.cancel()
 
     @app.get("/api/console")
     async def console_status():
@@ -820,6 +921,70 @@ def create_app(store: Store, pool: WorkerPool, security: Security,
 
     # -- team: opponent matchup cache (KO matrix + derived check grid) -------------------
 
+    # One load of the ~40 MB opponent cache serves every lean view, as build_projection's release
+    # export does: a page asks for two or three views at once (the matchup page: ko + sets), and
+    # each used to parse and re-validate the whole file on its own. The full matrix behind
+    # `details` (~15 MB mapped per format) stays on demand rather than resident for both formats.
+    oppcache_locks = {"single": threading.Lock(), "double": threading.Lock()}
+    lean_oppviews = ("checks", "ko", "sets")
+
+    def _oppcache_hit(key: str, mtime: float) -> tuple[Any, bytes | None] | None:
+        cached = oppcache_cache.get(key)
+        if cached is None or cached[0] != mtime:
+            return None
+        expiry = cached[1].get("teamEvidenceExpiresAt")
+        if expiry is not None and datetime.now(timezone.utc) >= datetime.fromisoformat(expiry):
+            return None
+        return cached[1], cached[2]
+
+    def _store_oppview(key: str, mtime: float, view: str, dto: Any) -> tuple[Any, bytes | None]:
+        # A lean view is fetched whole and often, so keep its JSON body rendered once -- the bytes
+        # JSONResponse renders, as a release serves a prebuilt file. Re-encoding the ~3 MB ko grid
+        # through FastAPI cost ~280 ms per request. The full matrix is only ever sliced (details).
+        body = JSONResponse(dto).body if view in lean_oppviews else None
+        oppcache_cache[key] = (mtime, dto, body)
+        return dto, body
+
+    def _map_oppview(cache: dict, view: str) -> Any:
+        if view == "checks":
+            return mappers.map_oppcheck_grid(cache, mappers.derive_oppcheck_grid(cache))
+        if view == "ko":
+            return mappers.map_oppko_grid(cache)
+        if view == "sets":
+            return mappers.map_oppsets(cache)
+        return mappers.map_oppcache(cache)
+
+    def oppcache_view(fmt: str, view: str) -> tuple[Any, bytes | None] | None:
+        """(mapped DTO, rendered body for a lean view) of the current rule's opponent cache, or None
+        when it has not been built; "matrix" backs details. Reused until the file's mtime changes
+        or its team evidence expires."""
+        current = json.loads((META_DATA / "current.json").read_text(encoding="utf-8"))
+        rule = current["current"]["rule"]        # the opponent cache is keyed by RULE
+        path = META_DATA.parent.parent / "pokemon-champions-team" / "data" \
+            / "opponent_cache" / f"{rule}_{fmt}.json"
+        if not path.exists():
+            return None
+        key = f"{fmt}:{view}"
+        mtime = path.stat().st_mtime
+        hit = _oppcache_hit(key, mtime)
+        if hit is not None:
+            return hit
+        with oppcache_locks[fmt]:     # a concurrent view request waits for this load, not repeats it
+            hit = _oppcache_hit(key, mtime)
+            if hit is not None:
+                return hit
+            cache = mappers.load_oppcache(fmt, rule)
+            # The requested view reports its own failure; the others are best-effort.
+            out = _store_oppview(key, mtime, view, _map_oppview(cache, view))
+            for other in lean_oppviews:
+                if other == view or _oppcache_hit(f"{fmt}:{other}", mtime) is not None:
+                    continue
+                try:
+                    _store_oppview(f"{fmt}:{other}", mtime, other, _map_oppview(cache, other))
+                except Exception:  # noqa: BLE001 - left unmapped: its own request maps and reports
+                    pass
+            return out
+
     @app.get("/api/team/oppcache")
     async def team_oppcache(format: str = "single", view: str = "matrix", species: str | None = None):
         if format not in ("single", "double"):
@@ -830,32 +995,14 @@ def create_app(store: Store, pool: WorkerPool, security: Security,
             raise HTTPException(400, "species is required for details")
 
         def _load() -> Any:
-            # Read + map off the event loop; reuse the mapped DTO until the cache file's mtime
-            # changes (mapping the whole grid — and deriving checks — is not cheap to repeat).
-            current = json.loads((META_DATA / "current.json").read_text(encoding="utf-8"))
-            rule = current["current"]["rule"]        # the opponent cache is keyed by RULE
-            path = META_DATA.parent.parent / "pokemon-champions-team" / "data" \
-                / "opponent_cache" / f"{rule}_{format}.json"
-            if not path.exists():
+            # Read + map off the event loop (mapping the grid and deriving checks is not cheap).
+            hit = oppcache_view(format, "matrix" if view == "details" else view)
+            if hit is None:
                 return None
-            key = f"{format}:{'matrix' if view == 'details' else view}"
-            mtime = path.stat().st_mtime
-            cached = oppcache_cache.get(key)
-            expiry = cached[1].get("teamEvidenceExpiresAt") if cached else None
-            expired = expiry is not None and datetime.now(timezone.utc) >= datetime.fromisoformat(expiry)
-            if cached is None or cached[0] != mtime or expired:
-                cache = mappers.load_oppcache(format, rule)
-                if view == "checks":
-                    dto = mappers.map_oppcheck_grid(cache, mappers.derive_oppcheck_grid(cache))
-                elif view == "ko":
-                    dto = mappers.map_oppko_grid(cache)
-                elif view == "sets":
-                    dto = mappers.map_oppsets(cache)
-                else:
-                    dto = mappers.map_oppcache(cache)
-                cached = (mtime, dto)
-                oppcache_cache[key] = cached
-            return mappers.map_oppdetails(cached[1], species) if view == "details" else cached[1]
+            dto, body = hit
+            if view == "details":
+                return mappers.map_oppdetails(dto, species)
+            return Response(body, media_type="application/json") if body is not None else dto
 
         try:
             dto = await asyncio.to_thread(_load)
@@ -1290,6 +1437,9 @@ def create_app(store: Store, pool: WorkerPool, security: Security,
         @app.get("/projection/{_path:path}")
         async def projection_missing(_path: str):
             raise HTTPException(404, "projection not built")
+
+    if battle_media_dir is not None and battle_media_dir.is_dir():
+        app.mount("/battle-media", StaticFiles(directory=str(battle_media_dir)), name="battle-media")
 
     if dist_dir is not None and dist_dir.is_dir():
         app.mount("/", _SpaStaticFiles(directory=str(dist_dir), html=True), name="spa")

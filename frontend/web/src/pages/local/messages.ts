@@ -10,6 +10,7 @@ export const useLocalT = defineMessages({
   import: { zh: "导入我的队伍", en: "Import my team", ja: "チームを取り込む" },
   emptyTitle: { zh: "从你的队伍开始", en: "Start with your team", ja: "自分のチームから始める" },
   emptyBody: { zh: "导入一支队伍，或在下方写下新的建队想法。", en: "Import a team, or describe a new one below.", ja: "チームを取り込むか、下に新しい構築のアイデアを書いてください。" },
+  emptyBodyApp: { zh: "导入一支队伍，就能一键带去伤害计算、模拟和耐久调整。", en: "Import a team to take it straight into damage calcs, matchups and tuning.", ja: "チームを取り込むと、ダメージ計算・シミュレーション・耐久調整へすぐ持ち込めます。" },
   unavailable: { zh: "当前无法读取工作区资料库，仍可使用计算工具。请到宝可梦存储页面检查存储位置。", en: "The workspace library cannot be read. Tools remain available. Check its location on the Storage page.", ja: "ワークスペースを読み込めません。計算ツールは利用できます。ボックスページで保存先を確認してください。" },
   selectHint: { zh: "选择队伍后，可直接送去诊断、对位或调校。", en: "Choose a team to diagnose, compare or tune it.", ja: "チームを選ぶと診断・相性分析・調整に進めます。" },
   aiDiagnose: { zh: "交给 AI 诊断", en: "Diagnose with AI", ja: "AIと診断" },
@@ -60,7 +61,10 @@ export const useLocalT = defineMessages({
   competitiveBody: { zh: "从上位构筑与赛事队伍了解环境", en: "Learn from high-ranked and tournament teams", ja: "上位構築と大会チームから環境を把握" },
   replay: { zh: "观赛与复盘", en: "Live & Replay", ja: "観戦・リプレイ" },
   replayBody: { zh: "实时抓屏推演、对手配置反推与单骰子 What-If 分支", en: "Live capture HUD, opponent set inference and single-roll What-If branches", ja: "リアルタイム観戦HUD・相手の型推定・What-If分岐検証" },
+  battle: { zh: "对战", en: "Battle", ja: "対戦" },
+  battleBody: { zh: "现代化对战舞台：Battle Lab 与 Showdown 服务器", en: "The modern battle stage for Battle Lab and Showdown servers", ja: "Battle Lab と Showdown サーバー向けのモダン対戦ステージ" },
   workspaceTitle: { zh: "工作区与备份", en: "Workspace and backup", ja: "ワークスペースとバックアップ" },
   workspaceBody: { zh: "队伍、宝可梦、计算结果和 AI 会话都保存在这个文件夹。备份时先停止本地服务，再复制整个文件夹。", en: "Teams, Pokémon, results and AI sessions live in this folder. To back up, stop the local service and copy the whole folder.", ja: "チーム、ポケモン、計算結果、AIセッションはこのフォルダに保存されます。バックアップ時はローカルサービスを止めてからフォルダごとコピーしてください。" },
+  workspaceBodyApp: { zh: "队伍、宝可梦和计算结果都保存在这个文件夹。备份时先退出客户端，再复制整个文件夹。", en: "Teams, Pokémon and results live in this folder. To back up, quit the client and copy the whole folder.", ja: "チーム、ポケモン、計算結果はこのフォルダに保存されます。バックアップ時はクライアントを終了してからフォルダごとコピーしてください。" },
   workspaceManage: { zh: "更改位置或迁移", en: "Move or change location", ja: "場所の変更・移行" },
 });

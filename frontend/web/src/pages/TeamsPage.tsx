@@ -56,7 +56,7 @@ export function TeamsPage() {
     navigate("/assist?tab=diagnose");
   }, [navigate]);
 
-  if (requested === "diagnose") return <Navigate to={adapter.diagnose ? "/assist?tab=diagnose" : "/sessions"} replace />;
+  if (requested === "diagnose") return <Navigate to={adapter.diagnose ? "/assist?tab=diagnose" : can("team.uep") ? "/sessions" : "/teams"} replace />;
 
   const panel = (id: TeamsTab) => ({
     role: "tabpanel" as const,

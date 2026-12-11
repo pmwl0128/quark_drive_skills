@@ -16,6 +16,8 @@ export function parseRuntimeConfig(raw: Partial<RuntimeConfig> & Record<string, 
     apiBase: typeof raw.apiBase === "string" && raw.apiBase.trim() ? raw.apiBase : "/api",
     projectionBase: typeof raw.projectionBase === "string" && raw.projectionBase.trim() ? raw.projectionBase : "/projection",
     ...(battleMediaBase ? { battleMediaBase } : {}),
+    ...(typeof raw.battleMedia3d === "boolean" ? { battleMedia3d: raw.battleMedia3d } : {}),
+    ...(raw.shell === "desktop" ? { shell: "desktop" as const } : {}),
   };
 }
 

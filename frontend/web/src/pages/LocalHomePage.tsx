@@ -6,7 +6,7 @@ import {
 } from "@pokemon-champions/protocol";
 import {
   IconAlertTriangle, IconArrowRight, IconCalculator, IconChartBar, IconCheck, IconChevronRight, IconFolder,
-  IconHistory, IconPlus, IconShield, IconTargetArrow, IconTimeline, IconTrophy, IconUsers, IconVideo,
+  IconHistory, IconPlus, IconShield, IconSwords, IconTargetArrow, IconTimeline, IconTrophy, IconUsers, IconVideo,
 } from "@tabler/icons-react";
 import { useMemo, useState } from "react";
 import { Link, Navigate, useLocation, useNavigate } from "react-router-dom";
@@ -125,6 +125,10 @@ function Tools() {
       id: "replay", body: "replayBody", to: "/replay", icon: IconVideo,
       show: adapter.runtime === "local" && Boolean(adapter.replay) && capabilities.capabilities.includes("replay.workbench"),
     },
+    {
+      id: "battle", body: "battleBody", to: "/battle", icon: IconSwords,
+      show: Boolean(adapter.battle) && capabilities.capabilities.includes("battle.client"),
+    },
     { id: "damage", body: "damageBody", to: "/calc", icon: IconCalculator, show: can("calc.damage") },
     { id: "speed", body: "speedBody", to: "/calc?tab=speed", icon: IconTimeline, show: can("calc.speedline") },
     { id: "durability", body: "durabilityBody", to: "/calc?tab=tune", icon: IconShield, show: can("team.tune") },
@@ -197,7 +201,7 @@ function RecentTeams({ team }: { team: ReturnType<typeof useActiveTeam> }) {
 /** Where everything on this page is kept, and how to back it up. */
 function Workspace() {
   const t = useLocalT();
-  const { adapter } = useRuntime();
+  const { adapter, can } = useRuntime();
   const info = useAsync(() => adapter.storage?.info() ?? Promise.resolve(null), [adapter.storage]);
   if (info.status !== "ready" || !info.data) return null;
   return <section className="local-workspace" aria-labelledby="local-workspace-heading">
@@ -205,7 +209,7 @@ function Workspace() {
     <div>
       <h2 id="local-workspace-heading">{t("workspaceTitle")}</h2>
       <code title={info.data.path}>{info.data.path}</code>
-      <p>{t("workspaceBody")}</p>
+      <p>{t(can("team.uep") ? "workspaceBody" : "workspaceBodyApp")}</p>
     </div>
     <Link className="second-btn" to="/teams">{t("workspaceManage")}</Link>
   </section>;
@@ -216,6 +220,8 @@ export function LocalHomePage() {
   const st = useT();
   const { lang } = useLang();
   const { can } = useRuntime();
+  // Without an assistant (the desktop client ships no `pcui` CLI) the page is the team and its tools.
+  const agent = can("team.uep");
   const team = useActiveTeam();
   const ruleChange = useRuleChange();
   const sessions = useSessionList(team.record?.id);
@@ -243,21 +249,25 @@ export function LocalHomePage() {
   return <div className="local-home stage-tokens">
     <header className="console-hero">
       <h1><span className="console-capsule"><i aria-hidden />{t("workspace")}</span><span className="console-brand">{t("title")}</span></h1>
-      <LiveBadge />
+      {agent ? <LiveBadge /> : null}
     </header>
-    <Attention sessions={attention} count={sessions.data?.attentionCount ?? 0} />
-    {/* Unknown counts as done, so a step never flashes as open while its data loads. */}
-    <Setup hasTeam={library === undefined || teams.length > 0} hasSession={!sessions.data || sessions.data.totalCount > 0}
-      onStart={() => openTask("build")} />
+    {agent ? <>
+      <Attention sessions={attention} count={sessions.data?.attentionCount ?? 0} />
+      {/* Unknown counts as done, so a step never flashes as open while its data loads. */}
+      <Setup hasTeam={library === undefined || teams.length > 0} hasSession={!sessions.data || sessions.data.totalCount > 0}
+        onStart={() => openTask("build")} />
+    </> : null}
     <div className="local-grid">
-      <section className="local-panel local-request" id="local-request" aria-labelledby="local-request-heading">
-        <NewTaskHead />
-        <NewTaskForm team={doc} teamName={teamName} teamId={record?.id} startTask={task} focusVersion={focusVersion} />
-      </section>
-      <ContinueWorking state={sessions} />
+      {agent ? <>
+        <section className="local-panel local-request" id="local-request" aria-labelledby="local-request-heading">
+          <NewTaskHead />
+          <NewTaskForm team={doc} teamName={teamName} teamId={record?.id} startTask={task} focusVersion={focusVersion} />
+        </section>
+        <ContinueWorking state={sessions} />
+      </> : null}
       <section className="local-panel local-team" aria-labelledby="local-team-heading">
         <ConsoleSectionHead id="local-team-heading" title={t("currentTeam")} mark="team">
-          {record && related ? <Link className="console-head-link" to={`/sessions?team=${encodeURIComponent(record.id)}`}>
+          {agent && record && related ? <Link className="console-head-link" to={`/sessions?team=${encodeURIComponent(record.id)}`}>
             {t("related").replace("{n}", String(related))}<IconChevronRight aria-hidden /></Link> : null}
           <Link className="console-head-link" to="/teams">{t("manage")}<IconChevronRight aria-hidden /></Link>
         </ConsoleSectionHead>
@@ -278,8 +288,10 @@ export function LocalHomePage() {
             })}</div>
             {changed ? <p className="local-rule-note">{t("ruleChanged")}</p> : null}
             <div className="local-team-actions">
-              <button type="button" className="primary-btn" onClick={() => openTask("diagnose")}>{t("aiDiagnose")}<IconArrowRight size={16} aria-hidden /></button>
-              <button type="button" className="second-btn" onClick={() => openTask("rework")}>{t("rework")}</button>
+              {agent ? <>
+                <button type="button" className="primary-btn" onClick={() => openTask("diagnose")}>{t("aiDiagnose")}<IconArrowRight size={16} aria-hidden /></button>
+                <button type="button" className="second-btn" onClick={() => openTask("rework")}>{t("rework")}</button>
+              </> : null}
               {can("team.matchup") ? <button type="button" className="second-btn" onClick={() => {
                 stashMatchupFill({ source: "other", label: teamName, format: doc.format, team: doc }); navigate("/matchup?mode=actual");
               }}>{t("matchup")}</button> : null}
@@ -289,7 +301,7 @@ export function LocalHomePage() {
             </div>
           </> : <div className="local-empty local-team-empty"><span className="local-empty-mark"><IconUsers size={28} aria-hidden /></span>
             <h3>{teams.length ? t("chooseTeam") : t("emptyTitle")}</h3>
-            <p>{library === "unavailable" ? t("unavailable") : teams.length ? t("selectHint") : t("emptyBody")}</p>
+            <p>{library === "unavailable" ? t("unavailable") : teams.length ? t("selectHint") : t(agent ? "emptyBody" : "emptyBodyApp")}</p>
             <div><Link className="primary-btn" to="/teams"><IconPlus size={17} aria-hidden />{t("import")}</Link>
               <button type="button" className="second-btn" onClick={sendCalc}>{t("damage")}</button></div>
           </div>}

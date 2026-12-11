@@ -24,9 +24,11 @@ import {
 } from "@pokemon-champions/protocol";
 import {
   HttpError, fetchJson, postNdjson,
+  type BattleClientApi, type BattleWsEvent, type BattleWsHandle,
   type DexIndexEntry, type ReplayInferenceApi, type ReplayLocalStreamApi, type ReplayStreamEvent,
-  type RuntimeAdapter, type RuntimeConfig, type SessionApi, type WorkspaceApi,
+  type DesktopApi, type RuntimeAdapter, type RuntimeConfig, type SessionApi, type WorkspaceApi,
 } from "./adapter.ts";
+import { createDesktopApi } from "./desktop.ts";
 import { loadProjectionDexIndex } from "./online.ts";
 import { SessionFeed } from "./sessionFeed.ts";
 
@@ -49,7 +51,15 @@ export class LocalAdapter implements RuntimeAdapter {
   }
   readonly runtime = "local" as const;
 
-  constructor(private cfg: RuntimeConfig) {}
+  readonly desktop?: DesktopApi;
+  /** AI sessions need an assistant on the `pcui` CLI, which the desktop client does not ship; without
+   * this surface every session hook stays inert (no event feed is opened). */
+  readonly sessions?: SessionApi;
+
+  constructor(private cfg: RuntimeConfig) {
+    if (cfg.shell === "desktop") this.desktop = createDesktopApi(cfg.apiBase);
+    else this.sessions = this.sessionApi;
+  }
 
   private workspaceId = "";
   readonly storage: WorkspaceApi = {
@@ -206,7 +216,7 @@ export class LocalAdapter implements RuntimeAdapter {
 
   /** UEP session surface (team.uep). Artifact payloads travel as verbatim text — the store's
    * round-trip guarantee ends the moment anyone re-serializes, so no JSON.parse here. */
-  readonly sessions: SessionApi = {
+  private readonly sessionApi: SessionApi = {
     overview: async teamId => SessionOverviewDtoSchema.parse(await this.get(
       `/sessions/overview${teamId ? `?team_id=${encodeURIComponent(teamId)}` : ""}`)),
     list: async (options) => {
@@ -313,5 +323,76 @@ export class LocalAdapter implements RuntimeAdapter {
     },
     endSession: async (sessionId, body) =>
       ReplayEndResponseDtoSchema.parse(await this.post(`/replay/v1/sessions/${encodeURIComponent(sessionId)}/end`, body ?? {})),
+  };
+
+  /** Local-only unified battle transport proxy (`/api/local/battle/v1/*`). */
+  readonly battle: BattleClientApi = {
+    listServers: () => this.get("/local/battle/v1/servers"),
+    saveServer: (body) => this.post("/local/battle/v1/servers", body),
+    deleteServer: async (serverId) => fetchJson(`${this.cfg.apiBase}/local/battle/v1/servers/${encodeURIComponent(serverId)}`, {
+      method: "DELETE",
+      headers: this.workspaceId ? { "X-PCUI-Workspace": this.workspaceId } : {},
+    }),
+    labMe: (serverId) => this.get(`/local/battle/v1/lab/me?serverId=${encodeURIComponent(serverId)}`),
+    labLogin: (body) => this.post("/local/battle/v1/lab/login", body),
+    labRegister: (body) => this.post("/local/battle/v1/lab/register", body),
+    labLogout: (serverId) => this.post("/local/battle/v1/lab/logout", { serverId }),
+    labSwitchUser: (serverId, username) => this.post("/local/battle/v1/lab/switch-user", { serverId, username }),
+    labTrial: (serverId, includePresets = true) =>
+      this.get(`/local/battle/v1/lab/trial?serverId=${encodeURIComponent(serverId)}&presets=${includePresets ? "1" : "0"}`),
+    labPool: (serverId, path) =>
+      this.get(`/local/battle/v1/lab/pool?serverId=${encodeURIComponent(serverId)}&path=${encodeURIComponent(path)}`),
+    labOpponentTeam: (serverId, body) => this.post("/local/battle/v1/lab/opponent-team", { serverId, ...body }),
+    labLiveDecisions: (serverId, room) =>
+      this.get(`/local/battle/v1/lab/live-decisions?serverId=${encodeURIComponent(serverId)}&room=${encodeURIComponent(room)}`),
+    labGameClock: (serverId, room) =>
+      this.get(`/local/battle/v1/lab/game-clock?serverId=${encodeURIComponent(serverId)}&room=${encodeURIComponent(room)}`),
+    labExtendClock: (serverId, room) => this.post("/local/battle/v1/lab/game-clock", { serverId, room }),
+    showdownAssertion: (body) => this.post("/local/battle/v1/showdown/assertion", body),
+    connectWs: (serverId: string, onEvent: (ev: BattleWsEvent) => void): BattleWsHandle => {
+      const proto = location.protocol === "https:" ? "wss:" : "ws:";
+      const base = this.cfg.apiBase.startsWith("http")
+        ? this.cfg.apiBase.replace(/^http/, "ws")
+        : `${proto}//${location.host}${this.cfg.apiBase}`;
+      const wsUrl = `${base}/local/battle/v1/ws?serverId=${encodeURIComponent(serverId)}`;
+      const ws = new WebSocket(wsUrl);
+      const pending: string[] = [];
+      let closedByClient = false;
+      onEvent({ type: "connecting" });
+
+      ws.onopen = () => {
+        while (pending.length > 0 && ws.readyState === WebSocket.OPEN) {
+          ws.send(JSON.stringify({ type: "send", data: pending.shift()! }));
+        }
+      };
+      ws.onmessage = (msg) => {
+        try {
+          const parsed = JSON.parse(String(msg.data)) as BattleWsEvent;
+          if (parsed && typeof parsed.type === "string") onEvent(parsed);
+        } catch {
+          onEvent({ type: "frame", data: String(msg.data) });
+        }
+      };
+      ws.onerror = () => {
+        if (!closedByClient) onEvent({ type: "error", code: "ws_error", message: "本地代理连接异常" });
+      };
+      ws.onclose = (ev) => {
+        if (!closedByClient) onEvent({ type: "closed", reason: ev.reason || `code=${ev.code}` });
+      };
+
+      return {
+        send(rawProtocolFrame: string) {
+          if (ws.readyState === WebSocket.OPEN) {
+            ws.send(JSON.stringify({ type: "send", data: rawProtocolFrame }));
+          } else if (ws.readyState === WebSocket.CONNECTING) {
+            pending.push(rawProtocolFrame);
+          }
+        },
+        close() {
+          closedByClient = true;
+          try { ws.close(); } catch { /* noop */ }
+        },
+      };
+    },
   };
 }

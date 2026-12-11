@@ -53,6 +53,9 @@ CONFIDENCE_REASON = "vs-observed-build"
 # Worst-first ordering for per-variant readings. C0 (no answer) sorts ahead of C1/C2 so the build a
 # reader must actually prepare for is the first entry.
 _GRADE_ORDER = {"C0": 0, "C1": 1, "C2": 2}
+# (data_dir, format, rule) -> (repset.pool_token, sorted contributing partitions). load_cache,
+# source_fingerprints and the capabilities handshake all ask for the same inventory.
+_PARTITION_CACHE: dict[tuple[str, str, str], tuple[tuple[Any, ...], list[str]]] = {}
 CACHE_SCHEMA_VERSION = 2
 
 # The module that turns a check/matchup/tune question into a calc request. Hashed into the cache's
@@ -128,7 +131,7 @@ def team_seasons_for_rule(fmt: str, rule: str) -> list[str]:
                     return sorted({str(entry["season"]) for entry in matching if entry.get("season")})
         except (json.JSONDecodeError, OSError, TypeError, ValueError):
             pass
-    return repset.seasons_in(repset.load_teams_for_rule(fmt, rule))
+    return repset.seasons_in(repset.cached_teams_for_rule(fmt, rule))
 
 
 def team_partitions_for_rule(fmt: str, rule: str) -> list[str]:
@@ -145,26 +148,26 @@ def team_partitions_for_rule(fmt: str, rule: str) -> list[str]:
                                    for entry in matching if (entry.get("partition") or entry.get("season"))})
         except (json.JSONDecodeError, OSError, TypeError, ValueError):
             pass
+    team_dir = repset.data_dir()
+    key = (str(team_dir), fmt, rule)
+    token = repset.pool_token(team_dir, fmt, rule)
+    hit = _PARTITION_CACHE.get(key)
+    if hit is not None and hit[0] == token:
+        return list(hit[1])
     partitions: set[str] = set()
     native_sp = 0
-    prior_rule = rules.previous_rule(rule) if rules.is_reviewed(rule) else None
-    prior_candidates: list[tuple[str, list[dict[str, Any]]]] = []
-    for path in sorted(repset.data_dir().glob(f"*_{fmt}.jsonl")):
-        rows = repset._read_jsonl(path)
-        part = path.stem.rsplit("_", 1)[0]
-        native_rows = [team for team in rows if team.get("rule") == rule]
+    for path in sorted(team_dir.glob(f"*_{fmt}.jsonl")):
+        native_rows = [team for team in repset._read_jsonl(path) if team.get("rule") == rule]
         if native_rows:
-            partitions.add(part)
+            partitions.add(path.stem.rsplit("_", 1)[0])
             native_sp += repset.sp_team_count(native_rows)
-        elif prior_rule:
-            cand = [team for team in rows if team.get("rule") == prior_rule]
-            if cand:
-                prior_candidates.append((part, cand))
-    if native_sp <= repset.MIN_NATIVE_SP_TEAMS and prior_candidates:
-        for part, cand in prior_candidates:
-            if repset._filter_prior_rule_teams(cand, fmt, rule, prior_rule):
-                partitions.add(part)
-    return sorted(partitions)
+    prior_rule = rules.previous_rule(rule) if rules.is_reviewed(rule) else None
+    if prior_rule and native_sp <= repset.MIN_NATIVE_SP_TEAMS:
+        # The same validated prior-rule rows the pool borrows (one batched filter, process-cached).
+        partitions.update(part for part, _ in repset.prior_rule_rows(fmt, rule, prior_rule))
+    result = sorted(partitions)
+    _PARTITION_CACHE[key] = (token, result)
+    return list(result)
 
 
 def calculation_authority() -> dict:

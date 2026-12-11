@@ -237,7 +237,7 @@ const STRINGS = {
   "nav.sessions": { zh: "会话", en: "Sessions", ja: "セッション" },
   "nav.assistant": { zh: "辅助", en: "Assist", ja: "サポート" },
   "nav.battle": { zh: "对战", en: "Battle", ja: "対戦" },
-  "nav.battleBeta": { zh: "内测", en: "Beta", ja: "β" },
+  "nav.beta": { zh: "内测", en: "Beta", ja: "β" },
   "battle.beta.badge": { zh: "邀请码内测", en: "Invite-only beta", ja: "招待制βテスト" },
   "battle.beta.body": {
     zh: "模型对战实验室暂未开放公开注册，欢迎加入交流群申请邀请码参与内测。",

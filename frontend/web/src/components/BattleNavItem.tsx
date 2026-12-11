@@ -63,7 +63,7 @@ export function BattleNavItem() {
         onClick={() => setOpen((value) => !value)}
       >
         <span>{t("nav.battle")}</span>
-        <span className="nav-beta-tag">{t("nav.battleBeta")}</span>
+        <span className="nav-beta-tag">{t("nav.beta")}</span>
       </button>
       {open && createPortal(
         <div

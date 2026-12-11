@@ -2,6 +2,7 @@ import { EscapeLayers } from "./components/EscapeLayers.tsx";
 import "./components/build/styles.fields.css";
 import { Component, Suspense, lazy, useEffect, useRef, useState, type ComponentType, type ReactNode } from "react";
 import { Link, Navigate, NavLink, Route, Routes, useLocation } from "react-router-dom";
+import { signalAppReady } from "./appReady.ts";
 import { BRAND_LOGO } from "./assets/icons.ts";
 import { PageRailProvider, SearchEntry, useSiteSearch } from "./components/SideRail.tsx";
 import { LibraryDockButton } from "./components/LibraryDockButton.tsx";
@@ -34,8 +35,13 @@ const replayPageModules = import.meta.env.VITE_ENABLE_REPLAY === "1"
   ? import.meta.glob<{ ReplayWorkbenchPage: ComponentType }>("./pages/replay/index.ts")
   : {};
 const loadReplayPage = replayPageModules["./pages/replay/index.ts"];
+const battlePageModules = import.meta.env.VITE_ENABLE_BATTLE === "1"
+  ? import.meta.glob<{ BattleClientPage: ComponentType }>("./pages/battle/index.ts")
+  : {};
+const loadBattlePage = battlePageModules["./pages/battle/index.ts"];
 const LocalHomePage = lazy(() => import("./pages/LocalHomePage.tsx").then(m => ({ default: m.LocalHomePage })));
 // Only a runtime with a session feed can lose it; the online entry never loads this.
+const DesktopMenu = lazy(() => import("./components/desktop/DesktopMenu.tsx").then(m => ({ default: m.DesktopMenu })));
 const ConnectionNotice = lazy(() => import("./components/session/ConnectionNotice.tsx").then(m => ({ default: m.ConnectionNotice })));
 
 const RankingPage = lazy(() => loadRankingPage().then((m) => ({ default: m.RankingPage })));
@@ -58,10 +64,15 @@ const SessionPage = lazy(() => loadUepPages().then((m) => ({ default: m.SessionP
 const ReplayWorkbenchPage = loadReplayPage
   ? lazy(() => loadReplayPage().then((m) => ({ default: m.ReplayWorkbenchPage })))
   : null;
+// Opt-in Battle Client chunk (VITE_ENABLE_BATTLE=1); default public builds omit it completely.
+const BattleClientPage = loadBattlePage
+  ? lazy(() => loadBattlePage().then((m) => ({ default: m.BattleClientPage })))
+  : null;
 
-function NavItem({ to, label, preload, end = false }: {
+function NavItem({ to, label, badge, preload, end = false }: {
   to: string;
   label: string;
+  badge?: string;
   preload?: () => Promise<unknown>;
   end?: boolean;
 }) {
@@ -69,6 +80,7 @@ function NavItem({ to, label, preload, end = false }: {
     <NavLink to={to} end={end} className={({ isActive }) => (isActive ? "active" : "")}
       onPointerEnter={preload} onFocus={preload}>
       {label}
+      {badge ? <span className="nav-beta-tag">{badge}</span> : null}
     </NavLink>
   );
 }
@@ -102,11 +114,20 @@ class AppErrorBoundary extends Component<{ children: ReactNode }, { failed: bool
 
   componentDidCatch(error: Error) {
     console.error("UI render failed", error);
+    signalAppReady();
   }
 
   render() {
     return this.state.failed ? <PageCrashFallback /> : this.props.children;
   }
+}
+
+/** Sits beside the routes inside their Suspense boundary, so it commits only together with the first page. */
+function FirstScreenReady() {
+  useEffect(() => {
+    signalAppReady();
+  }, []);
+  return null;
 }
 
 /** A route change starts at the top — unless the link names a section of the page (`/#home-install`),
@@ -196,6 +217,27 @@ function Shell({ theme, setTheme }: { theme: ThemePreference; setTheme: (theme: 
   const { adapter, capabilities, can } = useRuntime();
   const t = useT();
   const { lang, setLang } = useLang();
+  const nav = useRef<HTMLElement>(null);
+  const { pathname } = useLocation();
+  useEffect(() => {
+    // A narrow window (the desktop client's pinned mini window, a phone) scrolls the section rail;
+    // keep the current section in view instead of leaving it clipped at the edge.
+    const reveal = () => {
+      const bar = nav.current;
+      const active = bar?.querySelector<HTMLElement>("a.active");
+      if (!bar || !active || bar.scrollWidth <= bar.clientWidth) return;
+      const a = active.getBoundingClientRect();
+      const b = bar.getBoundingClientRect();
+      if (a.left < b.left || a.right > b.right) bar.scrollBy({ left: a.left - b.left - (b.width - a.width) / 2 });
+    };
+    // The rail's width also changes without a window resize (a lazy top-bar tool arriving), so watch
+    // the rail itself; the observer's first callback covers the initial check.
+    const bar = nav.current;
+    if (!bar) return;
+    const observer = new ResizeObserver(reveal);
+    observer.observe(bar);
+    return () => observer.disconnect();
+  }, [pathname]);
   const showAssistant = (can("team.validate") && !!adapter.diagnose)
     || (can("llm.qa") && !!adapter.qa)
     || (can("llm.builder") && !!adapter.builder);
@@ -204,6 +246,11 @@ function Shell({ theme, setTheme }: { theme: ThemePreference; setTheme: (theme: 
     && adapter.replay
     && (capabilities.capabilities.includes("replay.workbench")
       || capabilities.capabilities.includes("replay.api")),
+  );
+  const showBattle = Boolean(
+    BattleClientPage
+    && adapter.battle
+    && capabilities.capabilities.includes("battle.client"),
   );
   return (
     <div className="shell">
@@ -215,9 +262,10 @@ function Shell({ theme, setTheme }: { theme: ThemePreference; setTheme: (theme: 
         <SearchEntry onFallbackIntent={() => void MetaSearch.preload().catch(() => {})} />
         <Link className="logo" to="/" aria-label={t("nav.home")}>
           <img src={BRAND_LOGO} alt="" aria-hidden />
-          <span className="logo-text">Quark Drive{" "}<span className="logo-sub">{adapter.runtime === "local" ? "Console" : "Web"}</span></span>
+          {/* The desktop client is plain "Quark Drive", like its window title and installer. */}
+          <span className="logo-text">Quark Drive{adapter.desktop ? null : <>{" "}<span className="logo-sub">{adapter.runtime === "local" ? "Console" : "Web"}</span></>}</span>
         </Link>
-        <nav aria-label={t("a11y.primaryNav")}>
+        <nav ref={nav} aria-label={t("a11y.primaryNav")}>
           <NavItem to="/ranking" label={t("nav.ranking")} preload={loadRankingPage} />
           <NavItem to="/dex" label={t("nav.dex")} preload={loadDexPage} />
           {can("calc.damage") && (
@@ -235,11 +283,17 @@ function Shell({ theme, setTheme }: { theme: ThemePreference; setTheme: (theme: 
             <NavItem to="/sessions" label={t("nav.sessions")} preload={loadUepPages} />
           )}
           {showReplay && (
-            <NavItem to="/replay" label={t("nav.replay")} preload={loadReplayPage} />
+            <NavItem to="/replay" label={t("nav.replay")}
+              badge={capabilities.capabilities.includes("replay.api") ? t("nav.beta") : undefined} preload={loadReplayPage} />
           )}
-          {/* Battle Lab is invite-only beta on its own origin: open a gentle anchored popover with
-              the community QQ group for invite requests plus a direct link for existing testers. */}
-          <BattleNavItem />
+          {showBattle ? (
+            <NavItem to="/battle" label={t("nav.battle")} preload={loadBattlePage} />
+          ) : (
+            /* Battle Lab is invite-only beta on its own origin: open a gentle anchored popover with
+                the community QQ group for invite requests plus a direct link for existing testers.
+                No client route and no preload of another app's chunk. */
+            <BattleNavItem />
+          )}
         </nav>
         <span className="env num" title={capabilities.deploymentId}>
           <span>{capabilities.environment.season} · {capabilities.environment.rule}</span>
@@ -253,6 +307,7 @@ function Shell({ theme, setTheme }: { theme: ThemePreference; setTheme: (theme: 
           <option value="ja">日本語</option>
         </AdaptiveSelect>
         <ThemeToggle theme={theme} onChange={setTheme} />
+        {adapter.desktop ? <Suspense fallback={null}><DesktopMenu desktop={adapter.desktop} /></Suspense> : null}
         <LibraryDockButton preload={() => void LibraryDock.preload().catch(() => {})} />
       </header>
       <LibraryDockLayer />
@@ -287,8 +342,12 @@ function Shell({ theme, setTheme }: { theme: ThemePreference; setTheme: (theme: 
           {showReplay && ReplayWorkbenchPage && (
             <Route path="/replay" element={<ReplayWorkbenchPage />} />
           )}
+          {showBattle && BattleClientPage && (
+            <Route path="/battle" element={<BattleClientPage />} />
+          )}
           <Route path="*" element={<MissingRoute />} />
           </Routes>
+          <FirstScreenReady />
         </Suspense>
       </main>
       <SiteFooter />

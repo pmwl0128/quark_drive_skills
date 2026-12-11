@@ -19,11 +19,19 @@ def run_cli(cli_id: str, argv: list[str], stdin: str | None = None,
     graceful misses as parseable JSON with exit 0)."""
     cli = CLIS[cli_id]
     creationflags = getattr(subprocess, "CREATE_NO_WINDOW", 0) if sys.platform == "win32" else 0
-    proc = subprocess.run(
-        python_script_cmd(cli, *argv),
-        input=stdin, capture_output=True, text=True, encoding="utf-8",
-        timeout=timeout, cwd=skill_cwd(), creationflags=creationflags,
-    )
+    run_kwargs: dict = {
+        "capture_output": True,
+        "text": True,
+        "encoding": "utf-8",
+        "timeout": timeout,
+        "cwd": skill_cwd(),
+        "creationflags": creationflags,
+    }
+    if stdin is None:
+        run_kwargs["stdin"] = subprocess.DEVNULL
+    else:
+        run_kwargs["input"] = stdin
+    proc = subprocess.run(python_script_cmd(cli, *argv), **run_kwargs)
     if not proc.stdout.strip() and proc.returncode != 0:
         raise SkillError(f"{cli_id} {argv[:2]} failed (exit {proc.returncode}): "
                          f"{proc.stderr.strip()[:500]}")

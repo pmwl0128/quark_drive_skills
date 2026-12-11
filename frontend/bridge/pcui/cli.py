@@ -197,7 +197,9 @@ def cmd_serve(ns) -> int:
                      deployment_id=_projection_deployment_id(ns.projection),
                      dist_dir=Path(ns.dist) if ns.dist else None,
                      projection_dir=Path(ns.projection) if ns.projection else None,
-                     bind_host=ns.host)
+                     battle_media_dir=Path(ns.battle_media) if ns.battle_media else None,
+                     bind_host=ns.host,
+                     prewarm=True)
     # Atomic exclusive claim: closes the TOCTOU between the check above and marker creation —
     # a concurrent `serve` that lost the race here cannot clobber the winner's marker.
     if not claim_daemon_file(ns.port, security.cli_secret):
@@ -304,6 +306,9 @@ def cmd_online_serve(ns) -> int:
     tester_keys = TesterKeyStore(data_dir() / "tester-keys.db")
     api_keys = ApiKeyStore(data_dir() / "api-keys.db")
     client_keys = ClientKeyStore(data_dir() / "client-keys.db") if ClientKeyStore is not None else None
+    if client_keys is not None:
+        # Non-secret: lets an operator match the server key against the fp printed by build_sidecar.py.
+        print(f"client license signing key fp {client_keys.pubkey_fingerprint}", file=sys.stderr, flush=True)
     access_log = AccessLog(data_dir() / "access-log.db")
     pool = WorkerPool()
     app = create_online_app(
@@ -687,6 +692,12 @@ def main(argv: list[str] | None = None) -> int:
                        default=str(_web / "public/projection")
                        if (_web / "public/projection").is_dir() else None,
                        help=i18n.t("projection_help"))
+    _default_battle_media = os.environ.get("PCUI_BATTLE_MEDIA_DIR", "").strip() or (
+        str(PROJECT_ROOT / ".cache" / "battle-media-pack")
+        if (PROJECT_ROOT / ".cache" / "battle-media-pack" / "manifest.json").is_file() else None
+    )
+    serve.add_argument("--battle-media", default=_default_battle_media,
+                       help="Optional offline battle-media-pack directory mounted at /battle-media")
     serve.set_defaults(fn=cmd_serve)
 
     online = sub.add_parser("online-serve", help=i18n.t("online_help"))

@@ -1,0 +1,47 @@
+/* The desktop client's top-bar menu (DesktopMenu.tsx). Same popover language as the export menu. */
+.desktop-entry { position: relative; display: inline-flex; flex: none; }
+.desktop-pop {
+  position: absolute; top: calc(100% + 8px); right: 0; z-index: 80; display: grid; gap: 2px;
+  width: min(300px, calc(100vw - 20px)); padding: 6px; border: 1px solid var(--line-strong); border-radius: 12px;
+  background: var(--panel); box-shadow: var(--shadow-raised);
+}
+.desktop-pop-head {
+  display: flex; align-items: baseline; justify-content: space-between; gap: 10px; padding: 6px 10px 4px;
+}
+.desktop-pop-head strong { font-size: 14px; }
+.desktop-pop-head span { font-size: 12px; color: var(--sub); }
+.desktop-facts { display: grid; gap: 6px; margin: 4px 4px 2px; padding: 8px 10px; border-radius: 9px;
+  background: var(--panel-2); }
+.desktop-facts > div { display: grid; grid-template-columns: 64px minmax(0, 1fr); gap: 8px; align-items: baseline; }
+.desktop-facts dt { font-size: 12px; color: var(--sub); }
+.desktop-facts dd { margin: 0; display: flex; flex-wrap: wrap; align-items: baseline; gap: 4px 8px;
+  font-size: 12.5px; font-weight: 600; min-width: 0; }
+.desktop-facts dd small { font-size: 11.5px; font-weight: 500; color: var(--sub); }
+.desktop-dot { display: inline-flex; align-items: center; gap: 6px; }
+.desktop-dot::before { content: ""; width: 7px; height: 7px; border-radius: 50%; flex: none; background: var(--success); }
+.desktop-dot.warn::before { background: var(--warning); }
+.desktop-wait { color: var(--sub); }
+.desktop-link { display: inline-flex; align-items: center; gap: 1px; margin-left: auto; font-size: 12px;
+  font-weight: 600; color: var(--brand-strong); border-radius: 5px; }
+.desktop-link svg { width: 13px; height: 13px; }
+.desktop-link:focus-visible { outline: 2px solid var(--focus); outline-offset: 2px; }
+.desktop-sep { height: 1px; margin: 4px 6px; background: var(--line); }
+.desktop-row {
+  display: grid; grid-template-columns: 18px minmax(0, 1fr); column-gap: 10px; align-items: center;
+  width: 100%; padding: 7px 10px; border: 0; border-radius: 8px; background: transparent; color: var(--ink);
+  font: inherit; font-size: 13px; text-align: left; cursor: pointer;
+}
+.desktop-row svg { width: 18px; height: 18px; stroke-width: 1.7; color: var(--sub); }
+.desktop-row b { font-weight: 600; }
+.desktop-row small { grid-column: 2; font-size: 11.5px; color: var(--sub); }
+.desktop-row:hover:not(:disabled), .desktop-row:focus-visible { background: var(--panel-2); outline: none; }
+.desktop-row:hover:not(:disabled) svg { color: var(--brand); }
+.desktop-row:disabled { opacity: 0.6; cursor: default; }
+.desktop-status { margin: 2px 10px 6px; font-size: 12px; color: var(--success); overflow-wrap: anywhere; }
+.desktop-status.failed { color: var(--danger); }
+@media (max-width: 720px) {
+  .topbar .desktop-entry { order: 4; }
+}
+@media (pointer: coarse) {
+  .desktop-row { min-height: 44px; }
+}

@@ -31,9 +31,16 @@ export function subscribeLibrary(listener: () => void): () => void {
       for (const notify of listeners) notify();
     };
     const stop = observeStorage(() => { void refresh(); });
-    const timer = window.setInterval(() => { void refresh(); }, 2000);
+    // Other windows and outside edits only show up by re-reading; a hidden page skips the poll and
+    // catches up the moment it is shown again.
+    const timer = window.setInterval(() => { if (document.visibilityState !== "hidden") void refresh(); }, 2000);
+    const onVisible = () => { if (document.visibilityState !== "hidden") void refresh(); };
     window.addEventListener("focus", refresh);
-    subscription = { unsubscribe: () => { active = false; stop(); window.clearInterval(timer); window.removeEventListener("focus", refresh); } };
+    document.addEventListener("visibilitychange", onVisible);
+    subscription = { unsubscribe: () => {
+      active = false; stop(); window.clearInterval(timer);
+      window.removeEventListener("focus", refresh); document.removeEventListener("visibilitychange", onVisible);
+    } };
     void refresh();
   }
   subscription ??= liveQuery(async () => {

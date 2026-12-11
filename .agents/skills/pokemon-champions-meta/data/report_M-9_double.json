@@ -2,7 +2,7 @@
   "season": "M-9",
   "rule": "M-D",
   "format": "double",
-  "generated_at": "2026-12-08T01:46:11+00:00",
+  "generated_at": "2026-12-10T19:31:22+00:00",
   "thresholds": {
     "tiers": [
       {
@@ -50,186 +50,24 @@
   },
   "baseline": {
     "kind": "git-HEAD",
-    "ranking_updated_at": "2026-12-06T07:39:20+00:00",
-    "details_updated_at": "2026-12-06T07:39:20+00:00"
+    "ranking_updated_at": "2026-12-09T10:46:05+00:00",
+    "details_updated_at": "2026-12-09T10:46:05+00:00"
   },
   "current": {
-    "ranking_updated_at": "2026-12-08T01:46:11+00:00",
-    "details_updated_at": "2026-12-08T01:46:11+00:00"
+    "ranking_updated_at": "2026-12-10T19:31:22+00:00",
+    "details_updated_at": "2026-12-10T19:31:22+00:00"
   },
-  "rank_moves": [],
-  "new_entries": [
+  "rank_moves": [
     {
-      "slug": "maushold",
-      "name": "一家鼠",
-      "rank": 71,
-      "tier": "C"
+      "slug": "tatsugiri-curly",
+      "name": "米立龙（上弓姿势）",
+      "old": 24,
+      "new": 30,
+      "delta": -6,
+      "tier": "A"
     }
   ],
-  "dropped": [
-    {
-      "slug": "maushold-four",
-      "name": "一家鼠（四只家庭）",
-      "old": 68,
-      "tier": "C"
-    }
-  ],
-  "config_changes": [
-    {
-      "slug": "maushold",
-      "name": "一家鼠",
-      "rank": 71,
-      "tier": "C",
-      "panel": "abilities",
-      "item": "技术高手",
-      "old_pct": 0.0,
-      "new_pct": 54.1,
-      "delta": 54.1,
-      "kind": "新增",
-      "rank_triggered": true
-    },
-    {
-      "slug": "maushold",
-      "name": "一家鼠",
-      "rank": 71,
-      "tier": "C",
-      "panel": "abilities",
-      "item": "友情防守",
-      "old_pct": 0.0,
-      "new_pct": 45.5,
-      "delta": 45.5,
-      "kind": "新增",
-      "rank_triggered": true
-    },
-    {
-      "slug": "maushold",
-      "name": "一家鼠",
-      "rank": 71,
-      "tier": "C",
-      "panel": "items",
-      "item": "广角镜",
-      "old_pct": 0.0,
-      "new_pct": 56.2,
-      "delta": 56.2,
-      "kind": "新增",
-      "rank_triggered": true
-    },
-    {
-      "slug": "maushold",
-      "name": "一家鼠",
-      "rank": 71,
-      "tier": "C",
-      "panel": "moves",
-      "item": "看我嘛",
-      "old_pct": 0.0,
-      "new_pct": 84.5,
-      "delta": 84.5,
-      "kind": "新增",
-      "rank_triggered": true
-    },
-    {
-      "slug": "maushold",
-      "name": "一家鼠",
-      "rank": 71,
-      "tier": "C",
-      "panel": "moves",
-      "item": "守住",
-      "old_pct": 0.0,
-      "new_pct": 81.1,
-      "delta": 81.1,
-      "kind": "新增",
-      "rank_triggered": true
-    },
-    {
-      "slug": "maushold",
-      "name": "一家鼠",
-      "rank": 71,
-      "tier": "C",
-      "panel": "moves",
-      "item": "鼠数儿",
-      "old_pct": 0.0,
-      "new_pct": 62.9,
-      "delta": 62.9,
-      "kind": "新增",
-      "rank_triggered": true
-    },
-    {
-      "slug": "maushold",
-      "name": "一家鼠",
-      "rank": 71,
-      "tier": "C",
-      "panel": "moves",
-      "item": "再来一次",
-      "old_pct": 0.0,
-      "new_pct": 32.5,
-      "delta": 32.5,
-      "kind": "新增",
-      "rank_triggered": true
-    },
-    {
-      "slug": "maushold",
-      "name": "一家鼠",
-      "rank": 71,
-      "tier": "C",
-      "panel": "moves",
-      "item": "围攻",
-      "old_pct": 0.0,
-      "new_pct": 24.9,
-      "delta": 24.9,
-      "kind": "新增",
-      "rank_triggered": true
-    },
-    {
-      "slug": "maushold",
-      "name": "一家鼠",
-      "rank": 71,
-      "tier": "C",
-      "panel": "moves",
-      "item": "愤怒门牙",
-      "old_pct": 0.0,
-      "new_pct": 24.5,
-      "delta": 24.5,
-      "kind": "新增",
-      "rank_triggered": true
-    },
-    {
-      "slug": "maushold",
-      "name": "一家鼠",
-      "rank": 71,
-      "tier": "C",
-      "panel": "moves",
-      "item": "挑衅",
-      "old_pct": 0.0,
-      "new_pct": 20.4,
-      "delta": 20.4,
-      "kind": "新增",
-      "rank_triggered": true
-    },
-    {
-      "slug": "maushold",
-      "name": "一家鼠",
-      "rank": 71,
-      "tier": "C",
-      "panel": "natures",
-      "item": "爽朗",
-      "old_pct": 0.0,
-      "new_pct": 66.6,
-      "delta": 66.6,
-      "kind": "新增",
-      "rank_triggered": true
-    },
-    {
-      "slug": "maushold",
-      "name": "一家鼠",
-      "rank": 71,
-      "tier": "C",
-      "panel": "spreads",
-      "item": "2/32/0/0/0/32",
-      "old_pct": 0.0,
-      "new_pct": 42.4,
-      "delta": 42.4,
-      "kind": "新增",
-      "rank_triggered": true
-    }
-  ]
+  "new_entries": [],
+  "dropped": [],
+  "config_changes": []
 }

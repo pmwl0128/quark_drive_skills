@@ -8,6 +8,7 @@ from __future__ import annotations
 import hashlib
 import json
 import sys
+from concurrent.futures import ThreadPoolExecutor
 from pathlib import Path
 
 from . import __version__
@@ -139,19 +140,44 @@ def source_fingerprints(season: str, rule: str) -> dict[str, dict[str, str]]:
     return out
 
 
+# The schema/vocab document each skill fingerprint covers; `assemble` requests them concurrently.
+_SKILL_DOCS: dict[str, tuple[str, tuple[str, ...]]] = {
+    "dex": ("dex", ("schema",)),
+    "meta": ("meta", ("schema",)),
+    "calc": ("calc", ("schema",)),
+    "speedline": ("speedline", ("schema",)),
+    "team": ("team", ("schema",)),
+    "team_vocab": ("team", ("vocab", "--format", "json")),
+}
+
+
 def assemble(pool: WorkerPool, deployment_id: str | None = None,
              ui_build_id: str | None = None, report: dict | None = None) -> dict:
     """`report`, when given, receives `projectionStale` for the local Console's status card."""
-    data = {k: _data_digest(v) for k, v in _DATA_TREES.items()}
+    # Every input below is independent of the others: four tree digests, six skill documents (four
+    # resident workers that may still be cold, plus two one-shot `team.py` runs -- team is never
+    # resident, design §4.1) and the opponent-cache source fingerprints. In series they summed to
+    # ~3.6 s on a cold bridge; concurrently the pass costs about its slowest member. Hashing and the
+    # subprocess waits release the GIL, and each resident worker serialises on its own lock.
+    current = json.loads((META_DATA / "current.json").read_text(encoding="utf-8"))
+    season = current["current"]["season"]
+    rule = current["current"]["rule"]
+    with ThreadPoolExecutor(max_workers=len(_DATA_TREES) + len(_SKILL_DOCS) + 2,
+                            thread_name_prefix="pcui-caps") as ex:
+        data_f = {k: ex.submit(_data_digest, v) for k, v in _DATA_TREES.items()}
+        doc_f = {key: ex.submit(pool.request_json, cli_id, list(argv))
+                 for key, (cli_id, argv) in _SKILL_DOCS.items()}
+        wrappers_f = ex.submit(_files_digest, _CALC_WRAPPERS)
+        sources_f = ex.submit(source_fingerprints, season, rule)
+        data = {k: f.result() for k, f in data_f.items()}
+        docs = {key: f.result() for key, f in doc_f.items()}
+        wrappers = wrappers_f.result()
+        sources = sources_f.result()
     fingerprints = {
-        "dex": _fingerprint(pool.request_json("dex", ["schema"]), data["dex"]),
-        "meta": _fingerprint(pool.request_json("meta", ["schema"]), data["meta"]),
-        "calc": _fingerprint(pool.request_json("calc", ["schema"]),
-                             pool.request_json("speedline", ["schema"]), data["calc"],
-                             _files_digest(_CALC_WRAPPERS)),
-        "team": _fingerprint(pool.request_json("team", ["schema"]),
-                             pool.request_json("team", ["vocab", "--format", "json"]),
-                             data["team"]),
+        "dex": _fingerprint(docs["dex"], data["dex"]),
+        "meta": _fingerprint(docs["meta"], data["meta"]),
+        "calc": _fingerprint(docs["calc"], docs["speedline"], data["calc"], wrappers),
+        "team": _fingerprint(docs["team"], docs["team_vocab"], data["team"]),
     }
     # The "deployment" IS the installed skill snapshot: derive its id from the combined fingerprints
     # AND the wire-protocol version, so a breaking DTO/mapper change (which bumps
@@ -176,13 +202,11 @@ def assemble(pool: WorkerPool, deployment_id: str | None = None,
         print(f"WARNING: serving projection {deployment_id} against skill data that fingerprints "
               f"as {derived}. The static pages are stale; rebuild the projection "
               f"(frontend/web/scripts/build_projection.py).", file=sys.stderr, flush=True)
-    current = json.loads((META_DATA / "current.json").read_text(encoding="utf-8"))
-    season = current["current"]["season"]
-    env = {"season": season, "rule": current["current"]["rule"]}
+    env = {"season": season, "rule": rule}
     as_of = (current.get("seasons", {}).get(season, {}).get("updated_at") or "")[:10]
     if as_of:
         env["asOf"] = as_of
-    env["sourceFingerprints"] = source_fingerprints(season, env["rule"])
+    env["sourceFingerprints"] = sources
     from . import team_ocr
     caps = list(LOCAL_CAPABILITIES)
     if team_ocr.is_available() and "team.ocr" not in caps:

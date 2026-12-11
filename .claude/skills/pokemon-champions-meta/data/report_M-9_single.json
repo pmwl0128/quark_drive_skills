@@ -2,7 +2,7 @@
   "season": "M-9",
   "rule": "M-D",
   "format": "single",
-  "generated_at": "2026-12-08T01:45:48+00:00",
+  "generated_at": "2026-12-10T19:31:09+00:00",
   "thresholds": {
     "tiers": [
       {
@@ -50,42 +50,15 @@
   },
   "baseline": {
     "kind": "git-HEAD",
-    "ranking_updated_at": "2026-12-06T07:39:20+00:00",
-    "details_updated_at": "2026-12-06T07:39:20+00:00"
+    "ranking_updated_at": "2026-12-09T10:45:55+00:00",
+    "details_updated_at": "2026-12-09T10:45:55+00:00"
   },
   "current": {
-    "ranking_updated_at": "2026-12-08T01:45:48+00:00",
-    "details_updated_at": "2026-12-08T01:45:48+00:00"
+    "ranking_updated_at": "2026-12-10T19:31:09+00:00",
+    "details_updated_at": "2026-12-10T19:31:09+00:00"
   },
   "rank_moves": [],
   "new_entries": [],
   "dropped": [],
-  "config_changes": [
-    {
-      "slug": "dragonite",
-      "name": "快龙",
-      "rank": 10,
-      "tier": "S",
-      "panel": "moves",
-      "item": "流星群",
-      "old_pct": 18.3,
-      "new_pct": 0.0,
-      "delta": -18.3,
-      "kind": "消失",
-      "rank_triggered": false
-    },
-    {
-      "slug": "dragonite",
-      "name": "快龙",
-      "rank": 10,
-      "tier": "S",
-      "panel": "moves",
-      "item": "冰旋",
-      "old_pct": 0.0,
-      "new_pct": 18.2,
-      "delta": 18.2,
-      "kind": "新增",
-      "rank_triggered": false
-    }
-  ]
+  "config_changes": []
 }
