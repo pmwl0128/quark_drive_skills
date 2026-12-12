@@ -13,6 +13,7 @@ const STRINGS = {
   "nav.calc": { zh: "计算", en: "Calc", ja: "計算機" },
   "nav.teams": { zh: "存储", en: "Storage", ja: "ボックス" },
   "nav.replay": { zh: "复盘", en: "Replay", ja: "リプレイ" },
+  "nav.battleLog": { zh: "对局库", en: "Battle log", ja: "対戦記録" },
   "library.open": {
     zh: "我的队伍与宝可梦箱", en: "My teams and Pokémon Box", ja: "マイチームとボックス" },
   "library.entry": { zh: "队伍盒子", en: "Teams & Box", ja: "チームとボックス" },
@@ -29,6 +30,7 @@ const STRINGS = {
   "footer.qqCopy": { zh: "复制群号", en: "Copy group ID", ja: "番号をコピー" },
   "footer.qqCopied": { zh: "已复制群号 857634818", en: "Copied QQ group ID 857634818", ja: "グループ番号857634818をコピーしました" },
   "footer.copyFailed": { zh: "复制失败，请手动复制群号。", en: "Could not copy. Please copy the group ID manually.", ja: "コピーできませんでした。グループ番号を手動でコピーしてください。" },
+  "footer.licenseAdmin": { zh: "客户端授权", en: "Client Licenses", ja: "クライアント認可" },
   "footer.disclaimer": {
     zh: "Pokémon 及所有相关名称、角色、图像和内容的商标及其他知识产权归 Nintendo、Creatures Inc.、GAME FREAK inc.、The Pokémon Company 及相应权利方所有。Quark Drive 是基于可获取的游戏数据构建、可免费使用的非官方爱好者项目，与上述权利方没有关联，亦未获其认可或赞助。所有游戏内容均归其权利方所有。",
     en: "Pokémon and all related names, characters, imagery, and content are trademarks or other intellectual property of Nintendo, Creatures Inc., GAME FREAK inc., The Pokémon Company, and their respective owners. Quark Drive is an unofficial, fan-made tool, not affiliated with, endorsed, or sponsored by any of them, and is a free-to-use project built on available game data. All game content belongs to its owners.",

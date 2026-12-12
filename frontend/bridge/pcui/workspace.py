@@ -4,6 +4,7 @@ from __future__ import annotations
 import hashlib
 import json
 import os
+import sqlite3
 import tempfile
 import threading
 from pathlib import Path
@@ -116,7 +117,8 @@ class Workspace:
     def info(self) -> dict:
         return {"path": str(self.path), "workspaceId": self.identity,
                 "libraryPath": str(self.path / "library.json"),
-                "recordsPath": str(self.path / "records.json"), "sessionsPath": str(self.path / "sessions.db")}
+                "recordsPath": str(self.path / "records.json"), "sessionsPath": str(self.path / "sessions.db"),
+                "battlesPath": str(self.path / "battles.db")}
 
     def _read(self, name: str, empty: dict) -> dict:
         path = self.path / name
@@ -216,7 +218,7 @@ class Workspace:
         created: list[Path] = []
         try:
             next_workspace.library(); next_workspace.records()
-            files = ("library.json", "records.json", "sessions.db")
+            files = ("library.json", "records.json", "sessions.db", "battles.db")
             if migrate and any((target / name).exists() for name in files):
                 raise WorkspaceError("target_not_empty")
             if migrate:
@@ -228,6 +230,18 @@ class Workspace:
                         atomic_json(target / name, json.loads((self.path / name).read_text(encoding="utf-8-sig")))
                 created.append(target / "sessions.db")
                 store.backup(target / "sessions.db")
+                if (self.path / "battles.db").exists():
+                    # Online backup: the local battle log may hold its own open (WAL) connection.
+                    created.append(target / "battles.db")
+                    src = sqlite3.connect(str(self.path / "battles.db"))
+                    try:
+                        dst = sqlite3.connect(str(target / "battles.db"))
+                        try:
+                            src.backup(dst)
+                        finally:
+                            dst.close()
+                    finally:
+                        src.close()
             next_store = Store(target / "sessions.db")
             try:
                 if self.config_path:

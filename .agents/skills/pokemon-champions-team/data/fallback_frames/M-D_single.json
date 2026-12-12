@@ -5,10 +5,10 @@
   "format": "single",
   "rule": "M-D",
   "season": "M-9",
-  "built_at": "2026-12-11T00:06:45Z"
+  "built_at": "2026-12-12T14:09:12Z"
  },
  "counts": {
-  "partners": 12
+  "partners": 11
  },
  "anchors": {
   "Aegislash-Shield|": {
@@ -17,31 +17,31 @@
     "Hippowdon",
     "Rillaboom"
    ],
-   "teams": 98
+   "teams": 99
   },
   "Flamigo|": {
    "source": "partners",
    "partners": [
     "Basculegion",
-    "Greninja"
+    "Kingambit"
    ],
-   "teams": 16
+   "teams": 59
   },
   "Gourgeist-Large|": {
    "source": "partners",
    "partners": [
     "Baxcalibur",
-    "Basculegion"
+    "Swampert"
    ],
-   "teams": 44
+   "teams": 12
   },
   "Grumpig|": {
    "source": "partners",
    "partners": [
-    "Archaludon",
-    "Ceruledge"
+    "Kingambit",
+    "Archaludon"
    ],
-   "teams": 27
+   "teams": 26
   },
   "Mega Manectric|": {
    "source": "partners",
@@ -55,26 +55,18 @@
    "source": "partners",
    "partners": [
     "Sneasler",
-    "Whimsicott"
+    "Starmie"
    ],
-   "teams": 5
+   "teams": 4
   },
   "Morpeko-Hangry|": {
    "source": "partners",
    "partners": [
     "Mimikyu",
+    "Charizard",
     "Indeedee"
    ],
-   "teams": 59
-  },
-  "Seviper|": {
-   "source": "partners",
-   "partners": [
-    "Basculegion",
-    "Kingambit",
-    "Rillaboom"
-   ],
-   "teams": 3
+   "teams": 9
   },
   "Squawkabilly-Yellow|": {
    "source": "partners",
@@ -106,10 +98,10 @@
   "Virizion|": {
    "source": "partners",
    "partners": [
-    "Latias",
-    "Regieleki"
+    "Basculegion",
+    "Greninja"
    ],
-   "teams": 3
+   "teams": 16
   }
  }
 }

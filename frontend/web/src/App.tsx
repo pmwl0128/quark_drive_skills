@@ -1,5 +1,6 @@
 import { EscapeLayers } from "./components/EscapeLayers.tsx";
 import "./components/build/styles.fields.css";
+import { IconKey } from "@tabler/icons-react";
 import { Component, Suspense, lazy, useEffect, useRef, useState, type ComponentType, type ReactNode } from "react";
 import { Link, Navigate, NavLink, Route, Routes, useLocation } from "react-router-dom";
 import { signalAppReady } from "./appReady.ts";
@@ -32,13 +33,21 @@ const loadAssistantPage = () => import("./pages/AssistantPage.tsx");
 const loadTeamsPage = () => import("./pages/TeamsPage.tsx");
 const loadUepPages = () => import("./pages/uep/index.ts");
 const replayPageModules = import.meta.env.VITE_ENABLE_REPLAY === "1"
-  ? import.meta.glob<{ ReplayWorkbenchPage: ComponentType }>("./pages/replay/index.ts")
+  ? import.meta.glob<{ ReplayWorkbenchPage: ComponentType; BattleLogPage: ComponentType }>("./pages/replay/index.ts")
   : {};
 const loadReplayPage = replayPageModules["./pages/replay/index.ts"];
 const battlePageModules = import.meta.env.VITE_ENABLE_BATTLE === "1"
   ? import.meta.glob<{ BattleClientPage: ComponentType }>("./pages/battle/index.ts")
   : {};
 const loadBattlePage = battlePageModules["./pages/battle/index.ts"];
+const showdownModules = import.meta.env.VITE_ENABLE_BATTLE === "1"
+  ? import.meta.glob<{ ShowdownLogPage: ComponentType }>("./pages/battle/ShowdownLog.tsx")
+  : {};
+const loadShowdownLog = showdownModules["./pages/battle/ShowdownLog.tsx"];
+const licenseAdminModules = import.meta.env.VITE_PUBLIC_BUNDLE === "1"
+  ? {}
+  : import.meta.glob<{ LicenseAdminPage: ComponentType }>("./pages/license-admin/index.ts");
+const loadLicenseAdminPage = licenseAdminModules["./pages/license-admin/index.ts"];
 const LocalHomePage = lazy(() => import("./pages/LocalHomePage.tsx").then(m => ({ default: m.LocalHomePage })));
 // Only a runtime with a session feed can lose it; the online entry never loads this.
 const DesktopMenu = lazy(() => import("./components/desktop/DesktopMenu.tsx").then(m => ({ default: m.DesktopMenu })));
@@ -64,9 +73,21 @@ const SessionPage = lazy(() => loadUepPages().then((m) => ({ default: m.SessionP
 const ReplayWorkbenchPage = loadReplayPage
   ? lazy(() => loadReplayPage().then((m) => ({ default: m.ReplayWorkbenchPage })))
   : null;
+// The local battle log shares the replay chunk: it only exists where the workbench does.
+const BattleLogPage = loadReplayPage
+  ? lazy(() => loadReplayPage().then((m) => ({ default: m.BattleLogPage })))
+  : null;
 // Opt-in Battle Client chunk (VITE_ENABLE_BATTLE=1); default public builds omit it completely.
 const BattleClientPage = loadBattlePage
   ? lazy(() => loadBattlePage().then((m) => ({ default: m.BattleClientPage })))
+  : null;
+// Saved Showdown protocols are available in a client-only build too.
+const ShowdownLogPage = loadShowdownLog
+  ? lazy(() => loadShowdownLog().then((m) => ({ default: m.ShowdownLogPage })))
+  : null;
+// Owner-only PC Client License Administration chunk (omitted from sanitized open-source publish.py exports).
+const LicenseAdminPage = loadLicenseAdminPage
+  ? lazy(() => loadLicenseAdminPage().then((m) => ({ default: m.LicenseAdminPage })))
   : null;
 
 function NavItem({ to, label, badge, preload, end = false }: {
@@ -247,10 +268,21 @@ function Shell({ theme, setTheme }: { theme: ThemePreference; setTheme: (theme: 
     && (capabilities.capabilities.includes("replay.workbench")
       || capabilities.capabilities.includes("replay.api")),
   );
+  const showBattleLog = Boolean(
+    showReplay
+    && BattleLogPage
+    && adapter.battleLog
+    && capabilities.capabilities.includes("battle.log"),
+  );
   const showBattle = Boolean(
     BattleClientPage
     && adapter.battle
     && capabilities.capabilities.includes("battle.client"),
+  );
+  const showLicenseAdmin = Boolean(
+    LicenseAdminPage
+    && adapter.clientLicenseAdmin
+    && capabilities.capabilities.includes("admin.client_license"),
   );
   return (
     <div className="shell">
@@ -294,6 +326,9 @@ function Shell({ theme, setTheme }: { theme: ThemePreference; setTheme: (theme: 
                 No client route and no preload of another app's chunk. */
             <BattleNavItem />
           )}
+          {(showBattleLog || showBattle) && (
+            <NavItem to="/battles" label={t("nav.battleLog")} preload={showBattleLog ? loadReplayPage : loadShowdownLog} />
+          )}
         </nav>
         <span className="env num" title={capabilities.deploymentId}>
           <span>{capabilities.environment.season} · {capabilities.environment.rule}</span>
@@ -307,6 +342,18 @@ function Shell({ theme, setTheme }: { theme: ThemePreference; setTheme: (theme: 
           <option value="ja">日本語</option>
         </AdaptiveSelect>
         <ThemeToggle theme={theme} onChange={setTheme} />
+        {showLicenseAdmin && (
+          <NavLink
+            to="/admin/licenses"
+            className={({ isActive }) => `topbar-tool${isActive ? " on" : ""}`}
+            title={t("footer.licenseAdmin")}
+            aria-label={t("footer.licenseAdmin")}
+            onPointerEnter={() => void loadLicenseAdminPage?.()}
+            onFocus={() => void loadLicenseAdminPage?.()}
+          >
+            <IconKey aria-hidden />
+          </NavLink>
+        )}
         {adapter.desktop ? <Suspense fallback={null}><DesktopMenu desktop={adapter.desktop} /></Suspense> : null}
         <LibraryDockButton preload={() => void LibraryDock.preload().catch(() => {})} />
       </header>
@@ -342,8 +389,17 @@ function Shell({ theme, setTheme }: { theme: ThemePreference; setTheme: (theme: 
           {showReplay && ReplayWorkbenchPage && (
             <Route path="/replay" element={<ReplayWorkbenchPage />} />
           )}
+          {showBattleLog && BattleLogPage && (
+            <Route path="/battles" element={<BattleLogPage />} />
+          )}
+          {!showBattleLog && showBattle && ShowdownLogPage && (
+            <Route path="/battles" element={<ShowdownLogPage />} />
+          )}
           {showBattle && BattleClientPage && (
             <Route path="/battle" element={<BattleClientPage />} />
+          )}
+          {LicenseAdminPage && adapter.clientLicenseAdmin && (
+            <Route path="/admin/licenses" element={<LicenseAdminPage />} />
           )}
           <Route path="*" element={<MissingRoute />} />
           </Routes>

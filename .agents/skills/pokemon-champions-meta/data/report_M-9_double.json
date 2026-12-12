@@ -2,7 +2,7 @@
   "season": "M-9",
   "rule": "M-D",
   "format": "double",
-  "generated_at": "2026-12-10T19:31:22+00:00",
+  "generated_at": "2026-12-11T19:16:14+00:00",
   "thresholds": {
     "tiers": [
       {
@@ -50,23 +50,14 @@
   },
   "baseline": {
     "kind": "git-HEAD",
-    "ranking_updated_at": "2026-12-09T10:46:05+00:00",
-    "details_updated_at": "2026-12-09T10:46:05+00:00"
-  },
-  "current": {
     "ranking_updated_at": "2026-12-10T19:31:22+00:00",
     "details_updated_at": "2026-12-10T19:31:22+00:00"
   },
-  "rank_moves": [
-    {
-      "slug": "tatsugiri-curly",
-      "name": "米立龙（上弓姿势）",
-      "old": 24,
-      "new": 30,
-      "delta": -6,
-      "tier": "A"
-    }
-  ],
+  "current": {
+    "ranking_updated_at": "2026-12-11T19:16:14+00:00",
+    "details_updated_at": "2026-12-11T19:16:14+00:00"
+  },
+  "rank_moves": [],
   "new_entries": [],
   "dropped": [],
   "config_changes": []

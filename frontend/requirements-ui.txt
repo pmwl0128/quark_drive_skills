@@ -3,3 +3,6 @@ uvicorn>=0.30
 quickjs-ng>=0.15
 requests>=2.31
 cryptography>=43
+# Required by the asset validation step in build_projection.py.
+jsonschema>=4.21
+pillow>=10.0

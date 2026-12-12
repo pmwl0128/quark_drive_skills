@@ -21,3 +21,6 @@ export * from "./team-code.ts";
 export * from "./team-ocr.ts";
 export * from "./storage.ts";
 export * from "./replay.ts";
+export * from "./battle-log.ts";
+export * from "./client-license.ts";
+export * from "./capture-diagnosis.ts";

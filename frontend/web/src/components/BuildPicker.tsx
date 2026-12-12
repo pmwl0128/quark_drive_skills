@@ -31,7 +31,7 @@ export interface BuildCardOption {
 
 const pct = (n: number | null | undefined) => n == null ? null : `${Math.round(n * 100)}%`;
 const buildLabel = (i: number) => String.fromCharCode(65 + i);
-const STAT_SHORT: Record<StatKey, string> = {
+export const STAT_SHORT: Record<StatKey, string> = {
   hp: "H", atk: "A", def: "B", spa: "C", spd: "D", spe: "S",
 };
 
@@ -126,7 +126,7 @@ export function BuildSetSummary({ option, index, selected = false, title, keep, 
                 style={{
                   background: `linear-gradient(to right, color-mix(in srgb, var(--brand) 30%, transparent) ${width}%, transparent ${width}%)`,
                 }}>
-                <span>{STAT_SHORT[key]}</span>{value}
+                <span>{STAT_SHORT[key]}</span>{set.sps ? value : "—"}
               </span>
             );
           })}

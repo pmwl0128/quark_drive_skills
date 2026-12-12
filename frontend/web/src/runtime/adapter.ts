@@ -16,6 +16,19 @@ import type {
 import { OnlineErrorDetailSchema } from "@pokemon-champions/protocol";
 import type { TeamCodeResultDto, TeamOcrResultDto } from "@pokemon-champions/protocol";
 import type {
+  BattleIntelDto, BattleIntelQuery, BattleLogEditDto, BattleLogEntryDto, BattleLogExportDto, BattleLogListDto,
+  BattleLogSettingsDto, BattleStatsDto, BattleTeamNoteDto,
+} from "@pokemon-champions/protocol";
+import type { CalibrationResponseDto, FrameDiagnosisResponseDto } from "@pokemon-champions/protocol";
+import type {
+  ClientLicenseActionRequestDto,
+  ClientLicenseActionResponseDto,
+  ClientLicenseCreateRequestDto,
+  ClientLicenseCreateResponseDto,
+  ClientLicenseKeyDetailDto,
+  ClientLicenseOverviewDto,
+} from "@pokemon-champions/protocol";
+import type {
   ReplayEndResponseDto,
   ReplayEventInput,
   ReplayImportResponseDto,
@@ -90,7 +103,7 @@ export type LiveStatus = "connecting" | "live" | "offline" | "signedOut";
 export type ReplayStreamEvent =
   | { type: "stream_status"; data: Record<string, unknown> }
   | { type: "provisional_hint"; data: Record<string, unknown> }
-  | { type: "battle_start"; data: ReplayResponseDto & { streamRunId?: string; battleIndex?: number; turnEvents?: ReplayEventInput[]; inferenceMs?: number } }
+  | { type: "battle_start"; data: ReplayResponseDto & { streamRunId?: string; battleIndex?: number; turnEvents?: ReplayEventInput[]; inferenceMs?: number; foeTrainer?: string } }
   | { type: "turn_update"; data: ReplayResponseDto & { streamRunId?: string; battleIndex?: number; turnEvents?: ReplayEventInput[]; inferenceMs?: number; cmdToPushMs?: number } }
   | { type: "turn_patch"; data: ReplayResponseDto & { streamRunId?: string; battleIndex?: number; turnEvents?: ReplayEventInput[]; patchedFromTurn?: number; patchReason?: string; inferenceMs?: number } }
   | { type: "battle_end"; data: ReplayEndResponseDto & { streamRunId?: string; battleIndex?: number } }
@@ -110,12 +123,25 @@ export interface ReplayLocalStreamApi {
     latestSummary: ReplayEndResponseDto | null;
     battles?: Array<Record<string, unknown>>;
   }>;
-  calibrate(body: Record<string, unknown>): Promise<Record<string, unknown>>;
+  calibrate(body: Record<string, unknown>): Promise<CalibrationResponseDto>;
+  /** Single-frame capture diagnosis of a pasted screenshot (`imageBase64`, plus crop / colour settings). */
+  diagnoseFrame(body: Record<string, unknown>): Promise<FrameDiagnosisResponseDto>;
   startStream(body: Record<string, unknown>): Promise<Record<string, unknown>>;
   pauseStream(): Promise<Record<string, unknown>>;
   resumeStream(): Promise<Record<string, unknown>>;
   stopStream(): Promise<Record<string, unknown>>;
   subscribeStream(onEvent: (event: ReplayStreamEvent) => void): () => void;
+  /** Stage real picture: scope each same-origin media URL to its capture run. */
+  readonly frameUrls: {
+    live(runId?: string | null): string;
+    turn(battleIndex: number, turn: number, runId?: string | null): string;
+    media(runId?: string | null): string;
+    /** Playable picture of an online video / live stream (video track re-wrapped as fMP4); a VOD
+     * starts at `sec`. */
+    preview(sec: number | null, runId?: string | null): string;
+  };
+  /** Media time (seconds) at which each turn of a battle was read; empty when nothing was kept. */
+  turnTimes(battleIndex: number, runId?: string | null): Promise<{ turns: Record<string, number> }>;
 }
 
 /** Pure Replay inference API (`/api/replay/v1/*`). Available on both `LocalAdapter` (with
@@ -134,6 +160,43 @@ export interface ReplayInferenceApi {
   setApiKey?(key: string): void;
   /** Local-only capture & SSE controls; undefined on online/import-only runtimes. */
   readonly localStream?: ReplayLocalStreamApi;
+}
+
+/** Local battle log (`/api/local/battles/v1/*`): every finished battle of the workbench, kept in the
+ * workspace. Present ONLY on `LocalAdapter` with the replay workbench enabled. */
+export interface BattleLogListQuery {
+  perspective?: "self" | "spectate";
+  rule?: string;
+  winner?: "mine" | "foe" | "tie" | "unknown";
+  species?: string;
+  limit?: number;
+  offset?: number;
+}
+
+export type BattleLogSourceKind = "showdown" | "import" | "file" | "live_stream" | "capture_card" | "desktop";
+
+export interface BattleLogApi {
+  list(query?: BattleLogListQuery): Promise<BattleLogListDto>;
+  get(id: string): Promise<BattleLogEntryDto>;
+  /** Save an open replay session into the log (a Showdown import, or a stream battle while auto-save is off). */
+  save(body: { sessionId: string; sourceKind?: BattleLogSourceKind; sourceLabel?: string }): Promise<BattleLogEntryDto>;
+  edit(id: string, body: BattleLogEditDto): Promise<BattleLogEntryDto>;
+  remove(id: string): Promise<void>;
+  /** The stored portable snapshot (`quark_drive_replay_snapshot.v1`) for reopening the battle. */
+  snapshot(id: string): Promise<Record<string, unknown>>;
+  /** Tie a session reopened from this battle's snapshot to it, so workbench patches update the row. */
+  link(id: string, sessionId: string): Promise<BattleLogEntryDto>;
+  exportAll(): Promise<BattleLogExportDto>;
+  settings(): Promise<BattleLogSettingsDto>;
+  putSettings(body: Partial<BattleLogSettingsDto>): Promise<BattleLogSettingsDto>;
+  /** History against a foe team / trainer (the workbench's preview card). */
+  intel(query: BattleIntelQuery): Promise<BattleIntelDto>;
+  /** One free note per foe team; an empty note removes it. */
+  putTeamNote(foe: string[], note: string): Promise<BattleTeamNoteDto>;
+  /** Forget every stored opponent name. */
+  purgeFoeNames(): Promise<number>;
+  /** Personal stats (`rule` omitted = every rule; `team` = an own-team key from `teams`). */
+  stats(query?: { rule?: string; team?: string; perspective?: "self" | "spectate"; minGames?: number }): Promise<BattleStatsDto>;
 }
 
 /** Backward-compatible alias for pure replay inference surface + optional `localStream`. */
@@ -195,6 +258,15 @@ export interface BuilderApi {
             onError: () => void): () => void;
 }
 
+/** Owner-only PC client license administration (`/api/client-license/v1/admin/*`).
+ * Authenticated via browser-extension-injected `X-PCUI-Dev-Key` on same-origin `/api/` requests. */
+export interface ClientLicenseAdminApi {
+  overview(eventsLimit?: number): Promise<ClientLicenseOverviewDto>;
+  keyDetail(keyId: string): Promise<ClientLicenseKeyDetailDto>;
+  createKeys(body: ClientLicenseCreateRequestDto): Promise<ClientLicenseCreateResponseDto>;
+  keyAction(keyId: string, body: ClientLicenseActionRequestDto): Promise<ClientLicenseActionResponseDto>;
+}
+
 export interface RuntimeAdapter {
   teamCode(code: string, format: FormatId): Promise<TeamCodeResultDto>;
   teamOcr(images: [string, string], format: FormatId, onStage?: (stage: string) => void): Promise<TeamOcrResultDto>;
@@ -251,6 +323,8 @@ export interface RuntimeAdapter {
   readonly replay?: ReplayInferenceApi;
   /** Local-only Showdown / Battle Lab desktop client transport (`/api/local/battle/v1/*`). */
   readonly battle?: BattleClientApi;
+  /** Local battle log (`/api/local/battles/v1/*`) — LocalAdapter only, with the replay workbench on. */
+  readonly battleLog?: BattleLogApi;
   /** The Windows desktop client's own surface (`/api/local/desktop/v1/*`): present only when the
    * desktop daemon serves this SPA (`runtime-config.json` `shell: "desktop"`). */
   readonly desktop?: DesktopApi;
@@ -266,6 +340,8 @@ export interface RuntimeAdapter {
    * team text -> parse -> validate + diagnose report. Zero LLM, rate-limited. */
   diagnose?(req: DiagnoseRequestDto,
             onReport?: (report: DiagnoseReportDto) => void): Promise<DiagnoseReportDto>;
+  /** Owner-only PC client activation key administration (online runtime only). */
+  readonly clientLicenseAdmin?: ClientLicenseAdminApi;
 }
 
 /** Local user files. The workspace identity also guards writes from older open windows. */

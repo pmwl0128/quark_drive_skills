@@ -577,10 +577,15 @@ def detect_tab(warped) -> str | None:
     band = warped[10:84, 240:1080]
     hsv = cv2.cvtColor(band, cv2.COLOR_BGR2HSV)
     green = cv2.inRange(hsv, (20, 70, 95), (68, 255, 255))
-    _, xs = np.where(green > 0)
-    if len(xs) < 100:
+    # The lit tab is the largest yellow-green blob; yellow wallpaper beside the L/R buttons is a
+    # separate, smaller blob and must not pull the position toward the middle.
+    n, _, stats, centroids = cv2.connectedComponentsWithStats(green, connectivity=8)
+    if n <= 1:
         return None
-    rel_x = float(xs.mean()) / band.shape[1]
+    idx = 1 + int(np.argmax(stats[1:, cv2.CC_STAT_AREA]))
+    if int(stats[idx, cv2.CC_STAT_AREA]) < 100:
+        return None
+    rel_x = float(centroids[idx][0]) / band.shape[1]
     if 0.42 <= rel_x <= 0.58:
         return None
     return 'ability' if rel_x < 0.5 else 'stats'

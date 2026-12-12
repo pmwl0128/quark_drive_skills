@@ -1,0 +1,209 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://pokemon-champions.example/schemas/asset-manifest.schema.json",
+  "title": "Quark Drive Web asset manifest",
+  "type": "object",
+  "additionalProperties": false,
+  "required": [
+    "schema_version",
+    "asset_pack_version",
+    "deployment_id",
+    "generated_at",
+    "assets"
+  ],
+  "properties": {
+    "schema_version": {
+      "const": "1"
+    },
+    "asset_pack_version": {
+      "type": "string",
+      "minLength": 1
+    },
+    "deployment_id": {
+      "type": "string",
+      "minLength": 1
+    },
+    "generated_at": {
+      "type": "string",
+      "format": "date-time"
+    },
+    "assets": {
+      "type": "array",
+      "items": {
+        "$ref": "#/$defs/asset"
+      }
+    }
+  },
+  "$defs": {
+    "asset": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "key",
+        "kind",
+        "match",
+        "files",
+        "provenance"
+      ],
+      "properties": {
+        "key": {
+          "type": "string",
+          "pattern": "^(pokemon|item):[a-z0-9][a-z0-9-]*$"
+        },
+        "kind": {
+          "enum": [
+            "pokemon",
+            "item"
+          ]
+        },
+        "national_dex": {
+          "type": "integer",
+          "minimum": 1
+        },
+        "form_key": {
+          "type": "string",
+          "minLength": 1
+        },
+        "match": {
+          "enum": [
+            "exact",
+            "base_fallback",
+            "placeholder"
+          ]
+        },
+        "fallback_for": {
+          "type": "string",
+          "pattern": "^(pokemon|item):[a-z0-9][a-z0-9-]*$"
+        },
+        "files": {
+          "type": "object",
+          "minProperties": 1,
+          "additionalProperties": {
+            "$ref": "#/$defs/file"
+          },
+          "propertyNames": {
+            "enum": [
+              "dense",
+              "card",
+              "artwork"
+            ]
+          }
+        },
+        "provenance": {
+          "$ref": "#/$defs/provenance"
+        }
+      },
+      "allOf": [
+        {
+          "if": {
+            "properties": {
+              "kind": {
+                "const": "pokemon"
+              }
+            }
+          },
+          "then": {
+            "required": [
+              "national_dex",
+              "form_key"
+            ]
+          }
+        },
+        {
+          "if": {
+            "properties": {
+              "match": {
+                "const": "base_fallback"
+              }
+            }
+          },
+          "then": {
+            "required": [
+              "fallback_for"
+            ]
+          }
+        }
+      ]
+    },
+    "file": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "path",
+        "sha256",
+        "media_type",
+        "width",
+        "height",
+        "bytes"
+      ],
+      "properties": {
+        "path": {
+          "type": "string",
+          "pattern": "^[^/].*"
+        },
+        "sha256": {
+          "type": "string",
+          "pattern": "^[a-f0-9]{64}$"
+        },
+        "media_type": {
+          "enum": [
+            "image/png",
+            "image/webp",
+            "image/avif",
+            "image/svg+xml"
+          ]
+        },
+        "width": {
+          "type": "integer",
+          "minimum": 1
+        },
+        "height": {
+          "type": "integer",
+          "minimum": 1
+        },
+        "bytes": {
+          "type": "integer",
+          "minimum": 1
+        }
+      }
+    },
+    "provenance": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "provider",
+        "source_url",
+        "retrieved_at",
+        "rights_note"
+      ],
+      "properties": {
+        "provider": {
+          "type": "string",
+          "minLength": 1
+        },
+        "source_url": {
+          "type": "string",
+          "format": "uri"
+        },
+        "revision": {
+          "type": "string",
+          "minLength": 1
+        },
+        "retrieved_at": {
+          "type": "string",
+          "format": "date-time"
+        },
+        "license": {
+          "type": "string"
+        },
+        "attribution": {
+          "type": "string"
+        },
+        "rights_note": {
+          "type": "string",
+          "minLength": 1
+        }
+      }
+    }
+  }
+}

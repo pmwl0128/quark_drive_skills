@@ -18,13 +18,16 @@ import {
 } from "@pokemon-champions/protocol";
 import { z } from "zod";
 import {
+  BattleIntelDtoSchema, BattleLogEntryDtoSchema, BattleLogExportDtoSchema, BattleLogListDtoSchema,
+  BattleLogSettingsDtoSchema, BattleStatsDtoSchema, BattleTeamNoteDtoSchema, CalibrationResponseDtoSchema,
+  FrameDiagnosisResponseDtoSchema,
   ReplayEndResponseDtoSchema, ReplayImportResponseDtoSchema, ReplayPortableSnapshotDtoSchema,
   ReplayResponseDtoSchema, ReplaySimulateResponseDtoSchema,
   TeamCodeResultDtoSchema, TeamOcrResultDtoSchema,
 } from "@pokemon-champions/protocol";
 import {
   HttpError, fetchJson, postNdjson,
-  type BattleClientApi, type BattleWsEvent, type BattleWsHandle,
+  type BattleClientApi, type BattleLogApi, type BattleWsEvent, type BattleWsHandle,
   type DexIndexEntry, type ReplayInferenceApi, type ReplayLocalStreamApi, type ReplayStreamEvent,
   type DesktopApi, type RuntimeAdapter, type RuntimeConfig, type SessionApi, type WorkspaceApi,
 } from "./adapter.ts";
@@ -270,7 +273,10 @@ export class LocalAdapter implements RuntimeAdapter {
     sources: () => this.get("/local/replay-stream/v1/sources"),
     status: () => this.get("/local/replay-stream/v1/status"),
     latest: () => this.get("/local/replay-stream/v1/latest"),
-    calibrate: (body) => this.post("/local/replay-stream/v1/calibrate", body),
+    calibrate: async (body) =>
+      CalibrationResponseDtoSchema.parse(await this.post("/local/replay-stream/v1/calibrate", body)),
+    diagnoseFrame: async (body) =>
+      FrameDiagnosisResponseDtoSchema.parse(await this.post("/local/replay-stream/v1/diagnose-frame", body)),
     startStream: (body) => this.post("/local/replay-stream/v1/start", body),
     pauseStream: () => this.post("/local/replay-stream/v1/pause", {}),
     resumeStream: () => this.post("/local/replay-stream/v1/resume", {}),
@@ -296,6 +302,21 @@ export class LocalAdapter implements RuntimeAdapter {
       es.onerror = () => onEvent({ type: "sse_state", state: "error" });
       return () => { es.close(); };
     },
+    // URLs are built on read: `cfg` is assigned after this field initializer runs.
+    frameUrls: (() => {
+      const base = () => `${this.cfg.apiBase}/local/replay-stream/v1`;
+      const run = (runId?: string | null) => (runId ? `?run=${encodeURIComponent(runId)}` : "");
+      return {
+        live: (runId?: string | null) => `${base()}/frame/live.mjpeg${run(runId)}`,
+        turn: (battleIndex: number, turn: number, runId?: string | null) => `${base()}/frame/turn/${battleIndex}/${turn}${run(runId)}`,
+        media: (runId?: string | null) => `${base()}/media${run(runId)}`,
+        preview: (sec: number | null, runId?: string | null) => {
+          const q = [sec != null ? `t=${sec.toFixed(1)}` : "", runId ? `run=${encodeURIComponent(runId)}` : ""].filter(Boolean).join("&");
+          return `${base()}/preview.mp4${q ? `?${q}` : ""}`;
+        },
+      };
+    })(),
+    turnTimes: (battleIndex, runId) => this.get(`/local/replay-stream/v1/frame/turn-times/${battleIndex}${runId ? `?run=${encodeURIComponent(runId)}` : ""}`),
   };
 
   /** Local Replay & Live-Stream Workbench (`/api/replay/v1/*` + local `localStream`). */
@@ -323,6 +344,54 @@ export class LocalAdapter implements RuntimeAdapter {
     },
     endSession: async (sessionId, body) =>
       ReplayEndResponseDtoSchema.parse(await this.post(`/replay/v1/sessions/${encodeURIComponent(sessionId)}/end`, body ?? {})),
+  };
+
+  private send<T>(method: "PATCH" | "PUT" | "DELETE", path: string, body?: unknown): Promise<T> {
+    return fetchJson<T>(`${this.cfg.apiBase}${path}`, {
+      method,
+      headers: {
+        ...(body !== undefined ? { "Content-Type": "application/json" } : {}),
+        ...(this.workspaceId ? { "X-PCUI-Workspace": this.workspaceId } : {}),
+      },
+      ...(body !== undefined ? { body: JSON.stringify(body) } : {}),
+    });
+  }
+
+  /** Local battle log (`/api/local/battles/v1/*`); the UI shows it only with `replay.workbench`. */
+  readonly battleLog: BattleLogApi = {
+    list: async (query = {}) => {
+      const qs = new URLSearchParams();
+      for (const [key, value] of Object.entries(query)) {
+        if (value !== undefined && value !== null && value !== "") qs.set(key, String(value));
+      }
+      const suffix = qs.toString() ? `?${qs}` : "";
+      return BattleLogListDtoSchema.parse(await this.get(`/local/battles/v1/battles${suffix}`));
+    },
+    get: async (id) => BattleLogEntryDtoSchema.parse(await this.get(`/local/battles/v1/battles/${encodeURIComponent(id)}`)),
+    save: async (body) => BattleLogEntryDtoSchema.parse(await this.post("/local/battles/v1/battles", body)),
+    edit: async (id, body) =>
+      BattleLogEntryDtoSchema.parse(await this.send("PATCH", `/local/battles/v1/battles/${encodeURIComponent(id)}`, body)),
+    remove: async (id) => { await this.send("DELETE", `/local/battles/v1/battles/${encodeURIComponent(id)}`); },
+    snapshot: async (id) =>
+      z.record(z.string(), z.unknown()).parse(await this.get(`/local/battles/v1/battles/${encodeURIComponent(id)}/snapshot`)),
+    link: async (id, sessionId) =>
+      BattleLogEntryDtoSchema.parse(await this.post(`/local/battles/v1/battles/${encodeURIComponent(id)}/link`, { sessionId })),
+    exportAll: async () => BattleLogExportDtoSchema.parse(await this.get("/local/battles/v1/export")),
+    settings: async () => BattleLogSettingsDtoSchema.parse(await this.get("/local/battles/v1/settings")),
+    putSettings: async (body) => BattleLogSettingsDtoSchema.parse(await this.send("PUT", "/local/battles/v1/settings", body)),
+    intel: async (query) => BattleIntelDtoSchema.parse(await this.post("/local/battles/v1/intel", query)),
+    putTeamNote: async (foe, note) =>
+      BattleTeamNoteDtoSchema.parse(await this.send("PUT", "/local/battles/v1/team-notes", { foe, note })),
+    stats: async (query = {}) => {
+      const qs = new URLSearchParams();
+      for (const [key, value] of Object.entries(query)) {
+        if (value !== undefined && value !== null && value !== "") qs.set(key, String(value));
+      }
+      const suffix = qs.toString() ? `?${qs}` : "";
+      return BattleStatsDtoSchema.parse(await this.get(`/local/battles/v1/stats${suffix}`));
+    },
+    purgeFoeNames: async () =>
+      z.object({ cleared: z.number().int() }).parse(await this.post("/local/battles/v1/foe-names/purge", {})).cleared,
   };
 
   /** Local-only unified battle transport proxy (`/api/local/battle/v1/*`). */

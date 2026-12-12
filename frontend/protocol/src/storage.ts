@@ -4,6 +4,7 @@ import { z } from "zod";
 export const WorkspaceInfoDtoSchema = z.object({
   path: z.string().min(1), workspaceId: z.string().min(1),
   libraryPath: z.string().min(1), recordsPath: z.string().min(1), sessionsPath: z.string().min(1),
+  battlesPath: z.string().min(1).optional(),
 });
 export type WorkspaceInfoDto = z.infer<typeof WorkspaceInfoDtoSchema>;
 export const WorkspacePickerRequestDtoSchema = z.object({ workspaceId: z.string().min(1), lang: z.enum(["zh", "en", "ja"]) });

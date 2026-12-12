@@ -310,6 +310,40 @@ def create_online_app(pool, provider: LlmProvider | None, limits: OnlineLimits, 
     def _authorized(request: Request) -> bool:
         return _access_kind(request) in {"dev", "tester", "smoke"}
 
+    owner_fail_windows: dict[str, deque[float]] = {}
+
+    def _is_owner_dev_request(request: Request) -> bool:
+        if not dev_key:
+            return False
+        if request.headers.get("x-pcui-tester-key") or request.headers.get("x-pcui-smoke-key"):
+            return False
+        supplied = request.headers.get("x-pcui-dev-key", "")
+        return bool(supplied) and hmac.compare_digest(supplied, dev_key)
+
+    def _require_owner_dev_key(request: Request) -> None:
+        has_other = bool(request.headers.get("x-pcui-tester-key") or request.headers.get("x-pcui-smoke-key"))
+        supplied = request.headers.get("x-pcui-dev-key", "")
+        if has_other and supplied:
+            raise HTTPException(400, _err("ambiguous_access", "multiple access keys supplied"))
+        if has_other:
+            raise HTTPException(403, _err("owner_auth_required", "owner management key required"))
+        if not dev_key:
+            raise HTTPException(503, _err("not_configured", "owner management key is not configured"))
+        client_ip = request.client.host if request.client else "unknown"
+        ip_bucket = limits.ip_hash(client_ip)[:16]
+        now_m = time.monotonic()
+        win = owner_fail_windows.setdefault(ip_bucket, deque())
+        cutoff = now_m - 300.0
+        while win and win[0] <= cutoff:
+            win.popleft()
+        if len(win) >= 15:
+            raise HTTPException(429, _err("rate_limited", "too many failed authorization attempts"))
+        if not supplied:
+            raise HTTPException(401, _err("owner_auth_required", "owner management key required"))
+        if not hmac.compare_digest(supplied, dev_key):
+            win.append(now_m)
+            raise HTTPException(401, _err("invalid_access_key", "invalid owner management key"))
+
     def _reserve_authorized(request: Request, amount: int) -> TesterReservation | None:
         if _access_kind(request) != "tester":
             return None
@@ -494,10 +528,22 @@ def create_online_app(pool, provider: LlmProvider | None, limits: OnlineLimits, 
                     "totalLlmSpent": sum(k["totalLlmSpent"] for k in akeys),
                 },
             }
+        if client_keys is not None:
+            ckeys = client_keys.list_keys(include_revoked=True)
+            out["clientKeys"] = {
+                "pubkeyFingerprint": client_keys.pubkey_fingerprint,
+                "summary": {
+                    "total": len(ckeys),
+                    "active": sum(1 for k in ckeys if not k["revoked"] and not k["expired"]),
+                    "revoked": sum(1 for k in ckeys if k["revoked"]),
+                    "expired": sum(1 for k in ckeys if not k["revoked"] and k["expired"]),
+                    "boundDevices": sum(int(k["devicesUsed"]) for k in ckeys),
+                },
+            }
         return out
 
     @app.get("/api/capabilities")
-    async def capabilities():
+    async def capabilities(request: Request, response: Response):
         """Projection identity plus the capabilities of THIS running API process.
 
         The static projection deliberately advertises only features that work without a backend.
@@ -516,8 +562,10 @@ def create_online_app(pool, provider: LlmProvider | None, limits: OnlineLimits, 
         # A release projection records what its deployment can expose, but this handshake describes
         # THIS process. A missing provider/job store must remove stale optional LLM capabilities from
         # the static document instead of leaving visible UI routes whose endpoints only return 503.
+        response.headers["Cache-Control"] = "no-store"
+        response.headers["Vary"] = "X-PCUI-Dev-Key"
         advertised = [cap for cap in (doc.get("capabilities") or [])
-                      if cap not in ("llm.qa", "llm.builder", "replay.workbench", "replay.api")]
+                      if cap not in ("llm.qa", "llm.builder", "replay.workbench", "replay.api", "admin.client_license")]
         if "team.validate" not in advertised:
             advertised.append("team.validate")
         if "team.tune" not in advertised:
@@ -536,6 +584,8 @@ def create_online_app(pool, provider: LlmProvider | None, limits: OnlineLimits, 
                 advertised.append("llm.builder")
         if replay_enabled and "replay.api" not in advertised:
             advertised.append("replay.api")
+        if client_keys is not None and _is_owner_dev_request(request) and "admin.client_license" not in advertised:
+            advertised.append("admin.client_license")
         return {**doc, "capabilities": advertised}
 
     def _quota_for(device_id: str, client_ip: str, device_prefix: str,
@@ -1587,6 +1637,158 @@ def create_online_app(pool, provider: LlmProvider | None, limits: OnlineLimits, 
                 "expiresAt": verified.expires_at,
                 "lease": verified.lease,
             }
+
+        def _admin_headers(response: Response) -> None:
+            response.headers["Cache-Control"] = "no-store"
+            response.headers["Vary"] = "X-PCUI-Dev-Key"
+
+        def _validate_key_id(key_id: str) -> str:
+            clean = (key_id or "").strip().lower()
+            if not re.fullmatch(r"[0-9a-f]{16}", clean):
+                raise HTTPException(400, _err("bad_input", "invalid client key id"))
+            return clean
+
+        @app.get("/api/client-license/v1/admin/overview")
+        async def client_license_admin_overview(request: Request, response: Response, eventsLimit: int = 60):
+            _admin_headers(response)
+            _require_owner_dev_key(request)
+            keys = client_keys.list_keys(include_revoked=True)
+            ev_lim = max(1, min(200, int(eventsLimit)))
+            return {
+                "pubkey": client_keys.pubkey_b64,
+                "fingerprint": client_keys.pubkey_fingerprint,
+                "summary": {
+                    "total": len(keys),
+                    "active": sum(1 for k in keys if not k["revoked"] and not k["expired"]),
+                    "revoked": sum(1 for k in keys if k["revoked"]),
+                    "expired": sum(1 for k in keys if not k["revoked"] and k["expired"]),
+                    "boundDevices": sum(int(k["devicesUsed"]) for k in keys),
+                },
+                "keys": keys,
+                "recentEvents": client_keys.events(limit=ev_lim),
+            }
+
+        @app.get("/api/client-license/v1/admin/keys/{key_id}")
+        async def client_license_admin_key_detail(key_id: str, request: Request, response: Response):
+            _admin_headers(response)
+            _require_owner_dev_key(request)
+            kid = _validate_key_id(key_id)
+            if not any(k["id"] == kid for k in client_keys.list_keys(include_revoked=True)):
+                raise HTTPException(404, _err("not_found", f"unknown client key: {kid}"))
+            return {
+                "keyId": kid,
+                "devices": client_keys.list_devices(kid),
+                "events": client_keys.events(key_id=kid, limit=50),
+            }
+
+        @app.post("/api/client-license/v1/admin/keys")
+        async def client_license_admin_create(request: Request, response: Response):
+            _admin_headers(response)
+            _require_owner_dev_key(request)
+            try:
+                body = await request.json()
+            except Exception:
+                raise HTTPException(400, _err("bad_input", "invalid JSON body")) from None
+            if not isinstance(body, dict):
+                raise HTTPException(400, _err("bad_input", "JSON object required"))
+            raw_label = str(body.get("label") or "").strip()
+            raw_holder = str(body.get("holder") or "").strip()
+            raw_scope = str(body.get("scope") or "all").strip().lower()
+            try:
+                count = int(body.get("count", 1))
+                if isinstance(body.get("count"), bool) or not 1 <= count <= 50:
+                    raise ValueError("count must be in 1..50")
+                max_devices = int(body.get("maxDevices", 2))
+                lease_days = int(body.get("leaseDays", 7))
+                exp_days_raw = body.get("expiresDays", None)
+                exp_ts: int | None = None
+                if exp_days_raw is not None and exp_days_raw != "":
+                    exp_days = int(exp_days_raw)
+                    if isinstance(exp_days_raw, bool) or not 1 <= exp_days <= 3650:
+                        raise ValueError("expiresDays must be in 1..3650")
+                    exp_ts = int(client_keys._clock()) + exp_days * 86400
+                created = []
+                for idx in range(count):
+                    lbl = raw_label if count == 1 else f"{raw_label}-{idx + 1:02d}"
+                    kid, tok = client_keys.create(
+                        label=lbl,
+                        holder=raw_holder,
+                        scope=raw_scope,
+                        max_devices=max_devices,
+                        lease_days=lease_days,
+                        expires_at=exp_ts,
+                    )
+                    created.append({
+                        "id": kid,
+                        "label": lbl,
+                        "holder": raw_holder[:120],
+                        "key": tok,
+                        "scope": raw_scope,
+                        "maxDevices": max_devices,
+                        "leaseDays": lease_days,
+                        "expiresAt": exp_ts,
+                    })
+            except ValueError as exc:
+                raise HTTPException(400, _err("bad_input", str(exc))) from None
+            return {
+                "ok": True,
+                "pubkey": client_keys.pubkey_b64,
+                "fingerprint": client_keys.pubkey_fingerprint,
+                "created": created,
+            }
+
+        @app.post("/api/client-license/v1/admin/keys/{key_id}/action")
+        async def client_license_admin_action(key_id: str, request: Request, response: Response):
+            _admin_headers(response)
+            _require_owner_dev_key(request)
+            kid = _validate_key_id(key_id)
+            try:
+                body = await request.json()
+            except Exception:
+                raise HTTPException(400, _err("bad_input", "invalid JSON body")) from None
+            if not isinstance(body, dict):
+                raise HTTPException(400, _err("bad_input", "JSON object required"))
+            act = str(body.get("action") or "").strip()
+            try:
+                if act == "revoke":
+                    client_keys.revoke(kid)
+                    return {"ok": True, "keyId": kid, "action": act}
+                if act == "restore":
+                    client_keys.restore(kid)
+                    return {"ok": True, "keyId": kid, "action": act}
+                if act == "reset_devices":
+                    removed = client_keys.reset_devices(kid)
+                    return {"ok": True, "keyId": kid, "action": act, "removedDevices": removed}
+                if act == "remove_device":
+                    removed = client_keys.remove_device(kid, str(body.get("deviceTag") or ""))
+                    return {"ok": True, "keyId": kid, "action": act, "removedDevices": removed}
+                if act == "rotate":
+                    tok = client_keys.rotate(kid, clear_devices=bool(body.get("clearDevices", False)))
+                    return {"ok": True, "keyId": kid, "action": act, "key": tok}
+                if act == "update":
+                    exp_arg: int | None | str = "UNCHANGED"
+                    if body.get("clearExpiry"):
+                        exp_arg = None
+                    elif body.get("expiresDays") is not None and body.get("expiresDays") != "":
+                        ed = int(body["expiresDays"])
+                        if isinstance(body["expiresDays"], bool) or not 1 <= ed <= 3650:
+                            raise ValueError("expiresDays must be in 1..3650")
+                        exp_arg = int(client_keys._clock()) + ed * 86400
+                    client_keys.set_limits(
+                        kid,
+                        label=str(body["label"]) if "label" in body and body["label"] is not None else None,
+                        holder=str(body["holder"]) if "holder" in body and body["holder"] is not None else None,
+                        scope=str(body["scope"]) if "scope" in body and body["scope"] is not None else None,
+                        max_devices=int(body["maxDevices"]) if "maxDevices" in body and body["maxDevices"] is not None else None,
+                        lease_days=int(body["leaseDays"]) if "leaseDays" in body and body["leaseDays"] is not None else None,
+                        expires_at=exp_arg,
+                    )
+                    return {"ok": True, "keyId": kid, "action": act}
+                raise ValueError(f"unsupported action: {act!r}")
+            except KeyError:
+                raise HTTPException(404, _err("not_found", f"unknown client key: {kid}")) from None
+            except ValueError as exc:
+                raise HTTPException(400, _err("bad_input", str(exc))) from None
 
     if packaged_release:
         async def removed_stable_static():

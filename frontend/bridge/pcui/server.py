@@ -35,6 +35,7 @@ from .team_tune import TuneInputError, run_team_tune, run_team_tune_frontier
 from .worker import WorkerError, WorkerPool
 
 MAX_BODY = 2 * 1024 * 1024
+LOCAL_REPLAY_SESSION_IDLE_TTL_SECONDS = 7 * 24 * 3600
 QUERY_TIMEOUT = 60.0
 TEAM_TIMEOUT = 600.0
 SSE_PING_SECONDS = 15.0
@@ -290,8 +291,21 @@ def create_app(store: Store, pool: WorkerPool, security: Security,
             view["pickedUp"] = picked[view["id"]]
         return view
 
+    # Local battle log (`battles.db` in the workspace); opened below only when the replay workbench is on.
+    battle_log_box: dict[str, Any] = {"log": None}
+
+    def _open_battle_log(ws) -> None:
+        from .battle_log import BattleLog
+        old = battle_log_box["log"]
+        battle_log_box["log"] = BattleLog(ws.path / "battles.db") if ws is not None else None
+        if old is not None:
+            old.close()
+
     def close_workspace():
         if workspace is not None:
+            if battle_log_box["log"] is not None:
+                battle_log_box["log"].close()
+                battle_log_box["log"] = None
             store.close()
             workspace.close()
     app.state.close_workspace = close_workspace
@@ -334,7 +348,8 @@ def create_app(store: Store, pool: WorkerPool, security: Security,
         nonlocal workspace, store
         def switch():
             workspace.check(body.get("workspaceId"))
-            if active_runs:
+            mgr = local_stream_handles["manager_box"]["mgr"] if local_stream_handles else None
+            if active_runs or (mgr is not None and mgr.busy):
                 from .workspace import WorkspaceError
                 raise WorkspaceError("workspace_busy")
             if not isinstance(body.get("path"), str) or not isinstance(body.get("migrate"), bool):
@@ -346,6 +361,8 @@ def create_app(store: Store, pool: WorkerPool, security: Security,
             old_workspace, old_store = workspace, store
             workspace, store = next_workspace, next_store
             store.subscribe(on_event)
+            if battle_log_box["log"] is not None:
+                _open_battle_log(workspace)
             old_store.close(); old_workspace.close()
             activity.clear(); waiters.clear(); picked.clear(); diagnosis_reports.clear()
             for events in wakers.values():
@@ -409,7 +426,7 @@ def create_app(store: Store, pool: WorkerPool, security: Security,
         large_workspace_body = request.url.path.startswith("/api/workspace/records") or request.url.path == "/api/workspace/import-browser"
         if large_workspace_body:
             body_limit = 32 * 1024 * 1024
-        elif request.url.path == "/api/team/ocr":
+        elif request.url.path in ("/api/team/ocr", "/api/local/replay-stream/v1/diagnose-frame"):
             body_limit = 6 * 1024 * 1024
         else:
             body_limit = MAX_BODY
@@ -466,6 +483,8 @@ def create_app(store: Store, pool: WorkerPool, security: Security,
                     caps = {**caps, "capabilities": [*caps.get("capabilities", []), "replay.workbench"]}
                 if battle_enabled and "battle.client" not in caps.get("capabilities", []):
                     caps = {**caps, "capabilities": [*caps.get("capabilities", []), "battle.client"]}
+                if battle_log_box.get("mounted") and "battle.log" not in caps.get("capabilities", []):
+                    caps = {**caps, "capabilities": [*caps.get("capabilities", []), "battle.log"]}
                 state["capabilities"] = caps
                 state["projection_stale"] = bool(report.get("projectionStale"))
         return state["capabilities"]
@@ -1399,10 +1418,45 @@ def create_app(store: Store, pool: WorkerPool, security: Security,
         from .online.replay_routes import install_replay_routes
         from .replay_stream_routes import install_local_replay_stream_routes
 
-        replay_handles = install_replay_routes(app, require_api_key=False)
+        from .replay.session_store import ReplaySessionStore
+
+        # Single-user Console: a battle stays open in the workbench for hours (live capture, then
+        # review), so sessions only leave by LRU, not by the public API's 30-minute idle expiry.
+        replay_handles = install_replay_routes(
+            app,
+            require_api_key=False,
+            session_store=ReplaySessionStore(idle_ttl_seconds=LOCAL_REPLAY_SESSION_IDLE_TTL_SECONDS),
+        )
+        battle_sink = None
+        if workspace is not None:
+            from .battle_log_routes import install_battle_log_routes
+
+            _open_battle_log(workspace)
+            replay_sessions = replay_handles["sessions"]
+
+            def battle_sink(session, facts):
+                log = battle_log_box["log"]
+                if log is None:
+                    return
+                settings = log.settings()
+                if not settings["autoSave"]:
+                    return
+                if not settings["captureFoeName"]:
+                    facts = {**facts, "foeTrainer": ""}
+                log.save_session(session, facts, foe_analysis=facts.get("foeAnalysis"))
+
+            def _refresh_battle(session):
+                log = battle_log_box["log"]
+                if log is not None:
+                    log.refresh_from_session(session)
+
+            replay_sessions.add_release_listener(_refresh_battle)
+            install_battle_log_routes(app, get_log=lambda: battle_log_box["log"], sessions=replay_sessions)
+            battle_log_box["mounted"] = True
         local_stream_handles = install_local_replay_stream_routes(
             app,
             session_store=replay_handles["sessions"],
+            battle_sink=battle_sink,
         )
     app.state.replay_handles = replay_handles
     app.state.local_stream_handles = local_stream_handles

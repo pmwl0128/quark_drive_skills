@@ -29,11 +29,13 @@ import { engineDamage, engineDamageBatch, engineSpeedBatch } from "../lib/calc-e
 import { loadTeamEvidence } from "./teamEvidence.ts";
 import {
   AsyncFacts, AsyncOnce, HttpError, fetchJson, getNdjson, postNdjson, versionParam,
-  type BuilderApi, type DexIndexEntry, type ReplayInferenceApi, type RuntimeAdapter, type RuntimeConfig,
+  type BuilderApi, type ClientLicenseAdminApi, type DexIndexEntry, type ReplayInferenceApi, type RuntimeAdapter, type RuntimeConfig,
 } from "./adapter.ts";
 
 import { loadCards, loadProjectionDexIndex } from "./projection.ts";
 import {
+  ClientLicenseActionResponseDtoSchema, ClientLicenseCreateResponseDtoSchema,
+  ClientLicenseKeyDetailDtoSchema, ClientLicenseOverviewDtoSchema,
   ReplayEndResponseDtoSchema, ReplayImportResponseDtoSchema, ReplayPortableSnapshotDtoSchema,
   ReplayResponseDtoSchema, ReplaySimulateResponseDtoSchema,
   TeamCodeResultDtoSchema, TeamOcrResultDtoSchema,
@@ -61,7 +63,8 @@ function writeStoredReplayApiKey(key: string): void {
 }
 
 const API_ONLY_CAPABILITIES = new Set([
-  "llm.qa", "llm.builder", "team.validate", "team.tune", "team.code", "team.ocr", "replay.api", "replay.workbench",
+  "llm.qa", "llm.builder", "team.validate", "team.tune", "team.code", "team.ocr",
+  "replay.api", "replay.workbench", "admin.client_license",
 ]);
 
 function invalidBuilderSnapshot(): HttpError {
@@ -165,6 +168,46 @@ export class OnlineAdapter implements RuntimeAdapter {
           body ?? {},
           undefined,
           this.replayHeaders(),
+        ),
+      ),
+  };
+
+  /** Owner-only client activation key management (`/api/client-license/v1/admin/*`).
+   * Relies solely on the browser access extension injecting `X-PCUI-Dev-Key` onto `/api/` requests. */
+  readonly clientLicenseAdmin: ClientLicenseAdminApi = {
+    overview: async (eventsLimit = 60) =>
+      ClientLicenseOverviewDtoSchema.parse(
+        await fetchJson(
+          `${this.cfg.apiBase}/client-license/v1/admin/overview?eventsLimit=${encodeURIComponent(String(eventsLimit))}`,
+          { cache: "no-store" },
+        ),
+      ),
+    keyDetail: async (keyId) =>
+      ClientLicenseKeyDetailDtoSchema.parse(
+        await fetchJson(
+          `${this.cfg.apiBase}/client-license/v1/admin/keys/${encodeURIComponent(keyId)}`,
+          { cache: "no-store" },
+        ),
+      ),
+    createKeys: async (body) =>
+      ClientLicenseCreateResponseDtoSchema.parse(
+        await fetchJson(`${this.cfg.apiBase}/client-license/v1/admin/keys`, {
+          method: "POST",
+          headers: { "Content-Type": "application/json" },
+          body: JSON.stringify(body),
+          cache: "no-store",
+        }),
+      ),
+    keyAction: async (keyId, body) =>
+      ClientLicenseActionResponseDtoSchema.parse(
+        await fetchJson(
+          `${this.cfg.apiBase}/client-license/v1/admin/keys/${encodeURIComponent(keyId)}/action`,
+          {
+            method: "POST",
+            headers: { "Content-Type": "application/json" },
+            body: JSON.stringify(body),
+            cache: "no-store",
+          },
         ),
       ),
   };
