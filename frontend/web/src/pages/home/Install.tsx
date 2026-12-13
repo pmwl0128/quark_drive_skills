@@ -2,8 +2,9 @@
  * agent adds, and the three ways to install it (each copyable). Shown in the online runtime only —
  * a local runtime already runs on the installed skills. Commands are the project README's own. */
 import { useEffect, useState } from "react";
-import { IconBrandGithub, IconCheck, IconCopy, IconDownload } from "@tabler/icons-react";
+import { IconBrandGithub, IconCheck, IconCopy, IconDeviceDesktop, IconDownload } from "@tabler/icons-react";
 import { useT, type MsgKey } from "../../i18n.ts";
+import { DESKTOP_CLIENT_DOWNLOAD_URL } from "../../lib/links.ts";
 import { MIRROR_URL, REPO_URL } from "./links.ts";
 import { Phrases, plainText } from "./Phrases.tsx";
 import { SectionMark } from "./SectionHead.tsx";
@@ -99,6 +100,25 @@ export function Install() {
             <IconDownload aria-hidden="true" />{t("home.install.ui")}
           </a>
           <p className="home-install-ui">{t("home.install.uiNote")}</p>
+        </div>
+        <div className="home-desktop-placeholder" aria-label={t("desktop.beta.title")}>
+          <div className="home-desktop-copy">
+            <div className="home-desktop-head">
+              <IconDeviceDesktop aria-hidden="true" />
+              <strong>{t("desktop.beta.title")}</strong>
+              <span className="home-desktop-badge">{t("desktop.beta.badge")}</span>
+            </div>
+            <p>{t("desktop.beta.body")}</p>
+          </div>
+          {DESKTOP_CLIENT_DOWNLOAD_URL ? (
+            <a className="primary-btn home-desktop-cta" href={DESKTOP_CLIENT_DOWNLOAD_URL} target="_blank" rel="noopener noreferrer">
+              <IconDownload aria-hidden="true" />{t("desktop.beta.download")}
+            </a>
+          ) : (
+            <button type="button" className="second-btn home-desktop-cta" disabled aria-disabled="true">
+              <IconDownload aria-hidden="true" />{t("desktop.beta.comingSoon")}
+            </button>
+          )}
         </div>
       </div>
     </section>

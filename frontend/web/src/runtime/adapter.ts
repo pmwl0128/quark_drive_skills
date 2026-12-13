@@ -21,12 +21,14 @@ import type {
 } from "@pokemon-champions/protocol";
 import type { CalibrationResponseDto, FrameDiagnosisResponseDto } from "@pokemon-champions/protocol";
 import type {
-  ClientLicenseActionRequestDto,
-  ClientLicenseActionResponseDto,
-  ClientLicenseCreateRequestDto,
-  ClientLicenseCreateResponseDto,
-  ClientLicenseKeyDetailDto,
-  ClientLicenseOverviewDto,
+  ClientDeviceActionRequestDto,
+  ClientDeviceActionResponseDto,
+  ClientPolicyUpdateRequestDto,
+  ClientPolicyUpdateResponseDto,
+  ClientUserActionRequestDto,
+  ClientUserActionResponseDto,
+  ClientUserDetailDto,
+  ClientUsersOverviewDto,
 } from "@pokemon-champions/protocol";
 import type {
   ReplayEndResponseDto,
@@ -146,7 +148,7 @@ export interface ReplayLocalStreamApi {
 
 /** Pure Replay inference API (`/api/replay/v1/*`). Available on both `LocalAdapter` (with
  * `localStream`) and `OnlineAdapter` (inference-only, NDJSON streaming for CDN 10s TTFB,
- * optional `qdk_...` API key header, zero `/api/local/*` calls). */
+ * main-site same-origin cookie + IP anti-abuse protection, zero `/api/local/*` calls). */
 export interface ReplayInferenceApi {
   importSnapshot(body: Record<string, unknown>): Promise<ReplayImportResponseDto>;
   fromShowdownLog(body: Record<string, unknown>): Promise<ReplayImportResponseDto>;
@@ -155,9 +157,6 @@ export interface ReplayInferenceApi {
   simulate(sessionId: string, body: Record<string, unknown>): Promise<ReplaySimulateResponseDto>;
   queryState(sessionId: string, params?: Record<string, string | number | boolean>): Promise<ReplayResponseDto>;
   endSession(sessionId: string, body?: Record<string, unknown>): Promise<ReplayEndResponseDto>;
-  /** Optional API key accessors for key-protected online `/api/replay/v1/*` deployments. */
-  getApiKey?(): string;
-  setApiKey?(key: string): void;
   /** Local-only capture & SSE controls; undefined on online/import-only runtimes. */
   readonly localStream?: ReplayLocalStreamApi;
 }
@@ -196,7 +195,7 @@ export interface BattleLogApi {
   /** Forget every stored opponent name. */
   purgeFoeNames(): Promise<number>;
   /** Personal stats (`rule` omitted = every rule; `team` = an own-team key from `teams`). */
-  stats(query?: { rule?: string; team?: string; perspective?: "self" | "spectate"; minGames?: number }): Promise<BattleStatsDto>;
+  stats(query?: { rule?: string; team?: string; perspective?: "self" | "spectate"; minGames?: number; since?: number; format?: "single" | "double" }): Promise<BattleStatsDto>;
 }
 
 /** Backward-compatible alias for pure replay inference surface + optional `localStream`. */
@@ -258,13 +257,14 @@ export interface BuilderApi {
             onError: () => void): () => void;
 }
 
-/** Owner-only PC client license administration (`/api/client-license/v1/admin/*`).
+/** Owner-only public-beta PC client account & telemetry administration (`/api/client-admin/v1/*`).
  * Authenticated via browser-extension-injected `X-PCUI-Dev-Key` on same-origin `/api/` requests. */
-export interface ClientLicenseAdminApi {
-  overview(eventsLimit?: number): Promise<ClientLicenseOverviewDto>;
-  keyDetail(keyId: string): Promise<ClientLicenseKeyDetailDto>;
-  createKeys(body: ClientLicenseCreateRequestDto): Promise<ClientLicenseCreateResponseDto>;
-  keyAction(keyId: string, body: ClientLicenseActionRequestDto): Promise<ClientLicenseActionResponseDto>;
+export interface ClientUsersAdminApi {
+  overview(eventsLimit?: number): Promise<ClientUsersOverviewDto>;
+  userDetail(userId: string, days?: number): Promise<ClientUserDetailDto>;
+  userAction(userId: string, body: ClientUserActionRequestDto): Promise<ClientUserActionResponseDto>;
+  deviceAction(deviceTag: string, body: ClientDeviceActionRequestDto): Promise<ClientDeviceActionResponseDto>;
+  updatePolicy(body: ClientPolicyUpdateRequestDto): Promise<ClientPolicyUpdateResponseDto>;
 }
 
 export interface RuntimeAdapter {
@@ -340,8 +340,8 @@ export interface RuntimeAdapter {
    * team text -> parse -> validate + diagnose report. Zero LLM, rate-limited. */
   diagnose?(req: DiagnoseRequestDto,
             onReport?: (report: DiagnoseReportDto) => void): Promise<DiagnoseReportDto>;
-  /** Owner-only PC client activation key administration (online runtime only). */
-  readonly clientLicenseAdmin?: ClientLicenseAdminApi;
+  /** Owner-only public-beta PC client user & telemetry administration (online runtime only). */
+  readonly clientUsersAdmin?: ClientUsersAdminApi;
 }
 
 /** Local user files. The workspace identity also guards writes from older open windows. */
@@ -371,16 +371,41 @@ export interface RuntimeConfig {
 
 export interface DesktopInfo {
   daemonVersion: string;
+  buildSeq?: number;
   dataPack: { source: string; season?: string | null; rule?: string | null; asOf?: string | null };
 }
 
-export interface DesktopLicense {
+export interface DesktopAccount {
   enforced: boolean;
-  licensed: boolean;
+  authenticated: boolean;
   state: string;
-  scope?: string | null;
+  username?: string | null;
+  banReason?: string | null;
+  features: { basic: boolean; replay: boolean; showdown: boolean };
   expiresAt?: number | null;
   offlineDaysLeft?: number | null;
+}
+
+export interface DesktopUpdateStatus {
+  state: string;
+  mode: string;
+  available: boolean;
+  mandatory: boolean;
+  currentBuildSeq: number;
+  latestBuildSeq: number;
+  appVersion: string;
+  notes: string[];
+  changedLayers: string[];
+  fullDownloadUrl: string;
+  downloadedBytes: number;
+  totalBytes: number;
+  reusedFiles: number;
+  downloadedFiles: number;
+  totalFiles: number;
+  progressPct: number;
+  restartRequired: boolean;
+  updaterPlanPath: string;
+  error: string;
 }
 
 /** Folders the client may open in the file manager; a closed set, never a caller path. */
@@ -388,12 +413,20 @@ export type DesktopFolder = "data" | "logs" | "diagnostics";
 
 export interface DesktopApi {
   info(): Promise<DesktopInfo>;
-  license(): Promise<DesktopLicense>;
+  account(): Promise<DesktopAccount>;
+  updatesStatus(): Promise<DesktopUpdateStatus>;
+  checkUpdates(): Promise<DesktopUpdateStatus>;
+  downloadUpdates(): Promise<DesktopUpdateStatus>;
+  confirmUpdates(): Promise<void>;
   /** Writes a redacted diagnostics zip under the data folder; resolves to its file name. */
   exportDiagnostics(): Promise<string>;
   reveal(folder: DesktopFolder): Promise<void>;
   /** Native window actions, present only inside the desktop shell's own window (not a browser tab). */
-  readonly window?: { toggleMiniHud(): void };
+  readonly window?: {
+    toggleMiniHud(): void;
+    restart(): void;
+    applyUpdater(): void;
+  };
 }
 
 /** HTTP failure carrying the status code, so callers can tell a 404 (e.g. "not ranked this

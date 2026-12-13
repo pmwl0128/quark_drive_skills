@@ -20,8 +20,9 @@ import {
   undoSaveTeam, type BoxPosition, type LibraryState,
 } from "../../lib/library/repo.ts";
 import { localName, useNameMaps } from "../../lib/names.ts";
-import { membersFromPaste, type PasteMembersResult } from "../../lib/pasteMembers.ts";
+import { matchLocal, membersFromPaste, type PasteMembersResult } from "../../lib/pasteMembers.ts";
 import { parsePokepaste } from "../../lib/pokepaste.ts";
+import { teamCodeFromText } from "../../lib/teamCode.ts";
 import { toTeamDoc, toTeamMember } from "../../lib/teamDoc.ts";
 import { useRuntime } from "../../runtime/context.tsx";
 import { fill, useLibraryT } from "./messages.ts";
@@ -51,7 +52,8 @@ export function PasteDialog({ state, target, onSaved, onClose }: {
 }) {
   const t = useLibraryT();
   const { lang } = useLang();
-  const { adapter } = useRuntime();
+  const { adapter, can } = useRuntime();
+  const canTeamCode = can("team.code");
   const toast = useToast();
   const names = useNameMaps();
   const snapshot = useLibrarySnapshot();
@@ -89,10 +91,14 @@ export function PasteDialog({ state, target, onSaved, onClose }: {
     setBusy(true);
     try {
       setOcrWarnings([]);
+      if (!canTeamCode && !matchLocal(dex.data, text) && teamCodeFromText(text)) {
+        toast({ text: t("lib.code.disabled") });
+        return;
+      }
       const limit = teamMode ? TEAM_SIZE : BOX_PASTE_LIMIT;
       const result = await membersFromPaste(text, {
         dex: dex.data, items: items.data, natures: natures.data, adapter,
-      }, limit, format);
+      }, limit, canTeamCode ? format : undefined);
       result.members = result.members.map((row) => ({ ...row,
         member: toTeamMember(row.member, state.vocabulary) ?? row.member }));
       const overflow = teamMode && parsePokepaste(text).mons.length > limit;

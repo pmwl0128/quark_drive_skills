@@ -103,6 +103,8 @@ function teamFromMembers(format: FormatId, members: DraftMember[]) {
  * one whole team takes it straight from here; the dock stays the way for a single Pokémon. */
 function TeamImport({ format, onPick, replaceCurrent }: { format: FormatId; onPick: (doc: TeamDoc) => void; replaceCurrent: boolean }) {
   const t = useMatchupT();
+  const { can } = useRuntime();
+  const canTeamCode = can("team.code");
   const pop = usePopover();
   const list = useRef<HTMLDivElement>(null);
   useFocusOnOpen(pop.open, list, "[role=menuitem]");
@@ -110,7 +112,7 @@ function TeamImport({ format, onPick, replaceCurrent }: { format: FormatId; onPi
   return (
     <div className="team-import" ref={pop.wrap} onBlur={pop.onBlur}>
       <button ref={pop.trigger} type="button" className={`ghost-btn team-import-btn${pop.open ? " open" : ""}`}
-        aria-haspopup="menu" aria-expanded={pop.open} title={t("actual.importTeamHint")} onClick={pop.toggle}
+        aria-haspopup="menu" aria-expanded={pop.open} title={t(canTeamCode ? "actual.importTeamHint" : "actual.importTeamHintNoCode")} onClick={pop.toggle}
         onPointerEnter={preloadList} onFocus={preloadList}>
         <IconFileImport size={16} aria-hidden />{t("actual.importTeam")}
       </button>
@@ -261,7 +263,8 @@ export function ActualMatchupWorkspace({ format, onFormatChange }: {
   format: FormatId; onFormatChange: (format: FormatId) => void;
 }) {
   const t = useMatchupT();
-  const { adapter, capabilities } = useRuntime();
+  const { adapter, capabilities, can } = useRuntime();
+  const canTeamCode = can("team.code");
   const { lang } = useLang();
   const dexIndex = useDexIndex();
   const species = dexIndex.status === "ready" ? dexIndex.data : [];
@@ -363,8 +366,8 @@ export function ActualMatchupWorkspace({ format, onFormatChange }: {
   }, [mode, members, text, topK]);
 
   const sourceTeam = useMemo(() => teamFromMembers(format, members), [format, members]);
-  const parsedText = useAsync(() => mode === "text" ? parseTeamInput(text, format, adapter)
-    : Promise.resolve({ doc: null, error: null }), [mode, text, format, adapter]);
+  const parsedText = useAsync(() => mode === "text" ? parseTeamInput(text, format, adapter, canTeamCode)
+    : Promise.resolve({ doc: null, error: null }), [mode, text, format, adapter, canTeamCode]);
   const textError = mode === "text" && parsedText.status === "ready" ? parsedText.data.error : null;
 
   // The library workspace (design §2.4): a saved team becomes ours, a saved Pokémon joins our
@@ -496,9 +499,9 @@ export function ActualMatchupWorkspace({ format, onFormatChange }: {
           onClick={() => setMembers((rows) => [...rows, newMember(undefined, rows.length)])}>
           <span>＋</span><b>{t("actual.addMember")}</b><small>{t("actual.addMemberHint")}</small></button>}
       </div>}
-      {mode === "text" && <div className="actual-text-import"><label htmlFor="actual-text">{t("actual.textLabel")}</label>
+      {mode === "text" && <div className="actual-text-import"><label htmlFor="actual-text">{t(canTeamCode ? "actual.textLabel" : "actual.textLabelNoCode")}</label>
         <textarea id="actual-text" rows={12} maxLength={16000} value={text} onChange={(e) => setText(e.target.value)}
-          placeholder={t("actual.textPlaceholder")} />
+          placeholder={t(canTeamCode ? "actual.textPlaceholder" : "actual.textPlaceholderNoCode")} />
         <p>{t("actual.textSupport")}</p>
         {textError && <p className="notice" role="alert">{t(textError === "too-many" ? "actual.textTooMany" : "actual.textInvalid")}</p>}
         </div>}

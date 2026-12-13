@@ -116,7 +116,7 @@ export function RuntimeProvider({ children }: { children: ReactNode }) {
           state: {
             adapter,
             capabilities,
-            can: (id) => hasCapability(capabilities, id),
+            can: (id) => !(adapter.desktop && id === "team.matchup") && hasCapability(capabilities, id),
             ...(cfg.battleMediaBase ? { battleMediaBase: cfg.battleMediaBase } : {}),
             ...(typeof cfg.battleMedia3d === "boolean" ? { battleMedia3d: cfg.battleMedia3d } : {}),
           },

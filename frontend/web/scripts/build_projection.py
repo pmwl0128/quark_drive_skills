@@ -162,6 +162,9 @@ def main() -> int:
                     choices=list(OPTIONAL_CAPABILITIES), metavar="CAP",
                     help="advertise a deployment-optional capability (repeatable): "
                          f"{', '.join(OPTIONAL_CAPABILITIES)}")
+    ap.add_argument("--local-only", action="store_true",
+                    help="emit only the local/desktop static layer (manifest, dex, assets) and skip "
+                         "online-only meta/matchup/qa JSON shards served dynamically by the bridge")
     ns = ap.parse_args()
     out = Path(ns.out)
     # Capabilities gate FRONT-END VISIBILITY, so omitting a flag silently removes working UI
@@ -325,109 +328,112 @@ def main() -> int:
         print(f"  dex vocab: {len(abilities)} abilities, {len(natures)} natures, "
               f"{len(items)} items")
 
-        _current = json.loads((META_DATA / "current.json").read_text(encoding="utf-8"))["current"]
-        season = _current["season"]                  # meta snapshots are per-season
-        rule = _current["rule"]                      # the opponent cache is per-RULE
-        for fmt in ("single", "double"):
-            raw = pool.request_json("meta", ["ranking", "--format", fmt, "--limit", "300",
-                                             "--output", "json"])
-            write(out / "meta" / f"ranking_{fmt}.json", mappers.map_ranking(raw))
-            details = json.loads(
-                (META_DATA / f"details_{season}_{fmt}.json").read_text(encoding="utf-8"))
-            for row in details["rows"]:
-                dto = mappers.map_detail(row)
-                write(out / "meta" / f"detail_{fmt}" / f"{dto['slug']}.json", dto)
-            trend = json.loads(
-                (META_DATA / f"trend_{season}_{fmt}.json").read_text(encoding="utf-8"))
-            write(out / "meta" / f"trend_{fmt}.json", mappers.map_trend(trend))
-            usage_path = META_DATA / f"usage_trend_{season}_{fmt}.json"
-            detail_slugs = {str(row.get("slug") or "") for row in details["rows"]}
-            usage = load_usage_trend_store(usage_path, detail_slugs - {""}, fmt)
-            usage_count = 0
-            for slug in usage["pokemon"]:
-                write(out / "meta" / f"usage_trend_{fmt}" / f"{slug}.json",
-                      mappers.map_usage_trend(usage, slug))
-                usage_count += 1
-            # KO axis — its own file family, lazy per slug like the details above: the panel sits
-            # below the fold, and folding it into detail_*.json would make every page load carry it.
-            ko_path = META_DATA / f"ko_{season}_{fmt}.json"
-            ko_rows: list = []
-            ko_count = 0
-            if ko_path.exists():
-                ko_doc = json.loads(ko_path.read_text(encoding="utf-8"))
-                ko_rows = ko_doc.get("rows") or []
-                # `raw` is the CLI ranking, whose rows carry the canonical English join key `name`.
-                usage_rank = {r["name"]: r["rank"] for r in raw.get("rows") or [] if r.get("name")}
-                for row in ko_rows:
-                    dto = mappers.map_ko(ko_doc, row, usage_rank)
-                    write(out / "meta" / f"ko_{fmt}" / f"{dto['slug']}.json", dto)
-                    ko_count += 1
-            # KO history rides with the KO axis, not with the usage trend: same data, same clock.
-            # Absent store = absent panel history, which the page renders as "not collected yet"
-            # rather than as a flat line.
-            ko_trend_path = META_DATA / f"ko_trend_{season}_{fmt}.json"
-            ko_trend_count = 0
-            if ko_trend_path.exists():
-                ko_trend = json.loads(ko_trend_path.read_text(encoding="utf-8"))
-                for slug in ko_trend.get("pokemon") or {}:
-                    write(out / "meta" / f"ko_trend_{fmt}" / f"{slug}.json",
-                          mappers.map_ko_trend(ko_trend, slug))
-                    ko_trend_count += 1
-            # Filter-rail index. One file per format because the detail files are lazy: a facet
-            # filter over the roster would otherwise cost one fetch per entry to answer one question.
-            write(out / "meta" / f"facets_{fmt}.json",
-                  {"season": season, "rule": rule, "format": fmt,
-                   "facets": mappers.build_facets(details["rows"], ko_rows)})
-            # Top Meta (竞技环境 / 上位環境): the team skill's comparison, cropped and named by the
-            # same mappers the bridge serves live. One detail file per Pokemon carries BOTH scopes,
-            # so switching scope on the page costs no request; the in-game page reads the same file
-            # for its comparison column.
-            top = mappers.top_meta_docs(fmt, META_DATA, season, rule)
-            if top is None:
-                raise RuntimeError(f"required Top Meta table is missing: {rule}/{fmt}")
-            for scope in ("season", "rule", "high"):
-                if top.get(scope) is not None:
-                    write(out / "meta" / f"top_ranking_{fmt}_{scope}.json",
-                          mappers.map_top_ranking(top[scope], top["slug_of"]))
-            for top_slug, top_name in top["by_slug"].items():
-                write(out / "meta" / f"top_detail_{fmt}" / f"{top_slug}.json",
-                      mappers.map_top_detail(top["season"], top["rule"], top_name, top["slug_of"], top["high"]))
-            # Format structure (speed-control modes, structural roles, Mega slots, common cores) over the
-            # rule's observed real teams. The skill reads the whole library (~35 s per format), so it is
-            # computed once here and read by server-side QA, never per request.
-            landscape = pool.request_json("team", ["landscape", "--game-format", fmt, "--format", "json"],
-                                          timeout=600)
-            if not isinstance(landscape, dict) or landscape.get("kind") != "landscape":
-                raise RuntimeError(f"team landscape failed for {fmt}")
-            write(out / "meta" / f"landscape_{fmt}.json", mappers.map_landscape(landscape))
-            print(f"  meta[{fmt}]: ranking + {len(details['rows'])} details + trend"
-                  f" + {usage_count} usage trends + {ko_count} ko"
-                  f" + {ko_trend_count} ko trends + facets + top meta ({len(top['by_slug'])})")
+        if not ns.local_only:
+            _current = json.loads((META_DATA / "current.json").read_text(encoding="utf-8"))["current"]
+            season = _current["season"]                  # meta snapshots are per-season
+            rule = _current["rule"]                      # the opponent cache is per-RULE
+            for fmt in ("single", "double"):
+                raw = pool.request_json("meta", ["ranking", "--format", fmt, "--limit", "300",
+                                                 "--output", "json"])
+                write(out / "meta" / f"ranking_{fmt}.json", mappers.map_ranking(raw))
+                details = json.loads(
+                    (META_DATA / f"details_{season}_{fmt}.json").read_text(encoding="utf-8"))
+                for row in details["rows"]:
+                    dto = mappers.map_detail(row)
+                    write(out / "meta" / f"detail_{fmt}" / f"{dto['slug']}.json", dto)
+                trend = json.loads(
+                    (META_DATA / f"trend_{season}_{fmt}.json").read_text(encoding="utf-8"))
+                write(out / "meta" / f"trend_{fmt}.json", mappers.map_trend(trend))
+                usage_path = META_DATA / f"usage_trend_{season}_{fmt}.json"
+                detail_slugs = {str(row.get("slug") or "") for row in details["rows"]}
+                usage = load_usage_trend_store(usage_path, detail_slugs - {""}, fmt)
+                usage_count = 0
+                for slug in usage["pokemon"]:
+                    write(out / "meta" / f"usage_trend_{fmt}" / f"{slug}.json",
+                          mappers.map_usage_trend(usage, slug))
+                    usage_count += 1
+                # KO axis — its own file family, lazy per slug like the details above: the panel sits
+                # below the fold, and folding it into detail_*.json would make every page load carry it.
+                ko_path = META_DATA / f"ko_{season}_{fmt}.json"
+                ko_rows: list = []
+                ko_count = 0
+                if ko_path.exists():
+                    ko_doc = json.loads(ko_path.read_text(encoding="utf-8"))
+                    ko_rows = ko_doc.get("rows") or []
+                    # `raw` is the CLI ranking, whose rows carry the canonical English join key `name`.
+                    usage_rank = {r["name"]: r["rank"] for r in raw.get("rows") or [] if r.get("name")}
+                    for row in ko_rows:
+                        dto = mappers.map_ko(ko_doc, row, usage_rank)
+                        write(out / "meta" / f"ko_{fmt}" / f"{dto['slug']}.json", dto)
+                        ko_count += 1
+                # KO history rides with the KO axis, not with the usage trend: same data, same clock.
+                # Absent store = absent panel history, which the page renders as "not collected yet"
+                # rather than as a flat line.
+                ko_trend_path = META_DATA / f"ko_trend_{season}_{fmt}.json"
+                ko_trend_count = 0
+                if ko_trend_path.exists():
+                    ko_trend = json.loads(ko_trend_path.read_text(encoding="utf-8"))
+                    for slug in ko_trend.get("pokemon") or {}:
+                        write(out / "meta" / f"ko_trend_{fmt}" / f"{slug}.json",
+                              mappers.map_ko_trend(ko_trend, slug))
+                        ko_trend_count += 1
+                # Filter-rail index. One file per format because the detail files are lazy: a facet
+                # filter over the roster would otherwise cost one fetch per entry to answer one question.
+                write(out / "meta" / f"facets_{fmt}.json",
+                      {"season": season, "rule": rule, "format": fmt,
+                       "facets": mappers.build_facets(details["rows"], ko_rows)})
+                # Top Meta (竞技环境 / 上位環境): the team skill's comparison, cropped and named by the
+                # same mappers the bridge serves live. One detail file per Pokemon carries BOTH scopes,
+                # so switching scope on the page costs no request; the in-game page reads the same file
+                # for its comparison column.
+                top = mappers.top_meta_docs(fmt, META_DATA, season, rule)
+                if top is None:
+                    raise RuntimeError(f"required Top Meta table is missing: {rule}/{fmt}")
+                for scope in ("season", "rule", "high"):
+                    if top.get(scope) is not None:
+                        write(out / "meta" / f"top_ranking_{fmt}_{scope}.json",
+                              mappers.map_top_ranking(top[scope], top["slug_of"]))
+                for top_slug, top_name in top["by_slug"].items():
+                    write(out / "meta" / f"top_detail_{fmt}" / f"{top_slug}.json",
+                          mappers.map_top_detail(top["season"], top["rule"], top_name, top["slug_of"], top["high"]))
+                # Format structure (speed-control modes, structural roles, Mega slots, common cores) over the
+                # rule's observed real teams. The skill reads the whole library (~35 s per format), so it is
+                # computed once here and read by server-side QA, never per request.
+                landscape = pool.request_json("team", ["landscape", "--game-format", fmt, "--format", "json"],
+                                              timeout=600)
+                if not isinstance(landscape, dict) or landscape.get("kind") != "landscape":
+                    raise RuntimeError(f"team landscape failed for {fmt}")
+                write(out / "meta" / f"landscape_{fmt}.json", mappers.map_landscape(landscape))
+                print(f"  meta[{fmt}]: ranking + {len(details['rows'])} details + trend"
+                      f" + {usage_count} usage trends + {ko_count} ko"
+                      f" + {ko_trend_count} ko trends + facets + top meta ({len(top['by_slug'])})")
 
-            # opponent matchup cache (M5): the SAME shipped static cache the bridge maps live — a
-            # standard-vs-standard KO grid + derived C2/C1/C0 checks, keyed only by (rule, format).
-            # Export both views so the online adapter reads them directly (no user team, no compute);
-            # A release advertises team.matchup, so both formats must carry a usable cache.
-            cache = mappers.load_oppcache(fmt, rule)
-            if cache is None:
-                raise RuntimeError(f"required opponent cache is missing: {rule}/{fmt}")
-            if (not cache.get("species") or not cache.get("sets") or not cache.get("matrix")
-                    or any(not cells for cells in cache["matrix"].values())):
-                raise RuntimeError(f"required opponent cache is empty or unusable: {rule}/{fmt}")
-            else:
-                oppcache = mappers.map_oppcache(cache)
-                oppchecks = mappers.map_oppcheck_grid(cache, mappers.derive_oppcheck_grid(cache))
-                oppko = mappers.map_oppko_grid(cache)
-                oppsets = mappers.map_oppsets(cache)
-                for doc in (oppcache, oppko, oppchecks, oppsets):
-                    strip_matchup_provenance(doc)
-                write(out / "matchup" / f"oppko_{fmt}.json", oppko)
-                write(out / "matchup" / f"oppchecks_{fmt}.json", oppchecks)
-                write(out / "matchup" / f"oppsets_{fmt}.json", oppsets)
-                write_matchup_details(out, fmt, oppcache)
-                write_qa_matchups(out, fmt, cache)
-                print(f"  matchup[{fmt}]: lean KO + check grids + set catalog + detail shards "
-                      "(provenance stripped — public)")
+                # opponent matchup cache (M5): the SAME shipped static cache the bridge maps live — a
+                # standard-vs-standard KO grid + derived C2/C1/C0 checks, keyed only by (rule, format).
+                # Export both views so the online adapter reads them directly (no user team, no compute);
+                # A release advertises team.matchup, so both formats must carry a usable cache.
+                cache = mappers.load_oppcache(fmt, rule)
+                if cache is None:
+                    raise RuntimeError(f"required opponent cache is missing: {rule}/{fmt}")
+                if (not cache.get("species") or not cache.get("sets") or not cache.get("matrix")
+                        or any(not cells for cells in cache["matrix"].values())):
+                    raise RuntimeError(f"required opponent cache is empty or unusable: {rule}/{fmt}")
+                else:
+                    oppcache = mappers.map_oppcache(cache)
+                    oppchecks = mappers.map_oppcheck_grid(cache, mappers.derive_oppcheck_grid(cache))
+                    oppko = mappers.map_oppko_grid(cache)
+                    oppsets = mappers.map_oppsets(cache)
+                    for doc in (oppcache, oppko, oppchecks, oppsets):
+                        strip_matchup_provenance(doc)
+                    write(out / "matchup" / f"oppko_{fmt}.json", oppko)
+                    write(out / "matchup" / f"oppchecks_{fmt}.json", oppchecks)
+                    write(out / "matchup" / f"oppsets_{fmt}.json", oppsets)
+                    write_matchup_details(out, fmt, oppcache)
+                    write_qa_matchups(out, fmt, cache)
+                    print(f"  matchup[{fmt}]: lean KO + check grids + set catalog + detail shards "
+                          "(provenance stripped — public)")
+        else:
+            print("  local-only projection: skipped online-only meta/matchup/qa shards")
     finally:
         pool.shutdown()
 

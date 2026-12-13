@@ -17,7 +17,7 @@ function resetTime(lang: Lang, now = new Date()): string {
 export function BudgetNotice() {
   const t = useAssistT();
   const { lang } = useLang();
-  const { can } = useRuntime();
+  const { can, adapter } = useRuntime();
   return (
     <div className="notice budget-notice" role="status">
       <p className="budget-notice-title">{t("budget.title")}</p>
@@ -28,7 +28,7 @@ export function BudgetNotice() {
           {can("team.validate") && <Link to="/assist?tab=diagnose">{t("budget.diagnose")}</Link>}
           <Link to="/calc">{t("nav.calc")}</Link>
           <Link to="/ranking">{t("nav.ranking")}</Link>
-          <Link to="/dex">{t("nav.dex")}</Link>
+          {!adapter.desktop && <Link to="/dex">{t("nav.dex")}</Link>}
         </span>
       </p>
     </div>

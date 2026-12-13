@@ -46,6 +46,7 @@ export function ocrErrorKey(error: unknown): LibraryMsgKey {
     case "need_two_images": return "lib.ocr.err.needTwo";
     case "invalid_image": return "lib.ocr.err.invalidImage";
     case "duplicate_tab": return "lib.ocr.err.duplicateTab";
+    case "team_mismatch": return "lib.ocr.err.teamMismatch";
     case "unsupported_layout": return "lib.ocr.err.unsupportedLayout";
     case "unsolved_team": return "lib.ocr.err.unsolved";
     case "busy": return "lib.ocr.err.busy";

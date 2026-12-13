@@ -1,6 +1,9 @@
 import { EscapeLayers } from "./components/EscapeLayers.tsx";
 import "./components/build/styles.fields.css";
-import { IconKey } from "@tabler/icons-react";
+import { usePopover } from "./lib/popover.ts";
+import { useSpriteMode, chooseSpriteMode } from "./lib/spriteMode.ts";
+import "./settings.css";
+import { IconSettings, IconUsers } from "@tabler/icons-react";
 import { Component, Suspense, lazy, useEffect, useRef, useState, type ComponentType, type ReactNode } from "react";
 import { Link, Navigate, NavLink, Route, Routes, useLocation } from "react-router-dom";
 import { signalAppReady } from "./appReady.ts";
@@ -44,10 +47,10 @@ const showdownModules = import.meta.env.VITE_ENABLE_BATTLE === "1"
   ? import.meta.glob<{ ShowdownLogPage: ComponentType }>("./pages/battle/ShowdownLog.tsx")
   : {};
 const loadShowdownLog = showdownModules["./pages/battle/ShowdownLog.tsx"];
-const licenseAdminModules = import.meta.env.VITE_PUBLIC_BUNDLE === "1"
+const clientAdminModules = import.meta.env.VITE_PUBLIC_BUNDLE === "1"
   ? {}
-  : import.meta.glob<{ LicenseAdminPage: ComponentType }>("./pages/license-admin/index.ts");
-const loadLicenseAdminPage = licenseAdminModules["./pages/license-admin/index.ts"];
+  : import.meta.glob<{ ClientAdminPage: ComponentType }>("./pages/client-admin/index.ts");
+const loadClientAdminPage = clientAdminModules["./pages/client-admin/index.ts"];
 const LocalHomePage = lazy(() => import("./pages/LocalHomePage.tsx").then(m => ({ default: m.LocalHomePage })));
 // Only a runtime with a session feed can lose it; the online entry never loads this.
 const DesktopMenu = lazy(() => import("./components/desktop/DesktopMenu.tsx").then(m => ({ default: m.DesktopMenu })));
@@ -85,9 +88,9 @@ const BattleClientPage = loadBattlePage
 const ShowdownLogPage = loadShowdownLog
   ? lazy(() => loadShowdownLog().then((m) => ({ default: m.ShowdownLogPage })))
   : null;
-// Owner-only PC Client License Administration chunk (omitted from sanitized open-source publish.py exports).
-const LicenseAdminPage = loadLicenseAdminPage
-  ? lazy(() => loadLicenseAdminPage().then((m) => ({ default: m.LicenseAdminPage })))
+// Owner-only public-beta PC client user & telemetry admin chunk (omitted from public publish.py exports).
+const ClientAdminPage = loadClientAdminPage
+  ? lazy(() => loadClientAdminPage().then((m) => ({ default: m.ClientAdminPage })))
   : null;
 
 function NavItem({ to, label, badge, preload, end = false }: {
@@ -235,9 +238,11 @@ function Shell({ theme, setTheme }: { theme: ThemePreference; setTheme: (theme: 
     observer.observe(node);
     return () => { observer.disconnect(); root.style.removeProperty("--topbar-offset"); };
   }, []);
-  const { adapter, capabilities, can } = useRuntime();
+  const { adapter, capabilities, can, battleMediaBase, battleMedia3d } = useRuntime();
   const t = useT();
   const { lang, setLang } = useLang();
+  const sprite = useSpriteMode();
+  const settings = usePopover();
   const nav = useRef<HTMLElement>(null);
   const { pathname } = useLocation();
   useEffect(() => {
@@ -279,10 +284,31 @@ function Shell({ theme, setTheme }: { theme: ThemePreference; setTheme: (theme: 
     && adapter.battle
     && capabilities.capabilities.includes("battle.client"),
   );
-  const showLicenseAdmin = Boolean(
-    LicenseAdminPage
-    && adapter.clientLicenseAdmin
-    && capabilities.capabilities.includes("admin.client_license"),
+  const showBasic = !adapter.desktop || can("meta.rank");
+  const home = showBasic ? "/" : showBattle ? "/battle" : "/replay";
+  const preferences = (
+    <div className="qd-preferences">
+      <div className="qd-setting"><span>{t("a11y.language")}</span>
+        <div role="group" aria-label={t("a11y.language")}>
+          {(["zh", "en", "ja"] as const).map((id) => <button key={id} type="button"
+            aria-pressed={lang === id} onClick={() => setLang(id)}>{{ zh: "中文", en: "EN", ja: "日本語" }[id]}</button>)}
+        </div>
+      </div>
+      <div className="qd-setting"><span>{t("theme.selector")}</span><ThemeToggle theme={theme} onChange={setTheme} /></div>
+      {battleMediaBase && battleMedia3d !== false && (
+        <div className="qd-setting"><span>{t("settings.sprite")}</span>
+          <div role="group" aria-label={t("settings.sprite")}>
+            <button type="button" aria-pressed={sprite === "champions"} onClick={() => chooseSpriteMode("champions")}>3D</button>
+            <button type="button" aria-pressed={sprite === "classic"} onClick={() => chooseSpriteMode("classic")}>{t("settings.pixel")}</button>
+          </div>
+        </div>
+      )}
+    </div>
+  );
+  const showClientAdmin = Boolean(
+    ClientAdminPage
+    && adapter.clientUsersAdmin
+    && capabilities.capabilities.includes("admin.client_users"),
   );
   return (
     <div className="shell">
@@ -291,15 +317,15 @@ function Shell({ theme, setTheme }: { theme: ThemePreference; setTheme: (theme: 
       <a className="skip-link" href="#main-content">{t("a11y.skipContent")}</a>
       <header ref={topbar} className="topbar">
         {/* First in the bar, on every page: the site search (components/SideRail.tsx). */}
-        <SearchEntry onFallbackIntent={() => void MetaSearch.preload().catch(() => {})} />
-        <Link className="logo" to="/" aria-label={t("nav.home")}>
+        {showBasic && <SearchEntry onFallbackIntent={() => void MetaSearch.preload().catch(() => {})} />}
+        <Link className="logo" to={home} aria-label={t("nav.home")}>
           <img src={BRAND_LOGO} alt="" aria-hidden />
           {/* The desktop client is plain "Quark Drive", like its window title and installer. */}
           <span className="logo-text">Quark Drive{adapter.desktop ? null : <>{" "}<span className="logo-sub">{adapter.runtime === "local" ? "Console" : "Web"}</span></>}</span>
         </Link>
         <nav ref={nav} aria-label={t("a11y.primaryNav")}>
-          <NavItem to="/ranking" label={t("nav.ranking")} preload={loadRankingPage} />
-          <NavItem to="/dex" label={t("nav.dex")} preload={loadDexPage} />
+          {showBasic && <NavItem to="/ranking" label={t("nav.ranking")} preload={loadRankingPage} />}
+          {!adapter.desktop && <NavItem to="/dex" label={t("nav.dex")} preload={loadDexPage} />}
           {can("calc.damage") && (
             <NavItem to="/calc" label={t("nav.calc")} preload={loadCalcPage} />
           )}
@@ -310,13 +336,13 @@ function Shell({ theme, setTheme }: { theme: ThemePreference; setTheme: (theme: 
             <NavItem to="/assist" label={t("nav.assistant")} preload={loadAssistantPage} />
           )}
           {/* The library is the browser's own, so both runtimes have this page. */}
-          <NavItem to="/teams" label={t("nav.teams")} preload={loadTeamsPage} />
+          {showBasic && <NavItem to="/teams" label={t("nav.teams")} preload={loadTeamsPage} />}
           {can("team.uep") && (
             <NavItem to="/sessions" label={t("nav.sessions")} preload={loadUepPages} />
           )}
           {showReplay && (
             <NavItem to="/replay" label={t("nav.replay")}
-              badge={capabilities.capabilities.includes("replay.api") ? t("nav.beta") : undefined} preload={loadReplayPage} />
+              badge={capabilities.capabilities.includes("replay.api") ? t("nav.test") : undefined} preload={loadReplayPage} />
           )}
           {showBattle ? (
             <NavItem to="/battle" label={t("nav.battle")} preload={loadBattlePage} />
@@ -324,7 +350,7 @@ function Shell({ theme, setTheme }: { theme: ThemePreference; setTheme: (theme: 
             /* Battle Lab is invite-only beta on its own origin: open a gentle anchored popover with
                 the community QQ group for invite requests plus a direct link for existing testers.
                 No client route and no preload of another app's chunk. */
-            <BattleNavItem />
+            !adapter.desktop && <BattleNavItem />
           )}
           {(showBattleLog || showBattle) && (
             <NavItem to="/battles" label={t("nav.battleLog")} preload={showBattleLog ? loadReplayPage : loadShowdownLog} />
@@ -336,26 +362,35 @@ function Shell({ theme, setTheme }: { theme: ThemePreference; setTheme: (theme: 
             <span className="env-date"> · {capabilities.environment.asOf}</span>
           )}
         </span>
-        <AdaptiveSelect value={lang} onValueChange={(value) => setLang(value as Lang)} aria-label={t("a11y.language")}>
-          <option value="zh">中文</option>
-          <option value="en">English</option>
-          <option value="ja">日本語</option>
-        </AdaptiveSelect>
-        <ThemeToggle theme={theme} onChange={setTheme} />
-        {showLicenseAdmin && (
+        {adapter.desktop ? (
+          <Suspense fallback={null}><DesktopMenu desktop={adapter.desktop}>{preferences}</DesktopMenu></Suspense>
+        ) : showBattle || showReplay ? (
+          <div className="qd-settings" ref={settings.wrap} onBlur={settings.onBlur}>
+            <button type="button" className="topbar-tool" ref={settings.trigger} aria-expanded={settings.open}
+              aria-label={t("settings.title")} onClick={settings.toggle}><IconSettings aria-hidden /></button>
+            {settings.open && <div className="qd-settings-panel">{preferences}</div>}
+          </div>
+        ) : <>
+          <AdaptiveSelect value={lang} onValueChange={(value) => setLang(value as Lang)} aria-label={t("a11y.language")}>
+            <option value="zh">中文</option>
+            <option value="en">English</option>
+            <option value="ja">日本語</option>
+          </AdaptiveSelect>
+          <ThemeToggle theme={theme} onChange={setTheme} />
+        </>}
+        {showClientAdmin && (
           <NavLink
-            to="/admin/licenses"
+            to="/admin/clients"
             className={({ isActive }) => `topbar-tool${isActive ? " on" : ""}`}
-            title={t("footer.licenseAdmin")}
-            aria-label={t("footer.licenseAdmin")}
-            onPointerEnter={() => void loadLicenseAdminPage?.()}
-            onFocus={() => void loadLicenseAdminPage?.()}
+            title={t("footer.clientAdmin")}
+            aria-label={t("footer.clientAdmin")}
+            onPointerEnter={() => void loadClientAdminPage?.()}
+            onFocus={() => void loadClientAdminPage?.()}
           >
-            <IconKey aria-hidden />
+            <IconUsers aria-hidden />
           </NavLink>
         )}
-        {adapter.desktop ? <Suspense fallback={null}><DesktopMenu desktop={adapter.desktop} /></Suspense> : null}
-        <LibraryDockButton preload={() => void LibraryDock.preload().catch(() => {})} />
+        {!adapter.desktop && <LibraryDockButton preload={() => void LibraryDock.preload().catch(() => {})} />}
       </header>
       <LibraryDockLayer />
       <FallbackSearch />
@@ -364,15 +399,18 @@ function Shell({ theme, setTheme }: { theme: ThemePreference; setTheme: (theme: 
         {can("team.uep") && adapter.sessions ? <Suspense fallback={null}><ConnectionNotice /></Suspense> : null}
         <Suspense fallback={<RouteLoading />}>
           <Routes>
+          {!showBasic && <Route path="/" element={<Navigate to={home} replace />} />}
+          {showBasic && <>
           <Route path="/" element={adapter.runtime === "local" ? <LocalHomePage /> : <HomePage />} />
           <Route path="/ranking" element={<RankingPage />} />
-          <Route path="/dex" element={<DexPage />} />
+          <Route path="/dex" element={adapter.desktop ? <Navigate to="/teams" replace /> : <DexPage />} />
           <Route path="/pokemon/:slug" element={<PokemonPage />} />
           <Route path="/meta/:slug" element={<MetaPage />} />
           <Route path="/trend" element={<Navigate to="/ranking?view=trend" replace />} />
-          <Route path="/matchup" element={<MatchupPage />} />
+          <Route path="/matchup" element={adapter.desktop ? <Navigate to="/teams" replace /> : <MatchupPage />} />
           <Route path="/calc" element={<CalcPage />} />
           <Route path="/teams" element={<TeamsPage />} />
+          </>}
           {showAssistant && (
             <Route path="/assist" element={<AssistantPage />} />
           )}
@@ -398,8 +436,8 @@ function Shell({ theme, setTheme }: { theme: ThemePreference; setTheme: (theme: 
           {showBattle && BattleClientPage && (
             <Route path="/battle" element={<BattleClientPage />} />
           )}
-          {LicenseAdminPage && adapter.clientLicenseAdmin && (
-            <Route path="/admin/licenses" element={<LicenseAdminPage />} />
+          {ClientAdminPage && adapter.clientUsersAdmin && (
+            <Route path="/admin/clients" element={<ClientAdminPage />} />
           )}
           <Route path="*" element={<MissingRoute />} />
           </Routes>

@@ -1,3 +1,4 @@
+import { useRuntime } from "../../../runtime/context.tsx";
 /** Diagnostic facts and their evidence views; input, jobs and persistence stay in DiagnoseTab. */
 import type { DiagnoseFactsDto, DiagnosisChangeCardDto } from "@pokemon-champions/protocol";
 import { ChangeCards } from "./ChangeCards.tsx";
@@ -431,6 +432,7 @@ function ModePressure({ report }: { report: DiagnoseFactsDto }) {
 
 function ReportView({ report, onAdopt }: { report: DiagnoseFactsDto; onAdopt?: (card: DiagnosisChangeCardDto) => void }) {
   const t = useAssistT();
+  const { adapter } = useRuntime();
   const navigate = useNavigate();
   const prose = useProseRenderer();
   const memberProse = useMemberProse(report.team);
@@ -545,11 +547,11 @@ function ReportView({ report, onAdopt }: { report: DiagnoseFactsDto; onAdopt?: (
                 attackers: teamToCalcMembers(report.team), defenders: [] });
               navigate("/calc?tab=damage");
             }}>{t("team.sendCalc")}</HintButton>
-          <HintButton hint={t("actual.sendMatchupHint")} onClick={() => {
+          {!adapter.desktop && <HintButton hint={t("actual.sendMatchupHint")} onClick={() => {
             stashMatchupFill({ source: "diagnose", label: t("actual.source.diagnose"),
               format: teamFormat, team: report.team });
             navigate("/matchup?mode=actual");
-          }}>{t("actual.sendMatchup")}</HintButton>
+          }}>{t("actual.sendMatchup")}</HintButton>}
         </>} />
       </div>
       <Summary report={report} />

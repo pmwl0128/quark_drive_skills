@@ -1,3 +1,4 @@
+import { useRuntime } from "../runtime/context.tsx";
 /** Entity hover card: wrap any pokemon/move/item/ability chip to get a hover/focus popover
  * with the entity's quick facts (types+stats+abilities / battle numbers+effect /
  * sprite+effect / effect prose, localized to the interface language) and a click-through
@@ -25,7 +26,7 @@ const STAT_SHORT: Record<(typeof STAT_ORDER)[number], string> = {
 };
 
 export function EntityHover({
-  kind, name, children, link = true, href, previewAddon, onPreviewOpen, passive = false,
+  kind, name, children, link: requestedLink = true, href, previewAddon, onPreviewOpen, passive = false,
 }: {
   kind: EntityKind;
   /** English canonical (the site-wide join key). */
@@ -50,6 +51,8 @@ export function EntityHover({
    * focus still opens it — that is the only way a keyboard reader can see these facts. */
   passive?: boolean;
 }) {
+  const { adapter } = useRuntime();
+  const link = requestedLink && (!adapter.desktop || Boolean(href) || kind === "pokemon");
   const anchorRef = useRef<HTMLSpanElement>(null);
   const popRef = useRef<HTMLSpanElement>(null);
   const [hovered, setHovered] = useState(false);

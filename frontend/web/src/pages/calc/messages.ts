@@ -92,10 +92,19 @@ const CALC_MESSAGES = {
   "calc.addMon": { zh: "添加宝可梦", en: "Add a Pokémon", ja: "ポケモンを追加" },
   "calc.emptySlot": { zh: "未选择", en: "Empty slot", ja: "未選択" },
   "calc.importPaste": { zh: "输入队伍或队伍码", en: "Enter a team or team code", ja: "チーム・チームコードを入力" },
+  "calc.importPasteNoCode": { zh: "粘贴队伍文本", en: "Paste a team", ja: "チームテキストを貼り付け" },
   "calc.pasteHint": {
     zh: "输入一个十位公开队伍码，或粘贴 Showdown / Pokepaste 文本（中・日・英名称均可），导入后替换当前一侧。",
     en: "Enter one ten-character public team code or paste a Showdown / Pokepaste export. Import replaces this side's team.",
     ja: "公開10桁コードを1つ、またはShowdown / Pokepasteテキストを入力してください。読込後、この側のチームを置き換えます。" },
+  "calc.pasteHintNoCode": {
+    zh: "粘贴 Showdown / Pokepaste 文本（中・日・英名称均可），导入后替换当前一侧。",
+    en: "Paste a Showdown / Pokepaste export (English, Chinese, or Japanese names). Import replaces this side's team.",
+    ja: "Showdown / Pokepaste テキスト（日・英・中名対応）を貼り付けてください。読込後、この側のチームを置き換えます。" },
+  "calc.pasteCodeDisabled": {
+    zh: "公开队伍码查询暂未开放，请改用 Showdown / Pokepaste 文本或官方双截图导入。",
+    en: "Public team-code lookup is currently unavailable. Please paste Showdown / Pokepaste text instead.",
+    ja: "公開チームコード照会は現在停止中です。Showdown / Pokepaste テキストをご利用ください。" },
   "calc.pasteFailed": { zh: "暂时无法读取队伍，请检查输入后重试。", en: "Could not read the team. Check the input and try again.", ja: "チームを読み取れませんでした。入力を確認して再試行してください。" },
   "calc.pasteApply": { zh: "导入", en: "Import", ja: "読み込む" },
   "calc.pasteClose": { zh: "关闭", en: "Close", ja: "閉じる" },

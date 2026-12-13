@@ -1,13 +1,13 @@
 /** Top-bar Battle Lab entry: an anchored, non-blocking popover that gently explains the
  * invite-only beta and exposes the community QQ group (copy / invite link / optional QR) right
  * beside the direct outbound link for testers who already have an account or invite code. */
-import { IconCopy, IconExternalLink, IconQrcode, IconX } from "@tabler/icons-react";
+import { IconCopy, IconDeviceDesktop, IconDownload, IconExternalLink, IconQrcode, IconX } from "@tabler/icons-react";
 import { useCallback, useEffect, useId, useRef, useState } from "react";
 import { createPortal } from "react-dom";
 import { useLocation } from "react-router-dom";
 import qqCode from "../../../assets/community/qq-group-857634818.webp";
 import { useT } from "../i18n.ts";
-import { BATTLE_LAB_URL, QQ_GROUP, QQ_INVITE_URL } from "../lib/links.ts";
+import { BATTLE_LAB_URL, DESKTOP_CLIENT_DOWNLOAD_URL, QQ_GROUP, QQ_INVITE_URL } from "../lib/links.ts";
 import { useOutsidePress } from "../lib/popover.ts";
 import { useEscapeLayer } from "./EscapeLayers.tsx";
 import { useToast } from "./Toast.tsx";
@@ -134,6 +134,26 @@ export function BattleNavItem() {
             <span>{t("battle.beta.enter")}</span>
             <IconExternalLink aria-hidden />
           </a>
+          <div className="battle-beta-desktop">
+            <div className="battle-beta-desktop-copy">
+              <IconDeviceDesktop aria-hidden />
+              <span>{t("desktop.beta.navHint")}</span>
+            </div>
+            {DESKTOP_CLIENT_DOWNLOAD_URL ? (
+              <a
+                className="battle-beta-desktop-btn"
+                href={DESKTOP_CLIENT_DOWNLOAD_URL}
+                target="_blank"
+                rel="noopener noreferrer"
+                onClick={close}
+              >
+                <IconDownload aria-hidden />
+                <span>{t("desktop.beta.download")}</span>
+              </a>
+            ) : (
+              <span className="battle-beta-desktop-tag">{t("desktop.beta.comingSoon")}</span>
+            )}
+          </div>
         </div>,
         document.body,
       )}

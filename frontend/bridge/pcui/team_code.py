@@ -1,6 +1,7 @@
 """Small public request boundary shared by imports, diagnosis, matchup and QA."""
 from __future__ import annotations
 
+import importlib.util
 import json
 import re
 import sys
@@ -14,6 +15,23 @@ def skill():
         sys.path.insert(0, scripts)
     import team_codes
     return team_codes
+
+
+def is_configured() -> bool:
+    """True when this host has valid team-code upstream config and network deps."""
+    try:
+        service = skill()
+        cfg = service.settings()
+        has_upstream = bool(
+            service._gateway_url(cfg)
+            or cfg.get("PCUI_GAME_IDENTITY_POOL")
+            or re.fullmatch(r"[A-Za-z0-9]{42}", cfg.get("PCUI_TEAMCODE_GUEST_UUID", ""))
+        )
+        if not has_upstream:
+            return False
+        return all(importlib.util.find_spec(name) is not None for name in ("requests", "cryptography"))
+    except Exception:
+        return False
 
 
 def code_in_text(text: str) -> str | None:

@@ -439,6 +439,7 @@ export const ReplayPatchRequestDtoSchema = z.object({
   expectedRevision: z.number().int().nonnegative(),
   fromTurn: z.number().int().nonnegative(),
   turns: z.array(ReplayPatchTurnEntrySchema).max(150),
+  includeTimeline: z.boolean().optional(),
   mineTeam: z.array(TeamMemberDocSchema).min(0).max(6).optional(),
   mineKnowledgeLevel: ReplayMineKnowledgeLevelSchema.optional(),
   foePreview: z.array(z.string().min(1).max(100)).min(1).max(6).optional(),
@@ -590,7 +591,7 @@ export const ReplayFoeAnalysisDtoSchema = z.object({
 }).passthrough();
 export type ReplayFoeAnalysisDto = z.infer<typeof ReplayFoeAnalysisDtoSchema>;
 
-export const ReplayResponseDtoSchema = z.object({
+const ReplayTurnDtoSchema = z.object({
   schema: z.literal("quark_drive_replay_turn.v1"),
   session: ReplaySessionMetaDtoSchema,
   environment: ReplayEnvironmentDtoSchema,
@@ -604,6 +605,10 @@ export const ReplayResponseDtoSchema = z.object({
   warnings: z.array(z.string()),
   localizedNames: z.record(z.string(), z.string()).optional(),
 }).strict();
+// Optional on patch only. The latest turn is already the enclosing response.
+export const ReplayResponseDtoSchema = ReplayTurnDtoSchema.extend({
+  patchedTimeline: z.array(ReplayTurnDtoSchema).optional(),
+});
 export type ReplayResponseDto = z.infer<typeof ReplayResponseDtoSchema>;
 
 export const ReplayEndResponseDtoSchema = z.object({

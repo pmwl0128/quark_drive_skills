@@ -226,6 +226,26 @@ button, input {
   background: var(--brand-soft); color: var(--brand-strong); text-decoration: none;
 }
 .battle-beta-enter svg { width: 15px; height: 15px; flex: none; }
+.battle-beta-desktop {
+  margin-top: 10px; padding-top: 10px; border-top: 1px dashed var(--line);
+  display: flex; flex-direction: column; gap: 7px;
+}
+.battle-beta-desktop-copy {
+  display: flex; align-items: flex-start; gap: 6px;
+  font-size: 12px; line-height: 1.5; color: var(--sub);
+}
+.battle-beta-desktop-copy svg { width: 15px; height: 15px; flex: none; margin-top: 2px; color: var(--brand); }
+.battle-beta-desktop-tag {
+  align-self: flex-start; padding: 2px 8px; border-radius: 999px;
+  background: var(--panel-2); border: 1px solid var(--line);
+  color: var(--sub); font-size: 11px; font-weight: 600;
+}
+.battle-beta-desktop-btn {
+  display: inline-flex; align-items: center; justify-content: center; gap: 6px;
+  padding: 6px 10px; border-radius: 8px; background: var(--brand-soft);
+  color: var(--brand-strong); font-size: 12px; font-weight: 650;
+}
+.battle-beta-desktop-btn svg { width: 14px; height: 14px; }
 .topbar .env {
   font-family: var(--font-mono); font-size: 12px; color: var(--sub);
   display: inline-flex; align-items: center; height: 32px;
@@ -1520,9 +1540,6 @@ button:active:not(:disabled), .dex-card:active {
 .prio-minus { color: #b3261e; }
 
 /* matchup cell detail: the sets both sides were computed with */
-.md-set { background: var(--panel-2); border-radius: 8px; padding: 8px 10px; font-size: 12.5px; }
-.md-set .ms-head { font-weight: 600; margin-bottom: 3px; display: flex; gap: 6px; align-items: center; }
-.md-set .ms-line { color: var(--sub); }
 
 /* verify-in-calc buttons riding detail lines / threat chips */
 .md-verify { margin-left: 10px; padding: 1px 9px; font-size: 12px; }

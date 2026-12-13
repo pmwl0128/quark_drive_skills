@@ -231,12 +231,13 @@ def cmd_online_serve(ns) -> int:
                                   OpenAICompatibleProvider)
     from .online.server import create_online_app
     from .online.access_log import AccessLog
-    from .online.api_keys import ApiKeyStore
     from .online.tester_keys import TesterKeyStore
     try:
-        from .online.client_keys import ClientKeyStore
+        from .online.client_users import ClientUserStore
+        from .online.client_updates import DesktopUpdateFeed
     except ImportError:
-        ClientKeyStore = None
+        ClientUserStore = None
+        DesktopUpdateFeed = None
     from .worker import WorkerPool
 
     _load_env_file(Path(ns.env_file))
@@ -304,11 +305,14 @@ def cmd_online_serve(ns) -> int:
     dev_key = os.environ.get("PCUI_DEV_KEY") or None
     smoke_key = os.environ.get("PCUI_SMOKE_KEY") or None
     tester_keys = TesterKeyStore(data_dir() / "tester-keys.db")
-    api_keys = ApiKeyStore(data_dir() / "api-keys.db")
-    client_keys = ClientKeyStore(data_dir() / "client-keys.db") if ClientKeyStore is not None else None
-    if client_keys is not None:
+    client_users = ClientUserStore(data_dir() / "client-users.db") if ClientUserStore is not None else None
+    if client_users is not None:
         # Non-secret: lets an operator match the server key against the fp printed by build_sidecar.py.
-        print(f"client license signing key fp {client_keys.pubkey_fingerprint}", file=sys.stderr, flush=True)
+        print(f"client auth signing key fp {client_users.pubkey_fingerprint}", file=sys.stderr, flush=True)
+    desktop_updates = (
+        DesktopUpdateFeed(default_base_url=(public_origin or "https://champion.mpan.top").rstrip("/") + "/desktop-updates")
+        if DesktopUpdateFeed is not None else None
+    )
     access_log = AccessLog(data_dir() / "access-log.db")
     pool = WorkerPool()
     app = create_online_app(
@@ -322,8 +326,8 @@ def cmd_online_serve(ns) -> int:
         dev_key=dev_key,
         smoke_key=smoke_key,
         tester_keys=tester_keys,
-        api_keys=api_keys,
-        client_keys=client_keys,
+        client_users=client_users,
+        desktop_updates=desktop_updates,
         access_log=access_log,
         unmetered=unmetered,
         # web_jobs (§7.3): transient builder-job rows share online.db — same retention

@@ -15,7 +15,10 @@ import { useCalcT, type CalcMsgKey } from "../messages.ts";
 import { useLibraryDrop, useLibraryWorkspace } from "../../../lib/library/workspace.tsx";
 import { copyText } from "../../../lib/download.ts";
 import { formatPokepasteMon } from "../../../lib/pokepaste.ts";
+import { matchLocal } from "../../../lib/pasteMembers.ts";
+import { teamCodeFromText } from "../../../lib/teamCode.ts";
 import type { DexIndexEntry } from "../../../runtime/adapter.ts";
+import { useRuntime } from "../../../runtime/context.tsx";
 import type { ItemRef } from "../../../runtime/projection.ts";
 import { MonAvatar } from "./MonEditor.tsx";
 import { roveFocus, useFocusOnOpen, usePopover } from "../../../lib/popover.ts";
@@ -167,6 +170,8 @@ export function TeamBar({
   librarySide?: SideId;
 }) {
   const t = useCalcT();
+  const { can } = useRuntime();
+  const canTeamCode = can("team.code");
   const drop = useLibraryDrop(librarySide ? [`calc-team-${librarySide}`, `calc-mon-${librarySide}`] : [],
     (event) => {
       const slot = (event.target as Element).closest<HTMLElement>("[data-team-slot]");
@@ -205,17 +210,21 @@ export function TeamBar({
   const activeNamed = !!team[index]?.slug;
   const anyNamed = team.some((mon) => !!mon.slug);
   const [outcome, setOutcome] = useState<ImportOutcome | null>(null);
-  const [importFailed, setImportFailed] = useState(false);
+  const [importFailed, setImportFailed] = useState<"failed" | "code-disabled" | null>(null);
   const [confirmImport, setConfirmImport] = useState(false);
   const run = async () => {
     if (busy) return;
     setConfirmImport(false);
+    setImportFailed(null);
+    if (!canTeamCode && !matchLocal(dex, text) && teamCodeFromText(text)) {
+      setImportFailed("code-disabled");
+      return;
+    }
     setBusy(true);
-    setImportFailed(false);
     try {
       setOutcome(await onImport(text));
     } catch {
-      setImportFailed(true);
+      setImportFailed("failed");
     } finally {
       setBusy(false);
     }
@@ -274,8 +283,8 @@ export function TeamBar({
           <div ref={menuList} className="duel-pop duel-menu" role="menu" aria-label={teamLabel}
             onKeyDown={(event) => roveFocus(event, "[role=menuitem]")}>
             <button type="button" role="menuitem" className="duel-menu-row"
-              onClick={() => { menu.setOpen(false); saved.setOpen(false); setOutcome(null); paste.setOpen(true); }}>
-              {t("calc.importPaste")}…
+              onClick={() => { menu.setOpen(false); saved.setOpen(false); setOutcome(null); setImportFailed(null); paste.setOpen(true); }}>
+              {t(canTeamCode ? "calc.importPaste" : "calc.importPasteNoCode")}…
             </button>
             {librarySide && <button type="button" role="menuitem" className="duel-menu-row"
               onClick={() => { menu.setOpen(false); paste.setOpen(false); saved.setOpen(true); }}>
@@ -405,11 +414,11 @@ export function TeamBar({
       )}
       {paste.open && (
         <div className="duel-pop paste-pop" ref={paste.wrap} onBlur={paste.onBlur}
-          role="dialog" aria-label={`${teamLabel} · ${t("calc.importPaste")}`}>
-          <label className="paste-label">{t("calc.pasteHint")}
+          role="dialog" aria-label={`${teamLabel} · ${t(canTeamCode ? "calc.importPaste" : "calc.importPasteNoCode")}`}>
+          <label className="paste-label">{t(canTeamCode ? "calc.pasteHint" : "calc.pasteHintNoCode")}
             <textarea rows={8} value={text} spellCheck={false} autoFocus disabled={busy || confirmImport}
-              placeholder={t("calc.pasteHint")}
-              onChange={(e) => { setText(e.target.value); setImportFailed(false); }} />
+              placeholder={t(canTeamCode ? "calc.pasteHint" : "calc.pasteHintNoCode")}
+              onChange={(e) => { setText(e.target.value); setImportFailed(null); }} />
           </label>
           <div className="paste-actions">
             {!confirmImport && <button type="button" className="primary-btn" disabled={busy || !text.trim()}
@@ -422,7 +431,7 @@ export function TeamBar({
             </button>
           </div>
           {confirmImport && <ReplaceTeamNotice onCancel={() => setConfirmImport(false)} onConfirm={() => void run()} />}
-          {importFailed && <p className="notice" role="alert">{t("calc.pasteFailed")}</p>}
+          {importFailed && <p className="notice" role="alert">{t(importFailed === "code-disabled" ? "calc.pasteCodeDisabled" : "calc.pasteFailed")}</p>}
           {outcome && (
             <div className="paste-outcome">
               <div>{t("calc.pasteResult").replace("{n}", String(outcome.added))}</div>

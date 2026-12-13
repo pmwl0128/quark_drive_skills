@@ -1,0 +1,13 @@
+.qd-settings { position: relative; }
+.qd-settings-panel {
+  position: absolute; inset: calc(100% + 8px) 0 auto auto; z-index: 100;
+  display: grid; gap: 12px; padding: 14px; width: min(298px, calc(100vw - 32px));
+  background: var(--panel); border: 1px solid var(--line); border-radius: 14px;
+  box-shadow: 0 12px 36px #0002;
+}
+.qd-preferences { display: grid; gap: 8px; padding: 6px; }
+.qd-setting { display: flex; align-items: center; justify-content: space-between; gap: 12px; font-size: 12px; color: var(--sub); }
+.qd-setting > [role=group]:not(.theme-toggle) { display: inline-flex; gap: 2px; background: var(--panel-2); border-radius: 8px; padding: 2px; }
+.qd-setting > [role=group]:not(.theme-toggle) > button { border: 0; border-radius: 6px; padding: 6px 8px; background: transparent; color: inherit; cursor: pointer; white-space: nowrap; }
+.qd-setting > [role=group]:not(.theme-toggle) > button[aria-pressed=true] { color: var(--brand); background: var(--panel); box-shadow: 0 1px 3px #0002; }
+.desktop-pop:has(.qd-preferences) { max-height: calc(100dvh - 78px); overflow-y: auto; }

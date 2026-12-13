@@ -65,6 +65,10 @@ class QaLimitConfig:
     # (12-target) solves, or thirty-odd untargeted ones, a day. It exists because tune shares the
     # single heavy deterministic slot with actual matchup, and an unmetered script could hold it.
     tune_daily_limit: int = 120
+    # Online Showdown / JSON replay inference: deterministic CPU deduction protected by the
+    # same two-key (signed device cookie + daily-rotated IP hash) ceiling.
+    replay_minute_limit: int = 30
+    replay_daily_turns: int = 200
 
 
 class OnlineLimits:
@@ -174,6 +178,23 @@ class OnlineLimits:
         minute = int(time.time() // 60)
         self.check_and_consume([f'to-m:{minute}:{key}' for key in ids], self.cfg.team_ocr_minute_limit)
         self.check_and_consume([f'to-{key}' for key in ids], self.cfg.team_ocr_daily_limit)
+
+    def consume_replay_burst(self, ids: list[str]) -> None:
+        if self.cfg.replay_minute_limit <= 0:
+            return
+        minute = int(time.time() // 60)
+        self.check_and_consume([f'rp-m:{minute}:{key}' for key in ids], self.cfg.replay_minute_limit)
+
+    def consume_replay_turns(self, ids: list[str], *, cost: int = 1) -> tuple[int, int, str]:
+        return self.check_and_consume([f'rp:{key}' for key in ids], self.cfg.replay_daily_turns, cost=cost)
+
+    def refund_replay_turns(self, ids: list[str], day: str | None = None, *, cost: int = 1) -> None:
+        self.refund([f'rp:{key}' for key in ids], day=day, cost=cost)
+
+    def replay_turns_usage(self, ids: list[str]) -> tuple[int, int]:
+        limit = self.cfg.replay_daily_turns
+        used = max((self.usage(f'rp:{key}', limit)[0] for key in ids), default=0)
+        return used, limit
 
     def refund(self, ids: list[str], day: str | None = None, *, cost: int = 1) -> None:
         """Give the count back when WE failed (provider down, queue full) — a user should

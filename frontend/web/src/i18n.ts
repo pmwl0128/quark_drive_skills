@@ -5,14 +5,15 @@ import { createContext, useContext, useCallback } from "react";
 export type Lang = "zh" | "en" | "ja";
 
 const STRINGS = {
-  "brand.name": { zh: "夸克充能", en: "Quark Drive", ja: "クォークチャージ" },
   "nav.ranking": { zh: "环境", en: "Usage", ja: "環境" },
   "nav.dex": { zh: "图鉴", en: "Dex", ja: "図鑑" },
-  "nav.trend": { zh: "趋势图", en: "Trend chart", ja: "推移グラフ" },
   "nav.matchup": { zh: "模拟", en: "Simulation", ja: "シミュレーション" },
   "nav.calc": { zh: "计算", en: "Calc", ja: "計算機" },
   "nav.teams": { zh: "存储", en: "Storage", ja: "ボックス" },
   "nav.replay": { zh: "复盘", en: "Replay", ja: "リプレイ" },
+  "settings.title": { zh: "设置", en: "Settings", ja: "設定" },
+  "settings.sprite": { zh: "对战形象", en: "Sprites", ja: "表示形式" },
+  "settings.pixel": { zh: "像素", en: "Pixel", ja: "ドット" },
   "nav.battleLog": { zh: "对局库", en: "Battle log", ja: "対戦記録" },
   "library.open": {
     zh: "我的队伍与宝可梦箱", en: "My teams and Pokémon Box", ja: "マイチームとボックス" },
@@ -30,7 +31,7 @@ const STRINGS = {
   "footer.qqCopy": { zh: "复制群号", en: "Copy group ID", ja: "番号をコピー" },
   "footer.qqCopied": { zh: "已复制群号 857634818", en: "Copied QQ group ID 857634818", ja: "グループ番号857634818をコピーしました" },
   "footer.copyFailed": { zh: "复制失败，请手动复制群号。", en: "Could not copy. Please copy the group ID manually.", ja: "コピーできませんでした。グループ番号を手動でコピーしてください。" },
-  "footer.licenseAdmin": { zh: "客户端授权", en: "Client Licenses", ja: "クライアント認可" },
+  "footer.clientAdmin": { zh: "公测用户管理", en: "Client Users", ja: "クライアント管理" },
   "footer.disclaimer": {
     zh: "Pokémon 及所有相关名称、角色、图像和内容的商标及其他知识产权归 Nintendo、Creatures Inc.、GAME FREAK inc.、The Pokémon Company 及相应权利方所有。Quark Drive 是基于可获取的游戏数据构建、可免费使用的非官方爱好者项目，与上述权利方没有关联，亦未获其认可或赞助。所有游戏内容均归其权利方所有。",
     en: "Pokémon and all related names, characters, imagery, and content are trademarks or other intellectual property of Nintendo, Creatures Inc., GAME FREAK inc., The Pokémon Company, and their respective owners. Quark Drive is an unofficial, fan-made tool, not affiliated with, endorsed, or sponsored by any of them, and is a free-to-use project built on available game data. All game content belongs to its owners.",
@@ -48,8 +49,6 @@ const STRINGS = {
   "format.single": { zh: "单打", en: "Singles", ja: "シングル" },
   "format.double": { zh: "双打", en: "Doubles", ja: "ダブル" },
   "ranking.title": { zh: "使用率排名", en: "Usage ranking", ja: "使用率ランキング" },
-  "ranking.views": { zh: "视图", en: "View", ja: "表示" },
-  "ranking.view.list": { zh: "排名", en: "Ranking", ja: "ランキング" },
   "trend.title": { zh: "排名趋势", en: "Rank trend", ja: "順位トレンド" },
   // --- meta rails ---
   "rail.search": { zh: "搜索 · 筛选", en: "Search · filter", ja: "検索・絞り込み" },
@@ -141,6 +140,7 @@ const STRINGS = {
   "home.install.uiNote": { zh: "本地界面可单独安装，配合本地 AI 助手查看建队进度和结果。", en: "Install the local interface to follow your AI assistant’s team-building progress and view its results.", ja: "ローカルUIをインストールすると、AIアシスタントの構築作業の進捗や結果を確認できます。" },
   "home.diag.body": { zh: "检查队伍合法性、成员分工和环境对位，可选 AI 解读", en: "Check team legality, member roles and metagame matchups, with optional AI analysis", ja: "チームのルール適合性・役割・環境との相性を確認。AIによる解説も選べます" },
   "home.diag.placeholder": { zh: "输入一个公开队伍码、粘贴 Showdown，或每行写一只宝可梦", en: "Enter one public team code, paste Showdown, or one Pokémon per line", ja: "公開コードを1つ、Showdown形式、または1行に1匹を入力" },
+  "home.diag.placeholderNoCode": { zh: "粘贴 Showdown 文本，或每行写一只宝可梦", en: "Paste Showdown text, or one Pokémon per line", ja: "Showdown形式のテキスト、または1行に1匹を入力" },
   "home.diag.sheet": { zh: "队伍预览", en: "Team preview", ja: "チームプレビュー" },
   "home.diag.read": { zh: "已读取 {n} / 6 只", en: "{n} / 6 slots read", ja: "{n} / 6 枠を読み取り" },
   "home.diag.unread": { zh: "到诊断页继续检查", en: "Continue on the diagnosis page", ja: "診断ページで続きを確認" },
@@ -165,6 +165,7 @@ const STRINGS = {
   "home.session.body": { zh: "在本地建队会话中比较候选，逐步调整配置。", en: "Compare team candidates and refine their sets in a local build session.", ja: "ローカルの構築セッションでチーム候補を比較し、各ポケモンの型を調整します。" },
   "home.session.go": { zh: "打开会话", en: "Open sessions", ja: "セッションを開く" },
   "home.qa.placeholder": { zh: "询问宝可梦、环境、伤害或速度，也可附上一个队伍码", en: "Ask about Pokémon, meta, damage or Speed; you can include one team code", ja: "ポケモン・環境・ダメージ・素早さについて質問。コードを1つ添付可能" },
+  "home.qa.placeholderNoCode": { zh: "询问宝可梦、环境、伤害或速度", en: "Ask about Pokémon, meta, damage or Speed", ja: "ポケモン・環境・ダメージ・素早さについて質問" },
   "home.qa.go": { zh: "继续提问", en: "Continue to Q&A", ja: "質問へ進む" },
   "home.qa.examples": { zh: "例如", en: "For example", ja: "たとえば" },
   "home.lookup.search": { zh: "查图鉴", en: "Search the dex", ja: "図鑑を検索" },
@@ -240,6 +241,7 @@ const STRINGS = {
   "nav.assistant": { zh: "辅助", en: "Assist", ja: "サポート" },
   "nav.battle": { zh: "对战", en: "Battle", ja: "対戦" },
   "nav.beta": { zh: "内测", en: "Beta", ja: "β" },
+  "nav.test": { zh: "测试", en: "Test", ja: "テスト" },
   "battle.beta.badge": { zh: "邀请码内测", en: "Invite-only beta", ja: "招待制βテスト" },
   "battle.beta.body": {
     zh: "模型对战实验室暂未开放公开注册，欢迎加入交流群申请邀请码参与内测。",
@@ -249,6 +251,18 @@ const STRINGS = {
   "battle.beta.enter": { zh: "已有邀请码？前往 Battle Lab", en: "Have an invite code? Open Battle Lab", ja: "招待コードをお持ちの方：Battle Lab へ" },
   "battle.beta.close": { zh: "关闭对战内测提示", en: "Close Battle Lab notice", ja: "Battle Lab の案内を閉じる" },
   "battle.beta.qrToggle": { zh: "展开或收起进群二维码", en: "Show or hide QQ group QR code", ja: "QRコードを表示／非表示" },
+  "desktop.beta.badge": { zh: "桌面客户端 · 公测筹备中", en: "Desktop client · Public beta soon", ja: "デスクトップ版 · パブリックβ準備中" },
+  "desktop.beta.title": { zh: "Quark Drive 桌面客户端", en: "Quark Drive Desktop", ja: "Quark Drive デスクトップ版" },
+  "desktop.beta.body": {
+    zh: "集成实机录像与视频流自动复盘、离线 Showdown 3D 对战、公平辅助与增量热更新。公测安装包正在最后核验中，完成后即在此开放下载。",
+    en: "Includes video & capture-card replay analysis, offline Showdown 3D battles, fair-play aids, and delta hot-updates. The public-beta installer is being finalized and will be available here soon.",
+    ja: "実機録画・動画解析、オフライン Showdown 3D 対戦、フェアプレイ補助、差分アップデートを統合。パブリックβ版インストーラーは最終確認中で、まもなくこちらからダウンロード可能になります。" },
+  "desktop.beta.comingSoon": { zh: "公测版打包中 · 即将开放", en: "Packaging beta · Coming soon", ja: "β版パッケージ準備中 · まもなく公開" },
+  "desktop.beta.download": { zh: "下载公测客户端", en: "Download desktop beta", ja: "デスクトップβ版を入手" },
+  "desktop.beta.navHint": {
+    zh: "桌面客户端公测版（含实机录像分析与离线 Showdown）即将开放下载。",
+    en: "Quark Drive Desktop public beta (video replay analysis & offline Showdown) is coming soon.",
+    ja: "デスクトップ版パブリックβ（録画解析・オフライン Showdown 対応）はまもなく公開予定です。" },
 } as const satisfies Record<string, Record<Lang, string>>;
 
 /** Effect/description text for the interface language; English is the permanent

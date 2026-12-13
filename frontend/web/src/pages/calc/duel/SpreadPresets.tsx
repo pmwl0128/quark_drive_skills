@@ -2,6 +2,7 @@ import type { NatureDto } from "@pokemon-champions/protocol";
 import { displayName, useLang } from "../../../i18n.ts";
 import { useCalcT, type CalcMsgKey } from "../messages.ts";
 import { matchesPreset, presetSpread, SP_PRESETS, type PresetSpread, type SpPreset } from "./spPresets.ts";
+import "./styles.presets.css";
 
 const LABELS: Record<SpPreset, CalcMsgKey> = {
   fastest: "calc.spPreset.fastest", physical: "calc.spPreset.physical", special: "calc.spPreset.special",

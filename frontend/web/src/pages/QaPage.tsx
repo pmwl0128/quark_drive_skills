@@ -202,7 +202,7 @@ function Unanswered({ record, note, onAgain }: { record: AssistRecord<QaInput>; 
 }
 
 export function QaPage({ embedded = false }: { embedded?: boolean } = {}) {
-  const { adapter, capabilities } = useRuntime();
+  const { adapter, capabilities, can } = useRuntime();
   const t = useAssistT();
   const { lang } = useLang();
   // `?q=` (the home page's ask box and examples) only fills the box: sending spends the reader's
@@ -322,7 +322,7 @@ export function QaPage({ embedded = false }: { embedded?: boolean } = {}) {
             }}
             maxLength={QA_QUESTION_MAX_CHARS}
             rows={3}
-            placeholder={t("qa.placeholder")}
+            placeholder={t(can("team.code") ? "qa.placeholder" : "qa.placeholderNoCode")}
             aria-label={t("qa.title")}
           />
           <div className="qa-composer-bar">

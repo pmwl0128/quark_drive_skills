@@ -5,6 +5,7 @@ import { fetchJson, type DesktopApi, type DesktopFolder } from "./adapter.ts";
 
 const InfoSchema = z.object({
   daemonVersion: z.string(),
+  buildSeq: z.number().optional(),
   dataPack: z.object({
     source: z.string(),
     season: z.string().nullish(),
@@ -13,19 +14,45 @@ const InfoSchema = z.object({
   }),
 });
 
-const LicenseSchema = z.object({
+const AccountSchema = z.object({
   enforced: z.boolean(),
-  licensed: z.boolean(),
+  authenticated: z.boolean(),
   state: z.string(),
-  scope: z.string().nullish(),
+  username: z.string().nullish(),
+  banReason: z.string().nullish(),
+  features: z.object({
+    basic: z.boolean(),
+    replay: z.boolean(),
+    showdown: z.boolean(),
+  }).default({ basic: true, replay: true, showdown: true }),
   expiresAt: z.number().nullish(),
   offlineDaysLeft: z.number().nullish(),
 });
 
+const UpdateStatusSchema = z.object({
+  state: z.string(),
+  mode: z.string().default("up_to_date"),
+  available: z.boolean().default(false),
+  mandatory: z.boolean().default(false),
+  currentBuildSeq: z.number().default(0),
+  latestBuildSeq: z.number().default(0),
+  appVersion: z.string().default(""),
+  notes: z.array(z.string()).default([]),
+  changedLayers: z.array(z.string()).default([]),
+  fullDownloadUrl: z.string().default(""),
+  downloadedBytes: z.number().default(0),
+  totalBytes: z.number().default(0),
+  reusedFiles: z.number().default(0),
+  downloadedFiles: z.number().default(0),
+  totalFiles: z.number().default(0),
+  progressPct: z.number().default(0),
+  restartRequired: z.boolean().default(false),
+  updaterPlanPath: z.string().default(""),
+  error: z.string().default(""),
+});
+
 const DiagnosticsSchema = z.object({ ok: z.literal(true), filename: z.string() });
 
-/** The desktop shell's injected marker (src-tauri initialization script). A browser tab opened on the
- * same daemon has none, so window actions are offered only where something can carry them out. */
 interface ShellMarker { version?: string }
 
 function shellMarker(): ShellMarker | null {
@@ -41,10 +68,19 @@ export function createDesktopApi(apiBase: string): DesktopApi {
   const native = shellMarker();
   return {
     info: async () => InfoSchema.parse(await fetchJson(`${base}/info`)),
-    license: async () => LicenseSchema.parse(await fetchJson(`${base}/license`)),
+    account: async () => AccountSchema.parse(await fetchJson(`${base}/account`)),
+    updatesStatus: async () => UpdateStatusSchema.parse(await fetchJson(`${base}/updates/status`)),
+    checkUpdates: async () => UpdateStatusSchema.parse(await post("/updates/check")),
+    downloadUpdates: async () => UpdateStatusSchema.parse(await post("/updates/download")),
+    confirmUpdates: async () => { await post("/updates/confirm"); },
     exportDiagnostics: async () => DiagnosticsSchema.parse(await post("/diagnostics")).filename,
     reveal: async (folder: DesktopFolder) => { await post("/reveal", { target: folder }); },
-    // The shell cancels navigations to its own scheme and runs the action instead (src-tauri main.rs).
-    ...(native ? { window: { toggleMiniHud: () => { location.href = "quarkdrive://mini-hud"; } } } : {}),
+    ...(native ? {
+      window: {
+        toggleMiniHud: () => { location.href = "quarkdrive://mini-hud"; },
+        restart: () => { location.href = "quarkdrive://restart"; },
+        applyUpdater: () => { location.href = "quarkdrive://apply-updater"; },
+      },
+    } : {}),
   };
 }

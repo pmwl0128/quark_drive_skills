@@ -30,7 +30,6 @@ from starlette.staticfiles import StaticFiles
 
 from . import builder, qa
 from .access_log import AccessLog
-from .api_keys import ApiKeyStore
 from .diagnosis_context import ContextError, DiagnosisContexts, Lease
 from .jobs import JobStore
 from .limits import BudgetExhausted, OnlineLimits, RateLimited
@@ -114,8 +113,8 @@ def create_online_app(pool, provider: LlmProvider | None, limits: OnlineLimits, 
                       dev_key: str | None = None,
                       smoke_key: str | None = None,
                       tester_keys: TesterKeyStore | None = None,
-                      api_keys: ApiKeyStore | None = None,
-                      client_keys=None,
+                      client_users=None,
+                      desktop_updates=None,
                       access_log: AccessLog | None = None,
                       unmetered: bool = False,
                       jobs: JobStore | None = None,
@@ -162,11 +161,12 @@ def create_online_app(pool, provider: LlmProvider | None, limits: OnlineLimits, 
     code_slots = asyncio.Semaphore(2)
     ocr_pool = ThreadPoolExecutor(max_workers=1, thread_name_prefix="pcui-ocr")
     ocr_slots = asyncio.Semaphore(1)
+    # ClientUserStore serializes SQLite and password hashing. Keep it off the API event loop.
+    client_pool = ThreadPoolExecutor(max_workers=1, thread_name_prefix="pcui-client")
 
-    def _in(pool: ThreadPoolExecutor, fn, *args):
-        """Run a blocking call on an explicit lane. `run_in_executor` takes no kwargs, and the
-        callers below pass positionally, so partial() is enough and keeps the sites readable."""
-        return asyncio.get_running_loop().run_in_executor(pool, functools.partial(fn, *args))
+    def _in(pool: ThreadPoolExecutor, fn, *args, **kwargs):
+        """Run a blocking call on its explicit executor."""
+        return asyncio.get_running_loop().run_in_executor(pool, functools.partial(fn, *args, **kwargs))
     # See the local bridge: the variant-expanded matchup grids are ~13 MB raw and ~0.8 MB gzipped.
     # This is what makes serving the full grid to a public visitor viable.
     app.add_middleware(GZipMiddleware, minimum_size=1024)
@@ -385,10 +385,9 @@ def create_online_app(pool, provider: LlmProvider | None, limits: OnlineLimits, 
         if length is None and request.method in ("POST", "PUT", "PATCH"):
             return Response(status_code=411, content="length required")
         # Same-origin deployment (§8): when the public origin is configured, refuse
-        # cross-site POSTs (quota burning via CSRF). Header-less clients (curl) pass —
-        # this is an anti-abuse gate, not authentication. The API-key-protected Replay API
-        # enforces its own per-key Origin allowlist without browser cookies.
-        if public_origin and not is_replay and request.method in ("POST", "PUT", "PATCH"):
+        # cross-site mutations (quota burning via CSRF). Header-less clients (curl) pass —
+        # this is an anti-abuse gate, not authentication.
+        if public_origin and request.method in ("POST", "PUT", "PATCH", "DELETE"):
             origin = request.headers.get("origin")
             if origin is not None and origin.rstrip("/") != public_origin.rstrip("/"):
                 return Response(status_code=403, content="forbidden origin")
@@ -424,7 +423,7 @@ def create_online_app(pool, provider: LlmProvider | None, limits: OnlineLimits, 
             log(status, code, key_id)
             return response
 
-        if request.url.path in _ACCESS_PATHS:
+        if request.url.path in _ACCESS_PATHS or is_replay:
             device_id, new_cookie = limits.device_cookie(request.cookies.get(QA_COOKIE))
             request.state.device_id = device_id
             device = device_tag(device_id)
@@ -516,29 +515,12 @@ def create_online_app(pool, provider: LlmProvider | None, limits: OnlineLimits, 
         }
         if replay_handles is not None:
             out["replaySessions"] = replay_handles["sessions"].stats()
-        if api_keys is not None:
-            akeys = api_keys.list()
-            out["apiKeys"] = {
-                "keys": akeys,
-                "summary": {
-                    "total": len(akeys),
-                    "active": sum(1 for k in akeys if not k["revoked"]),
-                    "todayTurns": sum(k["today"]["turns"] for k in akeys),
-                    "todayLlmSpent": sum(k["today"]["llmSpent"] for k in akeys),
-                    "totalLlmSpent": sum(k["totalLlmSpent"] for k in akeys),
-                },
-            }
-        if client_keys is not None:
-            ckeys = client_keys.list_keys(include_revoked=True)
-            out["clientKeys"] = {
-                "pubkeyFingerprint": client_keys.pubkey_fingerprint,
-                "summary": {
-                    "total": len(ckeys),
-                    "active": sum(1 for k in ckeys if not k["revoked"] and not k["expired"]),
-                    "revoked": sum(1 for k in ckeys if k["revoked"]),
-                    "expired": sum(1 for k in ckeys if not k["revoked"] and k["expired"]),
-                    "boundDevices": sum(int(k["devicesUsed"]) for k in ckeys),
-                },
+        if client_users is not None:
+            ov = await _in(client_pool, client_users.overview, events_limit=1)
+            out["clientUsers"] = {
+                "pubkeyFingerprint": client_users.pubkey_fingerprint,
+                "policy": ov["policy"],
+                "summary": ov["summary"],
             }
         return out
 
@@ -565,12 +547,13 @@ def create_online_app(pool, provider: LlmProvider | None, limits: OnlineLimits, 
         response.headers["Cache-Control"] = "no-store"
         response.headers["Vary"] = "X-PCUI-Dev-Key"
         advertised = [cap for cap in (doc.get("capabilities") or [])
-                      if cap not in ("llm.qa", "llm.builder", "replay.workbench", "replay.api", "admin.client_license")]
+                      if cap not in ("llm.qa", "llm.builder", "team.code", "replay.workbench", "replay.api", "admin.client_users")]
         if "team.validate" not in advertised:
             advertised.append("team.validate")
         if "team.tune" not in advertised:
             advertised.append("team.tune")
-        if "team.code" not in advertised:
+        from .. import team_code as _team_code
+        if _team_code.is_configured() and "team.code" not in advertised:
             advertised.append("team.code")
         from .. import team_ocr as _team_ocr
         if _team_ocr.is_available() and "team.ocr" not in advertised:
@@ -584,8 +567,8 @@ def create_online_app(pool, provider: LlmProvider | None, limits: OnlineLimits, 
                 advertised.append("llm.builder")
         if replay_enabled and "replay.api" not in advertised:
             advertised.append("replay.api")
-        if client_keys is not None and _is_owner_dev_request(request) and "admin.client_license" not in advertised:
-            advertised.append("admin.client_license")
+        if client_users is not None and _is_owner_dev_request(request) and "admin.client_users" not in advertised:
+            advertised.append("admin.client_users")
         return {**doc, "capabilities": advertised}
 
     def _quota_for(device_id: str, client_ip: str, device_prefix: str,
@@ -1543,7 +1526,7 @@ def create_online_app(pool, provider: LlmProvider | None, limits: OnlineLimits, 
             replay_handles["sessions"].clear()
         # Do not wait: a lane may be holding a 420 s builder or a 240 s matchup, and shutdown
         # must not block on it. The owned subprocesses are reaped by `pool.shutdown` below.
-        for lane in (llm_pool, det_pool, builder_pool, code_pool, ocr_pool):
+        for lane in (llm_pool, det_pool, builder_pool, code_pool, ocr_pool, client_pool):
             lane.shutdown(wait=False, cancel_futures=True)
         if replay_handles is not None and replay_handles.get("pool") is not None:
             replay_handles["pool"].shutdown(wait=False, cancel_futures=True)
@@ -1580,8 +1563,7 @@ def create_online_app(pool, provider: LlmProvider | None, limits: OnlineLimits, 
         replay_max_body = REPLAY_MAX_BODY
         replay_handles = install_replay_routes(
             app,
-            require_api_key=True,
-            api_keys=api_keys,
+            enforce_limits=True,
             llm_pool=llm_pool,
             provider=thinking_provider or provider,
             limits=limits,
@@ -1593,202 +1575,281 @@ def create_online_app(pool, provider: LlmProvider | None, limits: OnlineLimits, 
             wants_ndjson=_wants_ndjson,
         )
 
-    if client_keys is not None:
-        from .client_keys import ClientKeyError
+    if client_users is not None:
+        from .client_users import ClientAuthError
 
-        @app.get("/api/client-license/v1/pubkey")
-        async def client_license_pubkey(response: Response):
-            response.headers["Cache-Control"] = "no-store"
-            return {"algorithm": "Ed25519", "pubkey": client_keys.pubkey_b64}
+        def _client_ip_bucket(request: Request) -> str:
+            client_ip = request.client.host if request.client else "unknown"
+            return limits.ip_hash(client_ip)[:16]
 
-        @app.post("/api/client-license/v1/verify")
-        async def client_license_verify(request: Request, response: Response):
-            response.headers["Cache-Control"] = "no-store"
+        async def _json_obj(request: Request) -> dict:
             try:
                 body = await request.json()
             except Exception:
                 raise HTTPException(400, _err("bad_input", "invalid JSON body")) from None
             if not isinstance(body, dict):
                 raise HTTPException(400, _err("bad_input", "JSON object required"))
-            client_ip = request.client.host if request.client else "unknown"
-            ip_bucket = limits.ip_hash(client_ip)[:16]
-            try:
-                verified = client_keys.verify(
-                    str(body.get("key") or ""),
-                    device_id=str(body.get("deviceId") or ""),
-                    app=str(body.get("app") or ""),
-                    app_version=str(body.get("appVersion") or ""),
-                    platform_info=str(body.get("platform") or ""),
-                    rate_bucket=ip_bucket,
-                )
-            except ClientKeyError as exc:
-                raise HTTPException(exc.status, _err(exc.code, str(exc))) from None
-            return {
+            return body
+
+        def _session_payload(res, *, include_refresh: bool) -> dict:
+            doc = {
                 "ok": True,
-                "keyId": verified.key_id,
-                "holder": verified.holder,
-                "label": verified.label,
-                "scope": verified.scope,
-                "app": verified.app,
-                "deviceTag": verified.device_tag,
-                "devicesUsed": verified.devices_used,
-                "maxDevices": verified.max_devices,
-                "issuedAt": verified.issued_at,
-                "expiresAt": verified.expires_at,
-                "lease": verified.lease,
+                "userId": res.user_id,
+                "username": res.username,
+                "sessionId": res.session_id,
+                "deviceTag": res.device_tag,
+                "status": res.status,
+                "features": res.features,
+                "issuedAt": res.issued_at,
+                "expiresAt": res.expires_at,
+                "refreshAfter": res.refresh_after,
+                "minBuildSeq": res.min_build_seq,
+                "lease": res.lease,
             }
+            if include_refresh and res.refresh_token:
+                doc["refreshToken"] = res.refresh_token
+            return doc
+
+        def _auth_err(exc: ClientAuthError) -> HTTPException:
+            detail = _err(exc.code, str(exc))
+            if exc.extra:
+                detail["error"].update(exc.extra)
+            return HTTPException(exc.status, detail)
+
+        @app.get("/api/client-auth/v1/pubkey")
+        async def client_auth_pubkey(response: Response):
+            response.headers["Cache-Control"] = "no-store"
+            return {"algorithm": "Ed25519", "pubkey": client_users.pubkey_b64}
+
+        @app.post("/api/client-auth/v1/challenge")
+        async def client_auth_challenge(request: Request, response: Response):
+            response.headers["Cache-Control"] = "no-store"
+            body = await _json_obj(request)
+            try:
+                return await _in(client_pool, client_users.issue_challenge,
+                    purpose=str(body.get("purpose") or "register"),
+                    ip_bucket=_client_ip_bucket(request),
+                )
+            except ClientAuthError as exc:
+                raise _auth_err(exc) from None
+
+        @app.post("/api/client-auth/v1/register")
+        async def client_auth_register(request: Request, response: Response):
+            response.headers["Cache-Control"] = "no-store"
+            body = await _json_obj(request)
+            try:
+                res = await _in(client_pool, client_users.register,
+                    username=str(body.get("username") or ""),
+                    password=str(body.get("password") or ""),
+                    device_id=str(body.get("deviceId") or ""),
+                    challenge=str(body.get("challenge") or ""),
+                    nonce=str(body.get("nonce") or ""),
+                    app=str(body.get("app") or "desktop"),
+                    app_version=str(body.get("appVersion") or ""),
+                    shell_version=str(body.get("shellVersion") or ""),
+                    build_seq=int(body.get("buildSeq") or 0),
+                    runtime_abi=str(body.get("runtimeAbi") or ""),
+                    os_family=str(body.get("osFamily") or ""),
+                    install_mode=str(body.get("installMode") or ""),
+                    runtime_health=body.get("runtimeHealth"),
+                    ip_bucket=_client_ip_bucket(request),
+                )
+            except (ValueError, TypeError):
+                raise HTTPException(400, _err("bad_input", "invalid parameter")) from None
+            except ClientAuthError as exc:
+                raise _auth_err(exc) from None
+            return _session_payload(res, include_refresh=True)
+
+        @app.post("/api/client-auth/v1/login")
+        async def client_auth_login(request: Request, response: Response):
+            response.headers["Cache-Control"] = "no-store"
+            body = await _json_obj(request)
+            try:
+                res = await _in(client_pool, client_users.login,
+                    username=str(body.get("username") or ""),
+                    password=str(body.get("password") or ""),
+                    device_id=str(body.get("deviceId") or ""),
+                    challenge=str(body.get("challenge") or ""),
+                    nonce=str(body.get("nonce") or ""),
+                    app=str(body.get("app") or "desktop"),
+                    app_version=str(body.get("appVersion") or ""),
+                    shell_version=str(body.get("shellVersion") or ""),
+                    build_seq=int(body.get("buildSeq") or 0),
+                    runtime_abi=str(body.get("runtimeAbi") or ""),
+                    os_family=str(body.get("osFamily") or ""),
+                    install_mode=str(body.get("installMode") or ""),
+                    runtime_health=body.get("runtimeHealth"),
+                    ip_bucket=_client_ip_bucket(request),
+                )
+            except (ValueError, TypeError):
+                raise HTTPException(400, _err("bad_input", "invalid parameter")) from None
+            except ClientAuthError as exc:
+                raise _auth_err(exc) from None
+            return _session_payload(res, include_refresh=True)
+
+        @app.post("/api/client-auth/v1/heartbeat")
+        async def client_auth_heartbeat(request: Request, response: Response):
+            response.headers["Cache-Control"] = "no-store"
+            body = await _json_obj(request)
+            try:
+                res = await _in(client_pool, client_users.heartbeat,
+                    refresh_token=str(body.get("refreshToken") or ""),
+                    device_id=str(body.get("deviceId") or ""),
+                    app=str(body.get("app") or "desktop"),
+                    app_version=str(body.get("appVersion") or ""),
+                    shell_version=str(body.get("shellVersion") or ""),
+                    build_seq=int(body.get("buildSeq") or 0),
+                    runtime_abi=str(body.get("runtimeAbi") or ""),
+                    os_family=str(body.get("osFamily") or ""),
+                    install_mode=str(body.get("installMode") or ""),
+                    runtime_health=body.get("runtimeHealth"),
+                    telemetry=body.get("telemetry"),
+                    ip_bucket=_client_ip_bucket(request),
+                )
+            except (ValueError, TypeError):
+                raise HTTPException(400, _err("bad_input", "invalid parameter")) from None
+            except ClientAuthError as exc:
+                raise _auth_err(exc) from None
+            return _session_payload(res, include_refresh=False)
+
+        @app.post("/api/client-auth/v1/logout")
+        async def client_auth_logout(request: Request, response: Response):
+            response.headers["Cache-Control"] = "no-store"
+            body = await _json_obj(request)
+            await _in(client_pool, client_users.logout, refresh_token=str(body.get("refreshToken") or ""))
+            return {"ok": True}
 
         def _admin_headers(response: Response) -> None:
             response.headers["Cache-Control"] = "no-store"
             response.headers["Vary"] = "X-PCUI-Dev-Key"
 
-        def _validate_key_id(key_id: str) -> str:
-            clean = (key_id or "").strip().lower()
+        def _validate_user_id(user_id: str) -> str:
+            clean = (user_id or "").strip().lower()
             if not re.fullmatch(r"[0-9a-f]{16}", clean):
-                raise HTTPException(400, _err("bad_input", "invalid client key id"))
+                raise HTTPException(400, _err("bad_input", "invalid client user id"))
             return clean
 
-        @app.get("/api/client-license/v1/admin/overview")
-        async def client_license_admin_overview(request: Request, response: Response, eventsLimit: int = 60):
-            _admin_headers(response)
-            _require_owner_dev_key(request)
-            keys = client_keys.list_keys(include_revoked=True)
-            ev_lim = max(1, min(200, int(eventsLimit)))
-            return {
-                "pubkey": client_keys.pubkey_b64,
-                "fingerprint": client_keys.pubkey_fingerprint,
-                "summary": {
-                    "total": len(keys),
-                    "active": sum(1 for k in keys if not k["revoked"] and not k["expired"]),
-                    "revoked": sum(1 for k in keys if k["revoked"]),
-                    "expired": sum(1 for k in keys if not k["revoked"] and k["expired"]),
-                    "boundDevices": sum(int(k["devicesUsed"]) for k in keys),
-                },
-                "keys": keys,
-                "recentEvents": client_keys.events(limit=ev_lim),
-            }
+        def _validate_device_tag(dev_tag: str) -> str:
+            clean = (dev_tag or "").strip().lower()
+            if not re.fullmatch(r"[0-9a-f]{8,24}", clean):
+                raise HTTPException(400, _err("bad_input", "invalid device tag"))
+            return clean
 
-        @app.get("/api/client-license/v1/admin/keys/{key_id}")
-        async def client_license_admin_key_detail(key_id: str, request: Request, response: Response):
+        @app.get("/api/client-admin/v1/overview")
+        async def client_admin_overview(request: Request, response: Response, eventsLimit: int = 60):
             _admin_headers(response)
             _require_owner_dev_key(request)
-            kid = _validate_key_id(key_id)
-            if not any(k["id"] == kid for k in client_keys.list_keys(include_revoked=True)):
-                raise HTTPException(404, _err("not_found", f"unknown client key: {kid}"))
-            return {
-                "keyId": kid,
-                "devices": client_keys.list_devices(kid),
-                "events": client_keys.events(key_id=kid, limit=50),
-            }
+            return await _in(client_pool, client_users.overview, events_limit=max(1, min(200, int(eventsLimit))))
 
-        @app.post("/api/client-license/v1/admin/keys")
-        async def client_license_admin_create(request: Request, response: Response):
+        @app.get("/api/client-admin/v1/users/{user_id}")
+        async def client_admin_user_detail(user_id: str, request: Request, response: Response, days: int = 14):
             _admin_headers(response)
             _require_owner_dev_key(request)
+            uid = _validate_user_id(user_id)
             try:
-                body = await request.json()
-            except Exception:
-                raise HTTPException(400, _err("bad_input", "invalid JSON body")) from None
-            if not isinstance(body, dict):
-                raise HTTPException(400, _err("bad_input", "JSON object required"))
-            raw_label = str(body.get("label") or "").strip()
-            raw_holder = str(body.get("holder") or "").strip()
-            raw_scope = str(body.get("scope") or "all").strip().lower()
-            try:
-                count = int(body.get("count", 1))
-                if isinstance(body.get("count"), bool) or not 1 <= count <= 50:
-                    raise ValueError("count must be in 1..50")
-                max_devices = int(body.get("maxDevices", 2))
-                lease_days = int(body.get("leaseDays", 7))
-                exp_days_raw = body.get("expiresDays", None)
-                exp_ts: int | None = None
-                if exp_days_raw is not None and exp_days_raw != "":
-                    exp_days = int(exp_days_raw)
-                    if isinstance(exp_days_raw, bool) or not 1 <= exp_days <= 3650:
-                        raise ValueError("expiresDays must be in 1..3650")
-                    exp_ts = int(client_keys._clock()) + exp_days * 86400
-                created = []
-                for idx in range(count):
-                    lbl = raw_label if count == 1 else f"{raw_label}-{idx + 1:02d}"
-                    kid, tok = client_keys.create(
-                        label=lbl,
-                        holder=raw_holder,
-                        scope=raw_scope,
-                        max_devices=max_devices,
-                        lease_days=lease_days,
-                        expires_at=exp_ts,
-                    )
-                    created.append({
-                        "id": kid,
-                        "label": lbl,
-                        "holder": raw_holder[:120],
-                        "key": tok,
-                        "scope": raw_scope,
-                        "maxDevices": max_devices,
-                        "leaseDays": lease_days,
-                        "expiresAt": exp_ts,
-                    })
-            except ValueError as exc:
-                raise HTTPException(400, _err("bad_input", str(exc))) from None
-            return {
-                "ok": True,
-                "pubkey": client_keys.pubkey_b64,
-                "fingerprint": client_keys.pubkey_fingerprint,
-                "created": created,
-            }
+                return await _in(client_pool, client_users.user_detail, uid, days=days)
+            except KeyError:
+                raise HTTPException(404, _err("not_found", f"unknown client user: {uid}")) from None
 
-        @app.post("/api/client-license/v1/admin/keys/{key_id}/action")
-        async def client_license_admin_action(key_id: str, request: Request, response: Response):
+        @app.post("/api/client-admin/v1/users/{user_id}/action")
+        async def client_admin_user_action(user_id: str, request: Request, response: Response):
             _admin_headers(response)
             _require_owner_dev_key(request)
-            kid = _validate_key_id(key_id)
-            try:
-                body = await request.json()
-            except Exception:
-                raise HTTPException(400, _err("bad_input", "invalid JSON body")) from None
-            if not isinstance(body, dict):
-                raise HTTPException(400, _err("bad_input", "JSON object required"))
+            uid = _validate_user_id(user_id)
+            body = await _json_obj(request)
             act = str(body.get("action") or "").strip()
             try:
-                if act == "revoke":
-                    client_keys.revoke(kid)
-                    return {"ok": True, "keyId": kid, "action": act}
-                if act == "restore":
-                    client_keys.restore(kid)
-                    return {"ok": True, "keyId": kid, "action": act}
-                if act == "reset_devices":
-                    removed = client_keys.reset_devices(kid)
-                    return {"ok": True, "keyId": kid, "action": act, "removedDevices": removed}
-                if act == "remove_device":
-                    removed = client_keys.remove_device(kid, str(body.get("deviceTag") or ""))
-                    return {"ok": True, "keyId": kid, "action": act, "removedDevices": removed}
-                if act == "rotate":
-                    tok = client_keys.rotate(kid, clear_devices=bool(body.get("clearDevices", False)))
-                    return {"ok": True, "keyId": kid, "action": act, "key": tok}
-                if act == "update":
-                    exp_arg: int | None | str = "UNCHANGED"
-                    if body.get("clearExpiry"):
-                        exp_arg = None
-                    elif body.get("expiresDays") is not None and body.get("expiresDays") != "":
-                        ed = int(body["expiresDays"])
-                        if isinstance(body["expiresDays"], bool) or not 1 <= ed <= 3650:
-                            raise ValueError("expiresDays must be in 1..3650")
-                        exp_arg = int(client_keys._clock()) + ed * 86400
-                    client_keys.set_limits(
-                        kid,
-                        label=str(body["label"]) if "label" in body and body["label"] is not None else None,
-                        holder=str(body["holder"]) if "holder" in body and body["holder"] is not None else None,
-                        scope=str(body["scope"]) if "scope" in body and body["scope"] is not None else None,
-                        max_devices=int(body["maxDevices"]) if "maxDevices" in body and body["maxDevices"] is not None else None,
-                        lease_days=int(body["leaseDays"]) if "leaseDays" in body and body["leaseDays"] is not None else None,
-                        expires_at=exp_arg,
+                if act == "ban":
+                    res = await _in(client_pool, client_users.ban_user,
+                        uid,
+                        reason=str(body.get("reason") or ""),
+                        ban_devices=bool(body.get("banDevices", False)),
                     )
-                    return {"ok": True, "keyId": kid, "action": act}
+                    return {**res, "action": act}
+                if act == "unban":
+                    res = await _in(client_pool, client_users.unban_user, uid, unban_devices=bool(body.get("unbanDevices", False)))
+                    return {**res, "action": act}
+                if act == "set_features":
+                    feats = await _in(client_pool, client_users.set_user_features,
+                        uid,
+                        basic=None if "basic" not in body else bool(body["basic"]),
+                        replay=None if "replay" not in body else bool(body["replay"]),
+                        showdown=None if "showdown" not in body else bool(body["showdown"]),
+                    )
+                    return {"ok": True, "userId": uid, "action": act, "features": feats}
+                if act == "revoke_sessions":
+                    n = await _in(client_pool, client_users.revoke_user_sessions, uid)
+                    return {"ok": True, "userId": uid, "action": act, "revokedSessions": n}
+                if act == "set_note":
+                    await _in(client_pool, client_users.set_user_note, uid, str(body.get("note") or ""))
+                    return {"ok": True, "userId": uid, "action": act}
                 raise ValueError(f"unsupported action: {act!r}")
             except KeyError:
-                raise HTTPException(404, _err("not_found", f"unknown client key: {kid}")) from None
+                raise HTTPException(404, _err("not_found", f"unknown client user: {uid}")) from None
             except ValueError as exc:
                 raise HTTPException(400, _err("bad_input", str(exc))) from None
+
+        @app.post("/api/client-admin/v1/devices/{dev_tag}/action")
+        async def client_admin_device_action(dev_tag: str, request: Request, response: Response):
+            _admin_headers(response)
+            _require_owner_dev_key(request)
+            tag = _validate_device_tag(dev_tag)
+            body = await _json_obj(request)
+            act = str(body.get("action") or "").strip()
+            try:
+                if act == "ban":
+                    await _in(client_pool, client_users.set_device_ban, tag, banned=True, reason=str(body.get("reason") or ""))
+                    return {"ok": True, "deviceTag": tag, "action": act}
+                if act == "unban":
+                    await _in(client_pool, client_users.set_device_ban, tag, banned=False)
+                    return {"ok": True, "deviceTag": tag, "action": act}
+                raise ValueError(f"unsupported action: {act!r}")
+            except KeyError:
+                raise HTTPException(404, _err("not_found", f"unknown device: {tag}")) from None
+            except ValueError as exc:
+                raise HTTPException(400, _err("bad_input", str(exc))) from None
+
+        @app.post("/api/client-admin/v1/policy")
+        async def client_admin_policy(request: Request, response: Response):
+            _admin_headers(response)
+            _require_owner_dev_key(request)
+            body = await _json_obj(request)
+            try:
+                pol = await _in(client_pool, client_users.set_policy,
+                    registration_enabled=None if "registrationEnabled" not in body else bool(body["registrationEnabled"]),
+                    default_features=body.get("defaultFeatures") if isinstance(body.get("defaultFeatures"), dict) else None,
+                    min_build_seq=None if "minBuildSeq" not in body else int(body["minBuildSeq"]),
+                )
+            except (ValueError, TypeError) as exc:
+                raise HTTPException(400, _err("bad_input", str(exc))) from None
+            return {"ok": True, "policy": pol}
+
+    if desktop_updates is not None:
+        @app.post("/api/client-update/v1/check")
+        async def client_update_check(request: Request, response: Response):
+            response.headers["Cache-Control"] = "no-store"
+            try:
+                body = await request.json()
+            except Exception:
+                raise HTTPException(400, _err("bad_input", "invalid JSON body")) from None
+            if not isinstance(body, dict):
+                raise HTTPException(400, _err("bad_input", "JSON object required"))
+            min_override = 0
+            if client_users is not None:
+                min_override = int((await _in(client_pool, client_users.get_policy)).get("minBuildSeq") or 0)
+            try:
+                build_seq = int(body.get("buildSeq") or 0)
+            except (TypeError, ValueError):
+                build_seq = 0
+            return await _in(client_pool, desktop_updates.evaluate,
+                platform_id=str(body.get("platform") or "win64"),
+                build_seq=build_seq,
+                shell_version=str(body.get("shellVersion") or "0.0.0"),
+                runtime_abi=str(body.get("runtimeAbi") or ""),
+                active_layers=body.get("layers") if isinstance(body.get("layers"), dict) else None,
+                channel=str(body.get("channel") or "stable"),
+                min_required_override=min_override,
+            )
 
     if packaged_release:
         async def removed_stable_static():

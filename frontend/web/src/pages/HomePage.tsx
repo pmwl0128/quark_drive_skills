@@ -205,7 +205,8 @@ function GlanceFallback() {
 function DiagnoseCell({ active }: { active: boolean }) {
   const t = useT();
   const { lang } = useLang();
-  const { capabilities } = useRuntime();
+  const { capabilities, can } = useRuntime();
+  const canTeamCode = can("team.code");
   const navigate = useNavigate();
   const { setOpen, active: currentTeam, fillActiveTeam } = useLibraryWorkspace("setOpen", "active", "fillActiveTeam");
   const [draftText, setText] = useHomeDraft("team");
@@ -248,7 +249,7 @@ function DiagnoseCell({ active }: { active: boolean }) {
       </div>
       <div className="home-paste">
         <textarea value={text} onChange={(event) => setText(event.target.value)} spellCheck={false}
-          placeholder={t("home.diag.placeholder")} aria-label={t("home.task.diagnose")} />
+          placeholder={t(canTeamCode ? "home.diag.placeholder" : "home.diag.placeholderNoCode")} aria-label={t("home.task.diagnose")} />
         <div className="home-sheet">
           <div className="home-sheet-head" aria-live="polite">
             {read === null ? (
@@ -400,7 +401,7 @@ function AskStrip({ canAsk }: { canAsk: boolean }) {
               send();
             }
           }}
-          placeholder={t("home.qa.placeholder")} aria-label={t("home.task.ask")} />
+          placeholder={t(can("team.code") ? "home.qa.placeholder" : "home.qa.placeholderNoCode")} aria-label={t("home.task.ask")} />
         <button type="submit" className="primary-btn" disabled={!question.trim()}>{t("home.qa.go")}</button>
       </form>
       <div className="home-examples">

@@ -29,42 +29,22 @@ import { engineDamage, engineDamageBatch, engineSpeedBatch } from "../lib/calc-e
 import { loadTeamEvidence } from "./teamEvidence.ts";
 import {
   AsyncFacts, AsyncOnce, HttpError, fetchJson, getNdjson, postNdjson, versionParam,
-  type BuilderApi, type ClientLicenseAdminApi, type DexIndexEntry, type ReplayInferenceApi, type RuntimeAdapter, type RuntimeConfig,
+  type BuilderApi, type ClientUsersAdminApi, type DexIndexEntry, type ReplayInferenceApi, type RuntimeAdapter, type RuntimeConfig,
 } from "./adapter.ts";
 
 import { loadCards, loadProjectionDexIndex } from "./projection.ts";
 import {
-  ClientLicenseActionResponseDtoSchema, ClientLicenseCreateResponseDtoSchema,
-  ClientLicenseKeyDetailDtoSchema, ClientLicenseOverviewDtoSchema,
+  ClientDeviceActionResponseDtoSchema, ClientPolicyUpdateResponseDtoSchema,
+  ClientUserActionResponseDtoSchema, ClientUserDetailDtoSchema, ClientUsersOverviewDtoSchema,
   ReplayEndResponseDtoSchema, ReplayImportResponseDtoSchema, ReplayPortableSnapshotDtoSchema,
   ReplayResponseDtoSchema, ReplaySimulateResponseDtoSchema,
   TeamCodeResultDtoSchema, TeamOcrResultDtoSchema,
 } from "@pokemon-champions/protocol";
 export { loadProjectionDexIndex } from "./projection.ts";
 
-const REPLAY_API_KEY_STORAGE = "qd-replay-api-key";
-
-function readStoredReplayApiKey(): string {
-  try {
-    return (typeof localStorage !== "undefined" ? localStorage.getItem(REPLAY_API_KEY_STORAGE) : null)?.trim() ?? "";
-  } catch {
-    return "";
-  }
-}
-
-function writeStoredReplayApiKey(key: string): void {
-  try {
-    if (typeof localStorage === "undefined") return;
-    if (key) localStorage.setItem(REPLAY_API_KEY_STORAGE, key);
-    else localStorage.removeItem(REPLAY_API_KEY_STORAGE);
-  } catch {
-    // Ignore storage restrictions in private browsing / headless tests
-  }
-}
-
 const API_ONLY_CAPABILITIES = new Set([
   "llm.qa", "llm.builder", "team.validate", "team.tune", "team.code", "team.ocr",
-  "replay.api", "replay.workbench", "admin.client_license",
+  "replay.api", "replay.workbench", "admin.client_users",
 ]);
 
 function invalidBuilderSnapshot(): HttpError {
@@ -99,34 +79,23 @@ export class OnlineAdapter implements RuntimeAdapter {
   private cards = new AsyncOnce<Map<string, PokemonCardDto>>();
   private details = new AsyncFacts<import("@pokemon-champions/protocol").MetaDetailDto>();
   private quotaPending: Promise<OnlineQuotaDto> | null = null;
-  private replayApiKey = readStoredReplayApiKey();
 
   constructor(private cfg: RuntimeConfig) {}
-
-  private replayHeaders(): Record<string, string> {
-    return this.replayApiKey ? { "X-Quark-API-Key": this.replayApiKey } : {};
-  }
 
   /** Online pure-inference Replay API (`/api/replay/v1/*`, NDJSON for CDN 10s TTFB).
    * Intentionally omits `localStream` so online deployments never touch `/api/local/*`. */
   readonly replay: ReplayInferenceApi = {
-    getApiKey: () => this.replayApiKey,
-    setApiKey: (key: string) => {
-      this.replayApiKey = key.trim();
-      writeStoredReplayApiKey(this.replayApiKey);
-    },
     importSnapshot: async (body) =>
       ReplayImportResponseDtoSchema.parse(
-        await postNdjson(`${this.cfg.apiBase}/replay/v1/sessions/import`, body, undefined, this.replayHeaders()),
+        await postNdjson(`${this.cfg.apiBase}/replay/v1/sessions/import`, body),
       ),
     fromShowdownLog: async (body) =>
       ReplayImportResponseDtoSchema.parse(
-        await postNdjson(`${this.cfg.apiBase}/replay/v1/sessions/from-showdown-log`, body, undefined, this.replayHeaders()),
+        await postNdjson(`${this.cfg.apiBase}/replay/v1/sessions/from-showdown-log`, body),
       ),
     exportSnapshot: async (sessionId) =>
       ReplayPortableSnapshotDtoSchema.parse(
         await fetchJson(`${this.cfg.apiBase}/replay/v1/sessions/${encodeURIComponent(sessionId)}/export`, {
-          headers: this.replayHeaders(),
           cache: "no-store",
         }),
       ),
@@ -135,8 +104,6 @@ export class OnlineAdapter implements RuntimeAdapter {
         await postNdjson(
           `${this.cfg.apiBase}/replay/v1/sessions/${encodeURIComponent(sessionId)}/patch`,
           body,
-          undefined,
-          this.replayHeaders(),
         ),
       ),
     simulate: async (sessionId, body) =>
@@ -144,8 +111,6 @@ export class OnlineAdapter implements RuntimeAdapter {
         await postNdjson(
           `${this.cfg.apiBase}/replay/v1/sessions/${encodeURIComponent(sessionId)}/simulate`,
           body,
-          undefined,
-          this.replayHeaders(),
         ),
       ),
     queryState: async (sessionId, params) => {
@@ -157,7 +122,6 @@ export class OnlineAdapter implements RuntimeAdapter {
       return ReplayResponseDtoSchema.parse(
         await getNdjson(
           `${this.cfg.apiBase}/replay/v1/sessions/${encodeURIComponent(sessionId)}/state${suffix}`,
-          this.replayHeaders(),
         ),
       );
     },
@@ -166,42 +130,54 @@ export class OnlineAdapter implements RuntimeAdapter {
         await postNdjson(
           `${this.cfg.apiBase}/replay/v1/sessions/${encodeURIComponent(sessionId)}/end`,
           body ?? {},
-          undefined,
-          this.replayHeaders(),
         ),
       ),
   };
 
-  /** Owner-only client activation key management (`/api/client-license/v1/admin/*`).
-   * Relies solely on the browser access extension injecting `X-PCUI-Dev-Key` onto `/api/` requests. */
-  readonly clientLicenseAdmin: ClientLicenseAdminApi = {
+  /** Owner-only public-beta PC client account & telemetry administration (`/api/client-admin/v1/*`). */
+  readonly clientUsersAdmin: ClientUsersAdminApi = {
     overview: async (eventsLimit = 60) =>
-      ClientLicenseOverviewDtoSchema.parse(
+      ClientUsersOverviewDtoSchema.parse(
         await fetchJson(
-          `${this.cfg.apiBase}/client-license/v1/admin/overview?eventsLimit=${encodeURIComponent(String(eventsLimit))}`,
+          `${this.cfg.apiBase}/client-admin/v1/overview?eventsLimit=${encodeURIComponent(String(eventsLimit))}`,
           { cache: "no-store" },
         ),
       ),
-    keyDetail: async (keyId) =>
-      ClientLicenseKeyDetailDtoSchema.parse(
+    userDetail: async (userId, days = 14) =>
+      ClientUserDetailDtoSchema.parse(
         await fetchJson(
-          `${this.cfg.apiBase}/client-license/v1/admin/keys/${encodeURIComponent(keyId)}`,
+          `${this.cfg.apiBase}/client-admin/v1/users/${encodeURIComponent(userId)}?days=${encodeURIComponent(String(days))}`,
           { cache: "no-store" },
         ),
       ),
-    createKeys: async (body) =>
-      ClientLicenseCreateResponseDtoSchema.parse(
-        await fetchJson(`${this.cfg.apiBase}/client-license/v1/admin/keys`, {
-          method: "POST",
-          headers: { "Content-Type": "application/json" },
-          body: JSON.stringify(body),
-          cache: "no-store",
-        }),
-      ),
-    keyAction: async (keyId, body) =>
-      ClientLicenseActionResponseDtoSchema.parse(
+    userAction: async (userId, body) =>
+      ClientUserActionResponseDtoSchema.parse(
         await fetchJson(
-          `${this.cfg.apiBase}/client-license/v1/admin/keys/${encodeURIComponent(keyId)}/action`,
+          `${this.cfg.apiBase}/client-admin/v1/users/${encodeURIComponent(userId)}/action`,
+          {
+            method: "POST",
+            headers: { "Content-Type": "application/json" },
+            body: JSON.stringify(body),
+            cache: "no-store",
+          },
+        ),
+      ),
+    deviceAction: async (deviceTag, body) =>
+      ClientDeviceActionResponseDtoSchema.parse(
+        await fetchJson(
+          `${this.cfg.apiBase}/client-admin/v1/devices/${encodeURIComponent(deviceTag)}/action`,
+          {
+            method: "POST",
+            headers: { "Content-Type": "application/json" },
+            body: JSON.stringify(body),
+            cache: "no-store",
+          },
+        ),
+      ),
+    updatePolicy: async (body) =>
+      ClientPolicyUpdateResponseDtoSchema.parse(
+        await fetchJson(
+          `${this.cfg.apiBase}/client-admin/v1/policy`,
           {
             method: "POST",
             headers: { "Content-Type": "application/json" },

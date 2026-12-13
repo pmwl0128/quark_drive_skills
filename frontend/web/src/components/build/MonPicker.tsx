@@ -12,12 +12,13 @@ import { PokemonCombo } from "./PokemonCombo.tsx";
  * and explicit option picks resolve locally, while fuzzy adapter resolution requires Enter.
  * Reused by the mon editors and the speed-ladder rows. The sprite always identifies the literal selected
  * entry; an activated held-stone form is disclosed by the adjacent MEGA badge. */
-export function MonPicker({ slug, onSlug, dex, placeholder, ariaLabel }: {
+export function MonPicker({ slug, onSlug, dex, placeholder, ariaLabel, showSprite = true }: {
   slug: string;
   onSlug: (slug: string) => void;
   dex: DexIndexEntry[];
   placeholder?: string;
   ariaLabel?: string;
+  showSprite?: boolean;
 }) {
   const { lang } = useLang();
   const t = useSharedT();
@@ -89,13 +90,15 @@ export function MonPicker({ slug, onSlug, dex, placeholder, ariaLabel }: {
 
   return (
     <span className="mon-picker">
-      <span className="mon-picker-slot">
-        {entry
-          ? <GameImage assetKey={entry.key} role="card" alt={entry.name}
-              className="mini mon-picker-img" />
-          : <img className="mini mon-picker-img" src={PLACEHOLDERS.pokemon}
-              alt="" loading="lazy" aria-hidden />}
-      </span>
+      {showSprite ? (
+        <span className="mon-picker-slot">
+          {entry
+            ? <GameImage assetKey={entry.key} role="card" alt={entry.name}
+                className="mini mon-picker-img" />
+            : <img className="mini mon-picker-img" src={PLACEHOLDERS.pokemon}
+                alt="" loading="lazy" aria-hidden />}
+        </span>
+      ) : null}
       <PokemonCombo value={text} dex={dex}
         onValueChange={edit} onCommit={commit}
         aria-label={ariaLabel}

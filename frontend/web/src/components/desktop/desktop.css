@@ -20,6 +20,25 @@
 .desktop-dot { display: inline-flex; align-items: center; gap: 6px; }
 .desktop-dot::before { content: ""; width: 7px; height: 7px; border-radius: 50%; flex: none; background: var(--success); }
 .desktop-dot.warn::before { background: var(--warning); }
+.desktop-dot.bad::before { background: var(--danger); }
+.desktop-badge {
+  position: absolute; top: 5px; right: 5px; width: 7px; height: 7px; border-radius: 50%;
+  background: var(--danger); pointer-events: none;
+}
+.desktop-update-box {
+  margin: 4px 4px 2px; padding: 6px; border-radius: 9px; background: var(--panel-2); display: grid; gap: 4px;
+}
+.desktop-update-head {
+  display: flex; align-items: baseline; justify-content: space-between; gap: 8px; padding: 2px 6px; font-size: 12px; color: var(--sub);
+}
+.desktop-update-head small.ok { color: var(--success); font-weight: 600; }
+.desktop-update-head small.warn { color: var(--warning); font-weight: 600; }
+.desktop-update-progress { padding: 2px 6px 4px; display: grid; gap: 4px; }
+.desktop-update-progress small { font-size: 11px; color: var(--sub); }
+.desktop-bar { height: 5px; border-radius: 999px; background: var(--line); overflow: hidden; }
+.desktop-bar > span { display: block; height: 100%; background: var(--brand); transition: width 180ms ease; }
+.desktop-row.desktop-cta { background: var(--brand-soft, color-mix(in srgb, var(--brand) 12%, transparent)); color: var(--brand-strong, var(--brand)); text-decoration: none; }
+.desktop-row.desktop-cta svg { color: var(--brand); }
 .desktop-wait { color: var(--sub); }
 .desktop-link { display: inline-flex; align-items: center; gap: 1px; margin-left: auto; font-size: 12px;
   font-weight: 600; color: var(--brand-strong); border-radius: 5px; }

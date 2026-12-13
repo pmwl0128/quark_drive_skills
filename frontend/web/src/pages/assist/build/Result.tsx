@@ -409,10 +409,10 @@ export function BuildResult({ record, job, onRerun, candidate = "A", onCandidate
                 stashCalcTeams({ format: resultFormat, attackers: teamToCalcMembers(team), defenders: [] });
                 navigate("/calc?tab=damage");
               }}>{t("team.sendCalc")}</HintButton>
-            <HintButton hint={t("actual.sendMatchupHint")} onClick={() => {
+            {!adapter.desktop && <HintButton hint={t("actual.sendMatchupHint")} onClick={() => {
               stashMatchupFill({ source: "builder", label: t("actual.source.builder"), format: resultFormat, team });
               navigate("/matchup?mode=actual");
-            }}>{t("actual.sendMatchup")}</HintButton>
+            }}>{t("actual.sendMatchup")}</HintButton>}
           </>
         } />
         {result.rationale && (

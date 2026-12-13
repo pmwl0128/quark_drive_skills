@@ -104,6 +104,7 @@ ERROR_MESSAGES = {
     'invalid_image': '图片格式无法读取或超出大小限制（单张不超过 8 MB）',
     'unsupported_layout': '未能识别到官方六栏队伍界面，请上传游戏内官方队伍的“能力”与“状态”两张完整截图',
     'duplicate_tab': '两张截图为同一页面，请同时上传“能力”页与“状态”页各一张',
+    'team_mismatch': '两张截图中的队员不一致，请上传同一队伍、相同顺序的能力页和状态页',
     'unsolved_team': '画面过于模糊或反光严重，无法完整解析六只宝可梦，请重新截图或正对屏幕拍摄后再试',
     'busy': '图片识别服务繁忙，请稍后再试',
     'rate_limited': '图片识别请求过于频繁，请稍后再试',
@@ -114,6 +115,7 @@ ERROR_STATUS = {
     'invalid_image': 400,
     'unsupported_layout': 422,
     'duplicate_tab': 422,
+    'team_mismatch': 422,
     'unsolved_team': 422,
     'busy': 429,
     'rate_limited': 429,
@@ -139,6 +141,11 @@ def default_dex_db() -> Path:
     env = os.environ.get('QD_TEAM_OCR_DEX_DB', '').strip()
     if env:
         return Path(env).expanduser()
+    skills_root = os.environ.get('PCUI_SKILLS_ROOT', '').strip()
+    if skills_root:
+        cand = Path(skills_root).expanduser() / 'pokemon-champions-dex' / 'data' / 'champions_dex.sqlite'
+        if cand.is_file():
+            return cand
     here = Path(__file__).resolve()
     candidates = [
         here.parents[2] / 'pokemon-champions-dex' / 'data' / 'champions_dex.sqlite',
@@ -481,14 +488,26 @@ def detect_and_rectify(frame) -> tuple[Any | None, dict]:
     wh, ww = work.shape[:2]
     hsv = cv2.cvtColor(work, cv2.COLOR_BGR2HSV)
 
-    ranges = (
-        ((102, 32, 60), (168, 225, 250)),
-        ((94, 20, 45), (175, 245, 255)),
-        ((88, 14, 38), (179, 255, 255)),
-    )
-    chosen_quads = None
-    for lo, hi in ranges:
-        mask = cv2.inRange(hsv, lo, hi)
+    def card_masks():
+        purple = cv2.inRange(hsv, (102, 32, 60), (168, 225, 250))
+        yield purple
+        # A slight blue cast can join adjacent cards through their lavender
+        # shadows. Separate the saturated interiors before widening for dim shots.
+        sample = purple[::8, ::8]
+        if cv2.countNonZero(sample) >= sample.size * 0.04:
+            saturation = hsv[::8, ::8, 1][sample != 0]
+            floor = int(np.median(saturation) * 0.55)
+            if floor > 32:
+                yield cv2.inRange(hsv, (102, floor, 60), (168, 225, 250))
+        yield cv2.inRange(hsv, (94, 20, 45), (175, 245, 255))
+        yield cv2.inRange(hsv, (88, 14, 38), (179, 255, 255))
+
+    dst_pts = np.vstack([
+        np.array([[ox, oy], [ox + CARD_W, oy], [ox + CARD_W, oy + CARD_H], [ox, oy + CARD_H]], dtype=np.float32)
+        for ox, oy in CARD_ORIGINS
+    ])
+    failure = 'grid_not_found'
+    for mask in card_masks():
         k_h = max(3, round(wh / 160))
         k_w = max(5, round(ww / 140))
         mask = cv2.morphologyEx(mask, cv2.MORPH_OPEN, np.ones((k_h, k_w), np.uint8))
@@ -552,28 +571,36 @@ def detect_and_rectify(frame) -> tuple[Any | None, dict]:
         if min(b[0] - a[0] for a, b in zip(left, right)) < 0.82 * med_w:
             continue
         ordered = [t[2][0] / scale for pair in zip(left, right) for t in pair]
-        chosen_quads = (ordered, med_ang)
-        break
-
-    if chosen_quads is None:
-        return None, {'reason': 'grid_not_found'}
-
-    quads, med_ang = chosen_quads
-    src_pts = np.vstack(quads).astype(np.float32)
-    dst_pts = np.vstack([
-        np.array([[ox, oy], [ox + CARD_W, oy], [ox + CARD_W, oy + CARD_H], [ox, oy + CARD_H]], dtype=np.float32)
-        for ox, oy in CARD_ORIGINS
-    ])
-    H, _ = cv2.findHomography(src_pts, dst_pts, method=cv2.RANSAC, ransacReprojThreshold=10.0)
-    if H is None:
-        return None, {'reason': 'homography_failed'}
-    warped = cv2.warpPerspective(frame, H, (CANON_W, CANON_H), flags=cv2.INTER_CUBIC, borderMode=cv2.BORDER_REPLICATE)
-    return warped, {'angle_deg': round(med_ang, 2)}
+        src_pts = np.vstack(ordered).astype(np.float32)
+        H, inliers = cv2.findHomography(src_pts, dst_pts, method=cv2.RANSAC, ransacReprojThreshold=10.0)
+        # A shadow merged into one column can skew the entire opposite column.
+        # Retry segmentation if more than a card's worth of corners disagree.
+        if H is None or int(inliers.sum()) < 20:
+            failure = 'homography_failed'
+            continue
+        warped = cv2.warpPerspective(frame, H, (CANON_W, CANON_H), flags=cv2.INTER_CUBIC, borderMode=cv2.BORDER_REPLICATE)
+        return warped, {'angle_deg': round(med_ang, 2)}
+    return None, {'reason': failure}
 
 
 def detect_tab(warped) -> str | None:
     import cv2
     import numpy as np
+    # The HP heart and first move icon occupy different positions. Local
+    # contrast survives white balance changes and a cropped or obscured tab.
+    stats_votes = ability_votes = 0
+    for x, y in CARD_ORIGINS:
+        heart = cv2.cvtColor(warped[y+44:y+68, x+28:x+56], cv2.COLOR_BGR2GRAY)
+        move = cv2.cvtColor(warped[y+8:y+36, x+366:x+398], cv2.COLOR_BGR2GRAY)
+        hp_contrast, move_contrast = heart.std(), move.std()
+        if hp_contrast > 28 and move_contrast < 18:
+            stats_votes += 1
+        elif hp_contrast < 16 and move_contrast > 18:
+            ability_votes += 1
+    if stats_votes >= 5:
+        return 'stats'
+    if ability_votes >= 5:
+        return 'ability'
     band = warped[10:84, 240:1080]
     hsv = cv2.cvtColor(band, cv2.COLOR_BGR2HSV)
     green = cv2.inRange(hsv, (20, 70, 95), (68, 255, 255))
@@ -589,6 +616,24 @@ def detect_tab(warped) -> str | None:
     if 0.42 <= rel_x <= 0.58:
         return None
     return 'ability' if rel_x < 0.5 else 'stats'
+
+
+def _different_teams(ability, stats) -> bool:
+    """Reject clear slot conflicts without requiring identical colours or names."""
+    import cv2
+
+    conflicts = 0
+    for x, y in CARD_ORIGINS:
+        # Sprites and names are shared. Allow small independent rectification
+        # errors and require disagreement in both regions on multiple cards.
+        for left, right in ((9, 60), (67, 228)):
+            ref = cv2.cvtColor(ability[y+4:y+35, x+left:x+right], cv2.COLOR_BGR2GRAY)
+            area = cv2.cvtColor(stats[y-7:y+46, x+left-9:x+right+9], cv2.COLOR_BGR2GRAY)
+            if cv2.matchTemplate(area, ref, cv2.TM_CCOEFF_NORMED).max() >= 0.65:
+                break
+        else:
+            conflicts += 1
+    return conflicts >= 2
 
 
 def smart_tight_crop(crop, *, is_number: bool = False, allow_empty: bool = True):
@@ -626,6 +671,24 @@ def smart_tight_crop(crop, *, is_number: bool = False, allow_empty: bool = True)
         l = cv2.normalize(l, None, 0, 255, cv2.NORM_MINMAX)
         sub = cv2.cvtColor(cv2.merge([l, a, b]), cv2.COLOR_LAB2BGR)
     return sub, False
+
+
+def _move_ink(crop):
+    """Remove the icon edge, horizontal stripes and faint card number."""
+    import cv2
+    import numpy as np
+    gray = cv2.cvtColor(crop[:, 7:], cv2.COLOR_BGR2GRAY)
+    contrast = gray.astype(np.float32) - np.median(gray, axis=1, keepdims=True)
+    peak = float(np.percentile(contrast, 99.4))
+    if peak < 30:
+        return None
+    mask = (contrast > max(25, peak * 0.50)).astype(np.uint8)
+    x, y, w, h = cv2.boundingRect(mask)
+    if w < 12 or h < 8:
+        return None
+    ink = np.where(contrast[y:y+h, x:x+w] > max(25, peak * 0.60), 0, 255).astype(np.uint8)
+    padded = cv2.copyMakeBorder(ink, 8, 8, 8, 8, cv2.BORDER_CONSTANT, value=255)
+    return cv2.cvtColor(padded, cv2.COLOR_GRAY2BGR)
 
 
 def enhance_for_reread(crop):
@@ -1270,6 +1333,8 @@ class TeamImageOCR:
             raise TeamOcrError('duplicate_tab')
 
         warped_ab, warped_st = (w_a, w_b) if t_a == 'ability' else (w_b, w_a)
+        if _different_teams(warped_ab, warped_st):
+            raise TeamOcrError('team_mismatch')
         dex = self._get_dex()
         if on_stage:
             on_stage('local_ocr')
@@ -1355,6 +1420,25 @@ class TeamImageOCR:
                         if sc2 > item_matches[slot][0]:
                             item_matches[slot] = (sc2, can2)
                             ab[slot]['item'] = (txt.strip(), float(sc))
+
+        # On compact Japanese labels the coloured edge of the move icon can
+        # dominate the crop. Retry weak readings without the icon, accepting
+        # only a complete dex spelling (including the usual kana folding).
+        if lang == 'ja':
+            retry = {}
+            for slot, field in rr_txt_meta:
+                if field.startswith('move') and ab[slot][field][1] < 0.65:
+                    ink = _move_ink(raw_ab_boxes[slot, field])
+                    if ink is not None:
+                        retry[slot, field] = ink
+            if retry:
+                spellings = {jp_skeleton(names[2]) for names in dex.move_names.values() if names[2]}
+                rows, _ = text_engine.text_recognizer(list(retry.values()))
+                for (slot, field), (txt, sc) in zip(retry, rows):
+                    sk = jp_skeleton(txt)
+                    prev = reread_ab[slot].get(field, ('', 0.0))
+                    if sc >= 0.45 and len(sk) >= 3 and sk in spellings and jp_skeleton(prev[0]) not in spellings:
+                        reread_ab[slot][field] = (txt.strip(), float(sc))
 
         # 3. Jointly solve each slot via Lv.50 stat math + arrows + visual cues + closed dex
         members: list[dict[str, Any]] = []

@@ -995,7 +995,14 @@ def create_app(store: Store, pool: WorkerPool, security: Security,
             cache = mappers.load_oppcache(fmt, rule)
             # The requested view reports its own failure; the others are best-effort.
             out = _store_oppview(key, mtime, view, _map_oppview(cache, view))
-            for other in lean_oppviews:
+            # Skip eagerly deriving/serializing multi-MB `ko`/`checks` grids when only `sets` was
+            # requested under the desktop shell (which disables `/matchup`; they still lazy-load on demand).
+            eager_others = (
+                ()
+                if view == "sets" and runtime_extra and runtime_extra.get("shell") == "desktop"
+                else lean_oppviews
+            )
+            for other in eager_others:
                 if other == view or _oppcache_hit(f"{fmt}:{other}", mtime) is not None:
                     continue
                 try:
@@ -1422,9 +1429,15 @@ def create_app(store: Store, pool: WorkerPool, security: Security,
 
         # Single-user Console: a battle stays open in the workbench for hours (live capture, then
         # review), so sessions only leave by LRU, not by the public API's 30-minute idle expiry.
+        def _update_capture_archive(session, result):
+            manager = local_stream_handles and local_stream_handles["manager_box"]["mgr"]
+            if manager is not None:
+                manager.update_patched_battle(session, result)
+
         replay_handles = install_replay_routes(
             app,
-            require_api_key=False,
+            enforce_limits=False,
+            on_patch=_update_capture_archive,
             session_store=ReplaySessionStore(idle_ttl_seconds=LOCAL_REPLAY_SESSION_IDLE_TTL_SECONDS),
         )
         battle_sink = None
@@ -1437,6 +1450,10 @@ def create_app(store: Store, pool: WorkerPool, security: Security,
             def battle_sink(session, facts):
                 log = battle_log_box["log"]
                 if log is None:
+                    return
+                if facts.get("refresh"):
+                    # A recording may have been deleted or relinked to a corrected session.
+                    log.refresh_from_session(session)
                     return
                 settings = log.settings()
                 if not settings["autoSave"]:

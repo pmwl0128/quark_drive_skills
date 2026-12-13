@@ -16,7 +16,6 @@ const LIBRARY_MESSAGES = {
 
   "lib.formatPick": { zh: "赛制", en: "Format", ja: "ルール" },
   "lib.paste": { zh: "导入队伍（截图 / 文本）", en: "Import a team (screenshots / text)", ja: "チーム読込（画像・テキスト）" },
-  "lib.code.label": { zh: "队伍码导入", en: "Import a team code", ja: "チームコード読込" },
   "lib.ocr.label": { zh: "官方双截图识别", en: "Import 2 official screenshots", ja: "公式2枚スクショ認識" },
   "lib.ocr.hint": {
     zh: "需“能力”与“状态”两张官方队伍图（支持拍屏 / 拖拽 / Ctrl+V 粘贴）",
@@ -55,6 +54,10 @@ const LIBRARY_MESSAGES = {
     zh: "两张截图为同一页面，请分别上传“能力”页与“状态”页各一张。",
     en: "Both images show the same tab. Upload one Ability tab and one Stats tab.",
     ja: "同じタブの画像が2枚選ばれています。「能力」と「ステータス」を1枚ずつ選んでください。" },
+  "lib.ocr.err.teamMismatch": {
+    zh: "两张截图中的队员不一致。请确认两页来自同一队伍，且队员顺序相同。",
+    en: "The team members do not match. Upload both tabs from the same team in the same order.",
+    ja: "2枚の画像でメンバーが一致しません。同じチームの並び順が同じ画像をお使いください。" },
   "lib.ocr.err.unsupportedLayout": {
     zh: "未能识别到官方六栏队伍界面，请上传游戏内官方队伍的“能力”与“状态”两张完整截图。",
     en: "Official 6-panel team layout not detected. Upload the full Ability & Stats screenshots.",
@@ -82,10 +85,8 @@ const LIBRARY_MESSAGES = {
   "lib.import.replaceTitle": { zh: "替换当前整队", en: "Replace the whole team", ja: "チーム全体を置き換え" },
   "lib.import.replaceBody": { zh: "导入后会替换当前整队。请先保存需要保留的配置。", en: "Import replaces the whole current team. Save any builds you want to keep first.", ja: "読込後、現在のチーム全体を置き換えます。残したい型は先に保存してください。" },
   "lib.import.replaceConfirm": { zh: "确认并导入", en: "Confirm and import", ja: "確認して読み込む" },
-  "lib.code.placeholder": { zh: "输入十位公开队伍码", en: "Enter one ten-character public code", ja: "公開10桁コードを入力" },
-  "lib.code.loading": { zh: "查询中…", en: "Looking up…", ja: "検索中…" },
-  "lib.code.import": { zh: "查询并导入", en: "Look up and import", ja: "検索して読み込む" },
   "lib.code.failed": { zh: "暂时无法导入，请检查队伍码或稍后再试。原有配置已保留。", en: "Unable to import. Check the code or try again later. Your existing sets are unchanged.", ja: "読込できません。コードを確認するか、後ほどお試しください。既存の構成は保持されています。" },
+  "lib.code.disabled": { zh: "公开队伍码查询暂未开放，请改用官方双截图识别或 Showdown 文本导入。", en: "Public team-code lookup is currently unavailable. Please use official 2-screenshot OCR or paste Showdown text instead.", ja: "公開チームコード照会は現在停止中です。公式2枚スクショ認識または Showdown テキストをご利用ください。" },
   "lib.firstRun": {
     zh: "上传两张官方队伍截图（能力 + 状态）或粘贴 Showdown 文本，预览后保存队伍，成员会同时放进箱子。",
     en: "Upload two official team screenshots (Ability + Stats) or paste Showdown, then preview and save the team. Its Pokémon go into your boxes too.",
@@ -94,10 +95,6 @@ const LIBRARY_MESSAGES = {
   "lib.slot.empty": { zh: "空队伍位", en: "Empty slot", ja: "空き枠" },
   "lib.slot.pasteHere": { zh: "粘贴队伍到这里", en: "Paste a team here", ja: "ここにチームを貼り付け" },
   "lib.slot.more": { zh: "再开 {n} 个队伍位", en: "Open {n} more team slots", ja: "チーム枠を {n} 個追加" },
-  "lib.slot.full": {
-    zh: "{format}的队伍位都满了。在保存时选一个队伍位替换，或先删掉一支队伍。",
-    en: "Every {format} team slot is taken. Pick one to replace when saving, or delete a team first.",
-    ja: "{format}のチーム枠はすべて埋まっています。保存時に置き換える枠を選ぶか、先にチームを削除してください。" },
   "lib.team.noMembers": { zh: "没有成员", en: "No members", ja: "メンバーなし" },
   "lib.team.noMembersBody": {
     zh: "这支队伍的宝可梦都已从箱子里删除。可以删掉它，或在这个队伍位粘贴一支新队伍。",

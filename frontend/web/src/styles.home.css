@@ -723,6 +723,22 @@ pre[data-prompt=">"] .home-code-line::before { content: ">"; }
 .home-install-links svg { width: 17px; height: 17px; }
 .home-install-links .home-gitee-mark { width: 16px; height: 16px; font-size: 10px; }
 .home-install-ui { flex: 1 1 100%; margin: 2px 0 0; color: var(--stage-sub); font-size: 12.5px; line-height: 1.65; }
+.home-desktop-placeholder {
+  display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 12px 16px;
+  margin-top: 14px; padding: 14px 16px; border: 1px dashed var(--stage-hair); border-radius: 13px;
+  background: color-mix(in srgb, var(--stage-fill-2) 60%, transparent);
+}
+.home-desktop-copy { flex: 1 1 240px; min-width: 0; }
+.home-desktop-head { display: flex; flex-wrap: wrap; align-items: center; gap: 7px; color: var(--stage-ink); font-size: 13.5px; }
+.home-desktop-head svg { width: 17px; height: 17px; flex: none; color: var(--stage-cta); }
+.home-desktop-badge {
+  display: inline-flex; align-items: center; padding: 2px 8px; border-radius: 999px;
+  background: color-mix(in srgb, var(--stage-cta) 14%, transparent); color: var(--stage-cta);
+  font-size: 11px; font-weight: 650;
+}
+.home-desktop-copy p { margin: 6px 0 0; color: var(--stage-sub); font-size: 12.5px; line-height: 1.6; }
+.home-desktop-cta { display: inline-flex; align-items: center; gap: 6px; flex: none; font-size: 12.5px; }
+.home-desktop-cta svg { width: 15px; height: 15px; }
 
 /* ---- rhythm: the sections below the board stand further apart than their own parts ---- */
 .home > :is(.home-lab, .home-glance, .home-install) { margin-top: 44px; }

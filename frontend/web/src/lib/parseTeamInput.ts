@@ -14,11 +14,16 @@ export interface ParsedTeamInput {
   unresolved?: string[];
 }
 
-export async function parseTeamInput(text: string, format: FormatId, adapter: RuntimeAdapter): Promise<ParsedTeamInput> {
+export async function parseTeamInput(
+  text: string,
+  format: FormatId,
+  adapter: RuntimeAdapter,
+  allowTeamCode = true,
+): Promise<ParsedTeamInput> {
   if (!text.trim()) return { doc: null, error: null };
   // Typing only recognizes the shape; the explicit submit resolves it on the backend.
   const vocabulary = await loadLibraryVocabulary();
-  if (!matchLocal(vocabulary.dex, text) && teamCodeFromText(text)) return { doc: null, error: null };
+  if (allowTeamCode && !matchLocal(vocabulary.dex, text) && teamCodeFromText(text)) return { doc: null, error: null };
   if (text.trim().startsWith("{")) {
     let raw: unknown;
     try { raw = JSON.parse(text); } catch { return { doc: null, error: "invalid" as const }; }

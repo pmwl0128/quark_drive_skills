@@ -1,4 +1,4 @@
-import { IconBrandX, IconCopy, IconKey, IconQrcode } from "@tabler/icons-react";
+import { IconBrandX, IconCopy, IconQrcode, IconUsers } from "@tabler/icons-react";
 import { Link } from "react-router-dom";
 import { BRAND_LOGO } from "../assets/icons.ts";
 import { useT } from "../i18n.ts";
@@ -50,8 +50,8 @@ function QQCommunity() {
 export function SiteFooter() {
   const t = useT();
   const { adapter, capabilities } = useRuntime();
-  const showLicenseAdmin = Boolean(
-    adapter.clientLicenseAdmin && capabilities.capabilities.includes("admin.client_license"),
+  const showClientAdmin = Boolean(
+    adapter.clientUsersAdmin && capabilities.capabilities.includes("admin.client_users"),
   );
   return (
     <footer className="site-footer">
@@ -59,13 +59,13 @@ export function SiteFooter() {
         <div className="site-footer-main">
           <div className="footer-brand">
             <img src={BRAND_LOGO} alt="" aria-hidden="true" />
-            <span className="footer-brand-name">Quark Drive{" "}<span>{adapter.runtime === "local" ? "Console" : "Web"}</span></span>
+            <span className="footer-brand-name">Quark Drive{!adapter.desktop && <>{" "}<span>{adapter.runtime === "local" ? "Console" : "Web"}</span></>}</span>
             <span className="footer-copyright">© {new Date().getFullYear()} pmwl</span>
           </div>
           <nav className="footer-community" aria-label={t("footer.community")}>
-            {showLicenseAdmin && (
-              <Link to="/admin/licenses" className="footer-admin-link">
-                <IconKey aria-hidden /><span>{t("footer.licenseAdmin")}</span>
+            {showClientAdmin && (
+              <Link to="/admin/clients" className="footer-admin-link">
+                <IconUsers aria-hidden /><span>{t("footer.clientAdmin")}</span>
               </Link>
             )}
             <a href="https://x.com/pmwl007" target="_blank" rel="noopener noreferrer">

@@ -195,7 +195,8 @@ export function DiagnoseTab({ active, fill, onConsumeFill }: {
   fill: unknown | null;
   onConsumeFill: () => void;
 }) {
-  const { adapter, capabilities } = useRuntime();
+  const { adapter, capabilities, can } = useRuntime();
+  const canTeamCode = can("team.code");
   const canExplain = !!adapter.qa;
   const t = useAssistT();
   const { lang } = useLang();
@@ -477,11 +478,11 @@ export function DiagnoseTab({ active, fill, onConsumeFill }: {
             onPick={(doc) => takeTeam({ text: formatTeamPlainText(doc), format })}
           />
           <div className="builder-field" {...drop}>
-            <label htmlFor="diag-text">{t("diag.text")}</label>
+            <label htmlFor="diag-text">{t(canTeamCode ? "diag.text" : "diag.textNoCode")}</label>
             <textarea id="diag-text" rows={8} value={text}
                       maxLength={DIAGNOSE_TEXT_MAX_CHARS}
                       onChange={(e) => { setText(e.target.value); setLockedSlots([]); }}
-                      placeholder={t("diag.placeholder")} />
+                      placeholder={t(canTeamCode ? "diag.placeholder" : "diag.placeholderNoCode")} />
             {handoffReady && <p className="notice diag-prefilled">{t("diag.prefilled")}</p>}
           </div>
           <div className="builder-field diag-goal">

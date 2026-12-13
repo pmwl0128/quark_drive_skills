@@ -27,6 +27,10 @@ const ASSIST_MESSAGES = {
     zh: "询问图鉴、环境、伤害或速度，也可以附上一个公开队伍码询问队伍配置……",
     en: "Ask about the dex, meta, damage or speed, or include one public team code to ask about its sets…",
     ja: "図鑑・環境・ダメージ・素早さについて質問できます。公開コードを1つ添えて構成を確認することもできます。" },
+  "qa.placeholderNoCode": {
+    zh: "询问图鉴、环境、伤害或速度……",
+    en: "Ask about the dex, meta, damage or speed…",
+    ja: "図鑑・環境・ダメージ・素早さについて質問できます。" },
   "qa.ask": { zh: "提问", en: "Ask", ja: "質問する" },
   "qa.asking": { zh: "查询中…", en: "Checking…", ja: "照会中…" },
   "qa.sources": { zh: "数据依据：", en: "Sources:", ja: "参照したデータ：" },
@@ -144,6 +148,7 @@ const ASSIST_MESSAGES = {
     en: "Diagnosis parses your team, checks legality, and reviews typing, moves, speed, roles and common matchups. Incomplete sets show known facts and the fields to complete; results stay in this browser only.",
     ja: "チームを読み取り、ルール適合性とタイプ・わざ・素早さ・役割・主な対面を確認します。構成が不完全な場合は、既知の情報と補完が必要な項目を表示します。結果はこのブラウザにのみ保存されます。" },
   "diag.text": { zh: "队伍文本或队伍码", en: "Team text or code", ja: "チームテキスト・コード" },
+  "diag.textNoCode": { zh: "队伍文本", en: "Team text", ja: "チームテキスト" },
   "diag.goal": { zh: "这次想解决的问题（选填）", en: "What to focus on (optional)", ja: "今回の相談内容（任意）" },
   "diag.goal.label": { zh: "诊断目标", en: "Diagnosis goal", ja: "診断の目的" },
   "diag.allowedChanges": { zh: "允许尝试的改动", en: "Changes the AI may test", ja: "検証を許可する変更" },
@@ -282,6 +287,10 @@ const ASSIST_MESSAGES = {
     zh: "输入一个十位公开队伍码，或粘贴 Showdown、team-json、社区分享文本、宝可梦名单。点击诊断后查询并分析队伍。",
     en: "Enter one ten-character public team code, or paste Showdown, team-json, community team text or Pokémon names. Diagnose loads and analyzes the team.",
     ja: "公開10桁コードを1つ、またはShowdown、team-json、共有テキスト、ポケモン名を入力してください。診断時にチームを取得・分析します。" },
+  "diag.placeholderNoCode": {
+    zh: "粘贴 Showdown、team-json、社区分享文本或宝可梦名单，或用上方官方双截图识别导入。点击诊断后分析队伍。",
+    en: "Paste Showdown, team-json, community team text or Pokémon names, or use official 2-screenshot OCR above. Diagnose analyzes the team.",
+    ja: "Showdown、team-json、共有テキスト、ポケモン名を入力するか、上の公式2枚スクショ認識で読み込んでください。" },
   "diag.legality.unknown": { zh: "规则状态未知（信息不足）", en: "Rule status unknown (insufficient information)",
                              ja: "ルール適合性は不明（情報不足）" },
   "diag.partial": {
