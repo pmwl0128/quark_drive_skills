@@ -377,6 +377,77 @@ export function updateTeam(id: string, patch: { name?: string; notes?: string; t
   });
 }
 
+export type ChangeTeamFormatResult =
+  | { status: "moved"; record: TeamRecord; previous: TeamRecord }
+  | { status: "unchanged"; record: TeamRecord }
+  | { status: "missing" }
+  | { status: "full" };
+
+/** Move a team between Single and Double format shelves without copying or dropping its Pokémon.
+ * Picks the named slot if free, otherwise the first free slot in `toFormat`, automatically opening
+ * more team slots up to `maxSlots` when every open slot in `toFormat` is full. */
+export function changeTeamFormat(
+  id: string,
+  toFormat: FormatId,
+  options: { slot?: number; maxSlots?: number } = {},
+): Promise<ChangeTeamFormatResult> {
+  return rw(async (db, state) => {
+    const team = state.teams.find((record) => record.id === id);
+    if (!team) return { status: "missing" } as const;
+    if (team.format === toFormat) return { status: "unchanged", record: team } as const;
+    let slot: number | undefined;
+    if (options.slot !== undefined) {
+      if (options.slot < 0 || options.slot >= state.layout.teamSlots[toFormat]) {
+        throw new RangeError(`team slot ${options.slot} is not open`);
+      }
+      if (!freeTeamSlots(state, toFormat).includes(options.slot)) return { status: "full" } as const;
+      slot = options.slot;
+    } else {
+      slot = freeTeamSlots(state, toFormat)[0];
+      if (slot === undefined) {
+        const open = state.layout.teamSlots[toFormat];
+        const maxSlots = options.maxSlots ?? open;
+        if (open >= maxSlots) return { status: "full" } as const;
+        const nextOpen = Math.min(maxSlots, open + TEAM_SLOT_STEP);
+        await writeLayout(db, {
+          ...state.layout,
+          teamSlots: { ...state.layout.teamSlots, [toFormat]: nextOpen },
+        });
+        slot = open;
+      }
+    }
+    const next = TeamRecordSchema.parse({
+      ...team,
+      format: toFormat,
+      slot,
+      updatedAt: Date.now(),
+    });
+    await db.teams.put(next);
+    return { status: "moved", record: next, previous: team } as const;
+  });
+}
+
+/** Undo a format switch: put the team back on its previous format shelf (its own slot if still free,
+ * otherwise the first free slot). False if the team is gone or the previous format has no free slot. */
+export function undoChangeTeamFormat(
+  result: Extract<ChangeTeamFormatResult, { status: "moved" }>,
+): Promise<boolean> {
+  return rw(async (db, state) => {
+    const current = state.teams.find((record) => record.id === result.record.id);
+    if (!current) return false;
+    const free = freeTeamSlots(state, result.previous.format);
+    const slot = free.includes(result.previous.slot) ? result.previous.slot : free[0];
+    if (slot === undefined) return false;
+    await db.teams.put(TeamRecordSchema.parse({
+      ...current,
+      format: result.previous.format,
+      slot,
+      updatedAt: Date.now(),
+    }));
+    return true;
+  });
+}
+
 // ---- building a team from the box -------------------------------------------------------
 
 type TeamEditResult =

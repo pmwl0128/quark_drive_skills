@@ -1,5 +1,4 @@
-import { IconBrandX, IconCopy, IconQrcode, IconUsers } from "@tabler/icons-react";
-import { Link } from "react-router-dom";
+import { IconBrandX, IconCopy, IconQrcode } from "@tabler/icons-react";
 import { BRAND_LOGO } from "../assets/icons.ts";
 import { useT } from "../i18n.ts";
 import { usePopover } from "../lib/popover.ts";
@@ -49,10 +48,7 @@ function QQCommunity() {
 /** Shared, localized site furniture; no runtime-specific links or user data. */
 export function SiteFooter() {
   const t = useT();
-  const { adapter, capabilities } = useRuntime();
-  const showClientAdmin = Boolean(
-    adapter.clientUsersAdmin && capabilities.capabilities.includes("admin.client_users"),
-  );
+  const { adapter } = useRuntime();
   return (
     <footer className="site-footer">
       <div className="site-footer-inner">
@@ -63,11 +59,6 @@ export function SiteFooter() {
             <span className="footer-copyright">© {new Date().getFullYear()} pmwl</span>
           </div>
           <nav className="footer-community" aria-label={t("footer.community")}>
-            {showClientAdmin && (
-              <Link to="/admin/clients" className="footer-admin-link">
-                <IconUsers aria-hidden /><span>{t("footer.clientAdmin")}</span>
-              </Link>
-            )}
             <a href="https://x.com/pmwl007" target="_blank" rel="noopener noreferrer">
               <IconBrandX aria-hidden /><span>@pmwl007</span>
             </a>

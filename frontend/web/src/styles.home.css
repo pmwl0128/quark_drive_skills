@@ -798,6 +798,7 @@ pre[data-prompt=">"] .home-code-line::before { content: ">"; }
 @media (max-width: 720px) {
   .home { gap: 26px; }
   .home-stage { border-radius: 18px; }
+  .home h2 .home-phrase:lang(ja) { white-space: normal; }
   .home-hero { gap: 24px; min-height: 0; padding: 26px 20px 104px; }
   .home .home-hero h1 { gap: 12px; }
   .home-hero-brand { font-size: clamp(42px, 12.5vw, 56px); }

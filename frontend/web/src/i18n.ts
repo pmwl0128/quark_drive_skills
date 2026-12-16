@@ -17,13 +17,11 @@ const STRINGS = {
   "nav.battleLog": { zh: "对局库", en: "Battle log", ja: "対戦記録" },
   "library.open": {
     zh: "我的队伍与宝可梦箱", en: "My teams and Pokémon Box", ja: "マイチームとボックス" },
-  "library.entry": { zh: "队伍盒子", en: "Teams & Box", ja: "チームとボックス" },
-  "library.discoveryTitle": { zh: "新功能 · 队伍与箱子", en: "New · Teams & Box", ja: "新機能 · チームとボックス" },
-  "library.discoveryBody": {
-    zh: "随时打开队伍与宝可梦箱；导入和编排请到存储页。",
-    en: "Access your teams and Pokémon Box anytime. Import and organize on the Storage page.",
-    ja: "どのページからもチームとボックスを開けます。インポートや編成はボックスページで。" },
-  "library.dismissHint": { zh: "关闭新功能提示", en: "Dismiss feature hint", ja: "新機能の案内を閉じる" },
+  "library.entry": { zh: "队伍盒子", en: "Teams & Box", ja: "チームBOX" },
+  "settings.updated": { zh: "数据更新", en: "Updated", ja: "データ更新" },
+  "theme.light": { zh: "浅色", en: "Light", ja: "ライト" },
+  "theme.dark": { zh: "深色", en: "Dark", ja: "ダーク" },
+  "theme.auto": { zh: "自动", en: "Auto", ja: "自動" },
   "footer.community": { zh: "交流与反馈", en: "Community & feedback", ja: "交流・フィードバック" },
   "footer.qqGroup": { zh: "QQ群", en: "QQ group", ja: "QQグループ" },
   "footer.qqScan": { zh: "扫码加入 QQ 群", en: "Scan to join the QQ group", ja: "QRコードでQQグループに参加" },
@@ -31,7 +29,7 @@ const STRINGS = {
   "footer.qqCopy": { zh: "复制群号", en: "Copy group ID", ja: "番号をコピー" },
   "footer.qqCopied": { zh: "已复制群号 857634818", en: "Copied QQ group ID 857634818", ja: "グループ番号857634818をコピーしました" },
   "footer.copyFailed": { zh: "复制失败，请手动复制群号。", en: "Could not copy. Please copy the group ID manually.", ja: "コピーできませんでした。グループ番号を手動でコピーしてください。" },
-  "footer.clientAdmin": { zh: "公测用户管理", en: "Client Users", ja: "クライアント管理" },
+  "settings.clientAdmin": { zh: "公测用户管理", en: "Client Users", ja: "クライアント管理" },
   "footer.disclaimer": {
     zh: "Pokémon 及所有相关名称、角色、图像和内容的商标及其他知识产权归 Nintendo、Creatures Inc.、GAME FREAK inc.、The Pokémon Company 及相应权利方所有。Quark Drive 是基于可获取的游戏数据构建、可免费使用的非官方爱好者项目，与上述权利方没有关联，亦未获其认可或赞助。所有游戏内容均归其权利方所有。",
     en: "Pokémon and all related names, characters, imagery, and content are trademarks or other intellectual property of Nintendo, Creatures Inc., GAME FREAK inc., The Pokémon Company, and their respective owners. Quark Drive is an unofficial, fan-made tool, not affiliated with, endorsed, or sponsored by any of them, and is a free-to-use project built on available game data. All game content belongs to its owners.",
@@ -251,18 +249,18 @@ const STRINGS = {
   "battle.beta.enter": { zh: "已有邀请码？前往 Battle Lab", en: "Have an invite code? Open Battle Lab", ja: "招待コードをお持ちの方：Battle Lab へ" },
   "battle.beta.close": { zh: "关闭对战内测提示", en: "Close Battle Lab notice", ja: "Battle Lab の案内を閉じる" },
   "battle.beta.qrToggle": { zh: "展开或收起进群二维码", en: "Show or hide QQ group QR code", ja: "QRコードを表示／非表示" },
-  "desktop.beta.badge": { zh: "桌面客户端 · 公测筹备中", en: "Desktop client · Public beta soon", ja: "デスクトップ版 · パブリックβ準備中" },
+  "desktop.beta.badge": { zh: "桌面客户端 · 公测开放", en: "Desktop client · Public beta", ja: "デスクトップ版 · パブリックβ" },
   "desktop.beta.title": { zh: "Quark Drive 桌面客户端", en: "Quark Drive Desktop", ja: "Quark Drive デスクトップ版" },
   "desktop.beta.body": {
-    zh: "集成实机录像与视频流自动复盘、离线 Showdown 3D 对战、公平辅助与增量热更新。公测安装包正在最后核验中，完成后即在此开放下载。",
-    en: "Includes video & capture-card replay analysis, offline Showdown 3D battles, fair-play aids, and delta hot-updates. The public-beta installer is being finalized and will be available here soon.",
-    ja: "実機録画・動画解析、オフライン Showdown 3D 対戦、フェアプレイ補助、差分アップデートを統合。パブリックβ版インストーラーは最終確認中で、まもなくこちらからダウンロード可能になります。" },
+    zh: "集成实机录像与视频流自动复盘、离线 Showdown 3D 对战、公平辅助与增量热更新，支持 Windows 与 Apple 芯片 Mac。",
+    en: "Includes video & capture-card replay analysis, offline Showdown 3D battles, fair-play aids, and delta hot-updates for Windows and Apple Silicon Mac.",
+    ja: "実機録画・動画解析、オフライン Showdown 3D 対戦、フェアプレイ補助、差分アップデートを統合。Windows と Apple シリコン Mac に対応。" },
   "desktop.beta.comingSoon": { zh: "公测版打包中 · 即将开放", en: "Packaging beta · Coming soon", ja: "β版パッケージ準備中 · まもなく公開" },
   "desktop.beta.download": { zh: "下载公测客户端", en: "Download desktop beta", ja: "デスクトップβ版を入手" },
   "desktop.beta.navHint": {
-    zh: "桌面客户端公测版（含实机录像分析与离线 Showdown）即将开放下载。",
-    en: "Quark Drive Desktop public beta (video replay analysis & offline Showdown) is coming soon.",
-    ja: "デスクトップ版パブリックβ（録画解析・オフライン Showdown 対応）はまもなく公開予定です。" },
+    zh: "桌面客户端公测版已开放下载（含实机录像分析与离线 Showdown 对战）。",
+    en: "Quark Drive Desktop public beta is available now (video replay analysis & offline Showdown).",
+    ja: "デスクトップ版パブリックβを公開中（録画解析・オフライン Showdown 対戦対応）。" },
 } as const satisfies Record<string, Record<Lang, string>>;
 
 /** Effect/description text for the interface language; English is the permanent

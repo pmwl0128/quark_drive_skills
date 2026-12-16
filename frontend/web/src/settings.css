@@ -1,13 +1,84 @@
-.qd-settings { position: relative; }
-.qd-settings-panel {
-  position: absolute; inset: calc(100% + 8px) 0 auto auto; z-index: 100;
-  display: grid; gap: 12px; padding: 14px; width: min(298px, calc(100vw - 32px));
-  background: var(--panel); border: 1px solid var(--line); border-radius: 14px;
-  box-shadow: 0 12px 36px #0002;
+.qd-tools {
+  display: inline-flex; align-items: center; flex: none; margin-left: auto;
+  border: 1px solid var(--line); border-radius: 12px; background: var(--panel); box-shadow: var(--shadow);
 }
-.qd-preferences { display: grid; gap: 8px; padding: 6px; }
-.qd-setting { display: flex; align-items: center; justify-content: space-between; gap: 12px; font-size: 12px; color: var(--sub); }
-.qd-setting > [role=group]:not(.theme-toggle) { display: inline-flex; gap: 2px; background: var(--panel-2); border-radius: 8px; padding: 2px; }
-.qd-setting > [role=group]:not(.theme-toggle) > button { border: 0; border-radius: 6px; padding: 6px 8px; background: transparent; color: inherit; cursor: pointer; white-space: nowrap; }
-.qd-setting > [role=group]:not(.theme-toggle) > button[aria-pressed=true] { color: var(--brand); background: var(--panel); box-shadow: 0 1px 3px #0002; }
+.qd-tools .topbar-tool {
+  height: 36px; border: 0; background: transparent;
+  transition: background-color 140ms ease, color 140ms ease;
+}
+.qd-tools .dock-toggle {
+  padding-inline: 12px; border-radius: 11px 0 0 11px; color: var(--ink); white-space: nowrap;
+}
+.qd-tools .dock-toggle svg { width: 20px; height: 20px; color: var(--brand); }
+.qd-settings { position: relative; display: flex; }
+.qd-settings::before {
+  content: ""; position: absolute; left: 0; top: 25%; bottom: 25%; width: 1px;
+  background: var(--line); pointer-events: none;
+}
+.qd-tools .qd-settings-trigger { width: 39px; border-radius: 0 11px 11px 0; }
+.qd-tools .topbar-tool:hover { background: var(--panel-2); }
+.qd-tools .topbar-tool[aria-expanded=true] { background: var(--brand-soft); color: var(--brand-strong); }
+.topbar:has(.qd-settings-panel) { z-index: 16; }
+.qd-settings-panel {
+  position: absolute; top: calc(100% + 10px); right: -1px; width: min(320px, calc(100vw - 30px));
+  max-height: calc(100dvh - var(--topbar-offset) - 16px); overflow-y: auto; overscroll-behavior: contain;
+  background: var(--panel); border: 1px solid var(--line); border-radius: 16px;
+  box-shadow: var(--shadow-raised); color: var(--ink); text-align: start;
+}
+.qd-settings-head, .qd-data-stamp, .qd-admin {
+  display: flex; align-items: center; justify-content: space-between; gap: 8px;
+}
+.qd-settings-head { padding: 12px 12px 0 18px; font-size: 16px; }
+.qd-settings-head button {
+  display: grid; place-items: center; width: 30px; height: 30px; border-radius: 8px;
+  padding: 0; border: 0; background: transparent; color: var(--sub); cursor: pointer;
+}
+.qd-settings-head button:hover, .qd-admin:hover { background: var(--panel-2); color: var(--ink); }
+.qd-preferences { display: grid; gap: 14px; padding: 10px 16px 16px; }
+.qd-setting { display: grid; gap: 6px; color: var(--sub); font-size: 12px; font-weight: 550; }
+.qd-setting > span { padding-inline: 2px; }
+.qd-setting > [role=group] {
+  display: grid; grid-auto-flow: column; grid-auto-columns: 1fr; padding: 3px; gap: 3px;
+  background: var(--panel-2); border-radius: 10px;
+}
+.qd-setting > [role=group] > button {
+  display: inline-flex; align-items: center; justify-content: center; gap: 5px;
+  border: 0; border-radius: 7px; min-height: 32px; padding: 4px; cursor: pointer;
+  background: transparent; color: var(--sub); font: inherit; font-size: 13px; white-space: nowrap;
+}
+.qd-setting > [role=group] > button:hover { color: var(--ink); background: var(--panel-3); }
+.qd-setting > [role=group] > button[aria-pressed=true] {
+  color: var(--brand-strong); background: var(--panel); box-shadow: 0 1px 4px #1427501c;
+}
+.qd-setting .day svg { color: var(--day); }
+.qd-setting .night svg { color: var(--night); }
+.qd-admin {
+  margin: 0 12px 10px; padding: 10px 8px; border-radius: 8px; color: var(--ink);
+  font-size: 13px; font-weight: 600; text-decoration: none;
+}
+.qd-admin svg { color: var(--sub); }
+.qd-admin svg:last-child { margin-left: auto; }
+.qd-admin.active { background: var(--brand-soft); color: var(--brand-strong); }
+.qd-data-stamp {
+  padding: 12px 16px; border-top: 1px solid var(--line); flex-wrap: wrap;
+  background: color-mix(in srgb, var(--panel-2) 55%, transparent); color: var(--sub); font-size: 12px;
+}
+.qd-data-stamp > span { display: inline-flex; align-items: center; gap: 5px; }
+.qd-data-stamp > .num { color: var(--ink); font-weight: 600; }
 .desktop-pop:has(.qd-preferences) { max-height: calc(100dvh - 78px); overflow-y: auto; }
+.desktop-pop .qd-preferences { gap: 8px; padding: 8px 10px; border-bottom: 1px solid var(--line); }
+@media (pointer: coarse) {
+  .qd-setting > [role=group] > button, .qd-admin, .qd-settings-head button { min-height: 44px; }
+  .qd-settings-head button { width: 44px; }
+}
+@media (max-width: 720px) {
+  .topbar .search-entry { margin-right: 0; }
+  .topbar .logo-sub { display: none; }
+  .qd-tools .dock-toggle { padding-inline: 9px; }
+}
+@media (max-width: 420px) {
+  .qd-tools .dock-toggle { padding-inline: 7px; gap: 5px; font-size: 12px; }
+}
+@media (max-width: 380px) {
+  .topbar .logo .logo-text { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); }
+}

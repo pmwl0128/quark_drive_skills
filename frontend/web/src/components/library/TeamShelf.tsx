@@ -5,8 +5,8 @@
  * beyond the starting five can itself be deleted, team and all (its Pokémon stay in the box). */
 import type { FormatId } from "@pokemon-champions/protocol";
 import {
-  IconArrowDown, IconArrowUp, IconClipboardText, IconCopy, IconEraser, IconPencil, IconPin, IconPinFilled,
-  IconPlus, IconTrash, IconX,
+  IconArrowDown, IconArrowsExchange, IconArrowUp, IconClipboardText, IconCopy, IconEraser, IconPencil, IconPin,
+  IconPinFilled, IconPlus, IconTrash, IconX,
 } from "@tabler/icons-react";
 import { useEffect, useState } from "react";
 import { useNavigate, useSearchParams } from "react-router-dom";
@@ -19,8 +19,8 @@ import { saveJson } from "../../lib/download.ts";
 import { exportFileName, teamFile } from "../../lib/library/exchange.ts";
 import { LIBRARY_START, TEAM_SLOT_STEP, type BoxRecord, type TeamRecord } from "../../lib/library/records.ts";
 import {
-  addToTeam, boxById, closeTeamSlot, duplicateTeam, moveTeam, openTeamSlots, removeTeam, restoreTeam, setTeamMembers,
-  teamDocOf, updateTeam,
+  addToTeam, boxById, changeTeamFormat, closeTeamSlot, duplicateTeam, moveTeam, openTeamSlots, removeTeam,
+  restoreTeam, setTeamMembers, teamDocOf, undoChangeTeamFormat, updateTeam,
   type LibraryState,
 } from "../../lib/library/repo.ts";
 import { useLibraryWorkspace } from "../../lib/library/workspace.tsx";
@@ -128,6 +128,30 @@ export function TeamShelf({ state, maxSlots, onDiagnose }: {
     }
   };
 
+  const switchFormat = async (record: TeamRecord, nextFormat: FormatId) => {
+    const result = await changeTeamFormat(record.id, nextFormat, { maxSlots });
+    if (result.status === "full") {
+      toast({ text: t("lib.toast.noSlot") });
+      return;
+    }
+    if (result.status !== "moved") return;
+    setFormat(nextFormat);
+    setOpenId(result.record.id);
+    if (active?.id === result.record.id) setActive(activeTeamOf(result.record));
+    toast({
+      text: fill(t("lib.toast.formatChanged"), { format: t(`format.${nextFormat}`), n: result.record.slot + 1 }),
+      action: {
+        label: t("lib.toast.undo"),
+        run: () => void undoChangeTeamFormat(result).then((ok) => {
+          if (!ok) { toast({ text: t("lib.toast.noSlot") }); return; }
+          setFormat(result.previous.format);
+          setOpenId(result.previous.id);
+          if (active?.id === result.previous.id) setActive(activeTeamOf(result.previous));
+        }),
+      },
+    });
+  };
+
   return (
     <section className="lib-shelf">
       <div className="lib-toolbar">
@@ -180,6 +204,10 @@ export function TeamShelf({ state, maxSlots, onDiagnose }: {
                 </IconButton>
               )}
               <IconButton label={t("lib.act.edit")} onClick={() => setEditing(record)}><IconPencil /></IconButton>
+              <IconButton label={t(record.format === "single" ? "lib.act.toDouble" : "lib.act.toSingle")}
+                          onClick={() => void switchFormat(record, record.format === "single" ? "double" : "single")}>
+                <IconArrowsExchange />
+              </IconButton>
               {doc && (
                 <IconButton label={t("lib.act.duplicate")} onClick={() => void duplicate(record)}><IconCopy /></IconButton>
               )}
@@ -309,10 +337,14 @@ export function TeamShelf({ state, maxSlots, onDiagnose }: {
           })} />
       )}
       {editing && (
-        <EditDialog kind="team" initial={{ label: editing.name, notes: editing.notes, tags: editing.tags }}
+        <EditDialog kind="team"
+          initial={{ label: editing.name, notes: editing.notes, tags: editing.tags, format: editing.format }}
           placeholder={teamLabel("", teamDocOf(editing, box)).text}
           onSave={async (values) => {
             await updateTeam(editing.id, { name: values.label, notes: values.notes, tags: values.tags });
+            if (values.format && values.format !== editing.format) {
+              await switchFormat(editing, values.format);
+            }
           }}
           onClose={() => setEditing(null)} />
       )}

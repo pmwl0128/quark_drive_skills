@@ -3,7 +3,7 @@ import "./components/build/styles.fields.css";
 import { usePopover } from "./lib/popover.ts";
 import { useSpriteMode, chooseSpriteMode } from "./lib/spriteMode.ts";
 import "./settings.css";
-import { IconSettings, IconUsers } from "@tabler/icons-react";
+import { IconAdjustmentsHorizontal, IconChevronRight, IconClock, IconUsers, IconX } from "@tabler/icons-react";
 import { Component, Suspense, lazy, useEffect, useRef, useState, type ComponentType, type ReactNode } from "react";
 import { Link, Navigate, NavLink, Route, Routes, useLocation } from "react-router-dom";
 import { signalAppReady } from "./appReady.ts";
@@ -12,7 +12,6 @@ import { PageRailProvider, SearchEntry, useSiteSearch } from "./components/SideR
 import { LibraryDockButton } from "./components/LibraryDockButton.tsx";
 import { SiteFooter } from "./components/SiteFooter.tsx";
 import { ThemeToggle } from "./components/ThemeToggle.tsx";
-import { AdaptiveSelect } from "./components/AdaptiveSelect.tsx";
 import { useThemePreference, type ThemePreference } from "./lib/theme.ts";
 import { LibraryWorkspaceProvider, useLibraryWorkspace } from "./lib/library/workspace.tsx";
 import { LangContext, detectLang, saveLang, useLang, useT, type Lang } from "./i18n.ts";
@@ -291,7 +290,7 @@ function Shell({ theme, setTheme }: { theme: ThemePreference; setTheme: (theme: 
       <div className="qd-setting"><span>{t("a11y.language")}</span>
         <div role="group" aria-label={t("a11y.language")}>
           {(["zh", "en", "ja"] as const).map((id) => <button key={id} type="button"
-            aria-pressed={lang === id} onClick={() => setLang(id)}>{{ zh: "中文", en: "EN", ja: "日本語" }[id]}</button>)}
+            aria-pressed={lang === id} onClick={() => setLang(id)}>{{ zh: "中文", en: "English", ja: "日本語" }[id]}</button>)}
         </div>
       </div>
       <div className="qd-setting"><span>{t("theme.selector")}</span><ThemeToggle theme={theme} onChange={setTheme} /></div>
@@ -356,41 +355,48 @@ function Shell({ theme, setTheme }: { theme: ThemePreference; setTheme: (theme: 
             <NavItem to="/battles" label={t("nav.battleLog")} preload={showBattleLog ? loadReplayPage : loadShowdownLog} />
           )}
         </nav>
-        <span className="env num" title={capabilities.deploymentId}>
-          <span>{capabilities.environment.season} · {capabilities.environment.rule}</span>
-          {capabilities.environment.asOf && (
-            <span className="env-date"> · {capabilities.environment.asOf}</span>
-          )}
-        </span>
         {adapter.desktop ? (
           <Suspense fallback={null}><DesktopMenu desktop={adapter.desktop}>{preferences}</DesktopMenu></Suspense>
-        ) : showBattle || showReplay ? (
-          <div className="qd-settings" ref={settings.wrap} onBlur={settings.onBlur}>
-            <button type="button" className="topbar-tool" ref={settings.trigger} aria-expanded={settings.open}
-              aria-label={t("settings.title")} onClick={settings.toggle}><IconSettings aria-hidden /></button>
-            {settings.open && <div className="qd-settings-panel">{preferences}</div>}
+        ) : (
+          <div className="qd-tools">
+            <LibraryDockButton preload={() => void LibraryDock.preload().catch(() => {})} />
+            <div className="qd-settings" ref={settings.wrap} onBlur={settings.onBlur}>
+              <button type="button" className="topbar-tool qd-settings-trigger" ref={settings.trigger}
+                aria-expanded={settings.open} aria-controls={settings.open ? "qd-settings" : undefined}
+                aria-label={t("settings.title")} title={t("settings.title")} onClick={settings.toggle}>
+                <IconAdjustmentsHorizontal aria-hidden />
+              </button>
+              {settings.open && (
+                <section className="qd-settings-panel" id="qd-settings" aria-label={t("settings.title")}>
+                  <div className="qd-settings-head">
+                    <strong>{t("settings.title")}</strong>
+                    <button type="button" aria-label={t("rail.close")} onClick={() => {
+                      settings.setOpen(false);
+                      settings.trigger.current?.focus();
+                    }}><IconX size={17} aria-hidden /></button>
+                  </div>
+                  {preferences}
+                  {showClientAdmin && (
+                    <NavLink to="/admin/clients" className="qd-admin"
+                      onPointerEnter={() => void loadClientAdminPage?.()}
+                      onFocus={() => void loadClientAdminPage?.()} onClick={() => settings.setOpen(false)}>
+                      <IconUsers size={17} aria-hidden />{t("settings.clientAdmin")}
+                      <IconChevronRight size={15} aria-hidden />
+                    </NavLink>
+                  )}
+                  <div className="qd-data-stamp" title={capabilities.deploymentId}>
+                    <span className="num">{capabilities.environment.season} · {capabilities.environment.rule}</span>
+                    {capabilities.environment.asOf && (
+                      <span><IconClock size={14} aria-hidden />{t("settings.updated")}
+                        <time className="num">{capabilities.environment.asOf}</time>
+                      </span>
+                    )}
+                  </div>
+                </section>
+              )}
+            </div>
           </div>
-        ) : <>
-          <AdaptiveSelect value={lang} onValueChange={(value) => setLang(value as Lang)} aria-label={t("a11y.language")}>
-            <option value="zh">中文</option>
-            <option value="en">English</option>
-            <option value="ja">日本語</option>
-          </AdaptiveSelect>
-          <ThemeToggle theme={theme} onChange={setTheme} />
-        </>}
-        {showClientAdmin && (
-          <NavLink
-            to="/admin/clients"
-            className={({ isActive }) => `topbar-tool${isActive ? " on" : ""}`}
-            title={t("footer.clientAdmin")}
-            aria-label={t("footer.clientAdmin")}
-            onPointerEnter={() => void loadClientAdminPage?.()}
-            onFocus={() => void loadClientAdminPage?.()}
-          >
-            <IconUsers aria-hidden />
-          </NavLink>
         )}
-        {!adapter.desktop && <LibraryDockButton preload={() => void LibraryDock.preload().catch(() => {})} />}
       </header>
       <LibraryDockLayer />
       <FallbackSearch />

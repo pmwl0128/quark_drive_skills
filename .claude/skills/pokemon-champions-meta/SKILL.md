@@ -28,8 +28,8 @@ how is it used?"; canonical battle facts remain the responsibility of `$pokemon-
    its sample counts qualifying published records, not Top Meta's player-deduplicated units.
 6. Keep usage marginals factual: common moves/items/partners are not a guaranteed joint set.
 7. When asked to update only meta, run `python dev/update/update.py meta` from the repository root.
-   The default flow collects full single and double usage, KO objects and both KO move-share panels
-   together. Do not ask for separate KO or move collection. Use `refresh` when real teams also need
+   The default flow refreshes usage in both formats and doubles KO objects and move shares.
+   Singles KO keeps its original date when available for this season. Do not ask for separate KO or move collection. Use `refresh` when real teams also need
    updating; developer source and backup operations are documented in `dev/update/README.md`.
 
 ## Commands

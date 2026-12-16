@@ -2,11 +2,12 @@
  * it, pick its team slot, see which of its Pokémon the boxes already hold — then save. The same
  * checks as a paste: a taken slot is replaced only knowingly, and a team the boxes have no room
  * for is not saved. */
-import type { TeamDoc } from "@pokemon-champions/protocol";
+import type { FormatId, TeamDoc } from "@pokemon-champions/protocol";
 import { toTeamDoc } from "../../lib/teamDoc.ts";
 import { useState } from "react";
 import { GameImage } from "../GameImage.tsx";
 import { Modal } from "../Modal.tsx";
+import { SegmentedControl } from "../SegmentedControl.tsx";
 import { useToast } from "../Toast.tsx";
 import { useDexByName } from "../../hooks.ts";
 import { useLang } from "../../i18n.ts";
@@ -24,8 +25,8 @@ export function SaveTeamDialog({ state, doc, origin, onSaved, onClose }: {
   state: LibraryState;
   doc: TeamDoc;
   origin: LibraryOrigin;
-  /** The new team's id, once saved. */
-  onSaved?: (id: string) => void;
+  /** The new team's id and chosen format, once saved. */
+  onSaved?: (id: string, format: FormatId) => void;
   onClose: () => void;
 }) {
   const t = useLibraryT();
@@ -35,20 +36,21 @@ export function SaveTeamDialog({ state, doc, origin, onSaved, onClose }: {
   const names = useNameMaps();
   const snapshot = useLibrarySnapshot();
   const teamLabel = useTeamLabel(dex, lang);
+  const [format, setFormat] = useState<FormatId>(doc.format);
   const [name, setName] = useState("");
   const [slot, setSlot] = useState<number | null>(null);
   const [busy, setBusy] = useState(false);
-  doc = toTeamDoc(doc, doc.format, state.vocabulary) ?? doc;
+  const normalized = toTeamDoc({ ...doc, format }, format, state.vocabulary) ?? { ...doc, format };
 
-  const plan = planTeamSave(state, doc);
-  const target = slot ?? freeTeamSlots(state, doc.format)[0] ?? 0;
-  const occupant = state.teams.find((team) => team.format === doc.format && team.slot === target) ?? null;
+  const plan = planTeamSave(state, normalized);
+  const target = slot ?? freeTeamSlots(state, format)[0] ?? 0;
+  const occupant = state.teams.find((team) => team.format === format && team.slot === target) ?? null;
   const noRoom = plan.needed > plan.free;
 
   const save = async () => {
     setBusy(true);
     try {
-      const result = await saveTeam(doc, { origin, snapshot, name }, { slot: target, allowDuplicate: true });
+      const result = await saveTeam(normalized, { origin, snapshot, name }, { slot: target, allowDuplicate: true });
       if (result.status !== "saved") {
         toast({ text: result.status === "no-room"
           ? fill(t("lib.paste.noRoom"), { n: result.needed, free: result.free }) : t("lib.toast.failed") });
@@ -59,7 +61,7 @@ export function SaveTeamDialog({ state, doc, origin, onSaved, onClose }: {
         text: fill(t(result.replaced ? "lib.toast.replaced" : "lib.toast.saved"), { n: target + 1 }),
         action: { label: t("lib.toast.undo"), run: () => void undoSaveTeam(result) },
       });
-      onSaved?.(result.record.id);
+      onSaved?.(result.record.id, format);
       onClose();
     } catch {
       toast({ text: t("lib.toast.failed") });
@@ -78,7 +80,7 @@ export function SaveTeamDialog({ state, doc, origin, onSaved, onClose }: {
            </>}>
       <div className="lib-reading">
         <ul className="lib-preview">
-          {doc.pokemon.map((member, index) => (
+          {normalized.pokemon.map((member, index) => (
             <li key={`${member.species}-${index}`}>
               <GameImage assetKey={`pokemon:${speciesSlug(member.species, dex)}`} role="dense" alt="" />
               <span className="lib-preview-name">
@@ -92,13 +94,21 @@ export function SaveTeamDialog({ state, doc, origin, onSaved, onClose }: {
           ))}
         </ul>
         <div className="lib-form">
-          <label>
-            <span>{t("lib.field.name")} · {t(`format.${doc.format}`)}</span>
-            <input value={name} maxLength={80} placeholder={t("lib.field.namePlaceholder")}
-                   onChange={(event) => setName(event.target.value)} />
-          </label>
+          <div className="lib-form-row">
+            <label>
+              <span>{t("lib.formatPick")}</span>
+              <SegmentedControl kind="radio" value={format} className="seg" ariaLabel={t("lib.formatPick")}
+                onChange={(next) => { setFormat(next); setSlot(null); }}
+                items={(["single", "double"] as const).map((id) => ({ id, label: t(`format.${id}`), disabled: busy }))} />
+            </label>
+            <label className="grow">
+              <span>{t("lib.field.name")}</span>
+              <input value={name} maxLength={80} placeholder={t("lib.field.namePlaceholder")}
+                     onChange={(event) => setName(event.target.value)} />
+            </label>
+          </div>
         </div>
-        <TeamSlotPicker state={state} format={doc.format} value={target} onChange={setSlot}
+        <TeamSlotPicker state={state} format={format} value={target} onChange={setSlot}
                         label={t("lib.paste.target")} />
         {occupant && (
           <p className="notice lib-warn">
@@ -109,7 +119,7 @@ export function SaveTeamDialog({ state, doc, origin, onSaved, onClose }: {
         )}
         {plan.duplicate && (
           <p className="notice">
-            {fill(t("lib.paste.duplicate"), { format: t(`format.${doc.format}`), n: plan.duplicate.slot + 1 })}
+            {fill(t("lib.paste.duplicate"), { format: t(`format.${format}`), n: plan.duplicate.slot + 1 })}
           </p>
         )}
         <p className={`notice${noRoom ? " lib-warn" : ""}`}>

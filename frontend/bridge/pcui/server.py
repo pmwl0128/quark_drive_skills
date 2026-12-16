@@ -20,7 +20,8 @@ from typing import Any
 
 from fastapi import FastAPI, HTTPException, Request, Response
 from fastapi.responses import JSONResponse, StreamingResponse
-from starlette.middleware.gzip import GZipMiddleware
+from starlette.datastructures import Headers
+from starlette.middleware.gzip import GZipMiddleware, GZipResponder, IdentityResponder
 from starlette.staticfiles import StaticFiles
 
 from . import mappers
@@ -70,6 +71,56 @@ class _RequestClock:
         if scope["type"] == "http":
             self.clock["last"] = time.monotonic()
         await self.app(scope, receive, send)
+
+
+# Never GZip streaming endpoints (Starlette's GZipResponder buffers zlib blocks without flushing
+# while `more_body=True`, stalling live MJPEG / NDJSON feeds for seconds or indefinitely) or
+# already-compressed media payloads (JPEG/PNG/MP4/WebM/audio).
+_GZIP_EXCLUDED_CONTENT_TYPES = (
+    "text/event-stream",
+    "multipart/x-mixed-replace",
+    "application/x-ndjson",
+    "image/",
+    "video/",
+    "audio/",
+)
+
+
+class _SelectiveIdentityResponder(IdentityResponder):
+    async def send_with_compression(self, message: Any) -> None:
+        if message["type"] == "http.response.start":
+            await super().send_with_compression(message)
+            headers = Headers(raw=self.initial_message["headers"])
+            if headers.get("content-type", "").strip().lower().startswith(_GZIP_EXCLUDED_CONTENT_TYPES):
+                self.content_type_is_excluded = True
+            return
+        await super().send_with_compression(message)
+
+
+class _SelectiveGZipResponder(GZipResponder):
+    async def send_with_compression(self, message: Any) -> None:
+        if message["type"] == "http.response.start":
+            await super().send_with_compression(message)
+            headers = Headers(raw=self.initial_message["headers"])
+            if headers.get("content-type", "").strip().lower().startswith(_GZIP_EXCLUDED_CONTENT_TYPES):
+                self.content_type_is_excluded = True
+            return
+        await super().send_with_compression(message)
+
+
+class _SelectiveGZipMiddleware(GZipMiddleware):
+    """GZipMiddleware that passes live streams and already-compressed media through unbuffered."""
+
+    async def __call__(self, scope: Any, receive: Any, send: Any) -> None:
+        if scope["type"] != "http":  # pragma: no cover
+            await self.app(scope, receive, send)
+            return
+        headers = Headers(scope=scope)
+        if "gzip" in headers.get("Accept-Encoding", ""):
+            responder: Any = _SelectiveGZipResponder(self.app, self.minimum_size, compresslevel=self.compresslevel)
+        else:
+            responder = _SelectiveIdentityResponder(self.app, self.minimum_size)
+        await responder(scope, receive, send)
 
 DEX_KINDS = ("pokemon", "move", "item", "ability", "nature")
 DEX_MAPPERS = {"pokemon": mappers.map_pokemon, "move": mappers.map_move,
@@ -211,7 +262,7 @@ def create_app(store: Store, pool: WorkerPool, security: Security,
     # KO grid is ~13 MB raw) and compress to 6-8% of that. Serving them uncompressed would send
     # ~13 MB where ~0.8 MB suffices, so compression is not an optimisation here — it is what makes
     # shipping the full grid viable at all.
-    app.add_middleware(GZipMiddleware, minimum_size=1024)
+    app.add_middleware(_SelectiveGZipMiddleware, minimum_size=1024)
     state: dict[str, Any] = {"capabilities": None}
     caps_lock = asyncio.Lock()               # assemble the ~40MB digest at most once, even
     #                                          under concurrent first requests

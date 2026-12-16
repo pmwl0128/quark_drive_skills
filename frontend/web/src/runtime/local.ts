@@ -271,6 +271,7 @@ export class LocalAdapter implements RuntimeAdapter {
   /** Local-only live capture & SSE controls (`/api/local/replay-stream/v1/*`). */
   private readonly replayLocalStream: ReplayLocalStreamApi = {
     sources: () => this.get("/local/replay-stream/v1/sources"),
+    pickFile: (body) => this.post("/local/replay-stream/v1/pick-file", body ?? {}),
     status: () => this.get("/local/replay-stream/v1/status"),
     latest: () => this.get("/local/replay-stream/v1/latest"),
     calibrate: async (body) =>
@@ -290,7 +291,7 @@ export class LocalAdapter implements RuntimeAdapter {
       es.addEventListener("hello", () => onEvent({ type: "sse_state", state: "open" }));
       for (const name of [
         "stream_status", "provisional_hint", "battle_start",
-        "turn_update", "turn_patch", "battle_end", "battle_pruned", "session_reset",
+        "turn_update", "turn_draft", "turn_patch", "battle_end", "battle_pruned", "session_reset",
       ] as const) {
         es.addEventListener(name, (ev) => {
           const data = safeParse((ev as MessageEvent).data);
@@ -308,7 +309,10 @@ export class LocalAdapter implements RuntimeAdapter {
       const run = (runId?: string | null) => (runId ? `?run=${encodeURIComponent(runId)}` : "");
       return {
         live: (runId?: string | null) => `${base()}/frame/live.mjpeg${run(runId)}`,
-        turn: (battleIndex: number, turn: number, runId?: string | null) => `${base()}/frame/turn/${battleIndex}/${turn}${run(runId)}`,
+        turn: (battleIndex: number, turn: number, runId?: string | null, at?: number) => {
+          const time = at == null ? "" : `${runId ? "&" : "?"}at=${at.toFixed(3)}`;
+          return `${base()}/frame/turn/${battleIndex}/${turn}${run(runId)}${time}`;
+        },
         media: (runId?: string | null) => `${base()}/media${run(runId)}`,
         preview: (sec: number | null, runId?: string | null) => {
           const q = [sec != null ? `t=${sec.toFixed(1)}` : "", runId ? `run=${encodeURIComponent(runId)}` : ""].filter(Boolean).join("&");
@@ -317,6 +321,10 @@ export class LocalAdapter implements RuntimeAdapter {
       };
     })(),
     turnTimes: (battleIndex, runId) => this.get(`/local/replay-stream/v1/frame/turn-times/${battleIndex}${runId ? `?run=${encodeURIComponent(runId)}` : ""}`),
+    previewAction: async (sessionId, body) =>
+      ReplayResponseDtoSchema.parse(
+        await this.post(`/local/replay-stream/v1/sessions/${encodeURIComponent(sessionId)}/preview-action`, body),
+      ),
   };
 
   /** Local Replay & Live-Stream Workbench (`/api/replay/v1/*` + local `localStream`). */

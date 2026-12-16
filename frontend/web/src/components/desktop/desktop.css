@@ -59,7 +59,7 @@
 .desktop-status { margin: 2px 10px 6px; font-size: 12px; color: var(--success); overflow-wrap: anywhere; }
 .desktop-status.failed { color: var(--danger); }
 @media (max-width: 720px) {
-  .topbar .desktop-entry { order: 4; }
+  .topbar .desktop-entry { margin-left: auto; }
 }
 @media (pointer: coarse) {
   .desktop-row { min-height: 44px; }

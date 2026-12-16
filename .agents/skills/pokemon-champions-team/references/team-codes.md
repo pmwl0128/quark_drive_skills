@@ -85,6 +85,16 @@ Conflicts preserve the source row. Pipeline network lookups are opt-in and bound
 uses fresh shared cache only. POCH's code evidence has its own digest-bound staging lane; it does not
 claim an image/model review. See the development source README for staging operations.
 
+## Saved-session recovery plan (pending iOS capture verification)
+
+Since game 1.3.0+ enforces strict integrity checks at `/auth/login` (`11200`), third-party PC/mobile clients can no longer bootstrap fresh guest sessions independently. Upstream `v1.1.16–v1.1.19` demonstrated an alternative central-gateway path that avoids `/auth/get-token` and `/auth/login`:
+
+- **Session continuation & raw-AES `sid` rotation**: seed the central query host with one legitimately logged-in dedicated-account snapshot `{token, sid, udVer, cookies, body, headers, sexp}` stored exclusively in `0600` private host state (never in Git, public packs, desktop installers, or APKs). Each `/api/trainingcode/search` call holds a strict serial lock, sends only `search`, decrypts the outer rotated `sid` (60-byte UTF-8) via **raw AES-256-CBC (no gzip)** using the request's old `sid`/`token`, response `X-PKB-DMY-VAL`, and decrypted `udVer`, then atomically persists the rotated `{sid, udVer, cookies, sexp}` even if downstream entity mapping rejects the payload.
+- **Mapping alignment**: upgrade `data/team-code/entity-map` from v18 to **Master Data v20** (428 forms, 536 move IDs, 228 abilities, 178 items, 25 natures) and keep canonical resolution anchored to the sibling dex.
+- **Capture prerequisite & open verification gates**:
+  1. Android (`targetSdk 36`) ignores user-installed CAs (requiring root / Conscrypt APEX mount to capture HTTPS); because the official host uses no client-side SSL pinning, test **non-jailbroken iOS** (`pla=2`, manually trusted root CA profile) with a dedicated account to extract the initial session snapshot.
+  2. Measure actual `sexp` semantics and real idle/active session TTL (undocumented upstream) before deciding whether to re-enable production `/api/team/code` and whether manual re-seeding cadence is acceptable.
+
 ## Attribution
 
 Wire protocol and v18 numeric entity mapping are adapted from

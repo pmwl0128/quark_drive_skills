@@ -5,12 +5,12 @@
   "format": "single",
   "rule": "M-D",
   "season": "M-9",
-  "built_at": "2026-12-13T11:08:09Z"
+  "built_at": "2026-12-16T01:53:59Z"
  },
  "counts": {
-  "history": 126,
-  "partners": 11,
-  "stand_in": 10
+  "history": 119,
+  "partners": 13,
+  "stand_in": 7
  },
  "anchors": {
   "Abomasnow|": {
@@ -210,30 +210,6 @@
    ],
    "teams": 13
   },
-  "Dedenne|": {
-   "source": "history",
-   "seasons": [
-    "M-4",
-    "M-5",
-    "M-6",
-    "M-7",
-    "M-8"
-   ],
-   "teams": 8
-  },
-  "Delphox|": {
-   "source": "history",
-   "seasons": [
-    "M-2",
-    "M-5",
-    "M-6",
-    "M-7",
-    "M-8",
-    "M-B-events",
-    "M-C-events"
-   ],
-   "teams": 91
-  },
   "Drampa|": {
    "source": "history",
    "seasons": [
@@ -249,7 +225,7 @@
     "Mimikyu",
     "Rillaboom"
    ],
-   "teams": 4
+   "teams": 5
   },
   "Farfetch'd|": {
    "source": "history",
@@ -266,7 +242,7 @@
     "Heatran",
     "Regieleki"
    ],
-   "teams": 9
+   "teams": 12
   },
   "Flapple|": {
    "source": "history",
@@ -347,16 +323,12 @@
    "teams": 10
   },
   "Gourgeist-Small|": {
-   "source": "stand_in",
-   "species": "Mimikyu",
-   "hits": {
-    "types": 1,
-    "lean": 1,
-    "speed_band": 1,
-    "roles": 4,
-    "field": 0
-   },
-   "teams": 44
+   "source": "partners",
+   "partners": [
+    "Regieleki",
+    "Mimikyu"
+   ],
+   "teams": 4
   },
   "Gourgeist-Super|": {
    "source": "history",
@@ -367,12 +339,16 @@
    "teams": 3
   },
   "Grumpig|": {
-   "source": "partners",
-   "partners": [
-    "Zangoose",
-    "Porygon-Z"
-   ],
-   "teams": 3
+   "source": "stand_in",
+   "species": "Latios",
+   "hits": {
+    "types": 1,
+    "lean": 1,
+    "speed_band": 0,
+    "roles": 4,
+    "field": 0
+   },
+   "teams": 85
   },
   "Heliolisk|": {
    "source": "history",
@@ -510,12 +486,16 @@
    "teams": 7
   },
   "Lycanroc-Midnight|": {
-   "source": "partners",
-   "partners": [
-    "Meganium",
-    "Tyranitar"
-   ],
-   "teams": 5
+   "source": "stand_in",
+   "species": "Tyranitar",
+   "hits": {
+    "types": 1,
+    "lean": 1,
+    "speed_band": 1,
+    "roles": 3,
+    "field": 0
+   },
+   "teams": 21
   },
   "Mabosstiff|": {
    "source": "history",
@@ -605,20 +585,6 @@
     "M-C-events"
    ],
    "teams": 9
-  },
-  "Mega Aggron|": {
-   "source": "history",
-   "seasons": [
-    "M-1",
-    "M-2",
-    "M-3",
-    "M-4",
-    "M-5",
-    "M-6",
-    "M-8",
-    "M-C-events"
-   ],
-   "teams": 15
   },
   "Mega Alakazam|": {
    "source": "history",
@@ -833,32 +799,13 @@
    ],
    "teams": 17
   },
-  "Mega Garchomp|": {
-   "source": "history",
-   "seasons": [
-    "M-1",
-    "M-2",
-    "M-4",
-    "M-5",
-    "M-6",
-    "M-7",
-    "M-8",
-    "M-B-events",
-    "M-C-events"
-   ],
-   "teams": 29
-  },
   "Mega Glalie|": {
-   "source": "stand_in",
-   "species": "Mamoswine",
-   "hits": {
-    "types": 1,
-    "lean": 0,
-    "speed_band": 0,
-    "roles": 4,
-    "field": 0
-   },
-   "teams": 10
+   "source": "partners",
+   "partners": [
+    "Basculegion",
+    "Mimikyu"
+   ],
+   "teams": 5
   },
   "Mega Glimmora|": {
    "source": "history",
@@ -898,20 +845,6 @@
    ],
    "teams": 6
   },
-  "Mega Heracross|": {
-   "source": "history",
-   "seasons": [
-    "M-1",
-    "M-2",
-    "M-3",
-    "M-4",
-    "M-5",
-    "M-6",
-    "M-7",
-    "M-8"
-   ],
-   "teams": 29
-  },
   "Mega Kangaskhan|": {
    "source": "history",
    "seasons": [
@@ -930,24 +863,20 @@
    "teams": 98
   },
   "Mega Malamar|": {
-   "source": "stand_in",
-   "species": "Umbreon",
-   "hits": {
-    "types": 1,
-    "lean": 1,
-    "speed_band": 1,
-    "roles": 4,
-    "field": 0
-   },
-   "teams": 10
+   "source": "partners",
+   "partners": [
+    "Latias",
+    "Gyarados"
+   ],
+   "teams": 3
   },
   "Mega Manectric|": {
    "source": "partners",
    "partners": [
-    "Gyarados",
-    "Gliscor"
+    "Gliscor",
+    "Rillaboom"
    ],
-   "teams": 3
+   "teams": 7
   },
   "Mega Medicham|": {
    "source": "history",
@@ -1091,15 +1020,15 @@
     "roles": 3,
     "field": 0
    },
-   "teams": 80
+   "teams": 85
   },
   "Morpeko-Hangry|": {
    "source": "partners",
    "partners": [
     "Mimikyu",
-    "Charizard"
+    "Lucario"
    ],
-   "teams": 3
+   "teams": 4
   },
   "Morpeko|": {
    "source": "history",
@@ -1172,25 +1101,13 @@
    ],
    "teams": 16
   },
-  "Passimian|": {
+  "Perrserker|": {
    "source": "partners",
    "partners": [
-    "Archaludon",
-    "Basculegion"
+    "Rillaboom",
+    "Metagross"
    ],
-   "teams": 4
-  },
-  "Perrserker|": {
-   "source": "stand_in",
-   "species": "Mega Golisopod",
-   "hits": {
-    "types": 1,
-    "lean": 1,
-    "speed_band": 1,
-    "roles": 3,
-    "field": 0
-   },
-   "teams": 39
+   "teams": 3
   },
   "Persian-Alola|": {
    "source": "history",
@@ -1262,10 +1179,10 @@
   "Rampardos|": {
    "source": "partners",
    "partners": [
-    "Archaludon",
-    "Mimikyu"
+    "Gyarados",
+    "Tyranitar"
    ],
-   "teams": 6
+   "teams": 8
   },
   "Rhyperior|": {
    "source": "history",
@@ -1390,9 +1307,9 @@
    "source": "partners",
    "partners": [
     "Golisopod",
-    "Charizard"
+    "Basculegion"
    ],
-   "teams": 6
+   "teams": 5
   },
   "Squawkabilly|": {
    "source": "history",
@@ -1432,15 +1349,6 @@
    ],
    "teams": 5
   },
-  "Talonflame|": {
-   "source": "history",
-   "seasons": [
-    "M-3",
-    "M-6",
-    "M-7"
-   ],
-   "teams": 17
-  },
   "Tatsugiri-Droopy|": {
    "source": "stand_in",
    "species": "Primarina",
@@ -1451,7 +1359,7 @@
     "roles": 2,
     "field": 0
    },
-   "teams": 151
+   "teams": 167
   },
   "Tatsugiri-Stretchy|": {
    "source": "stand_in",
@@ -1463,7 +1371,7 @@
     "roles": 2,
     "field": 0
    },
-   "teams": 151
+   "teams": 167
   },
   "Tauros-Paldea-Aqua|": {
    "source": "history",
@@ -1486,30 +1394,12 @@
    "teams": 16
   },
   "Thievul|": {
-   "source": "stand_in",
-   "species": "Greninja",
-   "hits": {
-    "types": 1,
-    "lean": 0,
-    "speed_band": 0,
-    "roles": 3,
-    "field": 0
-   },
-   "teams": 20
-  },
-  "Tinkaton|": {
-   "source": "history",
-   "seasons": [
-    "M-1",
-    "M-2",
-    "M-3",
-    "M-4",
-    "M-5",
-    "M-6",
-    "M-7",
-    "M-8"
+   "source": "partners",
+   "partners": [
+    "Charizard",
+    "Blastoise"
    ],
-   "teams": 50
+   "teams": 4
   },
   "Torkoal|": {
    "source": "history",

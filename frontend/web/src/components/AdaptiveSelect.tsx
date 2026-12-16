@@ -117,6 +117,7 @@ export function AdaptiveSelect({ value, onValueChange, children, optionIcon, lea
       <IconChevronDown className="adaptive-select-chevron" aria-hidden />
     </button>
     {open && createPortal(<div ref={popup} id={listId} role="listbox" aria-labelledby={triggerId}
+      data-focus-owner={triggerId}
       className={`adaptive-listbox rich adaptive-select-list${compact ? " compact" : ""}`} style={position}>
       {options.map((option, index) => <button key={`${option.value}-${index}`} id={`${listId}-${index}`}
         type="button" role="option" aria-selected={option.value === String(value)} disabled={option.disabled}

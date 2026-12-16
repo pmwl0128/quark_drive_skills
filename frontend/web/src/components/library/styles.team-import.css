@@ -1,4 +1,6 @@
 .team-import-choices { min-width: 0; }
+.team-import-format-bar { display: flex; align-items: center; justify-content: flex-start; padding: 6px 6px 4px; }
+.team-import-format-bar .seg { font-size: 12px; }
 .team-import-row { display: grid; grid-template-columns: 26px minmax(0, 1fr) auto; align-items: center; gap: 10px; width: 100%;
   padding: 6px 8px; border: 0; border-radius: 9px; background: transparent; color: var(--ink); font: inherit; text-align: left; cursor: pointer; }
 .team-import-row:hover, .team-import-row:focus-visible { background: var(--brand-soft); }

@@ -1,7 +1,10 @@
-/** Rename a record and edit its notes and tags. The build itself is not edited here: a team is
- * changed where it is worked on (calculator, builder) and saved back from there. */
+/** Rename a record and edit its notes, tags, and (for teams) Single/Double format. The build itself
+ * is not edited here: a team is changed where it is worked on (calculator, builder) and saved back
+ * from there. */
+import type { FormatId } from "@pokemon-champions/protocol";
 import { useState } from "react";
 import { Modal } from "../Modal.tsx";
+import { SegmentedControl } from "../SegmentedControl.tsx";
 import { useLibraryT } from "./messages.ts";
 import { parseTags } from "./shared.tsx";
 
@@ -9,6 +12,7 @@ interface EditValues {
   label: string;
   notes: string;
   tags: string[];
+  format?: FormatId;
 }
 
 export function EditDialog({ kind, initial, placeholder, onSave, onClose }: {
@@ -23,13 +27,19 @@ export function EditDialog({ kind, initial, placeholder, onSave, onClose }: {
   const [label, setLabel] = useState(initial.label);
   const [notes, setNotes] = useState(initial.notes);
   const [tags, setTags] = useState(initial.tags.join(", "));
+  const [format, setFormat] = useState<FormatId | undefined>(initial.format);
   const [busy, setBusy] = useState(false);
   const labelField = kind === "team" ? "lib.field.name" : "lib.field.nickname";
 
   const save = async () => {
     setBusy(true);
     try {
-      await onSave({ label: label.trim(), notes: notes.trim(), tags: parseTags(tags) });
+      await onSave({
+        label: label.trim(),
+        notes: notes.trim(),
+        tags: parseTags(tags),
+        ...(kind === "team" && format ? { format } : {}),
+      });
       onClose();
     } finally {
       setBusy(false);
@@ -46,6 +56,14 @@ export function EditDialog({ kind, initial, placeholder, onSave, onClose }: {
              </button>
            </>}>
       <form className="lib-form" onSubmit={(event) => { event.preventDefault(); void save(); }}>
+        {kind === "team" && format && (
+          <label>
+            <span>{t("lib.formatPick")}</span>
+            <SegmentedControl kind="radio" value={format} className="seg" ariaLabel={t("lib.formatPick")}
+              onChange={setFormat}
+              items={(["single", "double"] as const).map((id) => ({ id, label: t(`format.${id}`), disabled: busy }))} />
+          </label>
+        )}
         <label>
           <span>{t(labelField)}</span>
           <input value={label} maxLength={kind === "team" ? 80 : 40} placeholder={placeholder}

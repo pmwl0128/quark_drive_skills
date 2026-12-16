@@ -24,11 +24,11 @@ import { SegmentedControl } from "../SegmentedControl.tsx";
 import { useToast } from "../Toast.tsx";
 import { useDexByName, useItemsByName } from "../../hooks.ts";
 import { useLang } from "../../i18n.ts";
-import { useLibrary, useLibrarySnapshot } from "../../lib/library/hooks.ts";
+import { useLibrary, useLibraryLimits, useLibrarySnapshot } from "../../lib/library/hooks.ts";
 import { BOX_SLOTS, type BoxRecord, type TeamRecord } from "../../lib/library/records.ts";
 import {
-  addToBox, boxById, moveBoxRecord, removeBoxRecord, renameBox, teamDocOf, updateTeam,
-  type LibraryState,
+  addToBox, boxById, changeTeamFormat, moveBoxRecord, removeBoxRecord, renameBox, teamDocOf,
+  undoChangeTeamFormat, updateTeam, type LibraryState,
 } from "../../lib/library/repo.ts";
 import {
   LIBRARY_MIME, useLibraryWorkspace, type AnyReceiver, type LibraryKind, type LibraryPayload,
@@ -71,6 +71,7 @@ export function LibraryDock() {
   const { lang } = useLang();
   const toast = useToast();
   const dex = useDexByName();
+  const limits = useLibraryLimits();
   const snapshot = useLibrarySnapshot();
   const workspace = useLibraryWorkspace();
   const { receivers, sources, active, setActive, setDragging, deliver, setOpen } = workspace;
@@ -157,6 +158,29 @@ export function LibraryDock() {
     });
   };
 
+  const switchTeamFormat = async (team: TeamRecord, nextFormat: FormatId) => {
+    const result = await changeTeamFormat(team.id, nextFormat, { maxSlots: limits.teamSlots });
+    if (result.status === "full") {
+      toast({ text: t("lib.toast.noSlot") });
+      return;
+    }
+    if (result.status !== "moved") return;
+    setFormat(nextFormat);
+    setMember(null);
+    if (active?.id === result.record.id) setActive(activeTeamOf(result.record));
+    toast({
+      text: fill(t("lib.toast.formatChanged"), { format: t(`format.${nextFormat}`), n: result.record.slot + 1 }),
+      action: {
+        label: t("lib.toast.undo"),
+        run: () => void undoChangeTeamFormat(result).then((ok) => {
+          if (!ok) { toast({ text: t("lib.toast.noSlot") }); return; }
+          setFormat(result.previous.format);
+          if (active?.id === result.previous.id) setActive(activeTeamOf(result.previous));
+        }),
+      },
+    });
+  };
+
   /** Delete a box Pokémon from the dock, with an undo, as the teams page does. */
   const deleteMon = useDeleteBoxRecord();
 
@@ -211,7 +235,9 @@ export function LibraryDock() {
             onPickMember={(index) => setMember(member === index ? null : index)}
             dragStart={dragStart} dragEnd={dragEnd}
             onEditMon={setEditingMon} onRemoveMember={(team, id) => setRemovingMember({ team, id })}
-            onEditTeam={setEditingTeam} onOpenTeam={(team) => navigate(`/teams?team=${team.id}`)} />
+            onEditTeam={setEditingTeam}
+            onSwitchFormat={(team) => void switchTeamFormat(team, team.format === "single" ? "double" : "single")}
+            onOpenTeam={(team) => navigate(`/teams?team=${team.id}`)} />
         )}
         {state && tab === "box" && (
           <BoxPane state={state} box={shownBox} cell={cell} setBox={setBox} setCell={setCell}
@@ -264,20 +290,24 @@ export function LibraryDock() {
           onClose={() => setRemovingMember(null)} />
       )}
       {editingTeam && (
-        <EditDialog kind="team" initial={{ label: editingTeam.name, notes: editingTeam.notes, tags: editingTeam.tags }}
+        <EditDialog kind="team"
+          initial={{ label: editingTeam.name, notes: editingTeam.notes, tags: editingTeam.tags, format: editingTeam.format }}
           placeholder={teamLabel("", teamDocOf(editingTeam, byId)).text}
           onSave={async (values) => {
             await updateTeam(editingTeam.id, { name: values.label, notes: values.notes, tags: values.tags });
+            if (values.format && values.format !== editingTeam.format) {
+              await switchTeamFormat(editingTeam, values.format);
+            }
           }}
           onClose={() => setEditingTeam(null)} />
       )}
       {saving && state && (
         <SaveTeamDialog state={state} doc={saving.doc} origin={saving.source.origin}
-          onSaved={(id) => {
+          onSaved={(id, savedFormat) => {
             // A team just kept from the page is the one the reader is working with.
-            setFormat(saving.doc.format);
+            setFormat(savedFormat);
             setTab("teams");
-            setActive({ id, format: saving.doc.format });
+            setActive({ id, format: savedFormat });
           }}
           onClose={() => setSaving(null)} />
       )}
@@ -286,10 +316,11 @@ export function LibraryDock() {
 }
 
 function TeamsPane({ state, format, setFormat, activeId, member, onPick, onPickMember, dragStart, dragEnd,
-  onEditMon, onRemoveMember, onEditTeam, onOpenTeam }: {
+  onEditMon, onRemoveMember, onEditTeam, onSwitchFormat, onOpenTeam }: {
   onEditMon: (record: BoxRecord) => void;
   onRemoveMember: (team: TeamRecord, id: string) => void;
   onEditTeam: (team: TeamRecord) => void;
+  onSwitchFormat: (team: TeamRecord) => void;
   onOpenTeam: (team: TeamRecord) => void;
   state: LibraryState;
   format: FormatId;
@@ -389,6 +420,9 @@ function TeamsPane({ state, format, setFormat, activeId, member, onPick, onPickM
               {on && (
                 <div className="dock-row-actions">
                   <span className="dock-row-actions-end">
+                    <button type="button" className="ghost-btn dock-btn" onClick={() => onSwitchFormat(team)}>
+                      {t(team.format === "single" ? "lib.act.toDouble" : "lib.act.toSingle")}
+                    </button>
                     <button type="button" className="ghost-btn dock-btn" onClick={() => onEditTeam(team)}>
                       {t("lib.act.edit")}
                     </button>

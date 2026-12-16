@@ -14,6 +14,7 @@ export function ThemeToggle({ theme, onChange }: {
           <circle cx="12" cy="12" r="4" />
           <path d="M12 2v2M12 20v2M4.9 4.9l1.4 1.4M17.7 17.7l1.4 1.4M2 12h2M20 12h2M4.9 19.1l1.4-1.4M17.7 6.3l1.4-1.4" />
         </svg>
+        {t("theme.light")}
       </button>
       <button type="button" className={`night${theme === "dark" ? " on" : ""}`}
         aria-pressed={theme === "dark"} title={t("theme.toDark")}
@@ -21,6 +22,7 @@ export function ThemeToggle({ theme, onChange }: {
         <svg viewBox="0 0 24 24" aria-hidden focusable="false">
           <path d="M20.2 15.3A8.7 8.7 0 0 1 8.7 3.8 8.7 8.7 0 1 0 20.2 15.3Z" />
         </svg>
+        {t("theme.dark")}
       </button>
       <button type="button" className={`auto${theme === "auto" ? " on" : ""}`}
         aria-pressed={theme === "auto"} title={t("theme.toAuto")}
@@ -32,6 +34,7 @@ export function ThemeToggle({ theme, onChange }: {
           </g>
           <path className="auto-moon" d="M13.5 4a8 8 0 0 1 0 16 8.5 8.5 0 0 0 0-16Z" />
         </svg>
+        {t("theme.auto")}
       </button>
     </div>
   );

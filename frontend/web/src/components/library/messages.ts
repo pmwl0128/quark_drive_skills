@@ -118,6 +118,8 @@ const LIBRARY_MESSAGES = {
   "lib.origin.meta": { zh: "环境配置", en: "Metagame build", ja: "環境の型" },
 
   "lib.act.edit": { zh: "编辑", en: "Edit", ja: "編集" },
+  "lib.act.toDouble": { zh: "转为双打", en: "Switch to Double", ja: "ダブルへ切替" },
+  "lib.act.toSingle": { zh: "转为单打", en: "Switch to Single", ja: "シングルへ切替" },
   "lib.act.duplicate": { zh: "复制到空队伍位", en: "Copy to an empty slot", ja: "空き枠にコピー" },
   "lib.act.moveUp": { zh: "上移", en: "Move up", ja: "上へ" },
   "lib.act.moveDown": { zh: "下移", en: "Move down", ja: "下へ" },
@@ -141,6 +143,7 @@ const LIBRARY_MESSAGES = {
   "lib.toast.deleted": { zh: "已删除「{name}」", en: "Deleted “{name}”", ja: "「{name}」を削除しました" },
   "lib.toast.undo": { zh: "撤销", en: "Undo", ja: "元に戻す" },
   "lib.toast.duplicated": { zh: "已复制到队伍位 {n}", en: "Copied to team slot {n}", ja: "チーム枠 {n} にコピーしました" },
+  "lib.toast.formatChanged": { zh: "已切换至{format} · 队伍位 {n}", en: "Switched to {format} · slot {n}", ja: "{format}（チーム枠 {n}）へ切り替えました" },
   "lib.toast.noSlot": {
     zh: "没有空的队伍位了", en: "There is no empty team slot", ja: "空いているチーム枠がありません" },
   "lib.toast.noCell": { zh: "箱子已满，放不回去了", en: "The boxes are full; it can't go back", ja: "ボックスがいっぱいで戻せません" },
@@ -409,6 +412,10 @@ const LIBRARY_MESSAGES = {
     ja: "ボックスがすべて満杯です。整理するか新しいボックスを開いてください。" },
   "lib.import.none": {
     zh: "还没有保存{format}队伍。", en: "No {format} teams kept yet.", ja: "{format}のチームはまだ保存されていません。" },
+  "lib.import.otherFormatHint": {
+    zh: "可在上方切换单打 / 双打查看全部队伍。",
+    en: "Switch Single / Double above to pick from all saved teams.",
+    ja: "上のシングル / ダブル切替から他のチームも選べます。" },
   "lib.import.more": { zh: "展开更多 · 还有 {n} 支", en: "Show {n} more", ja: "残り {n} チームを表示" },
   "lib.import.less": { zh: "收起队伍", en: "Show fewer", ja: "折りたたむ" },
 };

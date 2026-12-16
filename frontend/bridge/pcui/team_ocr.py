@@ -52,6 +52,7 @@ def resolve(
             "source": raw["source"],
             "warnings": list(raw.get("warnings") or []),
             "team": {
+                "schema_version": 1,
                 "format": body["format"],
                 "pokemon": [
                     {

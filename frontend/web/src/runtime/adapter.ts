@@ -106,15 +106,22 @@ export type ReplayStreamEvent =
   | { type: "stream_status"; data: Record<string, unknown> }
   | { type: "provisional_hint"; data: Record<string, unknown> }
   | { type: "battle_start"; data: ReplayResponseDto & { streamRunId?: string; battleIndex?: number; turnEvents?: ReplayEventInput[]; inferenceMs?: number; foeTrainer?: string } }
-  | { type: "turn_update"; data: ReplayResponseDto & { streamRunId?: string; battleIndex?: number; turnEvents?: ReplayEventInput[]; inferenceMs?: number; cmdToPushMs?: number } }
+  | { type: "turn_update"; data: ReplayResponseDto & { ptsSec?: number; streamRunId?: string; battleIndex?: number; turnEvents?: ReplayEventInput[]; inferenceMs?: number; cmdToPushMs?: number } }
+  | { type: "turn_draft"; data: ReplayResponseDto & { streamRunId?: string; battleIndex?: number; turnEvents?: ReplayEventInput[]; inferenceMs?: number; isDraft?: boolean; triggerReason?: string; ptsSec?: number; eventTimes?: number[]; draftSeq?: number } }
   | { type: "turn_patch"; data: ReplayResponseDto & { streamRunId?: string; battleIndex?: number; turnEvents?: ReplayEventInput[]; patchedFromTurn?: number; patchReason?: string; inferenceMs?: number } }
-  | { type: "battle_end"; data: ReplayEndResponseDto & { streamRunId?: string; battleIndex?: number } }
+  | { type: "battle_end"; data: ReplayEndResponseDto & { ptsSec?: number; streamRunId?: string; battleIndex?: number } }
   | { type: "battle_pruned"; data: { streamRunId?: string; battleIndex?: number; sessionId?: string; reason?: string } }
   | { type: "session_reset"; data: { streamRunId?: string; reason?: string } }
   | { type: "sse_state"; state: "connecting" | "open" | "error" };
 
 export interface ReplayLocalStreamApi {
   sources(): Promise<Record<string, unknown>>;
+  /** Open a native OS file picker (local-only) to select a local video recording. */
+  pickFile?(body?: { kind?: "video"; lang?: "zh" | "en" | "ja"; initial?: string }): Promise<{
+    ok: boolean;
+    cancelled: boolean;
+    path: string | null;
+  }>;
   status(): Promise<Record<string, unknown>>;
   latest(): Promise<{
     streamRunId?: string | null;
@@ -123,6 +130,7 @@ export interface ReplayLocalStreamApi {
     activeBattleIndex?: number | null;
     latestTurn: ReplayResponseDto | null;
     latestSummary: ReplayEndResponseDto | null;
+    activeDraft?: (ReplayResponseDto & { streamRunId?: string; battleIndex?: number; turnEvents?: ReplayEventInput[]; inferenceMs?: number; isDraft?: boolean; triggerReason?: string; ptsSec?: number; eventTimes?: number[]; draftSeq?: number }) | null;
     battles?: Array<Record<string, unknown>>;
   }>;
   calibrate(body: Record<string, unknown>): Promise<CalibrationResponseDto>;
@@ -136,14 +144,30 @@ export interface ReplayLocalStreamApi {
   /** Stage real picture: scope each same-origin media URL to its capture run. */
   readonly frameUrls: {
     live(runId?: string | null): string;
-    turn(battleIndex: number, turn: number, runId?: string | null): string;
+    turn(battleIndex: number, turn: number, runId?: string | null, at?: number): string;
     media(runId?: string | null): string;
     /** Playable picture of an online video / live stream (video track re-wrapped as fMP4); a VOD
      * starts at `sec`. */
     preview(sec: number | null, runId?: string | null): string;
   };
-  /** Media time (seconds) at which each turn of a battle was read; empty when nothing was kept. */
-  turnTimes(battleIndex: number, runId?: string | null): Promise<{ turns: Record<string, number> }>;
+  /** Media time (seconds) at which each turn (and each turn event / battle span) was read. */
+  turnTimes(battleIndex: number, runId?: string | null): Promise<{
+    turns: Record<string, number>;
+    eventTimes?: Record<string, number[]>;
+    battles?: Array<{ battleIndex: number; startSec: number; endSec: number }>;
+  }>;
+  /** Non-mutating causal inference + matchup preview up through `throughEvent` of `turn`. */
+  previewAction?(
+    sessionId: string,
+    body: {
+      turn: number;
+      throughEvent: number;
+      events?: ReplayEventInput[];
+      matchupScope?: string;
+      topKSets?: number;
+      localize?: string;
+    },
+  ): Promise<ReplayResponseDto>;
 }
 
 /** Pure Replay inference API (`/api/replay/v1/*`). Available on both `LocalAdapter` (with

@@ -112,7 +112,10 @@ export function PasteDialog({ state, target, onSaved, onClose }: {
     }
   };
 
-  const plan = reading?.doc ? planTeamSave(state, reading.doc) : null;
+  const activeDoc = reading?.doc
+    ? (toTeamDoc({ ...reading.doc, format }, format, state.vocabulary) ?? { ...reading.doc, format })
+    : null;
+  const plan = activeDoc ? planTeamSave(state, activeDoc) : null;
   const targetSlot = slot ?? freeTeamSlots(state, format)[0] ?? 0;
   const occupant = state.teams.find((team) => team.format === format && team.slot === targetSlot) ?? null;
   const box = boxById(state);
@@ -121,10 +124,10 @@ export function PasteDialog({ state, target, onSaved, onClose }: {
   const noRoom = plan !== null && plan.needed > plan.free;
 
   const saveAsTeam = async () => {
-    if (!reading?.doc) return;
+    if (!activeDoc) return;
     setBusy(true);
     try {
-      const result = await saveTeam(reading.doc, { origin: "import", snapshot, name },
+      const result = await saveTeam(activeDoc, { origin: "import", snapshot, name },
         { slot: targetSlot, allowDuplicate: true });
       if (result.status !== "saved") {
         toast({ text: result.status === "no-room"
@@ -261,6 +264,21 @@ export function PasteDialog({ state, target, onSaved, onClose }: {
           )}
           {teamMode && plan && (
             <>
+              <div className="lib-form">
+                <div className="lib-form-row">
+                  <label>
+                    <span>{t("lib.formatPick")}</span>
+                    <SegmentedControl kind="radio" value={format} className="seg" ariaLabel={t("lib.formatPick")}
+                      onChange={(next) => { setFormat(next); setSlot(null); }}
+                      items={(["single", "double"] as const).map((id) => ({ id, label: t(`format.${id}`), disabled: busy }))} />
+                  </label>
+                  <label className="grow">
+                    <span>{t("lib.field.name")}</span>
+                    <input value={name} maxLength={80} placeholder={t("lib.field.namePlaceholder")}
+                           onChange={(event) => setName(event.target.value)} />
+                  </label>
+                </div>
+              </div>
               <TeamSlotPicker state={state} format={format} value={targetSlot} onChange={setSlot}
                               label={t("lib.paste.target")} />
               {occupant && (
