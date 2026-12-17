@@ -2,7 +2,7 @@
   "season": "M-9",
   "rule": "M-D",
   "format": "single",
-  "generated_at": "2026-12-15T22:19:37+00:00",
+  "generated_at": "2026-12-17T02:06:26+00:00",
   "thresholds": {
     "tiers": [
       {
@@ -50,51 +50,15 @@
   },
   "baseline": {
     "kind": "git-HEAD",
-    "ranking_updated_at": "2026-12-11T19:15:55+00:00",
-    "details_updated_at": "2026-12-11T19:15:55+00:00"
-  },
-  "current": {
     "ranking_updated_at": "2026-12-15T22:19:37+00:00",
     "details_updated_at": "2026-12-15T22:19:37+00:00"
   },
-  "rank_moves": [
-    {
-      "slug": "gengar",
-      "name": "耿鬼",
-      "old": 26,
-      "new": 20,
-      "delta": 6,
-      "tier": "A"
-    }
-  ],
+  "current": {
+    "ranking_updated_at": "2026-12-17T02:06:26+00:00",
+    "details_updated_at": "2026-12-17T02:06:26+00:00"
+  },
+  "rank_moves": [],
   "new_entries": [],
   "dropped": [],
-  "config_changes": [
-    {
-      "slug": "dragonite",
-      "name": "快龙",
-      "rank": 9,
-      "tier": "S",
-      "panel": "moves",
-      "item": "流星群",
-      "old_pct": 0.0,
-      "new_pct": 16.4,
-      "delta": 16.4,
-      "kind": "新增",
-      "rank_triggered": false
-    },
-    {
-      "slug": "dragonite",
-      "name": "快龙",
-      "rank": 9,
-      "tier": "S",
-      "panel": "moves",
-      "item": "龙之舞",
-      "old_pct": 16.2,
-      "new_pct": 0.0,
-      "delta": -16.2,
-      "kind": "消失",
-      "rank_triggered": false
-    }
-  ]
+  "config_changes": []
 }

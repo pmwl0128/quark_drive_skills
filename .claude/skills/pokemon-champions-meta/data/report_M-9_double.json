@@ -2,7 +2,7 @@
   "season": "M-9",
   "rule": "M-D",
   "format": "double",
-  "generated_at": "2026-12-15T22:19:37+00:00",
+  "generated_at": "2026-12-17T02:06:26+00:00",
   "thresholds": {
     "tiers": [
       {
@@ -50,132 +50,15 @@
   },
   "baseline": {
     "kind": "git-HEAD",
-    "ranking_updated_at": "2026-12-11T19:16:14+00:00",
-    "details_updated_at": "2026-12-11T19:16:14+00:00"
-  },
-  "current": {
     "ranking_updated_at": "2026-12-15T22:19:37+00:00",
     "details_updated_at": "2026-12-15T22:19:37+00:00"
   },
-  "rank_moves": [
-    {
-      "slug": "froslass",
-      "name": "雪妖女",
-      "old": 9,
-      "new": 12,
-      "delta": -3,
-      "tier": "S"
-    },
-    {
-      "slug": "floette-eternal",
-      "name": "花叶蒂（永恒之花）",
-      "old": 21,
-      "new": 28,
-      "delta": -7,
-      "tier": "A"
-    },
-    {
-      "slug": "scrafty",
-      "name": "头巾混混",
-      "old": 109,
-      "new": 81,
-      "delta": 28,
-      "tier": "C"
-    }
-  ],
+  "current": {
+    "ranking_updated_at": "2026-12-17T02:06:26+00:00",
+    "details_updated_at": "2026-12-17T02:06:26+00:00"
+  },
+  "rank_moves": [],
   "new_entries": [],
   "dropped": [],
-  "config_changes": [
-    {
-      "slug": "regice",
-      "name": "雷吉艾斯",
-      "rank": 49,
-      "tier": "B",
-      "panel": "items",
-      "item": "弱点保险",
-      "old_pct": 12.7,
-      "new_pct": 33.6,
-      "delta": 20.9,
-      "kind": "上升",
-      "rank_triggered": false
-    },
-    {
-      "slug": "scrafty",
-      "name": "头巾混混",
-      "rank": 81,
-      "tier": "C",
-      "panel": "items",
-      "item": "突击背心",
-      "old_pct": 13.6,
-      "new_pct": 53.3,
-      "delta": 39.7,
-      "kind": "上升",
-      "rank_triggered": true
-    },
-    {
-      "slug": "scrafty",
-      "name": "头巾混混",
-      "rank": 81,
-      "tier": "C",
-      "panel": "items",
-      "item": "头巾混混进化石",
-      "old_pct": 62.7,
-      "new_pct": 34.6,
-      "delta": -28.1,
-      "kind": "下降",
-      "rank_triggered": true
-    },
-    {
-      "slug": "scrafty",
-      "name": "头巾混混",
-      "rank": 81,
-      "tier": "C",
-      "panel": "moves",
-      "item": "毒击",
-      "old_pct": 11.7,
-      "new_pct": 52.2,
-      "delta": 40.5,
-      "kind": "上升",
-      "rank_triggered": true
-    },
-    {
-      "slug": "scrafty",
-      "name": "头巾混混",
-      "rank": 81,
-      "tier": "C",
-      "panel": "moves",
-      "item": "近身战",
-      "old_pct": 43.2,
-      "new_pct": 67.0,
-      "delta": 23.8,
-      "kind": "上升",
-      "rank_triggered": true
-    },
-    {
-      "slug": "scrafty",
-      "name": "头巾混混",
-      "rank": 81,
-      "tier": "C",
-      "panel": "natures",
-      "item": "固执",
-      "old_pct": 44.3,
-      "new_pct": 69.6,
-      "delta": 25.3,
-      "kind": "上升",
-      "rank_triggered": true
-    },
-    {
-      "slug": "scrafty",
-      "name": "头巾混混",
-      "rank": 81,
-      "tier": "C",
-      "panel": "spreads",
-      "item": "3/32/0/0/0/31",
-      "old_pct": 3.7,
-      "new_pct": 43.3,
-      "delta": 39.6,
-      "kind": "上升",
-      "rank_triggered": true
-    }
-  ]
+  "config_changes": []
 }

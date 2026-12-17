@@ -5,12 +5,12 @@
   "format": "double",
   "rule": "M-D",
   "season": "M-9",
-  "built_at": "2026-12-16T01:54:02Z"
+  "built_at": "2026-12-17T02:43:21Z"
  },
  "counts": {
   "history": 46,
-  "partners": 85,
-  "stand_in": 6
+  "partners": 86,
+  "stand_in": 5
  },
  "anchors": {
   "Aegislash-Blade|": {
@@ -29,7 +29,7 @@
     "Garchomp",
     "Charizard"
    ],
-   "teams": 168
+   "teams": 170
   },
   "Appletun|": {
    "source": "history",
@@ -270,7 +270,7 @@
     "Incineroar",
     "Camerupt"
    ],
-   "teams": 106
+   "teams": 109
   },
   "Mega Absol Z|": {
    "source": "partners",
@@ -294,10 +294,10 @@
    "source": "partners",
    "partners": [
     "Garchomp",
-    "Kingambit",
-    "Floette-Eternal"
+    "Charizard",
+    "Kingambit"
    ],
-   "teams": 58
+   "teams": 57
   },
   "Mega Aggron|": {
    "source": "partners",
@@ -320,11 +320,10 @@
   "Mega Altaria|": {
    "source": "partners",
    "partners": [
-    "Incineroar",
-    "Gholdengo",
-    "Terrakion"
+    "Farigiraf",
+    "Incineroar"
    ],
-   "teams": 7
+   "teams": 181
   },
   "Mega Ampharos|": {
    "source": "partners",
@@ -333,23 +332,25 @@
     "Incineroar",
     "Camerupt"
    ],
-   "teams": 106
+   "teams": 109
   },
   "Mega Audino|": {
    "source": "partners",
    "partners": [
-    "Indeedee-F",
+    "Incineroar",
+    "Flamigo",
     "Dondozo"
    ],
-   "teams": 21
+   "teams": 3
   },
   "Mega Banette|": {
    "source": "partners",
    "partners": [
     "Basculegion",
-    "Kingambit"
+    "Kingambit",
+    "Sylveon"
    ],
-   "teams": 201
+   "teams": 4
   },
   "Mega Barbaracle|": {
    "source": "partners",
@@ -366,7 +367,7 @@
     "Basculegion",
     "Froslass"
    ],
-   "teams": 129
+   "teams": 132
   },
   "Mega Beedrill|": {
    "source": "partners",
@@ -396,7 +397,7 @@
     "roles": 4,
     "field": 0
    },
-   "teams": 42
+   "teams": 45
   },
   "Mega Camerupt|": {
    "source": "partners",
@@ -413,7 +414,7 @@
     "Basculegion",
     "Kingambit"
    ],
-   "teams": 201
+   "teams": 207
   },
   "Mega Charizard X|": {
    "source": "partners",
@@ -422,7 +423,7 @@
     "Regidrago",
     "Gholdengo"
    ],
-   "teams": 256
+   "teams": 259
   },
   "Mega Charizard Y|": {
    "source": "partners",
@@ -431,7 +432,7 @@
     "Regidrago",
     "Gholdengo"
    ],
-   "teams": 256
+   "teams": 259
   },
   "Mega Chesnaught|": {
    "source": "partners",
@@ -446,9 +447,10 @@
    "source": "partners",
    "partners": [
     "Heatran",
-    "Sinistcha"
+    "Sinistcha",
+    "Milotic"
    ],
-   "teams": 30
+   "teams": 3
   },
   "Mega Clefable|": {
    "source": "partners",
@@ -456,7 +458,7 @@
     "Kingambit",
     "Basculegion"
    ],
-   "teams": 201
+   "teams": 207
   },
   "Mega Crabominable|": {
    "source": "partners",
@@ -473,7 +475,7 @@
     "Kingambit",
     "Basculegion"
    ],
-   "teams": 201
+   "teams": 207
   },
   "Mega Dragalge|": {
    "source": "partners",
@@ -490,7 +492,7 @@
     "Basculegion",
     "Kingambit"
    ],
-   "teams": 201
+   "teams": 207
   },
   "Mega Drampa|": {
    "source": "partners",
@@ -506,9 +508,9 @@
    "partners": [
     "Whimsicott",
     "Garchomp",
-    "Charizard"
+    "Farigiraf"
    ],
-   "teams": 100
+   "teams": 8
   },
   "Mega Emboar|": {
    "source": "partners",
@@ -526,23 +528,24 @@
     "Milotic",
     "Sinistcha"
    ],
-   "teams": 55
+   "teams": 57
   },
   "Mega Falinks|": {
    "source": "partners",
    "partners": [
     "Regieleki",
-    "Latios"
+    "Latios",
+    "Sinistcha"
    ],
-   "teams": 20
+   "teams": 4
   },
   "Mega Feraligatr|": {
    "source": "partners",
    "partners": [
     "Farigiraf",
-    "Ninetales-Alola"
+    "Kingambit"
    ],
-   "teams": 26
+   "teams": 84
   },
   "Mega Floette|": {
    "source": "stand_in",
@@ -554,7 +557,7 @@
     "roles": 3,
     "field": 0
    },
-   "teams": 498
+   "teams": 508
   },
   "Mega Froslass|": {
    "source": "partners",
@@ -580,7 +583,7 @@
     "Charizard",
     "Basculegion"
    ],
-   "teams": 141
+   "teams": 142
   },
   "Mega Garchomp|": {
    "source": "partners",
@@ -588,7 +591,7 @@
     "Charizard",
     "Basculegion"
    ],
-   "teams": 141
+   "teams": 142
   },
   "Mega Gardevoir|": {
    "source": "partners",
@@ -606,7 +609,7 @@
     "Dondozo",
     "Tatsugiri-Curly"
    ],
-   "teams": 23
+   "teams": 24
   },
   "Mega Glalie|": {
    "source": "partners",
@@ -624,7 +627,7 @@
     "Staraptor",
     "Tatsugiri-Curly"
    ],
-   "teams": 12
+   "teams": 13
   },
   "Mega Golisopod|": {
    "source": "partners",
@@ -633,7 +636,7 @@
     "Archaludon",
     "Basculegion"
    ],
-   "teams": 87
+   "teams": 90
   },
   "Mega Golurk|": {
    "source": "partners",
@@ -675,23 +678,23 @@
     "Froslass",
     "Basculegion"
    ],
-   "teams": 129
+   "teams": 132
   },
   "Mega Heracross|": {
    "source": "partners",
    "partners": [
     "Whimsicott",
-    "Indeedee-F"
+    "Farigiraf"
    ],
-   "teams": 160
+   "teams": 87
   },
   "Mega Houndoom|": {
    "source": "partners",
    "partners": [
     "Whimsicott",
-    "Tsareena"
+    "Venusaur"
    ],
-   "teams": 15
+   "teams": 14
   },
   "Mega Kangaskhan|": {
    "source": "partners",
@@ -708,7 +711,7 @@
     "Froslass",
     "Kingambit"
    ],
-   "teams": 94
+   "teams": 96
   },
   "Mega Latios|": {
    "source": "partners",
@@ -733,7 +736,7 @@
     "Incineroar",
     "Basculegion"
    ],
-   "teams": 217
+   "teams": 225
   },
   "Mega Lucario|": {
    "source": "partners",
@@ -741,24 +744,24 @@
     "Incineroar",
     "Basculegion"
    ],
-   "teams": 217
+   "teams": 225
   },
   "Mega Malamar|": {
    "source": "partners",
    "partners": [
     "Whimsicott",
-    "Sinistcha",
-    "Regigigas"
+    "Indeedee-F",
+    "Staraptor"
    ],
-   "teams": 3
+   "teams": 14
   },
   "Mega Manectric|": {
    "source": "partners",
    "partners": [
-    "Meowscarada",
-    "Pelipper"
+    "Milotic",
+    "Sylveon"
    ],
-   "teams": 4
+   "teams": 5
   },
   "Mega Mawile|": {
    "source": "partners",
@@ -767,7 +770,7 @@
     "Pelipper",
     "Archaludon"
    ],
-   "teams": 13
+   "teams": 14
   },
   "Mega Medicham|": {
    "source": "partners",
@@ -784,7 +787,7 @@
     "Basculegion",
     "Archaludon"
    ],
-   "teams": 87
+   "teams": 90
   },
   "Mega Meowstic|": {
    "source": "partners",
@@ -792,7 +795,7 @@
     "Staraptor",
     "Sinistcha"
    ],
-   "teams": 59
+   "teams": 61
   },
   "Mega Metagross|": {
    "source": "partners",
@@ -801,7 +804,7 @@
     "Regidrago",
     "Charizard"
    ],
-   "teams": 367
+   "teams": 375
   },
   "Mega Pidgeot|": {
    "source": "partners",
@@ -822,11 +825,10 @@
   "Mega Pyroar|": {
    "source": "partners",
    "partners": [
-    "Whimsicott",
     "Indeedee-F",
     "Basculegion"
    ],
-   "teams": 17
+   "teams": 37
   },
   "Mega Raichu X|": {
    "source": "partners",
@@ -834,7 +836,7 @@
     "Basculegion",
     "Ninetales-Alola"
    ],
-   "teams": 121
+   "teams": 123
   },
   "Mega Raichu Y|": {
    "source": "partners",
@@ -842,7 +844,7 @@
     "Basculegion",
     "Ninetales-Alola"
    ],
-   "teams": 121
+   "teams": 123
   },
   "Mega Sableye|": {
    "source": "partners",
@@ -851,7 +853,7 @@
     "Pelipper",
     "Golisopod"
    ],
-   "teams": 90
+   "teams": 95
   },
   "Mega Salamence|": {
    "source": "partners",
@@ -868,7 +870,7 @@
     "Indeedee-F",
     "Talonflame"
    ],
-   "teams": 14
+   "teams": 15
   },
   "Mega Scizor|": {
    "source": "stand_in",
@@ -883,16 +885,12 @@
    "teams": 16
   },
   "Mega Scolipede|": {
-   "source": "stand_in",
-   "species": "Scizor",
-   "hits": {
-    "types": 1,
-    "lean": 1,
-    "speed_band": 1,
-    "roles": 2,
-    "field": 0
-   },
-   "teams": 16
+   "source": "partners",
+   "partners": [
+    "Incineroar",
+    "Indeedee-F"
+   ],
+   "teams": 19
   },
   "Mega Scovillain|": {
    "source": "partners",
@@ -910,7 +908,7 @@
     "Basculegion",
     "Ninetales-Alola"
    ],
-   "teams": 107
+   "teams": 109
   },
   "Mega Sharpedo|": {
    "source": "partners",
@@ -919,7 +917,7 @@
     "Archaludon",
     "Pelipper"
    ],
-   "teams": 8
+   "teams": 9
   },
   "Mega Skarmory|": {
    "source": "stand_in",
@@ -931,7 +929,7 @@
     "roles": 1,
     "field": 0
    },
-   "teams": 17
+   "teams": 18
   },
   "Mega Slowbro|": {
    "source": "partners",
@@ -945,10 +943,10 @@
   "Mega Staraptor|": {
    "source": "partners",
    "partners": [
-    "Basculegion",
-    "Ninetales-Alola"
+    "Gholdengo",
+    "Tyranitar"
    ],
-   "teams": 121
+   "teams": 72
   },
   "Mega Starmie|": {
    "source": "partners",
@@ -964,7 +962,7 @@
     "Farigiraf",
     "Charizard"
    ],
-   "teams": 94
+   "teams": 95
   },
   "Mega Swampert|": {
    "source": "partners",
@@ -973,7 +971,7 @@
     "Archaludon",
     "Golisopod"
    ],
-   "teams": 90
+   "teams": 95
   },
   "Mega Tatsugiri|": {
    "source": "stand_in",
@@ -985,7 +983,7 @@
     "roles": 3,
     "field": 0
    },
-   "teams": 220
+   "teams": 224
   },
   "Mega Tyranitar|": {
    "source": "partners",
@@ -994,7 +992,7 @@
     "Milotic",
     "Sinistcha"
    ],
-   "teams": 54
+   "teams": 56
   },
   "Mega Venusaur|": {
    "source": "partners",
@@ -1003,7 +1001,7 @@
     "Grimmsnarl",
     "Pelipper"
    ],
-   "teams": 82
+   "teams": 85
   },
   "Mega Victreebel|": {
    "source": "partners",
@@ -1033,7 +1031,7 @@
     "Froslass",
     "Basculegion"
    ],
-   "teams": 129
+   "teams": 132
   },
   "Morpeko|": {
    "source": "history",
@@ -1069,7 +1067,7 @@
     "Armarouge",
     "Pelipper"
    ],
-   "teams": 4
+   "teams": 5
   },
   "Pangoro|": {
    "source": "history",
@@ -1225,9 +1223,9 @@
    "partners": [
     "Farigiraf",
     "Camerupt",
-    "Sylveon"
+    "Golisopod"
    ],
-   "teams": 18
+   "teams": 4
   },
   "Stunfisk-Galar|": {
    "source": "history",
@@ -1262,8 +1260,8 @@
   "Tauros-Paldea-Combat|": {
    "source": "partners",
    "partners": [
-    "Metagross",
-    "Torkoal"
+    "Torkoal",
+    "Metagross"
    ],
    "teams": 5
   },
