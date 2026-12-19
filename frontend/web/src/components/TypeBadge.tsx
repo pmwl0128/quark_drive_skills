@@ -20,6 +20,8 @@ const TYPE_LABELS: Record<string, { zh: string; en: string; ja: string }> = {
   Steel: { zh: "钢", en: "Steel", ja: "はがね" },
   Fairy: { zh: "妖精", en: "Fairy", ja: "フェアリー" },
   Typeless: { zh: "无属性", en: "Typeless", ja: "タイプなし" },
+  // Mainline Gen 9 Tera Type only (Showdown battles); Champions data never carries it.
+  Stellar: { zh: "星晶", en: "Stellar", ja: "ステラ" },
 };
 /** At most two CJK characters or three letters, beside a type icon where the full name does not fit. */
 const TYPE_SHORT_LABELS: Record<string, { zh: string; en: string; ja: string }> = {
@@ -42,6 +44,7 @@ const TYPE_SHORT_LABELS: Record<string, { zh: string; en: string; ja: string }> 
   Steel: { zh: "钢", en: "STE", ja: "鋼" },
   Fairy: { zh: "妖精", en: "FAI", ja: "妖" },
   Typeless: { zh: "无", en: "???", ja: "なし" },
+  Stellar: { zh: "星晶", en: "STL", ja: "星" },
 };
 const CATEGORY_LABELS: Record<string, { zh: string; en: string; ja: string }> = {
   Physical: { zh: "物理", en: "Physical", ja: "ぶつり" },

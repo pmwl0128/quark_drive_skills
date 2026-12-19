@@ -31,8 +31,8 @@ import { TeamImageImport } from "./TeamImageImport.tsx";
 import { TeamSlotPicker } from "./TeamSlotPicker.tsx";
 import "./styles.team-import.css";
 
-/** A box paste is a list of owned Pokémon, not a team; this only bounds one paste. */
-const BOX_PASTE_LIMIT = 60;
+/** A box paste is a list of owned Pokémon, not a team; this only bounds one paste for robustness. */
+const BOX_PASTE_LIMIT = 600;
 
 export type PasteTarget =
   | { mode: "team"; format: FormatId; slot?: number }

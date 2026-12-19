@@ -2,7 +2,7 @@
   "season": "M-9",
   "rule": "M-D",
   "format": "double",
-  "updated_at": "2026-12-17T02:06:26+00:00",
+  "updated_at": "2026-12-19T05:59:06+00:00",
   "rows": [
     {
       "rank": 1,
@@ -94,17 +94,6 @@
     },
     {
       "rank": 9,
-      "pokemon": "雷丘",
-      "alt_name": "雷丘",
-      "slug": "raichu",
-      "pokemon_en": "Raichu",
-      "pokemon_ja": "ライチュウ",
-      "format": "double",
-      "season": "M-9",
-      "rule": "M-D"
-    },
-    {
-      "rank": 10,
       "pokemon": "炽焰咆哮虎",
       "alt_name": "炽焰咆哮虎",
       "slug": "incineroar",
@@ -115,12 +104,23 @@
       "rule": "M-D"
     },
     {
-      "rank": 11,
+      "rank": 10,
       "pokemon": "幽尾玄鱼",
       "alt_name": "幽尾玄鱼",
       "slug": "basculegion",
       "pokemon_en": "Basculegion",
       "pokemon_ja": "イダイトウ",
+      "format": "double",
+      "season": "M-9",
+      "rule": "M-D"
+    },
+    {
+      "rank": 11,
+      "pokemon": "雷丘",
+      "alt_name": "雷丘",
+      "slug": "raichu",
+      "pokemon_en": "Raichu",
+      "pokemon_ja": "ライチュウ",
       "format": "double",
       "season": "M-9",
       "rule": "M-D"
@@ -303,22 +303,22 @@
     },
     {
       "rank": 28,
-      "pokemon": "花叶蒂（永恒之花）",
-      "alt_name": "花叶蒂（永恒之花）",
-      "slug": "floette-eternal",
-      "pokemon_en": "Floette-Eternal",
-      "pokemon_ja": "フラエッテ（えいえんのはな）",
+      "pokemon": "来悲粗茶",
+      "alt_name": "来悲粗茶",
+      "slug": "sinistcha",
+      "pokemon_en": "Sinistcha",
+      "pokemon_ja": "ヤバソチャ",
       "format": "double",
       "season": "M-9",
       "rule": "M-D"
     },
     {
       "rank": 29,
-      "pokemon": "来悲粗茶",
-      "alt_name": "来悲粗茶",
-      "slug": "sinistcha",
-      "pokemon_en": "Sinistcha",
-      "pokemon_ja": "ヤバソチャ",
+      "pokemon": "花叶蒂（永恒之花）",
+      "alt_name": "花叶蒂（永恒之花）",
+      "slug": "floette-eternal",
+      "pokemon_en": "Floette-Eternal",
+      "pokemon_ja": "フラエッテ（えいえんのはな）",
       "format": "double",
       "season": "M-9",
       "rule": "M-D"
@@ -336,17 +336,6 @@
     },
     {
       "rank": 31,
-      "pokemon": "米立龙（上弓姿势）",
-      "alt_name": "米立龙（上弓姿势）",
-      "slug": "tatsugiri-curly",
-      "pokemon_en": "Tatsugiri-Curly",
-      "pokemon_ja": "シャリタツ（そったすがた）",
-      "format": "double",
-      "season": "M-9",
-      "rule": "M-D"
-    },
-    {
-      "rank": 32,
       "pokemon": "红莲铠骑",
       "alt_name": "红莲铠骑",
       "slug": "armarouge",
@@ -357,23 +346,34 @@
       "rule": "M-D"
     },
     {
+      "rank": 32,
+      "pokemon": "米立龙（上弓姿势）",
+      "alt_name": "米立龙（上弓姿势）",
+      "slug": "tatsugiri-curly",
+      "pokemon_en": "Tatsugiri-Curly",
+      "pokemon_ja": "シャリタツ（そったすがた）",
+      "format": "double",
+      "season": "M-9",
+      "rule": "M-D"
+    },
+    {
       "rank": 33,
-      "pokemon": "拉帝欧斯",
-      "alt_name": "拉帝欧斯",
-      "slug": "latios",
-      "pokemon_en": "Latios",
-      "pokemon_ja": "ラティオス",
+      "pokemon": "美纳斯",
+      "alt_name": "美纳斯",
+      "slug": "milotic",
+      "pokemon_en": "Milotic",
+      "pokemon_ja": "ミロカロス",
       "format": "double",
       "season": "M-9",
       "rule": "M-D"
     },
     {
       "rank": 34,
-      "pokemon": "美纳斯",
-      "alt_name": "美纳斯",
-      "slug": "milotic",
-      "pokemon_en": "Milotic",
-      "pokemon_ja": "ミロカロス",
+      "pokemon": "拉帝欧斯",
+      "alt_name": "拉帝欧斯",
+      "slug": "latios",
+      "pokemon_en": "Latios",
+      "pokemon_ja": "ラティオス",
       "format": "double",
       "season": "M-9",
       "rule": "M-D"
@@ -435,17 +435,6 @@
     },
     {
       "rank": 40,
-      "pokemon": "代拉基翁",
-      "alt_name": "代拉基翁",
-      "slug": "terrakion",
-      "pokemon_en": "Terrakion",
-      "pokemon_ja": "テラキオン",
-      "format": "double",
-      "season": "M-9",
-      "rule": "M-D"
-    },
-    {
-      "rank": 41,
       "pokemon": "喷火驼",
       "alt_name": "喷火驼",
       "slug": "camerupt",
@@ -456,7 +445,7 @@
       "rule": "M-D"
     },
     {
-      "rank": 42,
+      "rank": 41,
       "pokemon": "烈箭鹰",
       "alt_name": "烈箭鹰",
       "slug": "talonflame",
@@ -467,12 +456,23 @@
       "rule": "M-D"
     },
     {
+      "rank": 42,
+      "pokemon": "代拉基翁",
+      "alt_name": "代拉基翁",
+      "slug": "terrakion",
+      "pokemon_en": "Terrakion",
+      "pokemon_ja": "テラキオン",
+      "format": "double",
+      "season": "M-9",
+      "rule": "M-D"
+    },
+    {
       "rank": 43,
-      "pokemon": "勾魂眼",
-      "alt_name": "勾魂眼",
-      "slug": "sableye",
-      "pokemon_en": "Sableye",
-      "pokemon_ja": "ヤミラミ",
+      "pokemon": "雷吉艾斯",
+      "alt_name": "雷吉艾斯",
+      "slug": "regice",
+      "pokemon_en": "Regice",
+      "pokemon_ja": "レジアイス",
       "format": "double",
       "season": "M-9",
       "rule": "M-D"
@@ -490,22 +490,22 @@
     },
     {
       "rank": 45,
-      "pokemon": "多龙巴鲁托",
-      "alt_name": "多龙巴鲁托",
-      "slug": "dragapult",
-      "pokemon_en": "Dragapult",
-      "pokemon_ja": "ドラパルト",
+      "pokemon": "勾魂眼",
+      "alt_name": "勾魂眼",
+      "slug": "sableye",
+      "pokemon_en": "Sableye",
+      "pokemon_ja": "ヤミラミ",
       "format": "double",
       "season": "M-9",
       "rule": "M-D"
     },
     {
       "rank": 46,
-      "pokemon": "雷吉艾斯",
-      "alt_name": "雷吉艾斯",
-      "slug": "regice",
-      "pokemon_en": "Regice",
-      "pokemon_ja": "レジアイス",
+      "pokemon": "多龙巴鲁托",
+      "alt_name": "多龙巴鲁托",
+      "slug": "dragapult",
+      "pokemon_en": "Dragapult",
+      "pokemon_ja": "ドラパルト",
       "format": "double",
       "season": "M-9",
       "rule": "M-D"
@@ -578,22 +578,22 @@
     },
     {
       "rank": 53,
-      "pokemon": "妖火红狐",
-      "alt_name": "妖火红狐",
-      "slug": "delphox",
-      "pokemon_en": "Delphox",
-      "pokemon_ja": "マフォクシー",
+      "pokemon": "煤炭龟",
+      "alt_name": "煤炭龟",
+      "slug": "torkoal",
+      "pokemon_en": "Torkoal",
+      "pokemon_ja": "コータス",
       "format": "double",
       "season": "M-9",
       "rule": "M-D"
     },
     {
       "rank": 54,
-      "pokemon": "煤炭龟",
-      "alt_name": "煤炭龟",
-      "slug": "torkoal",
-      "pokemon_en": "Torkoal",
-      "pokemon_ja": "コータス",
+      "pokemon": "妖火红狐",
+      "alt_name": "妖火红狐",
+      "slug": "delphox",
+      "pokemon_en": "Delphox",
+      "pokemon_ja": "マフォクシー",
       "format": "double",
       "season": "M-9",
       "rule": "M-D"
@@ -666,22 +666,22 @@
     },
     {
       "rank": 61,
-      "pokemon": "雷吉奇卡斯",
-      "alt_name": "雷吉奇卡斯",
-      "slug": "regigigas",
-      "pokemon_en": "Regigigas",
-      "pokemon_ja": "レジギガス",
+      "pokemon": "甜冷美后",
+      "alt_name": "甜冷美后",
+      "slug": "tsareena",
+      "pokemon_en": "Tsareena",
+      "pokemon_ja": "アマージョ",
       "format": "double",
       "season": "M-9",
       "rule": "M-D"
     },
     {
       "rank": 62,
-      "pokemon": "甜冷美后",
-      "alt_name": "甜冷美后",
-      "slug": "tsareena",
-      "pokemon_en": "Tsareena",
-      "pokemon_ja": "アマージョ",
+      "pokemon": "雷吉奇卡斯",
+      "alt_name": "雷吉奇卡斯",
+      "slug": "regigigas",
+      "pokemon_en": "Regigigas",
+      "pokemon_ja": "レジギガス",
       "format": "double",
       "season": "M-9",
       "rule": "M-D"
@@ -732,22 +732,22 @@
     },
     {
       "rank": 67,
-      "pokemon": "雷吉洛克",
-      "alt_name": "雷吉洛克",
-      "slug": "regirock",
-      "pokemon_en": "Regirock",
-      "pokemon_ja": "レジロック",
+      "pokemon": "一家鼠",
+      "alt_name": "一家鼠",
+      "slug": "maushold",
+      "pokemon_en": "Maushold",
+      "pokemon_ja": "イッカネズミ",
       "format": "double",
       "season": "M-9",
       "rule": "M-D"
     },
     {
       "rank": 68,
-      "pokemon": "一家鼠",
-      "alt_name": "一家鼠",
-      "slug": "maushold",
-      "pokemon_en": "Maushold",
-      "pokemon_ja": "イッカネズミ",
+      "pokemon": "雷吉洛克",
+      "alt_name": "雷吉洛克",
+      "slug": "regirock",
+      "pokemon_en": "Regirock",
+      "pokemon_ja": "レジロック",
       "format": "double",
       "season": "M-9",
       "rule": "M-D"
@@ -798,6 +798,17 @@
     },
     {
       "rank": 73,
+      "pokemon": "头巾混混",
+      "alt_name": "头巾混混",
+      "slug": "scrafty",
+      "pokemon_en": "Scrafty",
+      "pokemon_ja": "ズルズキン",
+      "format": "double",
+      "season": "M-9",
+      "rule": "M-D"
+    },
+    {
+      "rank": 74,
       "pokemon": "天蝎王",
       "alt_name": "天蝎王",
       "slug": "gliscor",
@@ -808,23 +819,12 @@
       "rule": "M-D"
     },
     {
-      "rank": 74,
+      "rank": 75,
       "pokemon": "水箭龟",
       "alt_name": "水箭龟",
       "slug": "blastoise",
       "pokemon_en": "Blastoise",
       "pokemon_ja": "カメックス",
-      "format": "double",
-      "season": "M-9",
-      "rule": "M-D"
-    },
-    {
-      "rank": 75,
-      "pokemon": "头巾混混",
-      "alt_name": "头巾混混",
-      "slug": "scrafty",
-      "pokemon_en": "Scrafty",
-      "pokemon_ja": "ズルズキン",
       "format": "double",
       "season": "M-9",
       "rule": "M-D"
@@ -853,17 +853,6 @@
     },
     {
       "rank": 78,
-      "pokemon": "象牙猪",
-      "alt_name": "象牙猪",
-      "slug": "mamoswine",
-      "pokemon_en": "Mamoswine",
-      "pokemon_ja": "マンムー",
-      "format": "double",
-      "season": "M-9",
-      "rule": "M-D"
-    },
-    {
-      "rank": 79,
       "pokemon": "谜拟丘",
       "alt_name": "谜拟丘",
       "slug": "mimikyu",
@@ -874,7 +863,7 @@
       "rule": "M-D"
     },
     {
-      "rank": 80,
+      "rank": 79,
       "pokemon": "火暴兽（洗翠的样子）",
       "alt_name": "火暴兽（洗翠的样子）",
       "slug": "typhlosion-hisui",
@@ -885,12 +874,23 @@
       "rule": "M-D"
     },
     {
-      "rank": 81,
+      "rank": 80,
       "pokemon": "索罗亚克（洗翠的样子）",
       "alt_name": "索罗亚克（洗翠的样子）",
       "slug": "zoroark-hisui",
       "pokemon_en": "Zoroark-Hisui",
       "pokemon_ja": "ゾロアーク（ヒスイのすがた）",
+      "format": "double",
+      "season": "M-9",
+      "rule": "M-D"
+    },
+    {
+      "rank": 81,
+      "pokemon": "象牙猪",
+      "alt_name": "象牙猪",
+      "slug": "mamoswine",
+      "pokemon_en": "Mamoswine",
+      "pokemon_ja": "マンムー",
       "format": "double",
       "season": "M-9",
       "rule": "M-D"
@@ -952,39 +952,17 @@
     },
     {
       "rank": 87,
-      "pokemon": "宝石海星",
-      "alt_name": "宝石海星",
-      "slug": "starmie",
-      "pokemon_en": "Starmie",
-      "pokemon_ja": "スターミー",
+      "pokemon": "袋兽",
+      "alt_name": "袋兽",
+      "slug": "kangaskhan",
+      "pokemon_en": "Kangaskhan",
+      "pokemon_ja": "ガルーラ",
       "format": "double",
       "season": "M-9",
       "rule": "M-D"
     },
     {
       "rank": 88,
-      "pokemon": "蜥蜴王",
-      "alt_name": "蜥蜴王",
-      "slug": "sceptile",
-      "pokemon_en": "Sceptile",
-      "pokemon_ja": "ジュカイン",
-      "format": "double",
-      "season": "M-9",
-      "rule": "M-D"
-    },
-    {
-      "rank": 89,
-      "pokemon": "阿勃梭鲁",
-      "alt_name": "阿勃梭鲁",
-      "slug": "absol",
-      "pokemon_en": "Absol",
-      "pokemon_ja": "アブソル",
-      "format": "double",
-      "season": "M-9",
-      "rule": "M-D"
-    },
-    {
-      "rank": 90,
       "pokemon": "狠辣椒",
       "alt_name": "狠辣椒",
       "slug": "scovillain",
@@ -995,23 +973,45 @@
       "rule": "M-D"
     },
     {
+      "rank": 89,
+      "pokemon": "蜥蜴王",
+      "alt_name": "蜥蜴王",
+      "slug": "sceptile",
+      "pokemon_en": "Sceptile",
+      "pokemon_ja": "ジュカイン",
+      "format": "double",
+      "season": "M-9",
+      "rule": "M-D"
+    },
+    {
+      "rank": 90,
+      "pokemon": "宝石海星",
+      "alt_name": "宝石海星",
+      "slug": "starmie",
+      "pokemon_en": "Starmie",
+      "pokemon_ja": "スターミー",
+      "format": "double",
+      "season": "M-9",
+      "rule": "M-D"
+    },
+    {
       "rank": 91,
-      "pokemon": "玛狃拉",
-      "alt_name": "玛狃拉",
-      "slug": "weavile",
-      "pokemon_en": "Weavile",
-      "pokemon_ja": "マニューラ",
+      "pokemon": "阿勃梭鲁",
+      "alt_name": "阿勃梭鲁",
+      "slug": "absol",
+      "pokemon_en": "Absol",
+      "pokemon_ja": "アブソル",
       "format": "double",
       "season": "M-9",
       "rule": "M-D"
     },
     {
       "rank": 92,
-      "pokemon": "袋兽",
-      "alt_name": "袋兽",
-      "slug": "kangaskhan",
-      "pokemon_en": "Kangaskhan",
-      "pokemon_ja": "ガルーラ",
+      "pokemon": "玛狃拉",
+      "alt_name": "玛狃拉",
+      "slug": "weavile",
+      "pokemon_en": "Weavile",
+      "pokemon_ja": "マニューラ",
       "format": "double",
       "season": "M-9",
       "rule": "M-D"
@@ -1029,17 +1029,6 @@
     },
     {
       "rank": 94,
-      "pokemon": "米立龙（平挺姿势）",
-      "alt_name": "米立龙（平挺姿势）",
-      "slug": "tatsugiri-stretchy",
-      "pokemon_en": "Tatsugiri-Stretchy",
-      "pokemon_ja": "シャリタツ（のびたすがた）",
-      "format": "double",
-      "season": "M-9",
-      "rule": "M-D"
-    },
-    {
-      "rank": 95,
       "pokemon": "钢铠鸦",
       "alt_name": "钢铠鸦",
       "slug": "corviknight",
@@ -1050,23 +1039,34 @@
       "rule": "M-D"
     },
     {
+      "rank": 95,
+      "pokemon": "清洗洛托姆",
+      "alt_name": "清洗洛托姆",
+      "slug": "rotom-wash",
+      "pokemon_en": "Rotom-Wash",
+      "pokemon_ja": "ウォッシュロトム",
+      "format": "double",
+      "season": "M-9",
+      "rule": "M-D"
+    },
+    {
       "rank": 96,
-      "pokemon": "修建老匠",
-      "alt_name": "修建老匠",
-      "slug": "conkeldurr",
-      "pokemon_en": "Conkeldurr",
-      "pokemon_ja": "ローブシン",
+      "pokemon": "米立龙（平挺姿势）",
+      "alt_name": "米立龙（平挺姿势）",
+      "slug": "tatsugiri-stretchy",
+      "pokemon_en": "Tatsugiri-Stretchy",
+      "pokemon_ja": "シャリタツ（のびたすがた）",
       "format": "double",
       "season": "M-9",
       "rule": "M-D"
     },
     {
       "rank": 97,
-      "pokemon": "清洗洛托姆",
-      "alt_name": "清洗洛托姆",
-      "slug": "rotom-wash",
-      "pokemon_en": "Rotom-Wash",
-      "pokemon_ja": "ウォッシュロトム",
+      "pokemon": "修建老匠",
+      "alt_name": "修建老匠",
+      "slug": "conkeldurr",
+      "pokemon_en": "Conkeldurr",
+      "pokemon_ja": "ローブシン",
       "format": "double",
       "season": "M-9",
       "rule": "M-D"
@@ -1106,22 +1106,22 @@
     },
     {
       "rank": 101,
-      "pokemon": "超坏星",
-      "alt_name": "超坏星",
-      "slug": "toxapex",
-      "pokemon_en": "Toxapex",
-      "pokemon_ja": "ドヒドイデ",
+      "pokemon": "水晶灯火灵",
+      "alt_name": "水晶灯火灵",
+      "slug": "chandelure",
+      "pokemon_en": "Chandelure",
+      "pokemon_ja": "シャンデラ",
       "format": "double",
       "season": "M-9",
       "rule": "M-D"
     },
     {
       "rank": 102,
-      "pokemon": "水晶灯火灵",
-      "alt_name": "水晶灯火灵",
-      "slug": "chandelure",
-      "pokemon_en": "Chandelure",
-      "pokemon_ja": "シャンデラ",
+      "pokemon": "超坏星",
+      "alt_name": "超坏星",
+      "slug": "toxapex",
+      "pokemon_en": "Toxapex",
+      "pokemon_ja": "ドヒドイデ",
       "format": "double",
       "season": "M-9",
       "rule": "M-D"
@@ -1139,17 +1139,6 @@
     },
     {
       "rank": 104,
-      "pokemon": "长耳兔",
-      "alt_name": "长耳兔",
-      "slug": "lopunny",
-      "pokemon_en": "Lopunny",
-      "pokemon_ja": "ミミロップ",
-      "format": "double",
-      "season": "M-9",
-      "rule": "M-D"
-    },
-    {
-      "rank": 105,
       "pokemon": "智挥猩",
       "alt_name": "智挥猩",
       "slug": "oranguru",
@@ -1160,7 +1149,7 @@
       "rule": "M-D"
     },
     {
-      "rank": 106,
+      "rank": 105,
       "pokemon": "杖尾鳞甲龙",
       "alt_name": "杖尾鳞甲龙",
       "slug": "kommo-o",
@@ -1171,23 +1160,34 @@
       "rule": "M-D"
     },
     {
+      "rank": 106,
+      "pokemon": "暴鲤龙",
+      "alt_name": "暴鲤龙",
+      "slug": "gyarados",
+      "pokemon_en": "Gyarados",
+      "pokemon_ja": "ギャラドス",
+      "format": "double",
+      "season": "M-9",
+      "rule": "M-D"
+    },
+    {
       "rank": 107,
-      "pokemon": "坚盾剑怪",
-      "alt_name": "坚盾剑怪",
-      "slug": "aegislash",
-      "pokemon_en": "Aegislash",
-      "pokemon_ja": "ギルガルド",
+      "pokemon": "长耳兔",
+      "alt_name": "长耳兔",
+      "slug": "lopunny",
+      "pokemon_en": "Lopunny",
+      "pokemon_ja": "ミミロップ",
       "format": "double",
       "season": "M-9",
       "rule": "M-D"
     },
     {
       "rank": 108,
-      "pokemon": "暴鲤龙",
-      "alt_name": "暴鲤龙",
-      "slug": "gyarados",
-      "pokemon_en": "Gyarados",
-      "pokemon_ja": "ギャラドス",
+      "pokemon": "坚盾剑怪",
+      "alt_name": "坚盾剑怪",
+      "slug": "aegislash",
+      "pokemon_en": "Aegislash",
+      "pokemon_ja": "ギルガルド",
       "format": "double",
       "season": "M-9",
       "rule": "M-D"
@@ -1216,17 +1216,6 @@
     },
     {
       "rank": 111,
-      "pokemon": "巴布土拨",
-      "alt_name": "巴布土拨",
-      "slug": "pawmot",
-      "pokemon_en": "Pawmot",
-      "pokemon_ja": "パーモット",
-      "format": "double",
-      "season": "M-9",
-      "rule": "M-D"
-    },
-    {
-      "rank": 112,
       "pokemon": "劈斧螳螂",
       "alt_name": "劈斧螳螂",
       "slug": "kleavor",
@@ -1237,29 +1226,18 @@
       "rule": "M-D"
     },
     {
+      "rank": 112,
+      "pokemon": "巴布土拨",
+      "alt_name": "巴布土拨",
+      "slug": "pawmot",
+      "pokemon_en": "Pawmot",
+      "pokemon_ja": "パーモット",
+      "format": "double",
+      "season": "M-9",
+      "rule": "M-D"
+    },
+    {
       "rank": 113,
-      "pokemon": "甲贺忍蛙",
-      "alt_name": "甲贺忍蛙",
-      "slug": "greninja",
-      "pokemon_en": "Greninja",
-      "pokemon_ja": "ゲッコウガ",
-      "format": "double",
-      "season": "M-9",
-      "rule": "M-D"
-    },
-    {
-      "rank": 114,
-      "pokemon": "加热洛托姆",
-      "alt_name": "加热洛托姆",
-      "slug": "rotom-heat",
-      "pokemon_en": "Rotom-Heat",
-      "pokemon_ja": "ヒートロトム",
-      "format": "double",
-      "season": "M-9",
-      "rule": "M-D"
-    },
-    {
-      "rank": 115,
       "pokemon": "胡地",
       "alt_name": "胡地",
       "slug": "alakazam",
@@ -1270,7 +1248,7 @@
       "rule": "M-D"
     },
     {
-      "rank": 116,
+      "rank": 114,
       "pokemon": "毕力吉翁",
       "alt_name": "毕力吉翁",
       "slug": "virizion",
@@ -1281,18 +1259,29 @@
       "rule": "M-D"
     },
     {
-      "rank": 117,
-      "pokemon": "花岩怪",
-      "alt_name": "花岩怪",
-      "slug": "spiritomb",
-      "pokemon_en": "Spiritomb",
-      "pokemon_ja": "ミカルゲ",
+      "rank": 115,
+      "pokemon": "甲贺忍蛙",
+      "alt_name": "甲贺忍蛙",
+      "slug": "greninja",
+      "pokemon_en": "Greninja",
+      "pokemon_ja": "ゲッコウガ",
       "format": "double",
       "season": "M-9",
       "rule": "M-D"
     },
     {
-      "rank": 118,
+      "rank": 116,
+      "pokemon": "加热洛托姆",
+      "alt_name": "加热洛托姆",
+      "slug": "rotom-heat",
+      "pokemon_en": "Rotom-Heat",
+      "pokemon_ja": "ヒートロトム",
+      "format": "double",
+      "season": "M-9",
+      "rule": "M-D"
+    },
+    {
+      "rank": 117,
       "pokemon": "超能艳鸵",
       "alt_name": "超能艳鸵",
       "slug": "espathra",
@@ -1303,7 +1292,7 @@
       "rule": "M-D"
     },
     {
-      "rank": 119,
+      "rank": 118,
       "pokemon": "帝王拿波",
       "alt_name": "帝王拿波",
       "slug": "empoleon",
@@ -1314,18 +1303,7 @@
       "rule": "M-D"
     },
     {
-      "rank": 120,
-      "pokemon": "玛力露丽",
-      "alt_name": "玛力露丽",
-      "slug": "azumarill",
-      "pokemon_en": "Azumarill",
-      "pokemon_ja": "マリルリ",
-      "format": "double",
-      "season": "M-9",
-      "rule": "M-D"
-    },
-    {
-      "rank": 121,
+      "rank": 119,
       "pokemon": "闪焰王牌",
       "alt_name": "闪焰王牌",
       "slug": "cinderace",
@@ -1336,18 +1314,29 @@
       "rule": "M-D"
     },
     {
-      "rank": 122,
-      "pokemon": "彩粉蝶",
-      "alt_name": "彩粉蝶",
-      "slug": "vivillon",
-      "pokemon_en": "Vivillon",
-      "pokemon_ja": "ビビヨン",
+      "rank": 120,
+      "pokemon": "花岩怪",
+      "alt_name": "花岩怪",
+      "slug": "spiritomb",
+      "pokemon_en": "Spiritomb",
+      "pokemon_ja": "ミカルゲ",
       "format": "double",
       "season": "M-9",
       "rule": "M-D"
     },
     {
-      "rank": 123,
+      "rank": 121,
+      "pokemon": "玛力露丽",
+      "alt_name": "玛力露丽",
+      "slug": "azumarill",
+      "pokemon_en": "Azumarill",
+      "pokemon_ja": "マリルリ",
+      "format": "double",
+      "season": "M-9",
+      "rule": "M-D"
+    },
+    {
+      "rank": 122,
       "pokemon": "泥偶巨人",
       "alt_name": "泥偶巨人",
       "slug": "golurk",
@@ -1358,23 +1347,34 @@
       "rule": "M-D"
     },
     {
+      "rank": 123,
+      "pokemon": "彩粉蝶",
+      "alt_name": "彩粉蝶",
+      "slug": "vivillon",
+      "pokemon_en": "Vivillon",
+      "pokemon_ja": "ビビヨン",
+      "format": "double",
+      "season": "M-9",
+      "rule": "M-D"
+    },
+    {
       "rank": 124,
-      "pokemon": "差不多娃娃",
-      "alt_name": "差不多娃娃",
-      "slug": "audino",
-      "pokemon_en": "Audino",
-      "pokemon_ja": "タブンネ",
+      "pokemon": "八爪武师",
+      "alt_name": "八爪武师",
+      "slug": "grapploct",
+      "pokemon_en": "Grapploct",
+      "pokemon_ja": "オトスパス",
       "format": "double",
       "season": "M-9",
       "rule": "M-D"
     },
     {
       "rank": 125,
-      "pokemon": "八爪武师",
-      "alt_name": "八爪武师",
-      "slug": "grapploct",
-      "pokemon_en": "Grapploct",
-      "pokemon_ja": "オトスパス",
+      "pokemon": "差不多娃娃",
+      "alt_name": "差不多娃娃",
+      "slug": "audino",
+      "pokemon_en": "Audino",
+      "pokemon_ja": "タブンネ",
       "format": "double",
       "season": "M-9",
       "rule": "M-D"
@@ -1447,22 +1447,22 @@
     },
     {
       "rank": 132,
-      "pokemon": "海豚侠",
-      "alt_name": "海豚侠",
-      "slug": "palafin",
-      "pokemon_en": "Palafin",
-      "pokemon_ja": "イルカマン",
+      "pokemon": "摔角鹰人",
+      "alt_name": "摔角鹰人",
+      "slug": "hawlucha",
+      "pokemon_en": "Hawlucha",
+      "pokemon_ja": "ルチャブル",
       "format": "double",
       "season": "M-9",
       "rule": "M-D"
     },
     {
       "rank": 133,
-      "pokemon": "摔角鹰人",
-      "alt_name": "摔角鹰人",
-      "slug": "hawlucha",
-      "pokemon_en": "Hawlucha",
-      "pokemon_ja": "ルチャブル",
+      "pokemon": "海豚侠",
+      "alt_name": "海豚侠",
+      "slug": "palafin",
+      "pokemon_en": "Palafin",
+      "pokemon_ja": "イルカマン",
       "format": "double",
       "season": "M-9",
       "rule": "M-D"
@@ -1524,11 +1524,11 @@
     },
     {
       "rank": 139,
-      "pokemon": "超能妙喵",
-      "alt_name": "超能妙喵",
-      "slug": "meowstic",
-      "pokemon_en": "Meowstic",
-      "pokemon_ja": "ニャオニクス",
+      "pokemon": "雷伊布",
+      "alt_name": "雷伊布",
+      "slug": "jolteon",
+      "pokemon_en": "Jolteon",
+      "pokemon_ja": "サンダース",
       "format": "double",
       "season": "M-9",
       "rule": "M-D"
@@ -1557,6 +1557,17 @@
     },
     {
       "rank": 142,
+      "pokemon": "超能妙喵",
+      "alt_name": "超能妙喵",
+      "slug": "meowstic",
+      "pokemon_en": "Meowstic",
+      "pokemon_ja": "ニャオニクス",
+      "format": "double",
+      "season": "M-9",
+      "rule": "M-D"
+    },
+    {
+      "rank": 143,
       "pokemon": "月亮伊布",
       "alt_name": "月亮伊布",
       "slug": "umbreon",
@@ -1567,34 +1578,23 @@
       "rule": "M-D"
     },
     {
-      "rank": 143,
-      "pokemon": "雷伊布",
-      "alt_name": "雷伊布",
-      "slug": "jolteon",
-      "pokemon_en": "Jolteon",
-      "pokemon_ja": "サンダース",
-      "format": "double",
-      "season": "M-9",
-      "rule": "M-D"
-    },
-    {
       "rank": 144,
-      "pokemon": "盔甲鸟",
-      "alt_name": "盔甲鸟",
-      "slug": "skarmory",
-      "pokemon_en": "Skarmory",
-      "pokemon_ja": "エアームド",
+      "pokemon": "墓扬犬",
+      "alt_name": "墓扬犬",
+      "slug": "houndstone",
+      "pokemon_en": "Houndstone",
+      "pokemon_ja": "ハカドッグ",
       "format": "double",
       "season": "M-9",
       "rule": "M-D"
     },
     {
       "rank": 145,
-      "pokemon": "墓扬犬",
-      "alt_name": "墓扬犬",
-      "slug": "houndstone",
-      "pokemon_en": "Houndstone",
-      "pokemon_ja": "ハカドッグ",
+      "pokemon": "盔甲鸟",
+      "alt_name": "盔甲鸟",
+      "slug": "skarmory",
+      "pokemon_en": "Skarmory",
+      "pokemon_ja": "エアームド",
       "format": "double",
       "season": "M-9",
       "rule": "M-D"
@@ -1612,6 +1612,17 @@
     },
     {
       "rank": 147,
+      "pokemon": "风速狗",
+      "alt_name": "风速狗",
+      "slug": "arcanine",
+      "pokemon_en": "Arcanine",
+      "pokemon_ja": "ウインディ",
+      "format": "double",
+      "season": "M-9",
+      "rule": "M-D"
+    },
+    {
+      "rank": 148,
       "pokemon": "大钢蛇",
       "alt_name": "大钢蛇",
       "slug": "steelix",
@@ -1622,23 +1633,12 @@
       "rule": "M-D"
     },
     {
-      "rank": 148,
+      "rank": 149,
       "pokemon": "麻麻鳗鱼王",
       "alt_name": "麻麻鳗鱼王",
       "slug": "eelektross",
       "pokemon_en": "Eelektross",
       "pokemon_ja": "シビルドン",
-      "format": "double",
-      "season": "M-9",
-      "rule": "M-D"
-    },
-    {
-      "rank": 149,
-      "pokemon": "流氓鳄",
-      "alt_name": "流氓鳄",
-      "slug": "krookodile",
-      "pokemon_en": "Krookodile",
-      "pokemon_ja": "ワルビアル",
       "format": "double",
       "season": "M-9",
       "rule": "M-D"
@@ -1656,28 +1656,17 @@
     },
     {
       "rank": 151,
-      "pokemon": "河马兽",
-      "alt_name": "河马兽",
-      "slug": "hippowdon",
-      "pokemon_en": "Hippowdon",
-      "pokemon_ja": "カバルドン",
+      "pokemon": "流氓鳄",
+      "alt_name": "流氓鳄",
+      "slug": "krookodile",
+      "pokemon_en": "Krookodile",
+      "pokemon_ja": "ワルビアル",
       "format": "double",
       "season": "M-9",
       "rule": "M-D"
     },
     {
       "rank": 152,
-      "pokemon": "风速狗",
-      "alt_name": "风速狗",
-      "slug": "arcanine",
-      "pokemon_en": "Arcanine",
-      "pokemon_ja": "ウインディ",
-      "format": "double",
-      "season": "M-9",
-      "rule": "M-D"
-    },
-    {
-      "rank": 153,
       "pokemon": "百变怪",
       "alt_name": "百变怪",
       "slug": "ditto",
@@ -1688,29 +1677,18 @@
       "rule": "M-D"
     },
     {
+      "rank": 153,
+      "pokemon": "河马兽",
+      "alt_name": "河马兽",
+      "slug": "hippowdon",
+      "pokemon_en": "Hippowdon",
+      "pokemon_ja": "カバルドン",
+      "format": "double",
+      "season": "M-9",
+      "rule": "M-D"
+    },
+    {
       "rank": 154,
-      "pokemon": "烈焰猴",
-      "alt_name": "烈焰猴",
-      "slug": "infernape",
-      "pokemon_en": "Infernape",
-      "pokemon_ja": "ゴウカザル",
-      "format": "double",
-      "season": "M-9",
-      "rule": "M-D"
-    },
-    {
-      "rank": 155,
-      "pokemon": "火炎狮",
-      "alt_name": "火炎狮",
-      "slug": "pyroar",
-      "pokemon_en": "Pyroar",
-      "pokemon_ja": "カエンジシ",
-      "format": "double",
-      "season": "M-9",
-      "rule": "M-D"
-    },
-    {
-      "rank": 156,
       "pokemon": "骨纹巨声鳄",
       "alt_name": "骨纹巨声鳄",
       "slug": "skeledirge",
@@ -1721,7 +1699,7 @@
       "rule": "M-D"
     },
     {
-      "rank": 157,
+      "rank": 155,
       "pokemon": "葱游兵",
       "alt_name": "葱游兵",
       "slug": "sirfetch-d",
@@ -1732,7 +1710,18 @@
       "rule": "M-D"
     },
     {
-      "rank": 158,
+      "rank": 156,
+      "pokemon": "烈焰猴",
+      "alt_name": "烈焰猴",
+      "slug": "infernape",
+      "pokemon_en": "Infernape",
+      "pokemon_ja": "ゴウカザル",
+      "format": "double",
+      "season": "M-9",
+      "rule": "M-D"
+    },
+    {
+      "rank": 157,
       "pokemon": "霜奶仙",
       "alt_name": "霜奶仙",
       "slug": "alcremie",
@@ -1743,18 +1732,7 @@
       "rule": "M-D"
     },
     {
-      "rank": 159,
-      "pokemon": "噗噗猪",
-      "alt_name": "噗噗猪",
-      "slug": "grumpig",
-      "pokemon_en": "Grumpig",
-      "pokemon_ja": "ブーピッグ",
-      "format": "double",
-      "season": "M-9",
-      "rule": "M-D"
-    },
-    {
-      "rank": 160,
+      "rank": 158,
       "pokemon": "大针蜂",
       "alt_name": "大针蜂",
       "slug": "beedrill",
@@ -1765,18 +1743,29 @@
       "rule": "M-D"
     },
     {
-      "rank": 161,
-      "pokemon": "双倍多多冰",
-      "alt_name": "双倍多多冰",
-      "slug": "vanilluxe",
-      "pokemon_en": "Vanilluxe",
-      "pokemon_ja": "バイバニラ",
+      "rank": 159,
+      "pokemon": "火炎狮",
+      "alt_name": "火炎狮",
+      "slug": "pyroar",
+      "pokemon_en": "Pyroar",
+      "pokemon_ja": "カエンジシ",
       "format": "double",
       "season": "M-9",
       "rule": "M-D"
     },
     {
-      "rank": 162,
+      "rank": 160,
+      "pokemon": "九尾",
+      "alt_name": "九尾",
+      "slug": "ninetales",
+      "pokemon_en": "Ninetales",
+      "pokemon_ja": "キュウコン",
+      "format": "double",
+      "season": "M-9",
+      "rule": "M-D"
+    },
+    {
+      "rank": 161,
       "pokemon": "君主蛇",
       "alt_name": "君主蛇",
       "slug": "serperior",
@@ -1787,12 +1776,23 @@
       "rule": "M-D"
     },
     {
+      "rank": 162,
+      "pokemon": "噗噗猪",
+      "alt_name": "噗噗猪",
+      "slug": "grumpig",
+      "pokemon_en": "Grumpig",
+      "pokemon_ja": "ブーピッグ",
+      "format": "double",
+      "season": "M-9",
+      "rule": "M-D"
+    },
+    {
       "rank": 163,
-      "pokemon": "九尾",
-      "alt_name": "九尾",
-      "slug": "ninetales",
-      "pokemon_en": "Ninetales",
-      "pokemon_ja": "キュウコン",
+      "pokemon": "双倍多多冰",
+      "alt_name": "双倍多多冰",
+      "slug": "vanilluxe",
+      "pokemon_en": "Vanilluxe",
+      "pokemon_ja": "バイバニラ",
       "format": "double",
       "season": "M-9",
       "rule": "M-D"
@@ -1821,11 +1821,11 @@
     },
     {
       "rank": 166,
-      "pokemon": "冰鬼护",
-      "alt_name": "冰鬼护",
-      "slug": "glalie",
-      "pokemon_en": "Glalie",
-      "pokemon_ja": "オニゴーリ",
+      "pokemon": "赫拉克罗斯",
+      "alt_name": "赫拉克罗斯",
+      "slug": "heracross",
+      "pokemon_en": "Heracross",
+      "pokemon_ja": "ヘラクロス",
       "format": "double",
       "season": "M-9",
       "rule": "M-D"
@@ -1843,50 +1843,17 @@
     },
     {
       "rank": 168,
-      "pokemon": "赫拉克罗斯",
-      "alt_name": "赫拉克罗斯",
-      "slug": "heracross",
-      "pokemon_en": "Heracross",
-      "pokemon_ja": "ヘラクロス",
+      "pokemon": "冰鬼护",
+      "alt_name": "冰鬼护",
+      "slug": "glalie",
+      "pokemon_en": "Glalie",
+      "pokemon_ja": "オニゴーリ",
       "format": "double",
       "season": "M-9",
       "rule": "M-D"
     },
     {
       "rank": 169,
-      "pokemon": "鬃岩狼人（黄昏的样子）",
-      "alt_name": "鬃岩狼人（黄昏的样子）",
-      "slug": "lycanroc-dusk",
-      "pokemon_en": "Lycanroc-Dusk",
-      "pokemon_ja": "ルガルガン（たそがれのすがた）",
-      "format": "double",
-      "season": "M-9",
-      "rule": "M-D"
-    },
-    {
-      "rank": 170,
-      "pokemon": "酷豹",
-      "alt_name": "酷豹",
-      "slug": "liepard",
-      "pokemon_en": "Liepard",
-      "pokemon_ja": "レパルダス",
-      "format": "double",
-      "season": "M-9",
-      "rule": "M-D"
-    },
-    {
-      "rank": 171,
-      "pokemon": "诅咒娃娃",
-      "alt_name": "诅咒娃娃",
-      "slug": "banette",
-      "pokemon_en": "Banette",
-      "pokemon_ja": "ジュペッタ",
-      "format": "double",
-      "season": "M-9",
-      "rule": "M-D"
-    },
-    {
-      "rank": 172,
       "pokemon": "毒藻龙",
       "alt_name": "毒藻龙",
       "slug": "dragalge",
@@ -1897,7 +1864,29 @@
       "rule": "M-D"
     },
     {
-      "rank": 173,
+      "rank": 170,
+      "pokemon": "诅咒娃娃",
+      "alt_name": "诅咒娃娃",
+      "slug": "banette",
+      "pokemon_en": "Banette",
+      "pokemon_ja": "ジュペッタ",
+      "format": "double",
+      "season": "M-9",
+      "rule": "M-D"
+    },
+    {
+      "rank": 171,
+      "pokemon": "鬃岩狼人（黄昏的样子）",
+      "alt_name": "鬃岩狼人（黄昏的样子）",
+      "slug": "lycanroc-dusk",
+      "pokemon_en": "Lycanroc-Dusk",
+      "pokemon_ja": "ルガルガン（たそがれのすがた）",
+      "format": "double",
+      "season": "M-9",
+      "rule": "M-D"
+    },
+    {
+      "rank": 172,
       "pokemon": "电龙",
       "alt_name": "电龙",
       "slug": "ampharos",
@@ -1908,12 +1897,23 @@
       "rule": "M-D"
     },
     {
-      "rank": 174,
+      "rank": 173,
       "pokemon": "变隐龙",
       "alt_name": "变隐龙",
       "slug": "kecleon",
       "pokemon_en": "Kecleon",
       "pokemon_ja": "カクレオン",
+      "format": "double",
+      "season": "M-9",
+      "rule": "M-D"
+    },
+    {
+      "rank": 174,
+      "pokemon": "酷豹",
+      "alt_name": "酷豹",
+      "slug": "liepard",
+      "pokemon_en": "Liepard",
+      "pokemon_ja": "レパルダス",
       "format": "double",
       "season": "M-9",
       "rule": "M-D"
@@ -1964,17 +1964,6 @@
     },
     {
       "rank": 179,
-      "pokemon": "狙射树枭（洗翠的样子）",
-      "alt_name": "狙射树枭（洗翠的样子）",
-      "slug": "decidueye-hisui",
-      "pokemon_en": "Decidueye-Hisui",
-      "pokemon_ja": "ジュナイパー（ヒスイのすがた）",
-      "format": "double",
-      "season": "M-9",
-      "rule": "M-D"
-    },
-    {
-      "rank": 180,
       "pokemon": "好胜毛蟹",
       "alt_name": "好胜毛蟹",
       "slug": "crabominable",
@@ -1985,7 +1974,7 @@
       "rule": "M-D"
     },
     {
-      "rank": 181,
+      "rank": 180,
       "pokemon": "颤弦蝾螈",
       "alt_name": "颤弦蝾螈",
       "slug": "toxtricity",
@@ -1996,7 +1985,7 @@
       "rule": "M-D"
     },
     {
-      "rank": 182,
+      "rank": 181,
       "pokemon": "布里卡隆",
       "alt_name": "布里卡隆",
       "slug": "chesnaught",
@@ -2007,12 +1996,23 @@
       "rule": "M-D"
     },
     {
-      "rank": 183,
+      "rank": 182,
       "pokemon": "怪力",
       "alt_name": "怪力",
       "slug": "machamp",
       "pokemon_en": "Machamp",
       "pokemon_ja": "カイリキー",
+      "format": "double",
+      "season": "M-9",
+      "rule": "M-D"
+    },
+    {
+      "rank": 183,
+      "pokemon": "狙射树枭（洗翠的样子）",
+      "alt_name": "狙射树枭（洗翠的样子）",
+      "slug": "decidueye-hisui",
+      "pokemon_en": "Decidueye-Hisui",
+      "pokemon_ja": "ジュナイパー（ヒスイのすがた）",
       "format": "double",
       "season": "M-9",
       "rule": "M-D"
@@ -2041,28 +2041,6 @@
     },
     {
       "rank": 186,
-      "pokemon": "芳香精",
-      "alt_name": "芳香精",
-      "slug": "aromatisse",
-      "pokemon_en": "Aromatisse",
-      "pokemon_ja": "フレフワン",
-      "format": "double",
-      "season": "M-9",
-      "rule": "M-D"
-    },
-    {
-      "rank": 187,
-      "pokemon": "几何雪花",
-      "alt_name": "几何雪花",
-      "slug": "cryogonal",
-      "pokemon_en": "Cryogonal",
-      "pokemon_ja": "フリージオ",
-      "format": "double",
-      "season": "M-9",
-      "rule": "M-D"
-    },
-    {
-      "rank": 188,
       "pokemon": "钢炮臂虾",
       "alt_name": "钢炮臂虾",
       "slug": "clawitzer",
@@ -2073,7 +2051,7 @@
       "rule": "M-D"
     },
     {
-      "rank": 189,
+      "rank": 187,
       "pokemon": "冰雪巨龙",
       "alt_name": "冰雪巨龙",
       "slug": "aurorus",
@@ -2084,7 +2062,18 @@
       "rule": "M-D"
     },
     {
-      "rank": 190,
+      "rank": 188,
+      "pokemon": "芳香精",
+      "alt_name": "芳香精",
+      "slug": "aromatisse",
+      "pokemon_en": "Aromatisse",
+      "pokemon_ja": "フレフワン",
+      "format": "double",
+      "season": "M-9",
+      "rule": "M-D"
+    },
+    {
+      "rank": 189,
       "pokemon": "焰后蜥",
       "alt_name": "焰后蜥",
       "slug": "salazzle",
@@ -2095,29 +2084,18 @@
       "rule": "M-D"
     },
     {
+      "rank": 190,
+      "pokemon": "几何雪花",
+      "alt_name": "几何雪花",
+      "slug": "cryogonal",
+      "pokemon_en": "Cryogonal",
+      "pokemon_ja": "フリージオ",
+      "format": "double",
+      "season": "M-9",
+      "rule": "M-D"
+    },
+    {
       "rank": 191,
-      "pokemon": "踏冰人偶",
-      "alt_name": "踏冰人偶",
-      "slug": "mr-rime",
-      "pokemon_en": "Mr. Rime",
-      "pokemon_ja": "バリコオル",
-      "format": "double",
-      "season": "M-9",
-      "rule": "M-D"
-    },
-    {
-      "rank": 192,
-      "pokemon": "风铃铃",
-      "alt_name": "风铃铃",
-      "slug": "chimecho",
-      "pokemon_en": "Chimecho",
-      "pokemon_ja": "チリーン",
-      "format": "double",
-      "season": "M-9",
-      "rule": "M-D"
-    },
-    {
-      "rank": 193,
       "pokemon": "光电伞蜥",
       "alt_name": "光电伞蜥",
       "slug": "heliolisk",
@@ -2128,7 +2106,18 @@
       "rule": "M-D"
     },
     {
-      "rank": 194,
+      "rank": 192,
+      "pokemon": "踏冰人偶",
+      "alt_name": "踏冰人偶",
+      "slug": "mr-rime",
+      "pokemon_en": "Mr. Rime",
+      "pokemon_ja": "バリコオル",
+      "format": "double",
+      "season": "M-9",
+      "rule": "M-D"
+    },
+    {
+      "rank": 193,
       "pokemon": "黑鲁加",
       "alt_name": "黑鲁加",
       "slug": "houndoom",
@@ -2139,12 +2128,23 @@
       "rule": "M-D"
     },
     {
-      "rank": 195,
+      "rank": 194,
       "pokemon": "魔墙人偶",
       "alt_name": "魔墙人偶",
       "slug": "mr-mime",
       "pokemon_en": "Mr. Mime",
       "pokemon_ja": "バリヤード",
+      "format": "double",
+      "season": "M-9",
+      "rule": "M-D"
+    },
+    {
+      "rank": 195,
+      "pokemon": "电飞鼠",
+      "alt_name": "电飞鼠",
+      "slug": "emolga",
+      "pokemon_en": "Emolga",
+      "pokemon_ja": "エモンガ",
       "format": "double",
       "season": "M-9",
       "rule": "M-D"
@@ -2162,11 +2162,11 @@
     },
     {
       "rank": 197,
-      "pokemon": "电飞鼠",
-      "alt_name": "电飞鼠",
-      "slug": "emolga",
-      "pokemon_en": "Emolga",
-      "pokemon_ja": "エモンガ",
+      "pokemon": "风铃铃",
+      "alt_name": "风铃铃",
+      "slug": "chimecho",
+      "pokemon_en": "Chimecho",
+      "pokemon_ja": "チリーン",
       "format": "double",
       "season": "M-9",
       "rule": "M-D"
@@ -2184,6 +2184,17 @@
     },
     {
       "rank": 199,
+      "pokemon": "炎武王",
+      "alt_name": "炎武王",
+      "slug": "emboar",
+      "pokemon_en": "Emboar",
+      "pokemon_ja": "エンブオー",
+      "format": "double",
+      "season": "M-9",
+      "rule": "M-D"
+    },
+    {
+      "rank": 200,
       "pokemon": "超能妙喵（雌性的样子）",
       "alt_name": "超能妙喵（雌性的样子）",
       "slug": "meowstic-f",
@@ -2194,23 +2205,12 @@
       "rule": "M-D"
     },
     {
-      "rank": 200,
+      "rank": 201,
       "pokemon": "水伊布",
       "alt_name": "水伊布",
       "slug": "vaporeon",
       "pokemon_en": "Vaporeon",
       "pokemon_ja": "シャワーズ",
-      "format": "double",
-      "season": "M-9",
-      "rule": "M-D"
-    },
-    {
-      "rank": 201,
-      "pokemon": "蜜集大蛇",
-      "alt_name": "蜜集大蛇",
-      "slug": "hydrapple",
-      "pokemon_en": "Hydrapple",
-      "pokemon_ja": "カミツオロチ",
       "format": "double",
       "season": "M-9",
       "rule": "M-D"
@@ -2228,39 +2228,17 @@
     },
     {
       "rank": 203,
-      "pokemon": "毒骷蛙",
-      "alt_name": "毒骷蛙",
-      "slug": "toxicroak",
-      "pokemon_en": "Toxicroak",
-      "pokemon_ja": "ドクロッグ",
+      "pokemon": "蜜集大蛇",
+      "alt_name": "蜜集大蛇",
+      "slug": "hydrapple",
+      "pokemon_en": "Hydrapple",
+      "pokemon_ja": "カミツオロチ",
       "format": "double",
       "season": "M-9",
       "rule": "M-D"
     },
     {
       "rank": 204,
-      "pokemon": "奥利瓦",
-      "alt_name": "奥利瓦",
-      "slug": "arboliva",
-      "pokemon_en": "Arboliva",
-      "pokemon_ja": "オリーヴァ",
-      "format": "double",
-      "season": "M-9",
-      "rule": "M-D"
-    },
-    {
-      "rank": 205,
-      "pokemon": "炎武王",
-      "alt_name": "炎武王",
-      "slug": "emboar",
-      "pokemon_en": "Emboar",
-      "pokemon_ja": "エンブオー",
-      "format": "double",
-      "season": "M-9",
-      "rule": "M-D"
-    },
-    {
-      "rank": 206,
       "pokemon": "太阳伊布",
       "alt_name": "太阳伊布",
       "slug": "espeon",
@@ -2271,12 +2249,34 @@
       "rule": "M-D"
     },
     {
-      "rank": 207,
+      "rank": 205,
       "pokemon": "颤弦蝾螈（低调的样子）",
       "alt_name": "颤弦蝾螈（低调的样子）",
       "slug": "toxtricity-low-key",
       "pokemon_en": "Toxtricity-Low Key",
       "pokemon_ja": "ストリンダー（ローなすがた）",
+      "format": "double",
+      "season": "M-9",
+      "rule": "M-D"
+    },
+    {
+      "rank": 206,
+      "pokemon": "奥利瓦",
+      "alt_name": "奥利瓦",
+      "slug": "arboliva",
+      "pokemon_en": "Arboliva",
+      "pokemon_ja": "オリーヴァ",
+      "format": "double",
+      "season": "M-9",
+      "rule": "M-D"
+    },
+    {
+      "rank": 207,
+      "pokemon": "毒骷蛙",
+      "alt_name": "毒骷蛙",
+      "slug": "toxicroak",
+      "pokemon_en": "Toxicroak",
+      "pokemon_ja": "ドクロッグ",
       "format": "double",
       "season": "M-9",
       "rule": "M-D"
@@ -2338,22 +2338,22 @@
     },
     {
       "rank": 213,
-      "pokemon": "叶伊布",
-      "alt_name": "叶伊布",
-      "slug": "leafeon",
-      "pokemon_en": "Leafeon",
-      "pokemon_ja": "リーフィア",
+      "pokemon": "皮卡丘",
+      "alt_name": "皮卡丘",
+      "slug": "pikachu",
+      "pokemon_en": "Pikachu",
+      "pokemon_ja": "ピカチュウ",
       "format": "double",
       "season": "M-9",
       "rule": "M-D"
     },
     {
       "rank": 214,
-      "pokemon": "皮卡丘",
-      "alt_name": "皮卡丘",
-      "slug": "pikachu",
-      "pokemon_en": "Pikachu",
-      "pokemon_ja": "ピカチュウ",
+      "pokemon": "叶伊布",
+      "alt_name": "叶伊布",
+      "slug": "leafeon",
+      "pokemon_en": "Leafeon",
+      "pokemon_ja": "リーフィア",
       "format": "double",
       "season": "M-9",
       "rule": "M-D"
@@ -2382,17 +2382,6 @@
     },
     {
       "rank": 217,
-      "pokemon": "花洁夫人",
-      "alt_name": "花洁夫人",
-      "slug": "florges",
-      "pokemon_en": "Florges",
-      "pokemon_ja": "フラージェス",
-      "format": "double",
-      "season": "M-9",
-      "rule": "M-D"
-    },
-    {
-      "rank": 218,
       "pokemon": "朽木妖",
       "alt_name": "朽木妖",
       "slug": "trevenant",
@@ -2403,29 +2392,7 @@
       "rule": "M-D"
     },
     {
-      "rank": 219,
-      "pokemon": "伦琴猫",
-      "alt_name": "伦琴猫",
-      "slug": "luxray",
-      "pokemon_en": "Luxray",
-      "pokemon_ja": "レントラー",
-      "format": "double",
-      "season": "M-9",
-      "rule": "M-D"
-    },
-    {
-      "rank": 220,
-      "pokemon": "猫老大（阿罗拉的样子）",
-      "alt_name": "猫老大（阿罗拉的样子）",
-      "slug": "persian-alola",
-      "pokemon_en": "Persian-Alola",
-      "pokemon_ja": "ペルシアン（アローラのすがた）",
-      "format": "double",
-      "season": "M-9",
-      "rule": "M-D"
-    },
-    {
-      "rank": 221,
+      "rank": 218,
       "pokemon": "喵头目",
       "alt_name": "喵头目",
       "slug": "perrserker",
@@ -2436,18 +2403,29 @@
       "rule": "M-D"
     },
     {
-      "rank": 222,
-      "pokemon": "冰岩怪（洗翠的样子）",
-      "alt_name": "冰岩怪（洗翠的样子）",
-      "slug": "avalugg-hisui",
-      "pokemon_en": "Avalugg-Hisui",
-      "pokemon_ja": "クレベース（ヒスイのすがた）",
+      "rank": 219,
+      "pokemon": "花洁夫人",
+      "alt_name": "花洁夫人",
+      "slug": "florges",
+      "pokemon_en": "Florges",
+      "pokemon_ja": "フラージェス",
       "format": "double",
       "season": "M-9",
       "rule": "M-D"
     },
     {
-      "rank": 223,
+      "rank": 220,
+      "pokemon": "伦琴猫",
+      "alt_name": "伦琴猫",
+      "slug": "luxray",
+      "pokemon_en": "Luxray",
+      "pokemon_ja": "レントラー",
+      "format": "double",
+      "season": "M-9",
+      "rule": "M-D"
+    },
+    {
+      "rank": 221,
       "pokemon": "火暴兽",
       "alt_name": "火暴兽",
       "slug": "typhlosion",
@@ -2458,40 +2436,18 @@
       "rule": "M-D"
     },
     {
-      "rank": 224,
-      "pokemon": "南瓜怪人（巨颗种）",
-      "alt_name": "南瓜怪人（巨颗种）",
-      "slug": "gourgeist-super",
-      "pokemon_en": "Gourgeist-Super",
-      "pokemon_ja": "パンプジン（ギガだましゅ）",
+      "rank": 222,
+      "pokemon": "猫老大（阿罗拉的样子）",
+      "alt_name": "猫老大（阿罗拉的样子）",
+      "slug": "persian-alola",
+      "pokemon_en": "Persian-Alola",
+      "pokemon_ja": "ペルシアン（アローラのすがた）",
       "format": "double",
       "season": "M-9",
       "rule": "M-D"
     },
     {
-      "rank": 225,
-      "pokemon": "结冰洛托姆",
-      "alt_name": "结冰洛托姆",
-      "slug": "rotom-frost",
-      "pokemon_en": "Rotom-Frost",
-      "pokemon_ja": "フロストロトム",
-      "format": "double",
-      "season": "M-9",
-      "rule": "M-D"
-    },
-    {
-      "rank": 226,
-      "pokemon": "霸王花",
-      "alt_name": "霸王花",
-      "slug": "vileplume",
-      "pokemon_en": "Vileplume",
-      "pokemon_ja": "ラフレシア",
-      "format": "double",
-      "season": "M-9",
-      "rule": "M-D"
-    },
-    {
-      "rank": 227,
+      "rank": 223,
       "pokemon": "狂欢浪舞鸭",
       "alt_name": "狂欢浪舞鸭",
       "slug": "quaquaval",
@@ -2502,7 +2458,29 @@
       "rule": "M-D"
     },
     {
-      "rank": 228,
+      "rank": 224,
+      "pokemon": "冰岩怪（洗翠的样子）",
+      "alt_name": "冰岩怪（洗翠的样子）",
+      "slug": "avalugg-hisui",
+      "pokemon_en": "Avalugg-Hisui",
+      "pokemon_ja": "クレベース（ヒスイのすがた）",
+      "format": "double",
+      "season": "M-9",
+      "rule": "M-D"
+    },
+    {
+      "rank": 225,
+      "pokemon": "霸王花",
+      "alt_name": "霸王花",
+      "slug": "vileplume",
+      "pokemon_en": "Vileplume",
+      "pokemon_ja": "ラフレシア",
+      "format": "double",
+      "season": "M-9",
+      "rule": "M-D"
+    },
+    {
+      "rank": 226,
       "pokemon": "战槌龙",
       "alt_name": "战槌龙",
       "slug": "rampardos",
@@ -2513,7 +2491,18 @@
       "rule": "M-D"
     },
     {
-      "rank": 229,
+      "rank": 227,
+      "pokemon": "南瓜怪人（巨颗种）",
+      "alt_name": "南瓜怪人（巨颗种）",
+      "slug": "gourgeist-super",
+      "pokemon_en": "Gourgeist-Super",
+      "pokemon_ja": "パンプジン（ギガだましゅ）",
+      "format": "double",
+      "season": "M-9",
+      "rule": "M-D"
+    },
+    {
+      "rank": 228,
       "pokemon": "霸道熊猫",
       "alt_name": "霸道熊猫",
       "slug": "pangoro",
@@ -2524,23 +2513,34 @@
       "rule": "M-D"
     },
     {
+      "rank": 229,
+      "pokemon": "结冰洛托姆",
+      "alt_name": "结冰洛托姆",
+      "slug": "rotom-frost",
+      "pokemon_en": "Rotom-Frost",
+      "pokemon_ja": "フロストロトム",
+      "format": "double",
+      "season": "M-9",
+      "rule": "M-D"
+    },
+    {
       "rank": 230,
-      "pokemon": "胖可丁",
-      "alt_name": "胖可丁",
-      "slug": "wigglytuff",
-      "pokemon_en": "Wigglytuff",
-      "pokemon_ja": "プクリン",
+      "pokemon": "胖甜妮",
+      "alt_name": "胖甜妮",
+      "slug": "slurpuff",
+      "pokemon_en": "Slurpuff",
+      "pokemon_ja": "ペロリーム",
       "format": "double",
       "season": "M-9",
       "rule": "M-D"
     },
     {
       "rank": 231,
-      "pokemon": "胖甜妮",
-      "alt_name": "胖甜妮",
-      "slug": "slurpuff",
-      "pokemon_en": "Slurpuff",
-      "pokemon_ja": "ペロリーム",
+      "pokemon": "胖可丁",
+      "alt_name": "胖可丁",
+      "slug": "wigglytuff",
+      "pokemon_en": "Wigglytuff",
+      "pokemon_ja": "プクリン",
       "format": "double",
       "season": "M-9",
       "rule": "M-D"
@@ -2558,39 +2558,6 @@
     },
     {
       "rank": 233,
-      "pokemon": "罗丝雷朵",
-      "alt_name": "罗丝雷朵",
-      "slug": "roserade",
-      "pokemon_en": "Roserade",
-      "pokemon_ja": "ロズレイド",
-      "format": "double",
-      "season": "M-9",
-      "rule": "M-D"
-    },
-    {
-      "rank": 234,
-      "pokemon": "莫鲁贝可",
-      "alt_name": "莫鲁贝可",
-      "slug": "morpeko",
-      "pokemon_en": "Morpeko",
-      "pokemon_ja": "モルペコ",
-      "format": "double",
-      "season": "M-9",
-      "rule": "M-D"
-    },
-    {
-      "rank": 235,
-      "pokemon": "索罗亚克",
-      "alt_name": "索罗亚克",
-      "slug": "zoroark",
-      "pokemon_en": "Zoroark",
-      "pokemon_ja": "ゾロアーク",
-      "format": "double",
-      "season": "M-9",
-      "rule": "M-D"
-    },
-    {
-      "rank": 236,
       "pokemon": "盐石巨灵",
       "alt_name": "盐石巨灵",
       "slug": "garganacl",
@@ -2601,40 +2568,40 @@
       "rule": "M-D"
     },
     {
+      "rank": 234,
+      "pokemon": "索罗亚克",
+      "alt_name": "索罗亚克",
+      "slug": "zoroark",
+      "pokemon_en": "Zoroark",
+      "pokemon_ja": "ゾロアーク",
+      "format": "double",
+      "season": "M-9",
+      "rule": "M-D"
+    },
+    {
+      "rank": 235,
+      "pokemon": "罗丝雷朵",
+      "alt_name": "罗丝雷朵",
+      "slug": "roserade",
+      "pokemon_en": "Roserade",
+      "pokemon_ja": "ロズレイド",
+      "format": "double",
+      "season": "M-9",
+      "rule": "M-D"
+    },
+    {
+      "rank": 236,
+      "pokemon": "莫鲁贝可",
+      "alt_name": "莫鲁贝可",
+      "slug": "morpeko",
+      "pokemon_en": "Morpeko",
+      "pokemon_ja": "モルペコ",
+      "format": "double",
+      "season": "M-9",
+      "rule": "M-D"
+    },
+    {
       "rank": 237,
-      "pokemon": "黏美龙",
-      "alt_name": "黏美龙",
-      "slug": "goodra",
-      "pokemon_en": "Goodra",
-      "pokemon_ja": "ヌメルゴン",
-      "format": "double",
-      "season": "M-9",
-      "rule": "M-D"
-    },
-    {
-      "rank": 238,
-      "pokemon": "鬃岩狼人（白昼的样子）",
-      "alt_name": "鬃岩狼人（白昼的样子）",
-      "slug": "lycanroc-midday",
-      "pokemon_en": "Lycanroc-Midday",
-      "pokemon_ja": "ルガルガン（まひるのすがた）",
-      "format": "double",
-      "season": "M-9",
-      "rule": "M-D"
-    },
-    {
-      "rank": 239,
-      "pokemon": "梦梦蚀",
-      "alt_name": "梦梦蚀",
-      "slug": "musharna",
-      "pokemon_en": "Musharna",
-      "pokemon_ja": "ムシャーナ",
-      "format": "double",
-      "season": "M-9",
-      "rule": "M-D"
-    },
-    {
-      "rank": 240,
       "pokemon": "凯罗斯",
       "alt_name": "凯罗斯",
       "slug": "pinsir",
@@ -2645,12 +2612,45 @@
       "rule": "M-D"
     },
     {
-      "rank": 241,
+      "rank": 238,
+      "pokemon": "黏美龙",
+      "alt_name": "黏美龙",
+      "slug": "goodra",
+      "pokemon_en": "Goodra",
+      "pokemon_ja": "ヌメルゴン",
+      "format": "double",
+      "season": "M-9",
+      "rule": "M-D"
+    },
+    {
+      "rank": 239,
       "pokemon": "大比鸟",
       "alt_name": "大比鸟",
       "slug": "pidgeot",
       "pokemon_en": "Pidgeot",
       "pokemon_ja": "ピジョット",
+      "format": "double",
+      "season": "M-9",
+      "rule": "M-D"
+    },
+    {
+      "rank": 240,
+      "pokemon": "鬃岩狼人（白昼的样子）",
+      "alt_name": "鬃岩狼人（白昼的样子）",
+      "slug": "lycanroc-midday",
+      "pokemon_en": "Lycanroc-Midday",
+      "pokemon_ja": "ルガルガン（まひるのすがた）",
+      "format": "double",
+      "season": "M-9",
+      "rule": "M-D"
+    },
+    {
+      "rank": 241,
+      "pokemon": "梦梦蚀",
+      "alt_name": "梦梦蚀",
+      "slug": "musharna",
+      "pokemon_en": "Musharna",
+      "pokemon_ja": "ムシャーナ",
       "format": "double",
       "season": "M-9",
       "rule": "M-D"
@@ -2690,17 +2690,6 @@
     },
     {
       "rank": 245,
-      "pokemon": "南瓜怪人（小颗种）",
-      "alt_name": "南瓜怪人（小颗种）",
-      "slug": "gourgeist-small",
-      "pokemon_en": "Gourgeist-Small",
-      "pokemon_ja": "パンプジン（こだましゅ）",
-      "format": "double",
-      "season": "M-9",
-      "rule": "M-D"
-    },
-    {
-      "rank": 246,
       "pokemon": "铳嘴大鸟",
       "alt_name": "铳嘴大鸟",
       "slug": "toucannon",
@@ -2711,7 +2700,29 @@
       "rule": "M-D"
     },
     {
+      "rank": 246,
+      "pokemon": "南瓜怪人（小颗种）",
+      "alt_name": "南瓜怪人（小颗种）",
+      "slug": "gourgeist-small",
+      "pokemon_en": "Gourgeist-Small",
+      "pokemon_ja": "パンプジン（こだましゅ）",
+      "format": "double",
+      "season": "M-9",
+      "rule": "M-D"
+    },
+    {
       "rank": 247,
+      "pokemon": "狙射树枭",
+      "alt_name": "狙射树枭",
+      "slug": "decidueye",
+      "pokemon_en": "Decidueye",
+      "pokemon_ja": "ジュナイパー",
+      "format": "double",
+      "season": "M-9",
+      "rule": "M-D"
+    },
+    {
+      "rank": 248,
       "pokemon": "列阵兵",
       "alt_name": "列阵兵",
       "slug": "falinks",
@@ -2722,23 +2733,12 @@
       "rule": "M-D"
     },
     {
-      "rank": 248,
+      "rank": 249,
       "pokemon": "饭匙蛇",
       "alt_name": "饭匙蛇",
       "slug": "seviper",
       "pokemon_en": "Seviper",
       "pokemon_ja": "ハブネーク",
-      "format": "double",
-      "season": "M-9",
-      "rule": "M-D"
-    },
-    {
-      "rank": 249,
-      "pokemon": "沙螺蟒",
-      "alt_name": "沙螺蟒",
-      "slug": "sandaconda",
-      "pokemon_en": "Sandaconda",
-      "pokemon_ja": "サダイジャ",
       "format": "double",
       "season": "M-9",
       "rule": "M-D"
@@ -2756,22 +2756,22 @@
     },
     {
       "rank": 251,
-      "pokemon": "狙射树枭",
-      "alt_name": "狙射树枭",
-      "slug": "decidueye",
-      "pokemon_en": "Decidueye",
-      "pokemon_ja": "ジュナイパー",
+      "pokemon": "沙螺蟒",
+      "alt_name": "沙螺蟒",
+      "slug": "sandaconda",
+      "pokemon_en": "Sandaconda",
+      "pokemon_ja": "サダイジャ",
       "format": "double",
       "season": "M-9",
       "rule": "M-D"
     },
     {
       "rank": 252,
-      "pokemon": "切割洛托姆",
-      "alt_name": "切割洛托姆",
-      "slug": "rotom-mow",
-      "pokemon_en": "Rotom-Mow",
-      "pokemon_ja": "カットロトム",
+      "pokemon": "阿柏怪",
+      "alt_name": "阿柏怪",
+      "slug": "arbok",
+      "pokemon_en": "Arbok",
+      "pokemon_ja": "アーボック",
       "format": "double",
       "season": "M-9",
       "rule": "M-D"
@@ -2789,11 +2789,11 @@
     },
     {
       "rank": 254,
-      "pokemon": "阿柏怪",
-      "alt_name": "阿柏怪",
-      "slug": "arbok",
-      "pokemon_en": "Arbok",
-      "pokemon_ja": "アーボック",
+      "pokemon": "切割洛托姆",
+      "alt_name": "切割洛托姆",
+      "slug": "rotom-mow",
+      "pokemon_en": "Rotom-Mow",
+      "pokemon_ja": "カットロトム",
       "format": "double",
       "season": "M-9",
       "rule": "M-D"
@@ -2822,50 +2822,6 @@
     },
     {
       "rank": 257,
-      "pokemon": "冰岩怪",
-      "alt_name": "冰岩怪",
-      "slug": "avalugg",
-      "pokemon_en": "Avalugg",
-      "pokemon_ja": "クレベース",
-      "format": "double",
-      "season": "M-9",
-      "rule": "M-D"
-    },
-    {
-      "rank": 258,
-      "pokemon": "护城龙",
-      "alt_name": "护城龙",
-      "slug": "bastiodon",
-      "pokemon_en": "Bastiodon",
-      "pokemon_ja": "トリデプス",
-      "format": "double",
-      "season": "M-9",
-      "rule": "M-D"
-    },
-    {
-      "rank": 259,
-      "pokemon": "怒鹦哥",
-      "alt_name": "怒鹦哥",
-      "slug": "squawkabilly",
-      "pokemon_en": "Squawkabilly",
-      "pokemon_ja": "イキリンコ",
-      "format": "double",
-      "season": "M-9",
-      "rule": "M-D"
-    },
-    {
-      "rank": 260,
-      "pokemon": "坐骑山羊",
-      "alt_name": "坐骑山羊",
-      "slug": "gogoat",
-      "pokemon_en": "Gogoat",
-      "pokemon_ja": "ゴーゴート",
-      "format": "double",
-      "season": "M-9",
-      "rule": "M-D"
-    },
-    {
-      "rank": 261,
       "pokemon": "苹裹龙",
       "alt_name": "苹裹龙",
       "slug": "flapple",
@@ -2876,23 +2832,67 @@
       "rule": "M-D"
     },
     {
+      "rank": 258,
+      "pokemon": "怒鹦哥",
+      "alt_name": "怒鹦哥",
+      "slug": "squawkabilly",
+      "pokemon_en": "Squawkabilly",
+      "pokemon_ja": "イキリンコ",
+      "format": "double",
+      "season": "M-9",
+      "rule": "M-D"
+    },
+    {
+      "rank": 259,
+      "pokemon": "冰岩怪",
+      "alt_name": "冰岩怪",
+      "slug": "avalugg",
+      "pokemon_en": "Avalugg",
+      "pokemon_ja": "クレベース",
+      "format": "double",
+      "season": "M-9",
+      "rule": "M-D"
+    },
+    {
+      "rank": 260,
+      "pokemon": "护城龙",
+      "alt_name": "护城龙",
+      "slug": "bastiodon",
+      "pokemon_en": "Bastiodon",
+      "pokemon_ja": "トリデプス",
+      "format": "double",
+      "season": "M-9",
+      "rule": "M-D"
+    },
+    {
+      "rank": 261,
+      "pokemon": "坐骑山羊",
+      "alt_name": "坐骑山羊",
+      "slug": "gogoat",
+      "pokemon_en": "Gogoat",
+      "pokemon_ja": "ゴーゴート",
+      "format": "double",
+      "season": "M-9",
+      "rule": "M-D"
+    },
+    {
       "rank": 262,
-      "pokemon": "南瓜怪人（中颗种）",
-      "alt_name": "南瓜怪人（中颗种）",
-      "slug": "gourgeist-average",
-      "pokemon_en": "Gourgeist-Average",
-      "pokemon_ja": "パンプジン（ちゅうだましゅ）",
+      "pokemon": "泥巴鱼",
+      "alt_name": "泥巴鱼",
+      "slug": "stunfisk",
+      "pokemon_en": "Stunfisk",
+      "pokemon_ja": "マッギョ",
       "format": "double",
       "season": "M-9",
       "rule": "M-D"
     },
     {
       "rank": 263,
-      "pokemon": "泥巴鱼",
-      "alt_name": "泥巴鱼",
-      "slug": "stunfisk",
-      "pokemon_en": "Stunfisk",
-      "pokemon_ja": "マッギョ",
+      "pokemon": "南瓜怪人（中颗种）",
+      "alt_name": "南瓜怪人（中颗种）",
+      "slug": "gourgeist-average",
+      "pokemon_en": "Gourgeist-Average",
+      "pokemon_ja": "パンプジン（ちゅうだましゅ）",
       "format": "double",
       "season": "M-9",
       "rule": "M-D"
@@ -2910,17 +2910,6 @@
     },
     {
       "rank": 265,
-      "pokemon": "投掷猴",
-      "alt_name": "投掷猴",
-      "slug": "passimian",
-      "pokemon_en": "Passimian",
-      "pokemon_ja": "ナゲツケサル",
-      "format": "double",
-      "season": "M-9",
-      "rule": "M-D"
-    },
-    {
-      "rank": 266,
       "pokemon": "怒鹦哥（黄羽毛）",
       "alt_name": "怒鹦哥（黄羽毛）",
       "slug": "squawkabilly-yellow",
@@ -2931,18 +2920,18 @@
       "rule": "M-D"
     },
     {
-      "rank": 267,
-      "pokemon": "南瓜怪人（大颗种）",
-      "alt_name": "南瓜怪人（大颗种）",
-      "slug": "gourgeist-large",
-      "pokemon_en": "Gourgeist-Large",
-      "pokemon_ja": "パンプジン（おおだましゅ）",
+      "rank": 266,
+      "pokemon": "投掷猴",
+      "alt_name": "投掷猴",
+      "slug": "passimian",
+      "pokemon_en": "Passimian",
+      "pokemon_ja": "ナゲツケサル",
       "format": "double",
       "season": "M-9",
       "rule": "M-D"
     },
     {
-      "rank": 268,
+      "rank": 267,
       "pokemon": "佛烈托斯",
       "alt_name": "佛烈托斯",
       "slug": "forretress",
@@ -2953,12 +2942,23 @@
       "rule": "M-D"
     },
     {
+      "rank": 268,
+      "pokemon": "南瓜怪人（大颗种）",
+      "alt_name": "南瓜怪人（大颗种）",
+      "slug": "gourgeist-large",
+      "pokemon_en": "Gourgeist-Large",
+      "pokemon_ja": "パンプジン（おおだましゅ）",
+      "format": "double",
+      "season": "M-9",
+      "rule": "M-D"
+    },
+    {
       "rank": 269,
-      "pokemon": "吞食兽",
-      "alt_name": "吞食兽",
-      "slug": "swalot",
-      "pokemon_en": "Swalot",
-      "pokemon_ja": "マルノーム",
+      "pokemon": "大葱鸭",
+      "alt_name": "大葱鸭",
+      "slug": "farfetch-d",
+      "pokemon_en": "Farfetch'd",
+      "pokemon_ja": "カモネギ",
       "format": "double",
       "season": "M-9",
       "rule": "M-D"
@@ -2976,22 +2976,22 @@
     },
     {
       "rank": 271,
-      "pokemon": "丰蜜龙",
-      "alt_name": "丰蜜龙",
-      "slug": "appletun",
-      "pokemon_en": "Appletun",
-      "pokemon_ja": "タルップル",
+      "pokemon": "吞食兽",
+      "alt_name": "吞食兽",
+      "slug": "swalot",
+      "pokemon_en": "Swalot",
+      "pokemon_ja": "マルノーム",
       "format": "double",
       "season": "M-9",
       "rule": "M-D"
     },
     {
       "rank": 272,
-      "pokemon": "大葱鸭",
-      "alt_name": "大葱鸭",
-      "slug": "farfetch-d",
-      "pokemon_en": "Farfetch'd",
-      "pokemon_ja": "カモネギ",
+      "pokemon": "丰蜜龙",
+      "alt_name": "丰蜜龙",
+      "slug": "appletun",
+      "pokemon_en": "Appletun",
+      "pokemon_ja": "タルップル",
       "format": "double",
       "season": "M-9",
       "rule": "M-D"
@@ -3031,17 +3031,6 @@
     },
     {
       "rank": 276,
-      "pokemon": "猫老大",
-      "alt_name": "猫老大",
-      "slug": "persian",
-      "pokemon_en": "Persian",
-      "pokemon_ja": "ペルシアン",
-      "format": "double",
-      "season": "M-9",
-      "rule": "M-D"
-    },
-    {
-      "rank": 277,
       "pokemon": "多丽米亚",
       "alt_name": "多丽米亚",
       "slug": "furfrou",
@@ -3052,12 +3041,23 @@
       "rule": "M-D"
     },
     {
+      "rank": 277,
+      "pokemon": "猫老大",
+      "alt_name": "猫老大",
+      "slug": "persian",
+      "pokemon_en": "Persian",
+      "pokemon_ja": "ペルシアン",
+      "format": "double",
+      "season": "M-9",
+      "rule": "M-D"
+    },
+    {
       "rank": 278,
-      "pokemon": "肯泰罗",
-      "alt_name": "肯泰罗",
-      "slug": "tauros",
-      "pokemon_en": "Tauros",
-      "pokemon_ja": "ケンタロス",
+      "pokemon": "獒教父",
+      "alt_name": "獒教父",
+      "slug": "mabosstiff",
+      "pokemon_en": "Mabosstiff",
+      "pokemon_ja": "マフィティフ",
       "format": "double",
       "season": "M-9",
       "rule": "M-D"
@@ -3075,28 +3075,17 @@
     },
     {
       "rank": 280,
-      "pokemon": "獒教父",
-      "alt_name": "獒教父",
-      "slug": "mabosstiff",
-      "pokemon_en": "Mabosstiff",
-      "pokemon_ja": "マフィティフ",
+      "pokemon": "肯泰罗",
+      "alt_name": "肯泰罗",
+      "slug": "tauros",
+      "pokemon_en": "Tauros",
+      "pokemon_ja": "ケンタロス",
       "format": "double",
       "season": "M-9",
       "rule": "M-D"
     },
     {
       "rank": 281,
-      "pokemon": "洛托姆",
-      "alt_name": "洛托姆",
-      "slug": "rotom",
-      "pokemon_en": "Rotom",
-      "pokemon_ja": "ロトム",
-      "format": "double",
-      "season": "M-9",
-      "rule": "M-D"
-    },
-    {
-      "rank": 282,
       "pokemon": "灰尘山",
       "alt_name": "灰尘山",
       "slug": "garbodor",
@@ -3107,18 +3096,18 @@
       "rule": "M-D"
     },
     {
-      "rank": 283,
-      "pokemon": "爆香猿",
-      "alt_name": "爆香猿",
-      "slug": "simisear",
-      "pokemon_en": "Simisear",
-      "pokemon_ja": "バオッキー",
+      "rank": 282,
+      "pokemon": "洛托姆",
+      "alt_name": "洛托姆",
+      "slug": "rotom",
+      "pokemon_en": "Rotom",
+      "pokemon_ja": "ロトム",
       "format": "double",
       "season": "M-9",
       "rule": "M-D"
     },
     {
-      "rank": 284,
+      "rank": 283,
       "pokemon": "飘浮泡泡",
       "alt_name": "飘浮泡泡",
       "slug": "castform",
@@ -3129,18 +3118,18 @@
       "rule": "M-D"
     },
     {
-      "rank": 285,
-      "pokemon": "大剑鬼",
-      "alt_name": "大剑鬼",
-      "slug": "samurott",
-      "pokemon_en": "Samurott",
-      "pokemon_ja": "ダイケンキ",
+      "rank": 284,
+      "pokemon": "爆香猿",
+      "alt_name": "爆香猿",
+      "slug": "simisear",
+      "pokemon_en": "Simisear",
+      "pokemon_ja": "バオッキー",
       "format": "double",
       "season": "M-9",
       "rule": "M-D"
     },
     {
-      "rank": 286,
+      "rank": 285,
       "pokemon": "肯泰罗（帕底亚的样子・斗战种）",
       "alt_name": "肯泰罗（帕底亚的样子・斗战种）",
       "slug": "tauros-paldea-combat",
@@ -3151,12 +3140,23 @@
       "rule": "M-D"
     },
     {
-      "rank": 287,
+      "rank": 286,
       "pokemon": "泥巴鱼（伽勒尔的样子）",
       "alt_name": "泥巴鱼（伽勒尔的样子）",
       "slug": "stunfisk-galar",
       "pokemon_en": "Stunfisk-Galar",
       "pokemon_ja": "マッギョ（ガラルのすがた）",
+      "format": "double",
+      "season": "M-9",
+      "rule": "M-D"
+    },
+    {
+      "rank": 287,
+      "pokemon": "大剑鬼",
+      "alt_name": "大剑鬼",
+      "slug": "samurott",
+      "pokemon_en": "Samurott",
+      "pokemon_ja": "ダイケンキ",
       "format": "double",
       "season": "M-9",
       "rule": "M-D"

@@ -30,7 +30,7 @@
 }
 .adaptive-listbox.rich .type-filter button[aria-pressed="true"],
 .adaptive-listbox.rich .type-filter button[aria-pressed="true"]:hover {
-  color: #fff; background: var(--tc); box-shadow: 0 1px 2px rgb(16 26 47 / 0.22);
+  color: #fff; background: var(--tc); box-shadow: 0 1px 2px rgb(var(--shadow-rgb) / 0.22);
 }
 .type-filter button[aria-pressed="true"] .type-filter-name { font-weight: 700; text-shadow: 0 1px 1px rgb(0 0 0 / 0.28); }
 .adaptive-listbox.rich .type-filter .type-filter-clear { flex: none; width: 24px; padding: 0; color: var(--ink); }

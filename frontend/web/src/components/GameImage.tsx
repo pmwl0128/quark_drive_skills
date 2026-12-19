@@ -20,17 +20,19 @@ interface Props {
 
 export function GameImage({ assetKey, role, alt, className }: Props) {
   const [img, setImg] = useState<ResolvedImage | null>(null);
+  const [brokenUrl, setBrokenUrl] = useState<string | null>(null);
   const eager = useContext(EagerImages);
   const t = useT();
   useEffect(() => {
     let cancelled = false;
+    setBrokenUrl(null);
     resolveImage(assetKey, role).then((r) => { if (!cancelled) setImg(r); });
     return () => { cancelled = true; };
   }, [assetKey, role]);
 
   const loading = eager ? "eager" : "lazy";
   const kind = assetKey.startsWith("item:") ? "item" : "pokemon";
-  if (!img || img.tier === "placeholder" || !img.url) {
+  if (!img || img.tier === "placeholder" || !img.url || brokenUrl === img.url) {
     // `data-img-pending` marks the placeholder shown while resolution is still running, so a
     // capture can wait for the real file instead of photographing the stand-in.
     return <img className={className} src={PLACEHOLDERS[kind]} alt={alt} loading={loading}
@@ -38,7 +40,13 @@ export function GameImage({ assetKey, role, alt, className }: Props) {
   }
   return (
     <>
-      <img className={className} src={img.url} alt={alt} loading={loading} />
+      <img
+        className={className}
+        src={img.url}
+        alt={alt}
+        loading={loading}
+        onError={() => setBrokenUrl(img.url ?? "")}
+      />
       {img.tier === "base_fallback" && (
         <span className="img-fallback-note">{t("img.baseFallback")}</span>
       )}

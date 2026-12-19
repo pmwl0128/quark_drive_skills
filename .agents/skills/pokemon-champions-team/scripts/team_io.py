@@ -106,15 +106,39 @@ def _parse_spread(line: str) -> dict[str, int]:
     return spread
 
 
-def _parse_member_block(block: str) -> TeamMember | None:
-    lines = [ln.rstrip() for ln in block.splitlines() if ln.strip()]
+# Spaces a copy out of a web page or chat app leaves in place of ASCII ones, and zero-width marks.
+_ODD_SPACE = re.compile("[\u00a0\u1680\u2000-\u200a\u202f\u205f\u3000]")
+_ZERO_WIDTH = re.compile("[\u200b-\u200d\u2060\ufeff]")
+
+
+def _showdown_blocks(text: str) -> list[list[str]]:
+    """Per-set trimmed lines, split the way Showdown's own importer splits: blank lines and `---`
+    separate sets, and the `=== [format] Name ===` headers of a teambuilder backup are dropped."""
+    blocks: list[list[str]] = []
+    cur: list[str] = []
+    for raw in _ODD_SPACE.sub(" ", _ZERO_WIDTH.sub("", text)).splitlines():
+        ln = raw.strip()
+        if not ln or ln == "---" or ln.startswith("==="):
+            if cur:
+                blocks.append(cur)
+            cur = []
+        else:
+            cur.append(ln)
+    if cur:
+        blocks.append(cur)
+    return blocks
+
+
+def _parse_member_block(lines: list[str]) -> TeamMember | None:
     if not lines:
         return None
     m = TeamMember(species="")
     head = lines[0]
     if "@" in head:
-        name, item = head.split("@", 1)
-        m.species, m.item = name.strip(), item.strip()
+        name, item = head.rsplit("@", 1)
+        item = item.strip()
+        # `@ No Item` is Showdown's spelling of an empty item slot.
+        m.species, m.item = name.strip(), (None if re.fullmatch(r"(?i)no\s*item", item) else item or None)
     else:
         m.species = head.strip()
     # Showdown header forms: "Species", "Nickname (Species)", optionally "... (M)/(F)".
@@ -126,7 +150,7 @@ def _parse_member_block(block: str) -> TeamMember | None:
         m.species = nick.group(1).strip()
     for ln in lines[1:]:
         low = ln.lower()
-        if low.startswith("ability:"):
+        if low.startswith(("ability:", "trait:")):
             m.ability = ln.split(":", 1)[1].strip()
         elif low.startswith("nature:"):
             # Champions community exports often use the field-style `Nature: Timid`
@@ -146,8 +170,7 @@ def _parse_member_block(block: str) -> TeamMember | None:
 
 
 def team_from_showdown(text: str) -> Team:
-    blocks = re.split(r"\n\s*\n", text.strip())
-    members = [mm for mm in (_parse_member_block(b) for b in blocks) if mm]
+    members = [mm for mm in (_parse_member_block(b) for b in _showdown_blocks(text)) if mm]
     return Team(pokemon=members)
 
 

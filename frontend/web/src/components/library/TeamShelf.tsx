@@ -17,7 +17,7 @@ import { useDexByName } from "../../hooks.ts";
 import { useLang } from "../../i18n.ts";
 import { saveJson } from "../../lib/download.ts";
 import { exportFileName, teamFile } from "../../lib/library/exchange.ts";
-import { LIBRARY_START, TEAM_SLOT_STEP, type BoxRecord, type TeamRecord } from "../../lib/library/records.ts";
+import { LIBRARY_START, nextTeamSlotStep, type BoxRecord, type TeamRecord } from "../../lib/library/records.ts";
 import {
   addToTeam, boxById, changeTeamFormat, closeTeamSlot, duplicateTeam, moveTeam, openTeamSlots, removeTeam,
   restoreTeam, setTeamMembers, teamDocOf, undoChangeTeamFormat, updateTeam,
@@ -317,7 +317,7 @@ export function TeamShelf({ state, maxSlots, onDiagnose }: {
 
       {open < maxSlots && (
         <button type="button" className="second-btn lib-btn lib-more" onClick={() => void openTeamSlots(format, maxSlots)}>
-          <IconPlus aria-hidden />{fill(t("lib.slot.more"), { n: Math.min(TEAM_SLOT_STEP, maxSlots - open) })}
+          <IconPlus aria-hidden />{fill(t("lib.slot.more"), { n: nextTeamSlotStep(open, maxSlots) })}
         </button>
       )}
 

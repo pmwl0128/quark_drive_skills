@@ -21,11 +21,21 @@ type RuntimeAsset = z.infer<typeof RuntimeAssetSchema>;
 type RuntimeAssetIndex = ReadonlyMap<string, RuntimeAsset>;
 
 let indexPromise: Promise<RuntimeAssetIndex> | null = null;
+let cachedIndex: RuntimeAssetIndex | null = null;
 let projectionBase = "/projection";
+let battleMediaIconBase: string | null = null;
 
 export function configureAssets(base: string): void {
-  if (base !== projectionBase) indexPromise = null;
+  if (base !== projectionBase) {
+    indexPromise = null;
+    cachedIndex = null;
+  }
   projectionBase = base;
+}
+
+/** Enable explicit `battle-icon:<spriteId>` and non-Champions item icon resolution for desktop `/battle`. */
+export function configureBattleMediaIcons(base: string | null | undefined): void {
+  battleMediaIconBase = base ? base.trim().replace(/\/+$/, "") : null;
 }
 
 function assetIndex(): Promise<RuntimeAssetIndex> {
@@ -40,14 +50,44 @@ function assetIndex(): Promise<RuntimeAssetIndex> {
         return r.json();
       })
       .then((doc): RuntimeAssetIndex => {
-        if (doc === null) return new Map();
-        const parsed = RuntimeAssetIndexSchema.parse(doc);
-        return new Map(parsed.assets.map((asset) => [asset.key, asset]));
+        const idx: RuntimeAssetIndex = doc === null
+          ? new Map()
+          : new Map(RuntimeAssetIndexSchema.parse(doc).assets.map((asset) => [asset.key, asset]));
+        cachedIndex = idx;
+        return idx;
       });
     p.catch(() => { if (indexPromise === p) indexPromise = null; });   // transient -> retry
     indexPromise = p;
   }
   return indexPromise;
+}
+
+/** Warm the projection asset index so synchronous stage icon lookups hit cache immediately. */
+export function preloadAssetIndex(): void {
+  void assetIndex().catch(() => undefined);
+}
+
+/** Synchronous best-effort URL lookup (Champions runtime index if loaded, else battle-media item/icon). */
+export function getCachedAssetUrl(key: string, role: AssetRole = "dense"): string | null {
+  if (key.startsWith("battle-icon:")) {
+    const sid = key.slice("battle-icon:".length);
+    if (battleMediaIconBase && /^[a-z0-9-]+$/.test(sid)) {
+      return `${battleMediaIconBase}/sprites/icons/${sid}.png`;
+    }
+    return null;
+  }
+  const asset = cachedIndex?.get(key);
+  if (asset && asset.match !== "placeholder") {
+    const path = asset.files[role] ?? asset.files.dense ?? asset.files.card ?? asset.files.artwork;
+    if (path) return `${projectionBase}/assets/${path}`;
+  }
+  if (key.startsWith("item:")) {
+    const slug = key.slice("item:".length);
+    if (battleMediaIconBase && /^[a-z0-9-]+$/.test(slug)) {
+      return `${battleMediaIconBase}/sprites/items/${slug}.png`;
+    }
+  }
+  return null;
 }
 
 export interface ResolvedImage {
@@ -56,10 +96,24 @@ export interface ResolvedImage {
 }
 
 export async function resolveImage(key: string, role: AssetRole): Promise<ResolvedImage> {
+  if (key.startsWith("battle-icon:")) {
+    const sid = key.slice("battle-icon:".length);
+    if (battleMediaIconBase && /^[a-z0-9-]+$/.test(sid)) {
+      return { tier: "exact", url: `${battleMediaIconBase}/sprites/icons/${sid}.png` };
+    }
+    return { tier: "placeholder", url: null };
+  }
   const asset = (await assetIndex()).get(key);
-  if (!asset || asset.match === "placeholder") return { tier: "placeholder", url: null };
-  const path = asset.files[role]
-    ?? asset.files.dense ?? asset.files.card ?? asset.files.artwork;
-  if (!path) return { tier: "placeholder", url: null };
-  return { tier: asset.match, url: `${projectionBase}/assets/${path}` };
+  if (asset && asset.match !== "placeholder") {
+    const path = asset.files[role]
+      ?? asset.files.dense ?? asset.files.card ?? asset.files.artwork;
+    if (path) return { tier: asset.match, url: `${projectionBase}/assets/${path}` };
+  }
+  if (key.startsWith("item:")) {
+    const slug = key.slice("item:".length);
+    if (battleMediaIconBase && /^[a-z0-9-]+$/.test(slug)) {
+      return { tier: "exact", url: `${battleMediaIconBase}/sprites/items/${slug}.png` };
+    }
+  }
+  return { tier: "placeholder", url: null };
 }

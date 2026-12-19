@@ -28,7 +28,7 @@ import { useDexByName, useDexIndex } from "../../hooks.ts";
 import { displayName, useLang } from "../../i18n.ts";
 import { useLibrarySnapshot } from "../../lib/library/hooks.ts";
 import {
-  BOX_COLUMNS, BOX_SLOTS, LIBRARY_START, type BoxRecord, type TeamRecord,
+  BOX_BATCH_STEP, BOX_BATCH_THRESHOLD, BOX_COLUMNS, BOX_SLOTS, LIBRARY_START, type BoxRecord, type TeamRecord,
 } from "../../lib/library/records.ts";
 import {
   addToBox, deleteBox, freeCells, moveBoxRecord, moveBoxGroup, addBox, removeBoxRecord, renameBox,
@@ -261,8 +261,8 @@ export function BoxShelf({ state, maxBoxes }: {
 
   const remove = useDeleteBoxRecord();
 
-  const open = async () => {
-    const layout = await addBox(maxBoxes);
+  const open = async (count = 1) => {
+    const layout = await addBox(maxBoxes, count);
     if (layout) {
       setCurrent(layout.boxes.length - 1);
       setSelected(0);
@@ -426,8 +426,14 @@ export function BoxShelf({ state, maxBoxes }: {
               ))}
               {maxBoxes > boxes && (
                 <button type="button" className="lib-box-dot add" title={t("lib.box.open")}
-                        aria-label={t("lib.box.open")} onClick={() => void open()}>
+                        aria-label={t("lib.box.open")} onClick={() => void open(1)}>
                   <IconPlus aria-hidden />
+                </button>
+              )}
+              {boxes >= BOX_BATCH_THRESHOLD && maxBoxes - boxes >= BOX_BATCH_STEP && (
+                <button type="button" className="lib-box-dot add" title={fill(t("lib.box.openMany"), { n: BOX_BATCH_STEP })}
+                        aria-label={fill(t("lib.box.openMany"), { n: BOX_BATCH_STEP })} onClick={() => void open(BOX_BATCH_STEP)}>
+                  <span className="num">+{BOX_BATCH_STEP}</span>
                 </button>
               )}
             </div>

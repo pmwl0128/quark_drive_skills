@@ -1,7 +1,7 @@
 /* Quark Drive Console: the local home (pages/LocalHomePage.tsx) and the session pages (pages/uep/).
-   A working surface, not a showcase: it borrows the online home's language (a light stage with a
-   brand wash and a fine grid, the section marks and hairlines, the display face for the brand) at
-   panel scale, and adds no illustration or looping motion. Containers opt into the stage palette
+   A working surface, not a showcase, in the capsule language (design §2.2): flat machined plates,
+   a charge gauge on the home plate, one signal LED per section head and a perforated rule, the
+   display face for the brand; no illustration or looping motion. Containers opt into the stage palette
    with `.stage-tokens` (styles.stage.css). */
 @import "./styles.stage.css";
 @font-face { font-family: "QD Display"; font-weight: 800; font-display: swap;
@@ -14,64 +14,47 @@
 /* ---- stage surfaces (home hero, session header) ---------------------------------------------- */
 :is(.console-hero, .session-hero) {
   position: relative; isolation: isolate; overflow: hidden;
-  border: 1px solid var(--stage-edge); border-radius: 18px; color: var(--stage-ink);
-  background:
-    radial-gradient(520px 260px at 88% 0%, rgb(var(--stage-glow) / var(--stage-glow-a)), transparent 70%),
-    linear-gradient(180deg, var(--stage-2), var(--stage) 82%);
-  box-shadow: var(--stage-shadow);
+  border: 1px solid var(--stage-edge); border-radius: var(--radius); color: var(--stage-ink);
+  background: var(--panel); box-shadow: var(--shadow);
 }
-:is(.console-hero, .session-hero)::before {
-  content: ""; position: absolute; inset: 0; z-index: -1; pointer-events: none;
-  background-image: linear-gradient(var(--stage-line) 1px, transparent 1px),
-    linear-gradient(90deg, var(--stage-line) 1px, transparent 1px);
-  background-size: 26px 26px;
-  -webkit-mask-image: radial-gradient(ellipse 55% 120% at 92% 10%, #000 10%, transparent 70%);
-  mask-image: radial-gradient(ellipse 55% 120% at 92% 10%, #000 10%, transparent 70%);
+/* The home plate's gauge: the brand name, made literal. Decoration only (aria-hidden by being CSS),
+   never a reading — it does not move and carries no number. */
+.console-hero::before {
+  content: ""; position: absolute; top: 50%; right: 40px; z-index: 0; width: min(220px, 30%); height: 26px; margin-top: -13px;
+  border-radius: 5px; box-shadow: 0 0 0 1.5px var(--line-strong), inset 0 1px 2px var(--lip);
+  background: repeating-linear-gradient(90deg, transparent 0 4px, var(--sig) 4px 16px, transparent 16px 20px) 0 0 / 70% 100% no-repeat,
+    repeating-linear-gradient(90deg, transparent 0 4px, var(--panel-3) 4px 16px, transparent 16px 20px), var(--panel-2);
 }
+.console-hero::after { content: ""; position: absolute; top: 50%; right: 34px; width: 4px; height: 10px; margin-top: -5px;
+  border-radius: 0 2px 2px 0; background: var(--line-strong); }
+@media (max-width: 640px) { .console-hero::before, .console-hero::after { display: none; } }
 .console-hero { display: flex; align-items: flex-end; justify-content: space-between; gap: 16px; padding: 26px 30px 24px; }
 .console-hero h1 { display: grid; justify-items: start; gap: 10px; margin: 0; }
 .console-capsule {
   display: inline-flex; align-items: center; gap: 7px; padding: 3px 12px 3px 8px;
-  border: 1px solid var(--stage-hair); border-radius: 999px;
-  background: color-mix(in srgb, var(--stage-raised) 72%, transparent); color: var(--stage-sub-strong);
+  border: 1px solid var(--line); border-radius: 6px;
+  background: var(--panel-2); color: var(--sub);
   font-size: 12px; font-weight: 650; letter-spacing: 0.02em; line-height: 1.6;
 }
-.console-capsule i { width: 9px; height: 9px; border-radius: 50%; background: var(--core);
-  box-shadow: 0 0 0 3px rgb(var(--stage-glow) / 0.12); }
+.console-capsule i { width: 8px; height: 8px; border-radius: 2px; background: var(--sig); box-shadow: 0 0 6px var(--sig-glow); }
 .console-brand {
   font-family: var(--font-display); font-size: clamp(28px, 3vw, 36px); font-weight: 800;
-  letter-spacing: -0.03em; line-height: 1.15; color: var(--stage-ink);
-  background-image: linear-gradient(180deg, var(--stage-ink) 30%, var(--stage-ink-2));
-  -webkit-background-clip: text; background-clip: text; -webkit-text-fill-color: transparent;
+  letter-spacing: 0.02em; line-height: 1.15; color: var(--ink); text-transform: uppercase;
 }
 
 /* ---- section heads: mark, title, hairline, link ------------------------------------------ */
 .console-section-head { display: flex; align-items: center; gap: 10px; min-height: 24px; margin: 0 0 16px; }
 .console-section-head h2 { flex: 0 1 auto; min-width: 0; margin: 0; padding: 0; border: 0;
-  font-size: 16px; font-weight: 750; letter-spacing: -0.01em; line-height: 1.4; text-transform: none; }
-.console-section-rule { flex: 1 1 16px; height: 1px; background: linear-gradient(90deg, var(--line-strong), transparent); }
+  font-size: 15px; font-weight: 750; letter-spacing: 0.02em; line-height: 1.4; text-transform: none; }
+.console-section-rule { flex: 1 1 16px; height: 1px;
+  background: repeating-linear-gradient(90deg, var(--line-strong) 0 3px, transparent 3px 6px); }
 .console-head-link { display: inline-flex; align-items: center; gap: 2px; color: var(--sub); font-size: 12px; white-space: nowrap; }
 .console-head-link:hover { color: var(--brand); text-decoration: none; }
 .console-head-link svg { width: 15px; height: 15px; }
-.console-mark { flex: none; display: grid; }
-.console-mark i { display: block; }
-.console-mark.core i { width: 13px; height: 13px; border-radius: 50%; background: var(--core);
-  box-shadow: 0 0 0 3px rgb(var(--stage-glow) / 0.13); }
-.console-mark.lab { grid-template-columns: repeat(2, 6px); gap: 2px; }
-.console-mark.lab i { width: 6px; height: 6px; border-radius: 1.5px; }
-.console-mark.glance { display: flex; align-items: flex-end; gap: 2px; height: 14px; }
-.console-mark.glance i { width: 4px; border-radius: 1.5px; background: var(--tc); }
-.console-mark.glance i:nth-child(1) { height: 14px; }
-.console-mark.glance i:nth-child(2) { height: 10px; }
-.console-mark.glance i:nth-child(3) { height: 7px; }
-.console-mark.team { grid-template-columns: repeat(3, 5px); gap: 2px; }
-.console-mark.team i { width: 5px; height: 13px; border-radius: 2px; background: var(--build-a); }
-.console-mark.team i:nth-child(2) { background: var(--build-b); }
-.console-mark.team i:nth-child(3) { background: var(--build-c); }
-.console-mark.flow { display: flex; align-items: center; gap: 3px; }
-.console-mark.flow i { width: 6px; height: 6px; border-radius: 50%; background: var(--brand); }
-.console-mark.flow i:nth-child(2) { opacity: 0.55; }
-.console-mark.flow i:nth-child(3) { opacity: 0.25; }
+/* Every section head carries one signal LED (the per-section mini-marks were retired with the
+   capsule language: one light reads as "a section starts here" without competing with the data). */
+.console-mark { flex: none; width: 8px; height: 8px; border-radius: 2px; background: var(--sig); box-shadow: 0 0 6px var(--sig-glow); }
+.console-mark i { display: none; }
 
 /* ---- panels and grid ------------------------------------------------------------------------ */
 /* Cards in a row share its height; the shorter one's content stretches to fill it (the session list,
@@ -88,7 +71,7 @@
 .local-empty > div { display: flex; flex-wrap: wrap; justify-content: center; gap: 10px; margin-top: 10px; }
 .local-empty .primary-btn { display: inline-flex; align-items: center; gap: 6px; }
 .local-empty-mark { display: grid; place-items: center; width: 56px; height: 56px; border-radius: 16px;
-  background: var(--brand-soft); color: var(--brand); }
+  background: var(--brand-soft); color: var(--brand); box-shadow: inset 0 -3px 0 color-mix(in srgb, var(--brand) 22%, transparent); }
 
 /* ---- needs you --------------------------------------------------------------------------- */
 .console-attention { padding: 14px 18px 8px; border: 1px solid color-mix(in srgb, var(--warning) 38%, var(--line));
@@ -157,10 +140,11 @@
 /* ---- tools ------------------------------------------------------------------------------ */
 .local-tools { display: grid; flex: 1; grid-template-columns: repeat(2, minmax(0, 1fr)); grid-auto-rows: 1fr; gap: 10px; }
 .local-tool { display: flex; align-items: center; gap: 11px; min-width: 0; padding: 12px; border: 1px solid var(--line);
-  border-radius: 10px; background: color-mix(in srgb, var(--panel-2) 45%, var(--panel)); color: var(--ink); }
-.local-tool:hover { border-color: color-mix(in srgb, var(--brand) 45%, var(--line)); background: var(--brand-soft); text-decoration: none; }
-.local-tool-icon { display: grid; flex: none; place-items: center; width: 34px; height: 34px; border-radius: 9px;
-  background: var(--panel); box-shadow: inset 0 0 0 1px var(--line); color: var(--brand); }
+  border-radius: 9px; background: var(--panel); color: var(--ink); }
+/* Hover is interaction (the brand edge); the signal strip marks where the pointer is. */
+.local-tool:hover { border-color: color-mix(in srgb, var(--brand) 50%, var(--line)); box-shadow: inset 3px 0 0 var(--sig); text-decoration: none; }
+.local-tool-icon { display: grid; flex: none; place-items: center; width: 34px; height: 34px; border-radius: 7px;
+  background: var(--panel-2); box-shadow: inset 0 0 0 1px var(--line), inset 0 -2px 0 var(--lip); color: var(--brand); }
 .local-tool > span:last-child { min-width: 0; }
 .local-tool strong { display: block; font-size: 13px; font-weight: 650; }
 .local-tool small { display: block; margin-top: 3px; color: var(--sub); font-size: 11.5px; line-height: 1.5; }
@@ -281,7 +265,7 @@
 .uep-intake-options label:has(input:focus-visible) { outline: 2px solid var(--focus); outline-offset: 2px; }
 .uep-intake-options .num { display: grid; flex: none; place-items: center; width: 22px; height: 22px; border-radius: 50%;
   background: var(--panel-2); color: var(--sub); font-size: 11.5px; font-weight: 700; }
-.uep-intake-options label.on .num { background: var(--brand); color: #fff; }
+.uep-intake-options label.on .num { background: var(--brand); color: var(--brand-ink); }
 .uep-intake textarea { clear: both; width: 100%; padding: 10px 12px; border: 1px solid var(--line-strong); border-radius: 10px;
   background: var(--panel); color: var(--ink); font: inherit; font-size: 13px; line-height: 1.6; resize: vertical; }
 .uep-intake textarea:focus { border-color: var(--brand); outline: 3px solid var(--brand-soft); }

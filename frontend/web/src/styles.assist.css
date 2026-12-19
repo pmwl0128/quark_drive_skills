@@ -202,11 +202,11 @@
 @keyframes qh-in { from { opacity: 0; transform: translateY(-10px) scale(0.985); } }
 @keyframes qh-fade { from { opacity: 0; } }
 .qh-scrim { position: fixed; inset: 0; z-index: 1500; display: flex; align-items: flex-start; justify-content: center;
-  padding: max(56px, 9vh) 16px 24px; background: rgb(12 18 32 / 0.3); -webkit-backdrop-filter: blur(4px); backdrop-filter: blur(4px);
+  padding: max(56px, 9vh) 16px 24px; background: rgb(var(--shadow-rgb) / 0.3); -webkit-backdrop-filter: blur(4px); backdrop-filter: blur(4px);
   animation: qh-fade 180ms ease; }
 .qh { display: flex; flex-direction: column; width: min(1000px, 100%); height: min(640px, 100%); overflow: hidden;
   border: 1px solid var(--line); border-radius: 18px; background: var(--panel);
-  box-shadow: 0 40px 90px -30px rgb(12 18 32 / 0.55); animation: qh-in 240ms var(--ease-out); }
+  box-shadow: 0 40px 90px -30px rgb(var(--shadow-rgb) / 0.55); animation: qh-in 240ms var(--ease-out); }
 .qh-head { display: flex; align-items: center; gap: 10px; height: 58px; padding: 0 14px 0 18px; border-bottom: 1px solid var(--line); }
 .qh-head > svg { flex: none; width: 18px; height: 18px; color: var(--sub); }
 .qh-head input { flex: 1; min-width: 0; height: 100%; padding: 0; border: 0; background: transparent; color: var(--ink);

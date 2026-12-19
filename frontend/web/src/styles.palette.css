@@ -1,0 +1,151 @@
+/* The warm palette (`html[data-palette="warm"]`, lib/palette.ts; design §2.2).
+   Same capsule language, re-grounded on the logo's orange body: warm paper / espresso neutrals,
+   capsule orange for every interaction (the primary key is the capsule itself, labelled in dark
+   ink), and a burnt orange wherever the accent has to be read as text.
+   What does NOT change: data. Types, KO buckets, check grades, build labels A/B/C, battle sides
+   (us blue / them red) and success / warning / danger keep their cool-palette values, so a reading
+   means the same thing in either palette. Because the KO ramp already owns red-orange-amber, the
+   accent stays off data cells: it marks keys, tabs, links, focus and selection chrome only.
+   Every token the cool blocks set is set again here, so no cool value leaks through in either theme;
+   the `[data-palette] [data-theme]` forms keep a subtree that wears the other theme (share frames)
+   in this palette. */
+:root[data-palette="warm"], [data-palette="warm"] [data-theme="light"] {
+  --bg: #f3efe9;
+  --panel: #fffdf9;
+  --panel-2: #f7f2eb;
+  --panel-3: #ece5db;
+  --ink: #231c14;
+  --sub: #6d6255;
+  --line: #e2dad0;
+  --line-strong: #cbbfb0;
+  --brand: #b35300;          /* accent as text / edge: 5:1 on panel */
+  --brand-strong: #8a3f00;
+  --brand-soft: #fbecda;
+  --brand-ink: #fff;
+  --focus: #d96c00;
+  --sig: #f39200;
+  --sig-glow: rgb(243 146 0 / 0.35);
+  --shadow-rgb: 52 36 20;
+  --shadow: inset 0 1px 0 rgb(255 255 255 / 0.85), 0 1px 2px rgb(var(--shadow-rgb) / 0.07), 0 2px 0 -1px rgb(var(--shadow-rgb) / 0.04);
+  --shadow-raised: 0 16px 32px -14px rgb(var(--shadow-rgb) / 0.3);
+  --lip: rgb(var(--shadow-rgb) / 0.11);
+  --pct-fill: color-mix(in srgb, var(--brand) 10%, transparent);
+  --seg-track: #ebe4da;
+  --seg-active: #fffdf9;
+  --seg-shadow: inset 0 1px 0 #fff, 0 1px 1px rgb(var(--shadow-rgb) / 0.16), 0 2px 0 rgb(var(--shadow-rgb) / 0.05);
+  /* The key is the capsule: orange body, dark ink label, a deeper orange lip. */
+  --action: #f59a0c; --action-hover: #ffa92a; --action-ink: #241405; --action-lip: #c06e00;
+  --action-shadow: 0 1px 2px rgb(var(--shadow-rgb) / 0.22);
+  --action-shadow-hover: 0 6px 14px -6px color-mix(in srgb, var(--action) 60%, transparent);
+}
+:root[data-palette="warm"][data-theme="dark"], [data-palette="warm"] [data-theme="dark"] {
+  --bg: #12100d;
+  --panel: #1b1713;
+  --panel-2: #221d18;
+  --panel-3: #2c261f;
+  --ink: #f2ebe2;
+  --sub: #a99d8f;
+  --line: #2e2822;
+  --line-strong: #443b32;
+  --brand: #ffb55a;
+  --brand-strong: #ffcd8f;
+  --brand-soft: #382510;
+  --brand-ink: #1f1407;
+  --focus: #ffb55a;
+  --sig: #ffa31a;
+  --sig-glow: rgb(255 163 26 / 0.45);
+  --shadow-rgb: 0 0 0;
+  --shadow: inset 0 1px 0 rgb(255 255 255 / 0.04), 0 1px 2px rgb(0 0 0 / 0.5);
+  --shadow-raised: 0 18px 36px -14px rgb(0 0 0 / 0.8);
+  --lip: rgb(0 0 0 / 0.45);
+  --pct-fill: color-mix(in srgb, var(--brand) 15%, transparent);
+  --seg-track: #0e0c0a;
+  --seg-active: #2e2721;
+  --seg-shadow: inset 0 1px 0 rgb(255 255 255 / 0.06), 0 1px 0 rgb(0 0 0 / 0.55), 0 2px 0 rgb(0 0 0 / 0.25);
+  --action: #f59a0c; --action-hover: #ffab2e; --action-ink: #1f1407; --action-lip: #a65e00;
+  --action-shadow: 0 1px 2px rgb(0 0 0 / 0.45);
+  --action-shadow-hover: 0 6px 16px -6px color-mix(in srgb, var(--action) 55%, transparent);
+}
+
+/* ---- stage surfaces (home plates, flow map, runs in progress) --------------------------------- */
+:root[data-palette="warm"] :is(.home, .stage-tokens) { --stage-glow: 243 146 0; --stage-glow-a: 0.09; }
+:root[data-palette="warm"][data-theme="dark"] :is(.home, .stage-tokens) { --stage-glow: 255 170 70; --stage-glow-a: 0.12; }
+
+/* ---- the battle stage: a warm room, same sides -------------------------------------------------
+   The stage keeps its own tokens (frontend/battle-stage); only the room is repainted. `--st-near` /
+   `--st-far` (us / them) and the HP ramp are data and stay. The streamer overlay is a separate
+   design and keeps the stage it was drawn for. */
+:root[data-palette="warm"] .qd-stage-root:not(:where([class^="sm-"] *, [class*=" sm-"] *)) {
+  --st-ink: #241c13;
+  --st-sub: #74675a;
+  --st-faint: #a8998a;
+  --st-bg-a: #fffdf9;
+  --st-bg-b: #f6f0e8;
+  --st-bg-c: #e9e0d4;
+  --st-card: rgba(255, 253, 249, 0.95);
+  --st-card-border: rgba(52, 36, 20, 0.09);
+  --st-card-shadow: 0 1px 2px rgba(52, 36, 20, 0.07), 0 8px 22px -10px rgba(52, 36, 20, 0.3);
+  --st-chip: rgba(255, 253, 249, 0.9);
+  --st-chip-border: rgba(52, 36, 20, 0.1);
+  --st-track: #ece4d9;
+  --st-contact: rgba(52, 36, 20, 0.16);
+  --st-floor-line: rgba(52, 36, 20, 0.06);
+  --st-overlay: rgba(251, 247, 241, 0.18);
+  --st-msg: rgba(255, 253, 249, 0.92);
+  --st-sky: rgba(246, 230, 206, 0.7);
+  --st-horizon: rgba(255, 252, 246, 0.75);
+  --st-court: rgba(255, 252, 246, 0.7);
+  --st-court-2: rgba(233, 222, 206, 0.35);
+  --st-court-rim: rgba(52, 36, 20, 0.02);
+  --st-vignette: rgba(170, 146, 118, 0.22);
+  --st-stands: rgba(170, 146, 118, 0.13);
+  --st-stands-foot: rgba(170, 146, 118, 0.2);
+  --st-floor-light: rgba(255, 252, 246, 0.55);
+  --st-floor-shade: rgba(170, 146, 118, 0.1);
+  --st-beam: rgba(255, 250, 240, 0.85);
+}
+:root[data-palette="warm"][data-theme="dark"] .qd-stage-root:not(:where([class^="sm-"] *, [class*=" sm-"] *)) {
+  --st-ink: #f3ece3;
+  --st-sub: #b9aa99;
+  --st-faint: #7d6f61;
+  --st-bg-a: #2b231c;
+  --st-bg-b: #1d1813;
+  --st-bg-c: #110e0b;
+  --st-card: rgba(34, 28, 22, 0.9);
+  --st-card-border: rgba(214, 190, 160, 0.15);
+  --st-card-shadow: 0 1px 2px rgba(0, 0, 0, 0.45), 0 10px 26px -12px rgba(0, 0, 0, 0.75);
+  --st-chip: rgba(38, 31, 25, 0.88);
+  --st-chip-border: rgba(214, 190, 160, 0.17);
+  --st-track: #3a3128;
+  --st-contact: rgba(0, 0, 0, 0.45);
+  --st-floor-line: rgba(214, 190, 160, 0.07);
+  --st-overlay: rgba(14, 11, 8, 0.22);
+  --st-msg: rgba(34, 28, 22, 0.9);
+  --st-sky: rgba(112, 74, 38, 0.38);
+  --st-horizon: rgba(255, 190, 120, 0.08);
+  --st-court: rgba(150, 110, 74, 0.2);
+  --st-court-2: rgba(60, 46, 34, 0.14);
+  --st-court-rim: rgba(214, 190, 160, 0.025);
+  --st-vignette: rgba(8, 5, 2, 0.5);
+  --st-stands: rgba(20, 14, 9, 0.32);
+  --st-stands-foot: rgba(20, 14, 9, 0.45);
+  --st-floor-light: rgba(200, 150, 100, 0.1);
+  --st-floor-shade: rgba(8, 5, 2, 0.25);
+  --st-beam: rgba(255, 205, 150, 0.07);
+}
+
+/* ---- brand illustrations ----------------------------------------------------------------------
+   The quark core (home hero, runs in progress) burns amber instead of blue-violet. */
+:root[data-palette="warm"] :is(.home, .stage-tokens) {
+  --core: radial-gradient(circle closest-side, #fffbea 0 16%, #ffe08a 21%, #ffa31a 29% 54%, #e26f00 58% 86%, #9c4600 89% 100%);
+}
+
+/* ---- usage-rank flags: copper through sand to colourless ---------------------------------------
+   Same five steps as the cool violet → blue ramp (components/styles.metarank.css), on warm hues
+   that stay clear of the KO ramp's red-orange. */
+:root[data-palette="warm"], [data-palette="warm"] [data-theme="light"] {
+  --rank-top-from: #b8620f; --rank-top-to: #874006; --rank-indigo: #9a4a0c; --rank-blue: #85653a;
+}
+:root[data-palette="warm"][data-theme="dark"], [data-palette="warm"] [data-theme="dark"] {
+  --rank-top-from: #b8660f; --rank-top-to: #8a4608; --rank-indigo: #ffb36b; --rank-blue: #d6b98d;
+}

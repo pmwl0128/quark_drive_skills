@@ -4,7 +4,7 @@
    told apart by a brand-tinted wash, a fine grid, a hairline edge and a soft shadow, never a dark
    block; on the dark site it sits one step above the site's own panels. Both read the --stage-*
    tokens below. The colour in the drawings is the site's data language (the KO ramp, the type
-   colours); the only accent is the site's brand blue. Between the stages the working parts stay on
+   colours); the only accent is the site's brand colour. Between the stages the working parts stay on
    the ordinary tokens.
    Entrances play once and share one motion (see "entrances" below): on load the opening copy and
    the board settle in while the mosaic tiles in; each section further down arrives the first time it
@@ -72,20 +72,20 @@
 .home-hero-product {
   order: -1; display: inline-flex; align-items: center; gap: 9px; max-width: 100%; padding: 6px 14px 6px 7px;
   border: 1px solid var(--stage-hair); border-radius: 999px; background: color-mix(in srgb, var(--stage-raised) 72%, transparent);
-  box-shadow: 0 1px 2px rgb(16 26 47 / 0.05); color: var(--stage-sub-strong);
+  box-shadow: 0 1px 2px rgb(var(--shadow-rgb) / 0.05); color: var(--stage-sub-strong);
   font-size: 13.5px; font-weight: 600; line-height: 1.3; letter-spacing: 0.01em;
 }
 /* The logo's charged core, as the label's bullet. */
 .home-hero-core { flex: none; width: 16px; height: 16px; border-radius: 50%; background: var(--core);
   box-shadow: 0 0 0 3px rgb(var(--stage-glow) / 0.12); }
-/* The brand is filled with ink deepening a little toward the brand blue at its foot. */
+/* The brand is filled with ink deepening a little toward the brand colour at its foot. */
 @supports ((-webkit-background-clip: text) or (background-clip: text)) {
   .home-hero-brand .home-phrase {
     background-image: linear-gradient(180deg, var(--stage-ink) 30%, var(--stage-ink-2));
     -webkit-background-clip: text; background-clip: text; color: transparent; -webkit-text-fill-color: transparent;
   }
 }
-/* The supporting line: muted, with its two key phrases in the brand blue. */
+/* The supporting line: muted, with its two key phrases in the brand colour. */
 .home-hero-accent {
   max-width: 30em; margin: 22px 0 0; color: var(--stage-sub); font-size: clamp(18px, 1.7vw, 22px); font-weight: 500; line-height: 1.6;
   letter-spacing: -0.012em; text-wrap: balance; word-break: keep-all;
@@ -139,7 +139,7 @@
    defenders down the side, a wide cell per move per defender carrying its damage and KO turns. A
    table of wide cells, unlike the metagame grid's squares. */
 .home-art-all { display: grid; gap: 9px; padding: 12px 12px 13px; border: 1px solid var(--line); border-radius: 12px;
-  background: var(--panel); box-shadow: 0 16px 32px -24px rgb(25 39 68 / 0.55); }
+  background: var(--panel); box-shadow: 0 16px 32px -24px rgb(var(--shadow-rgb) / 0.55); }
 .home-art-all-title { color: var(--ink); font-size: 12px; font-style: normal; font-weight: 750; }
 .home-art-all-grid { display: grid; grid-template-columns: 46px repeat(6, minmax(0, 1fr)); gap: 4px; align-items: center; }
 .home-art-all-grid .grp { grid-column: span 2; display: flex; align-items: center; justify-content: center; gap: 5px;
@@ -193,7 +193,7 @@
 /* The task board rides up over the stage's lower edge. */
 .home-hero + .home-board {
   position: relative; z-index: 1; margin: -104px 30px 0;
-  box-shadow: 0 30px 60px -30px rgb(11 17 49 / 0.45), var(--shadow);
+  box-shadow: 0 30px 60px -30px rgb(var(--shadow-rgb) / 0.45), var(--shadow);
 }
 
 /* ---- the board: one task at a time; leaving a task keeps its draft ------------------- */
@@ -411,7 +411,7 @@ form.home-build .home-cell-actions { grid-area: actions; align-self: end; margin
 /* The install pitch: the logo's charged core. */
 .home-section-mark.core i { width: 28px; height: 28px; border-radius: 50%;
   background: var(--core);
-  box-shadow: 0 0 0 5px rgb(var(--stage-glow) / 0.13), 0 8px 16px -6px rgb(43 92 255 / 0.65); }
+  box-shadow: 0 0 0 5px rgb(var(--stage-glow) / 0.13), 0 8px 16px -6px rgb(var(--stage-glow) / 0.65); }
 
 /* The calculators stand on a faint grid like the stage's, fading out at every edge: the showcase
    between the board and the plain data sheet below. */
@@ -524,7 +524,7 @@ form.home-build .home-cell-actions { grid-area: actions; align-self: end; margin
 .home-lab-tile:hover .home-art-all-grid .cell.on {
   animation: home-cell-in 460ms var(--ease-out) calc(260ms + var(--d) * 55ms) backwards, home-cell-pick 700ms ease 1100ms; }
 @keyframes home-cell-in { from { opacity: 0; transform: scale(0.6); } }
-@keyframes home-cell-pick { 45% { transform: scale(1.14); box-shadow: 0 8px 18px -6px rgb(25 39 68 / 0.6); } }
+@keyframes home-cell-pick { 45% { transform: scale(1.14); box-shadow: 0 8px 18px -6px rgb(var(--shadow-rgb) / 0.6); } }
 
 /* the matchup table: look one cell up */
 .home-art-matrix i { transition: opacity 280ms ease, transform 320ms var(--ease-out), box-shadow 320ms ease;

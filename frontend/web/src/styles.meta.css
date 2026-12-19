@@ -54,7 +54,7 @@
   font: 800 196px/1 var(--font-num); letter-spacing: -0.05em;
   color: color-mix(in srgb, var(--acc) 14%, transparent); pointer-events: none; user-select: none; }
 .mc-sprite { position: relative; flex: none; width: 146px; height: 146px; object-fit: contain; margin-left: 42px;
-  filter: drop-shadow(0 12px 14px rgb(16 26 47 / 0.2)); }
+  filter: drop-shadow(0 12px 14px rgb(var(--shadow-rgb) / 0.2)); }
 /* Forms span the whole row; the format switch takes the free right edge beside name, number and
    types (rows 2-4), so it never narrows the form tabs above it. */
 .mc-names { position: relative; flex: 1 1 auto; min-width: 0; display: grid; column-gap: 16px;

@@ -10,8 +10,8 @@ import { applyImport, planImport, type ImportPlan, type ParseFailure } from "../
 import { useLibraryLimits } from "../../lib/library/hooks.ts";
 import { fill, useLibraryT } from "./messages.ts";
 
-/** A library file is small; anything past this is not one, and reading it would stall the tab. */
-const MAX_FILE_BYTES = 20 * 1024 * 1024;
+/** Robustness ceiling matching the local workspace library body cap (32 MiB). */
+const MAX_FILE_BYTES = 32 * 1024 * 1024;
 
 export function ImportDialog({ onClose }: { onClose: () => void }) {
   const t = useLibraryT();

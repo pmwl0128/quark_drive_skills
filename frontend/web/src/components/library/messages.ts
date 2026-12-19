@@ -184,6 +184,7 @@ const LIBRARY_MESSAGES = {
   "lib.box.next": { zh: "下一个箱子", en: "Next box", ja: "次のボックス" },
   "lib.box.pick": { zh: "箱子", en: "Boxes", ja: "ボックス" },
   "lib.box.open": { zh: "新开箱子", en: "Open a new box", ja: "ボックスを追加" },
+  "lib.box.openMany": { zh: "再开 {n} 个箱子", en: "Open {n} more boxes", ja: "ボックスを {n} 個追加" },
   "lib.box.rename": { zh: "重命名箱子", en: "Rename box", ja: "ボックス名を変更" },
   "lib.box.nameField": { zh: "箱子名称", en: "Box name", ja: "ボックス名" },
   "lib.box.total": { zh: "共 {n} 只 · {s} 种", en: "{n} Pokémon · {s} species", ja: "計 {n} 匹 · {s} 種" },

@@ -165,7 +165,7 @@
 .tw-frontier-pill.on {
   background: var(--action);
   border-color: var(--action);
-  color: #fff;
+  color: var(--action-ink);
   font-weight: 650;
 }
 

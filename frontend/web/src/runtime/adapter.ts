@@ -112,6 +112,7 @@ export type ReplayStreamEvent =
   | { type: "battle_end"; data: ReplayEndResponseDto & { ptsSec?: number; streamRunId?: string; battleIndex?: number } }
   | { type: "battle_pruned"; data: { streamRunId?: string; battleIndex?: number; sessionId?: string; reason?: string } }
   | { type: "session_reset"; data: { streamRunId?: string; reason?: string } }
+  | { type: "broadcast_state"; data: Record<string, unknown> }
   | { type: "sse_state"; state: "connecting" | "open" | "error" };
 
 export interface ReplayLocalStreamApi {
@@ -140,7 +141,10 @@ export interface ReplayLocalStreamApi {
   pauseStream(): Promise<Record<string, unknown>>;
   resumeStream(): Promise<Record<string, unknown>>;
   stopStream(): Promise<Record<string, unknown>>;
-  subscribeStream(onEvent: (event: ReplayStreamEvent) => void): () => void;
+  subscribeStream(onEvent: (event: ReplayStreamEvent) => void, options?: { role?: "workbench" | "obs" }): () => void;
+  /** Local broadcast director & presented state shared with OBS Browser Source / secondary window. */
+  getBroadcast?(): Promise<Record<string, unknown>>;
+  updateBroadcast?(body: Record<string, unknown>): Promise<Record<string, unknown>>;
   /** Stage real picture: scope each same-origin media URL to its capture run. */
   readonly frameUrls: {
     live(runId?: string | null): string;
@@ -247,8 +251,101 @@ export type BattleWsEvent =
   | { type: "closed"; reason?: string };
 
 export interface BattleWsHandle {
-  send(rawProtocolFrame: string): void;
+  /** Returns `true` if the frame was written to an OPEN socket (or queued as a lobby frame during CONNECTING). */
+  send(rawProtocolFrame: string): boolean;
   close(): void;
+}
+
+/** Gen 1-Gen 9 `@smogon/calc` batch input/output served by the desktop sidecar (`/api/local/battle/v1/*`). */
+export interface MultigenMonInput {
+  name: string;
+  level?: number;
+  nature?: string;
+  evs?: Partial<Record<"hp" | "atk" | "def" | "spa" | "spd" | "spe", number>>;
+  ivs?: Partial<Record<"hp" | "atk" | "def" | "spa" | "spd" | "spe", number>>;
+  boosts?: Partial<Record<"atk" | "def" | "spa" | "spd" | "spe", number>>;
+  status?: string;
+  ability?: string;
+  item?: string;
+  teraType?: string;
+  isDynamaxed?: boolean;
+  dynamaxLevel?: number;
+  curHP?: number;
+  alliesFainted?: number;
+  gender?: string;
+}
+
+export interface MultigenSideInput {
+  helpingHand?: boolean;
+  reflect?: boolean;
+  lightScreen?: boolean;
+  auroraVeil?: boolean;
+  tailwind?: boolean;
+  friendGuard?: boolean;
+  stealthRock?: boolean;
+  spikes?: number;
+}
+
+export interface MultigenFieldInput {
+  format?: "single" | "double";
+  weather?: string;
+  terrain?: string;
+  gravity?: boolean;
+  magicRoom?: boolean;
+  wonderRoom?: boolean;
+  attackerSide?: MultigenSideInput;
+  defenderSide?: MultigenSideInput;
+}
+
+export interface MultigenDamageRequest {
+  gen: number;
+  attacker: MultigenMonInput;
+  defender: MultigenMonInput;
+  move: string;
+  field?: MultigenFieldInput;
+  isCrit?: boolean;
+  useZ?: boolean;
+  useMax?: boolean;
+  basePower?: number;
+  hits?: number;
+  singleTarget?: boolean;
+}
+
+export interface MultigenDamageResult {
+  ok: boolean;
+  gen?: number;
+  attacker?: string;
+  defender?: string;
+  move?: string;
+  category?: string;
+  moveType?: string;
+  rolls?: number[];
+  min?: number;
+  max?: number;
+  minPercent?: number;
+  maxPercent?: number;
+  defenderMaxHp?: number;
+  attackerSpeed?: number;
+  defenderSpeed?: number;
+  isSpread?: boolean;
+  koChance?: { n?: number; chance?: number | null; guaranteed?: boolean; text?: string } | null;
+  description?: string;
+  error?: { code: string; message: string };
+}
+
+export interface MultigenSpeedRequest {
+  gen: number;
+  pokemon: MultigenMonInput;
+  field?: MultigenFieldInput;
+}
+
+export interface MultigenSpeedResult {
+  ok: boolean;
+  gen?: number;
+  name?: string;
+  rawSpeed?: number;
+  finalSpeed?: number;
+  error?: { code: string; message: string };
 }
 
 export interface BattleClientApi {
@@ -267,6 +364,8 @@ export interface BattleClientApi {
   labGameClock(serverId: string, room: string): Promise<Record<string, unknown>>;
   labExtendClock(serverId: string, room: string): Promise<Record<string, unknown>>;
   showdownAssertion(body: { serverId: string; challstr: string; name: string; password?: string }): Promise<{ ok: boolean; assertion: string; actionsuccess?: boolean; curuser?: unknown }>;
+  calcBatch?(requests: MultigenDamageRequest[]): Promise<{ results: MultigenDamageResult[] }>;
+  speedBatch?(requests: MultigenSpeedRequest[]): Promise<{ results: MultigenSpeedResult[] }>;
   connectWs(serverId: string, onEvent: (ev: BattleWsEvent) => void): BattleWsHandle;
 }
 

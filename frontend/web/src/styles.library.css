@@ -52,7 +52,7 @@
 .lib-team-title { display: flex; align-items: center; gap: 8px; min-width: 0; }
 .lib-current {
   flex: none; padding: 0 7px; border-radius: 999px; line-height: 19px; font-size: 11px; font-weight: 700;
-  background: var(--brand); color: #fff;
+  background: var(--brand); color: var(--brand-ink);
 }
 .lib-icon-btn.on { color: var(--brand-strong); border-color: color-mix(in srgb, var(--brand) 45%, var(--line)); background: var(--brand-soft); }
 .lib-meta { display: flex; flex-wrap: wrap; align-items: center; gap: 3px 12px; font-size: 12px; color: var(--sub); }
@@ -197,7 +197,7 @@
   background: color-mix(in srgb, var(--brand) 10%, var(--panel)); color: var(--brand-strong); font-size: 12.5px;
   box-shadow: var(--shadow-raised);
 }
-.lib-box-send { flex: 1 1 100%; display: flex; flex-wrap: wrap; align-items: center; gap: 6px; }
+.lib-box-send { flex: 1 1 100%; display: flex; flex-wrap: wrap; align-items: center; gap: 6px; max-height: 112px; overflow-y: auto; }
 .lib-box-send-chip {
   padding: 3px 10px; border: 1px solid color-mix(in srgb, var(--box-tint) 45%, var(--line)); border-radius: 999px;
   background: color-mix(in srgb, var(--box-tint) 12%, var(--panel)); color: var(--ink);
@@ -207,13 +207,13 @@
 .lib-box-moving span { flex: 1 1 200px; }
 .lib-box-moving .second-btn { padding: 4px 10px; font-size: 12.5px; }
 
-.lib-box-dots { display: flex; flex-wrap: wrap; justify-content: center; gap: 6px; }
+.lib-box-dots { display: flex; flex-wrap: wrap; justify-content: center; gap: 6px; max-height: 96px; overflow-y: auto; padding: 2px 0; }
 .lib-box-dot {
   min-width: 28px; height: 24px; padding: 0 6px; display: inline-grid; place-items: center;
   border: 1px solid var(--line); border-radius: 999px; background: var(--panel); color: var(--sub);
   font: inherit; font-size: 11.5px; cursor: pointer;
 }
-.lib-box-dot.on { border-color: var(--brand); background: var(--brand); color: #fff; }
+.lib-box-dot.on { border-color: var(--brand); background: var(--brand); color: var(--brand-ink); }
 .lib-box-dot.add { border-style: dashed; color: var(--brand); }
 .lib-box-dot.add svg { width: 14px; height: 14px; }
 
@@ -314,6 +314,7 @@
 .lib-slot-pick {
   margin: 0; padding: 0; border: 0; display: grid; gap: 6px; min-width: 0;
   grid-template-columns: repeat(auto-fill, minmax(270px, 1fr));
+  max-height: 260px; overflow-y: auto; align-content: start;
 }
 .lib-slot-pick legend { margin-bottom: 6px; padding: 0; font-size: 12.5px; font-weight: 600; color: var(--sub); }
 .lib-slot-option {
@@ -325,7 +326,7 @@
 .lib-slot-option.free { border-style: dashed; }
 .lib-slot-option:hover { border-color: var(--line-strong); }
 .lib-slot-option.on { border-color: var(--brand); border-style: solid; background: var(--brand-soft); }
-.lib-slot-option.on .lib-slot-no { background: var(--brand); color: #fff; }
+.lib-slot-option.on .lib-slot-no { background: var(--brand); color: var(--brand-ink); }
 .lib-slot-option:focus-within { outline: 2px solid var(--focus); outline-offset: 1px; }
 .lib-slot-option-name { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 
@@ -415,14 +416,14 @@
 .dock-team-head:hover { background: color-mix(in srgb, var(--panel-2) 60%, transparent); }
 .dock-team-head:focus-visible { outline: 2px solid var(--focus); outline-offset: -2px; }
 .dock-team-head[draggable="true"] { cursor: grab; }
-.dock-team.on .lib-slot-no { background: var(--brand); color: #fff; }
+.dock-team.on .lib-slot-no { background: var(--brand); color: var(--brand-ink); }
 .dock-team-main { display: grid; gap: 2px; min-width: 0; }
 .dock-team-name { font-size: 13px; font-weight: 650; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .dock-team-name.auto { color: var(--sub); font-weight: 600; }
 .lib-sprites.dock-mini img { width: 28px; height: 28px; }
 .dock-badge {
   white-space: nowrap; padding: 0 7px; border-radius: 999px; line-height: 19px; font-size: 11px; font-weight: 700;
-  background: var(--brand); color: #fff;
+  background: var(--brand); color: var(--brand-ink);
 }
 .dock-team-free {
   display: flex; align-items: center; gap: 10px; min-height: 34px; padding: 3px 10px;
@@ -511,7 +512,7 @@
   border-radius: 999px; background: var(--panel); color: var(--sub); cursor: pointer;
 }
 .party-edit svg, .party-remove svg { width: 13px; height: 13px; stroke-width: 2.2; }
-.party-edit:hover { color: #fff; background: var(--action); border-color: var(--action); }
+.party-edit:hover { color: var(--action-ink); background: var(--action); border-color: var(--action); }
 .party-remove:hover { color: #fff; background: var(--danger); border-color: var(--danger); }
 .party-remove:focus-visible { outline: 2px solid var(--focus); outline-offset: 1px; }
 
@@ -525,7 +526,7 @@
 .lib-pick-grid .lib-cell:disabled { opacity: 0.35; cursor: not-allowed; }
 
 .lib-join-format { justify-self: start; }
-.lib-join-list { list-style: none; margin: 0; padding: 0; display: grid; gap: 6px; }
+.lib-join-list { list-style: none; margin: 0; padding: 0; display: grid; gap: 6px; max-height: 360px; overflow-y: auto; }
 .lib-join-row {
   width: 100%; min-height: 44px; display: flex; align-items: center; gap: 10px; padding: 4px 12px 4px 8px;
   border: 1px solid var(--line); border-radius: 10px; background: var(--panel); color: inherit;

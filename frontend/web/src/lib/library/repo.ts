@@ -11,7 +11,7 @@ import { libraryTransaction, type LibraryTables } from "./storage.ts";
 import { userStorage } from "../userStorage.ts";
 import {
   BOX_SLOTS, BoxRecordSchema, defaultLayout, LIBRARY_SCHEMA_VERSION, LIBRARY_START, LibraryLayoutSchema,
-  preferredBox, TEAM_SLOT_STEP, TeamRecordSchema,
+  nextTeamSlotStep, preferredBox, TeamRecordSchema,
   type BoxRecord, type LibraryLayout, type LibraryOrigin, type LibrarySnapshot, type TeamRecord,
 } from "./records.ts";
 import { TEAM_SIZE } from "../battle.ts";
@@ -112,7 +112,7 @@ async function readState(db: LibraryTables, vocabulary?: TeamVocabulary): Promis
   for (const record of teams.records) {
     layout.teamSlots[record.format] = Math.max(layout.teamSlots[record.format], record.slot + 1);
   }
-  teams.records.sort((a, b) => a.format.localeCompare(b.format) * 100 + a.slot - b.slot);
+  teams.records.sort((a, b) => a.format.localeCompare(b.format) || a.slot - b.slot);
   box.records.sort((a, b) => a.box * BOX_SLOTS + a.slot - (b.box * BOX_SLOTS + b.slot));
   return {
     vocabulary, layout, teams: teams.records, box: box.records,
@@ -407,8 +407,9 @@ export function changeTeamFormat(
       if (slot === undefined) {
         const open = state.layout.teamSlots[toFormat];
         const maxSlots = options.maxSlots ?? open;
-        if (open >= maxSlots) return { status: "full" } as const;
-        const nextOpen = Math.min(maxSlots, open + TEAM_SLOT_STEP);
+        const step = nextTeamSlotStep(open, maxSlots);
+        if (step <= 0) return { status: "full" } as const;
+        const nextOpen = open + step;
         await writeLayout(db, {
           ...state.layout,
           teamSlots: { ...state.layout.teamSlots, [toFormat]: nextOpen },
@@ -670,22 +671,25 @@ export async function writeLayout(db: LibraryTables, layout: LibraryLayout): Pro
   return checked;
 }
 
-/** Open one more box, up to `limit` boxes. Null when the limit is reached. */
-export function addBox(limit: number): Promise<LibraryLayout | null> {
+/** Open one or more boxes, up to `limit` boxes. Null when the limit is reached. */
+export function addBox(limit: number, count = 1): Promise<LibraryLayout | null> {
   return rw(async (db, state) => {
-    if (state.layout.boxes.length >= limit) return null;
-    return writeLayout(db, { ...state.layout, boxes: [...state.layout.boxes, { name: "" }] });
+    const add = Math.min(Math.max(1, Math.floor(count)), limit - state.layout.boxes.length);
+    if (add <= 0) return null;
+    const extras = Array.from({ length: add }, () => ({ name: "" }));
+    return writeLayout(db, { ...state.layout, boxes: [...state.layout.boxes, ...extras] });
   });
 }
 
-/** Open the next team slots of a format, up to `limit`. Null when the limit is reached. */
+/** Open the next team slots of a format (progressively +5 / +10 / +25), up to `limit`. Null when full. */
 export function openTeamSlots(format: FormatId, limit: number): Promise<LibraryLayout | null> {
   return rw(async (db, state) => {
     const open = state.layout.teamSlots[format];
-    if (open >= limit) return null;
+    const step = nextTeamSlotStep(open, limit);
+    if (step <= 0) return null;
     return writeLayout(db, {
       ...state.layout,
-      teamSlots: { ...state.layout.teamSlots, [format]: Math.min(limit, open + TEAM_SLOT_STEP) },
+      teamSlots: { ...state.layout.teamSlots, [format]: open + step },
     });
   });
 }

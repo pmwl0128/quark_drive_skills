@@ -15,19 +15,25 @@ export function useLibrary(): LiveRead<LibraryState> {
   return useSyncExternalStore(subscribeLibrary, readLibrarySnapshot);
 }
 
-/** Who may open more of the library. The online server says whether this browser is past visitor
- * limits (an owner or tester key, a local rehearsal); a local runtime has no visitors. Until the
- * answer arrives, and whenever it can't be had, the browser is a visitor — that only hides the
+/** Who may open more of the library. A local runtime (desktop / local Console, backed by
+ * `adapter.storage` and no online quota) has only a generous robustness ceiling. The online server
+ * says whether this browser is past visitor limits (an owner or tester key); until the answer
+ * arrives, and whenever it can't be had, an online browser starts at visitor — that only hides the
  * "open more" controls, never anything already open. */
 function useLibraryAccess(): LibraryAccess {
   const { adapter } = useRuntime();
-  const [access, setAccess] = useState<LibraryAccess>(adapter.quota ? "visitor" : "authorized");
+  const isLocal = Boolean(adapter.storage) || !adapter.quota;
+  const [access, setAccess] = useState<LibraryAccess>(isLocal ? "local" : "visitor");
   useEffect(() => {
-    if (!adapter.quota) return;
+    if (isLocal || !adapter.quota) {
+      setAccess("local");
+      return;
+    }
+    setAccess("visitor");
     let live = true;
     adapter.quota().then((quota) => { if (live) setAccess(quota.access ?? "visitor"); }, () => {});
     return () => { live = false; };
-  }, [adapter]);
+  }, [adapter, isLocal]);
   return access;
 }
 

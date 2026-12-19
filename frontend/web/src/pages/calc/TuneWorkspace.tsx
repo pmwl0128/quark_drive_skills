@@ -461,7 +461,9 @@ export function TuneWorkspace({ dex, natures, items, onRailApi }: {
     for (const item of solvePlan) {
       const defender = findMon(teams, "a", item.mineId);
       const attacker = findMon(teams, "b", item.foeId);
-      const member = defender && nameOf(defender);
+      // The team retains its registered species and stone. The solver indexes its members by
+      // actual battle form, including for a pinned goal targeting a different roster slot.
+      const member = defender && effectiveEntry(defender, dex, items)?.name;
       const vs = attacker && nameOf(attacker);
       if (!defender || !attacker || !member || !vs) continue;
       const attackerSet: Record<string, unknown> = {};

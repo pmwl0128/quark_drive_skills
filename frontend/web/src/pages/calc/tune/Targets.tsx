@@ -93,7 +93,7 @@ function SolutionCard({ card, entry, foe, mine, moveLabel, current, natures, can
     ? (typeof card.slack_sp === "number" && card.slack_sp > 0
       ? t("tune.ws.slack").replace("{n}", String(card.slack_sp)) : t("tune.res.already"))
     : card.result === "cliff" ? t("tune.ws.needSp").replace("{n}", String(card.delta_sp ?? 0))
-      : card.result === "skipped" ? t("tune.ws.skipped")
+      : card.result === "skipped" ? t(card.aspect === "identity" ? "tune.ws.memberMismatch" : "tune.ws.skipped")
         : RESULT_KEY[card.result] ? t(RESULT_KEY[card.result]!) : card.result;
   const isCurrent = (spread: Spread, nature: string) =>
     !!current && current.nature === nature && sameSpread(current.sps, spread);

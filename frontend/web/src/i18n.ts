@@ -14,6 +14,9 @@ const STRINGS = {
   "settings.title": { zh: "设置", en: "Settings", ja: "設定" },
   "settings.sprite": { zh: "对战形象", en: "Sprites", ja: "表示形式" },
   "settings.pixel": { zh: "像素", en: "Pixel", ja: "ドット" },
+  "settings.palette": { zh: "色系", en: "Palette", ja: "カラー" },
+  "settings.palette.cool": { zh: "冷色", en: "Cool", ja: "クール" },
+  "settings.palette.warm": { zh: "暖色", en: "Warm", ja: "ウォーム" },
   "nav.battleLog": { zh: "对局库", en: "Battle log", ja: "対戦記録" },
   "library.open": {
     zh: "我的队伍与宝可梦箱", en: "My teams and Pokémon Box", ja: "マイチームとボックス" },
@@ -238,6 +241,7 @@ const STRINGS = {
   "nav.sessions": { zh: "会话", en: "Sessions", ja: "セッション" },
   "nav.assistant": { zh: "辅助", en: "Assist", ja: "サポート" },
   "nav.battle": { zh: "对战", en: "Battle", ja: "対戦" },
+  "nav.battleLive": { zh: "对局进行中", en: "Battle in progress", ja: "対戦中" },
   "nav.beta": { zh: "内测", en: "Beta", ja: "β" },
   "nav.test": { zh: "测试", en: "Test", ja: "テスト" },
   "battle.beta.badge": { zh: "邀请码内测", en: "Invite-only beta", ja: "招待制βテスト" },

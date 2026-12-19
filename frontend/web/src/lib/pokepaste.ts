@@ -67,18 +67,46 @@ function parseSpread(raw: string): Partial<Record<StatKey, number>> {
   return out;
 }
 
+/** Spaces a copy out of a web page or chat app leaves in place of ASCII ones, and zero-width marks. */
+const ODD_SPACE = /[\u00a0\u1680\u2000-\u200a\u202f\u205f\u3000]/g;
+const ZERO_WIDTH = /[\u200b-\u200d\u2060\ufeff]/g;
+
+/** A Showdown export split into per-set lists of trimmed lines, the way Showdown's own importer
+ * reads it: blank lines and `---` separate sets, and the `=== [format] Name ===` headers of a
+ * teambuilder backup are dropped (never read as a member). Every importer splits through here. */
+export function showdownBlocks(text: string): string[][] {
+  const blocks: string[][] = [];
+  let current: string[] = [];
+  const flush = () => {
+    if (current.length) blocks.push(current);
+    current = [];
+  };
+  for (const raw of String(text ?? "").replace(ZERO_WIDTH, "").replace(ODD_SPACE, " ").split(/\r\n?|\n/)) {
+    const line = raw.trim();
+    if (!line || line === "---" || line.startsWith("===")) flush();
+    else current.push(line);
+  }
+  flush();
+  return blocks;
+}
+
 /** `Nickname (Species) (M) @ Item` and every shorter form of it. The gender tag and the nickname
  * parenthesis are ambiguous on their own — a single `(X)` is a species only when a nickname could
  * not be there, so resolve it the way Showdown does: `(M)`/`(F)` is always gender, anything else in
- * the LAST parenthesis group is the species. */
-export function parseHeader(line: string): { species: string; nickname?: string; item?: string } {
+ * the LAST parenthesis group is the species. `@ No Item` is Showdown's spelling of no item. */
+export function parseHeader(line: string): { species: string; nickname?: string; item?: string; gender?: "M" | "F" } {
   const at = line.lastIndexOf("@");
-  const item = at === -1 ? undefined : line.slice(at + 1).trim() || undefined;
+  const rawItem = at === -1 ? "" : line.slice(at + 1).trim();
+  const item = rawItem && !/^no\s*item$/i.test(rawItem) ? rawItem : undefined;
   let head = (at === -1 ? line : line.slice(0, at)).trim();
-  head = head.replace(/\((?:M|F)\)\s*$/i, "").trim();
+  const tag = /\s*\(([MF])\)\s*$/i.exec(head);
+  const gender = tag ? (tag[1]!.toUpperCase() as "M" | "F") : undefined;
+  if (tag) head = head.slice(0, tag.index).trim();
   const paren = /^(.*?)\s*\(([^()]+)\)\s*$/.exec(head);
-  if (paren) return { species: paren[2]!.trim(), nickname: paren[1]!.trim() || undefined, item };
-  return { species: head, item };
+  const named = paren
+    ? { species: paren[2]!.trim(), nickname: paren[1]!.trim() || undefined, item }
+    : { species: head, item };
+  return gender ? { ...named, gender } : named;
 }
 
 /** Lines that carry no calculator-relevant fact. `Tera Type` and `IVs` are listed on purpose:
@@ -86,15 +114,13 @@ export function parseHeader(line: string): { species: string; nickname?: string;
 const IGNORED = /^(level|shiny|happiness|friendship|tera\s*type|ivs?|gigantamax|dynamax\s*level|ev\s*yield|hidden\s*power)\s*:/i;
 
 function parseBlock(lines: string[]): { mon: PastedMon; rescaled: boolean } | null {
-  const header = lines.find((l) => l.trim().length > 0);
+  const header = lines[0];
   if (!header) return null;
   const { species, nickname, item } = parseHeader(header);
   if (!species) return null;
   const mon: PastedMon = { species, nickname, item, sps: {}, moves: [] };
   let rescaled = false;
-  for (const raw of lines) {
-    const line = raw.trim();
-    if (!line || line === header.trim()) continue;
+  for (const line of lines.slice(1)) {
     if (line.startsWith("-") || line.startsWith("~")) {
       const move = line.slice(1).trim();
       // Showdown writes a Hidden Power's type in brackets; Champions has no such move, but a
@@ -103,7 +129,7 @@ function parseBlock(lines: string[]): { mon: PastedMon; rescaled: boolean } | nu
       continue;
     }
     if (IGNORED.test(line)) continue;
-    const ability = /^ability\s*:\s*(.+)$/i.exec(line);
+    const ability = /^(?:ability|trait)\s*:\s*(.+)$/i.exec(line);
     if (ability) { mon.ability = ability[1]!.trim(); continue; }
     const spread = /^(?:evs?|sps?|stat\s*points?)\s*:\s*(.+)$/i.exec(line);
     if (spread) {
@@ -120,18 +146,7 @@ function parseBlock(lines: string[]): { mon: PastedMon; rescaled: boolean } | nu
 }
 
 export function parsePokepaste(text: string): PasteResult {
-  const blocks: string[][] = [];
-  let current: string[] = [];
-  for (const line of text.replace(/\r\n?/g, "\n").split("\n")) {
-    if (line.trim() === "") {
-      if (current.length) blocks.push(current);
-      current = [];
-      continue;
-    }
-    current.push(line);
-  }
-  if (current.length) blocks.push(current);
-  const parsed = blocks.map(parseBlock).filter((b): b is NonNullable<typeof b> => b !== null);
+  const parsed = showdownBlocks(text).map(parseBlock).filter((b): b is NonNullable<typeof b> => b !== null);
   return {
     mons: parsed.map((b) => b.mon),
     rescaledEvs: parsed.some((b) => b.rescaled),

@@ -282,8 +282,9 @@ export class LocalAdapter implements RuntimeAdapter {
     pauseStream: () => this.post("/local/replay-stream/v1/pause", {}),
     resumeStream: () => this.post("/local/replay-stream/v1/resume", {}),
     stopStream: () => this.post("/local/replay-stream/v1/stop", {}),
-    subscribeStream: (onEvent) => {
-      const es = new EventSource(`${this.cfg.apiBase}/local/replay-stream/v1/events`);
+    subscribeStream: (onEvent, options) => {
+      const qs = options?.role === "obs" ? "?client=obs" : "";
+      const es = new EventSource(`${this.cfg.apiBase}/local/replay-stream/v1/events${qs}`);
       onEvent({ type: "sse_state", state: "connecting" });
       const safeParse = (raw: string) => {
         try { return JSON.parse(raw); } catch { return null; }
@@ -292,6 +293,7 @@ export class LocalAdapter implements RuntimeAdapter {
       for (const name of [
         "stream_status", "provisional_hint", "battle_start",
         "turn_update", "turn_draft", "turn_patch", "battle_end", "battle_pruned", "session_reset",
+        "broadcast_state",
       ] as const) {
         es.addEventListener(name, (ev) => {
           const data = safeParse((ev as MessageEvent).data);
@@ -303,6 +305,8 @@ export class LocalAdapter implements RuntimeAdapter {
       es.onerror = () => onEvent({ type: "sse_state", state: "error" });
       return () => { es.close(); };
     },
+    getBroadcast: () => this.get("/local/replay-stream/v1/broadcast"),
+    updateBroadcast: (body) => this.post("/local/replay-stream/v1/broadcast", body),
     // URLs are built on read: `cfg` is assigned after this field initializer runs.
     frameUrls: (() => {
       const base = () => `${this.cfg.apiBase}/local/replay-stream/v1`;
@@ -426,6 +430,8 @@ export class LocalAdapter implements RuntimeAdapter {
       this.get(`/local/battle/v1/lab/game-clock?serverId=${encodeURIComponent(serverId)}&room=${encodeURIComponent(room)}`),
     labExtendClock: (serverId, room) => this.post("/local/battle/v1/lab/game-clock", { serverId, room }),
     showdownAssertion: (body) => this.post("/local/battle/v1/showdown/assertion", body),
+    calcBatch: (requests) => this.post("/local/battle/v1/calc-batch", { requests }),
+    speedBatch: (requests) => this.post("/local/battle/v1/speed-batch", { requests }),
     connectWs: (serverId: string, onEvent: (ev: BattleWsEvent) => void): BattleWsHandle => {
       const proto = location.protocol === "https:" ? "wss:" : "ws:";
       const base = this.cfg.apiBase.startsWith("http")
@@ -458,12 +464,19 @@ export class LocalAdapter implements RuntimeAdapter {
       };
 
       return {
-        send(rawProtocolFrame: string) {
+        send(rawProtocolFrame: string): boolean {
           if (ws.readyState === WebSocket.OPEN) {
             ws.send(JSON.stringify({ type: "send", data: rawProtocolFrame }));
-          } else if (ws.readyState === WebSocket.CONNECTING) {
-            pending.push(rawProtocolFrame);
+            return true;
           }
+          // Only global lobby frames (`|...`) may queue during CONNECTING. Room-scoped battle
+          // commands (`battle-...|/choose ...`) must never drain on `onopen` before `/trn` and
+          // `/join` restore the room, and CLOSED/CLOSING sockets never accept frames.
+          if (ws.readyState === WebSocket.CONNECTING && rawProtocolFrame.startsWith("|")) {
+            pending.push(rawProtocolFrame);
+            return true;
+          }
+          return false;
         },
         close() {
           closedByClient = true;

@@ -1,6 +1,9 @@
-/* Design tokens — a data tool scanned by battlers, not read: neutral cool-grey grounds,
-   type colours identify the subject, including build header gradients;
-   brand blue reserved for links/focus. Numbers everywhere -> tabular-nums is the house rule.
+/* Design tokens — a data tool scanned by battlers, not read. The house language is "the capsule":
+   machined plates on a neutral ground, keys that press, small signal lights (design §2.2).
+   Two palettes share it (`html[data-palette]`, lib/palette.ts): cool (default) and warm
+   (styles.palette.css). A palette recolours the chrome and interaction only — types, KO buckets,
+   check grades, build labels and battle sides are data and read the same in both.
+   Numbers everywhere -> tabular-nums is the house rule.
    The theme blocks also match any element carrying `data-theme`, so a subtree can wear the other
    theme than the page (the metagame share image renders its frame this way). */
 .more-rows { display: block; margin: 18px auto; }
@@ -8,77 +11,98 @@
 :root, [data-theme="light"] {
   color-scheme: light;
   --topbar-offset: 62px;
-  --bg: #f6f8fc;
-  --panel: #ffffff;
-  --panel-2: #f0f3f8;
-  --panel-3: #e9eef6;
-  --ink: #101a2f;
-  --sub: #607089;
-  --line: #dce3ee;
-  --line-strong: #cbd5e3;
-  --brand: #2457df;
-  --brand-strong: #1744bd;
-  --brand-soft: #eef3ff;
-  --focus: #2457df;
+  /* Neutrals lean toward the logo's navy, so the ground, the blue interaction and the navy battle
+     stage share one temperature. */
+  --bg: #eceff3;
+  --panel: #fbfcfd;
+  --panel-2: #f2f4f7;
+  --panel-3: #e5e9ef;
+  --ink: #121a2a;
+  --sub: #586579;
+  --line: #d6dce5;
+  --line-strong: #bcc5d2;
+  /* Interaction: links, selection, focus, the primary key. */
+  --brand: #2d55e6;
+  --brand-strong: #1d3fb8;
+  --brand-soft: #e9eefc;
+  --brand-ink: #fff;   /* text on a solid brand fill */
+  --focus: #2d55e6;
+  /* The signal: "you are here / live" marks only (the nav marker, key LEDs, section lights, the
+     charge gauge) — never a fill, never on data, where amber/orange already mean warning and KO. */
+  --sig: #f39200;
+  --sig-glow: rgb(243 146 0 / 0.35);
   --success: #27834c;
   --warning: #bf7a0b;
   --danger: #bf4038;
-  --shadow: 0 1px 2px rgb(25 39 68 / 0.06), 0 6px 20px rgb(25 39 68 / 0.035);
-  --shadow-raised: 0 14px 34px rgb(25 39 68 / 0.13);
-  --radius: 12px;
-  --radius-sm: 8px;
+  --shadow-rgb: 20 30 52;
+  --shadow: inset 0 1px 0 rgb(255 255 255 / 0.85), 0 1px 2px rgb(var(--shadow-rgb) / 0.06), 0 2px 0 -1px rgb(var(--shadow-rgb) / 0.04);
+  --shadow-raised: 0 16px 32px -14px rgb(var(--shadow-rgb) / 0.3);
+  /* A key's lower lip: every button carries it and loses it when pressed. */
+  --lip: rgb(var(--shadow-rgb) / 0.1);
+  --radius: 10px;
+  --radius-sm: 7px;
   --ease-out: cubic-bezier(0.22, 1, 0.36, 1);
   --pct-fill: color-mix(in srgb, var(--brand) 11%, transparent);   /* in-row usage bar */
   /* Build labels A/B/C. Deliberately blue/violet/cyan: the grid cells already own the whole
      red-orange-amber-olive-green ramp (KO buckets) plus green/amber/grey (check grades), so a
-     warm or green chip would read as a GRADE rather than a position. */
+     warm or green chip would read as a GRADE rather than a position. Data: same in both palettes. */
   --build-a: #2457df; --build-b: #7b45d6; --build-c: #0d7f92;
-  --seg-track: color-mix(in srgb, var(--panel-2) 76%, var(--panel));
-  --seg-active: var(--panel);
-  --seg-shadow: 0 1px 3px rgb(25 39 68 / 0.08);
-  /* Solid action buttons (primary, the bulk tool's action, hover-filled keep/edit). On light they are
-     the brand; on dark the brand is a light blue that white text does not read on, and its coloured
-     glow looks like a highlight, so dark uses a deep blue with a plain drop shadow. */
-  --action: var(--brand); --action-hover: var(--brand-strong);
-  --action-shadow: 0 5px 14px color-mix(in srgb, var(--brand) 22%, transparent);
-  --action-shadow-hover: 0 8px 20px color-mix(in srgb, var(--brand) 28%, transparent);
+  --seg-track: #e3e7ed;
+  --seg-active: #ffffff;
+  --seg-shadow: inset 0 1px 0 #fff, 0 1px 1px rgb(var(--shadow-rgb) / 0.16), 0 2px 0 rgb(var(--shadow-rgb) / 0.05);
+  /* Solid action keys (primary, the bulk tool's action, hover-filled keep/edit). `--action-ink` is
+     the label on them; `--action-lip` the key's lower edge. */
+  --action: var(--brand); --action-hover: #3a62f0; --action-ink: #fff; --action-lip: #1a3aa8;
+  --action-shadow: 0 1px 2px rgb(var(--shadow-rgb) / 0.2);
+  --action-shadow-hover: 0 6px 14px -6px color-mix(in srgb, var(--action) 55%, transparent);
   /* Day/night switch. The one place a warm hue is allowed outside the type system: the control
      names daylight and night, so borrowing brand blue for both made the active half unreadable. */
   --day: #c07c0c; --day-soft: #fbeed2;
   --night: #4a55ae; --night-soft: #e7e9fa;
-  --font-ui: -apple-system, "Segoe UI", "Microsoft YaHei", "Hiragino Sans", "Yu Gothic UI",
+  /* Digits come from PC Numerals (tabular, condensed) everywhere; other characters fall through. */
+  --font-ui: "PC Numerals", -apple-system, "Segoe UI", "Microsoft YaHei", "Hiragino Sans", "Yu Gothic UI",
     system-ui, sans-serif;
   --font-mono: ui-monospace, Consolas, "Cascadia Mono", monospace;
+  --font-display: "QD Display", var(--font-ui);
+  /* The text stack without the numerals face, for surfaces with their own design (the streamer). */
+  --font-ui-text: -apple-system, "Segoe UI", "Microsoft YaHei", "Hiragino Sans", "Yu Gothic UI", system-ui, sans-serif;
   /* How much of a type colour survives when it is used as TEXT (the rest is ink): type colours are
      tuned as fills and several are too light to read on white. */
   --acc-ink-mix: 76%;
 }
 :root[data-theme="dark"], [data-theme="dark"] {
     color-scheme: dark;
-    --bg: #0d1420;
-    --panel: #141e2d;
-    --panel-2: #1b2738;
-    --panel-3: #243248;
-    --ink: #edf3fb;
-    --sub: #9aaac0;
-    --line: #29384d;
-    --line-strong: #3a4a62;
-    --brand: #7fa5ff;
-    --brand-strong: #a4bdff;
-    --brand-soft: #1b2e55;
-    --focus: #8badff;
+    --bg: #0d1117;
+    --panel: #151a22;
+    --panel-2: #1b212b;
+    --panel-3: #242b37;
+    --ink: #e8edf4;
+    --sub: #8f9aad;
+    --line: #252d39;
+    --line-strong: #364151;
+    --brand: #86a3ff;
+    --brand-strong: #aec0ff;
+    --brand-soft: #1b2440;
+    --brand-ink: #fff;
+    --focus: #86a3ff;
+    --sig: #ffa31a;
+    --sig-glow: rgb(255 163 26 / 0.45);
     --success: #65c88a;
     --warning: #e6ac55;
     --danger: #f07c74;
-    --shadow: 0 1px 2px rgb(0 0 0 / 0.32), 0 10px 28px rgb(0 0 0 / 0.14);
-    --shadow-raised: 0 18px 42px rgb(0 0 0 / 0.48);
+    --shadow-rgb: 0 0 0;
+    --shadow: inset 0 1px 0 rgb(255 255 255 / 0.04), 0 1px 2px rgb(0 0 0 / 0.45);
+    --shadow-raised: 0 18px 36px -14px rgb(0 0 0 / 0.75);
+    --lip: rgb(0 0 0 / 0.45);
     --pct-fill: color-mix(in srgb, var(--brand) 16%, transparent);
     --build-a: #7fa5ff; --build-b: #b48cf5; --build-c: #4fc0d4;
-    --seg-active: #29384c;
-    --seg-shadow: 0 2px 4px rgb(0 0 0 / 0.2);
-    --action: #3667ee; --action-hover: #4a78f2;
-    --action-shadow: 0 8px 18px -14px rgb(0 0 0 / 0.8);
-    --action-shadow-hover: 0 10px 20px -14px rgb(0 0 0 / 0.85);
+    --seg-track: #10151c;
+    --seg-active: #262e3a;
+    --seg-shadow: inset 0 1px 0 rgb(255 255 255 / 0.06), 0 1px 0 rgb(0 0 0 / 0.55), 0 2px 0 rgb(0 0 0 / 0.25);
+    /* The light brand is too pale for white text, so dark keys use a deeper blue. */
+    --action: #3463f0; --action-hover: #4472f5; --action-ink: #fff; --action-lip: #1f3c9c;
+    --action-shadow: 0 1px 2px rgb(0 0 0 / 0.4);
+    --action-shadow-hover: 0 6px 16px -6px color-mix(in srgb, var(--action) 55%, transparent);
     --day: #edb45e; --day-soft: #3b2f15;
     --night: #a9b6ff; --night-soft: #232b52;
     --acc-ink-mix: 55%;
@@ -100,7 +124,14 @@
   src: url("../../assets/fonts/pc-numerals/pc-numerals-800.woff2") format("woff2");
   unicode-range: U+0020, U+0023, U+0025, U+002B-003A, U+00B7, U+00D7, U+2013, U+2212; }
 
+/* QD Display (Saira subset, frontend/assets/fonts/qd-display): the brand mark and display titles. */
+@font-face { font-family: "QD Display"; font-weight: 800; font-display: swap;
+  src: url("../../assets/fonts/qd-display/qd-display-800.woff2") format("woff2");
+  unicode-range: U+0020-007E, U+00C0-00FF, U+2011, U+2019; }
+
 * { box-sizing: border-box; }
+/* The streamer overlay is its own design (design §7): it keeps its text face. */
+:where([class^="sm-"], [class*=" sm-"]) { --font-ui: var(--font-ui-text); }
 html { scrollbar-gutter: stable; }
 html, body { margin: 0; padding: 0; }
 body {
@@ -135,29 +166,33 @@ button, input {
   min-height: 62px; padding: 10px 22px;
   background: color-mix(in srgb, var(--panel) 96%, transparent);
   border-bottom: 1px solid var(--line);
-  box-shadow: 0 1px 0 rgb(255 255 255 / 0.45);
   position: sticky; top: 0; z-index: 10; backdrop-filter: blur(12px);
 }
 .topbar .logo { display: flex; align-items: center; gap: 10px; font-weight: 800; font-size: 16px;
   letter-spacing: -0.02em; color: var(--ink); }
 .topbar .logo { text-decoration: none; border-radius: 8px; }
-.topbar .logo img { width: 30px; height: 30px; filter: drop-shadow(0 3px 6px rgb(36 87 223 / 0.18)); }
+.topbar .logo img { width: 30px; height: 30px; }
+/* The mark is set like a product badge: display face, capitals, open tracking. */
+.topbar .logo-text { font-family: var(--font-display); font-size: 15px; letter-spacing: 0.06em; text-transform: uppercase; }
 .topbar .logo-sub { margin-left: 5px; color: var(--sub); font-weight: 600; }
-.topbar nav { display: flex; align-items: center; gap: 4px; flex: 1; min-width: 0; overflow-x: auto; scrollbar-width: none; }
+.topbar nav { display: flex; align-items: center; gap: 4px; flex: 1; min-width: 0; overflow-x: auto; scrollbar-width: none;
+  /* room for the page marker below the links (it stands on the bar's lower edge) */
+  margin-bottom: -12px; padding-bottom: 12px; }
 .topbar nav a, .topbar nav .nav-battle-trigger {
   flex-shrink: 0;
-  position: relative; padding: 9px 12px; border-radius: 7px; color: var(--sub); font-weight: 600;
+  position: relative; padding: 9px 12px; border-radius: 7px; color: var(--sub); font-weight: 650;
   white-space: nowrap;
 }
 .topbar nav .nav-battle-trigger {
   display: inline-flex; align-items: center; gap: 5px; border: 0; background: transparent;
   font: inherit; font-weight: 600; cursor: pointer;
 }
-.topbar nav a::after, .topbar nav .nav-battle-trigger::after { content: ""; position: absolute; left: 12px; right: 12px; bottom: 1px;
-  height: 2px; border-radius: 2px; background: var(--brand); transform: scaleX(0); opacity: 0;
-  transition: transform 180ms var(--ease-out), opacity 140ms ease; }
+/* You are here: the logo's marker triangle, in the signal colour, standing on the bar's lower edge. */
+.topbar nav a::after, .topbar nav .nav-battle-trigger::after { content: ""; position: absolute; left: 50%; bottom: -11px;
+  width: 12px; height: 7px; margin-left: -6px; background: var(--sig); clip-path: polygon(50% 0, 100% 100%, 0 100%);
+  transform: translateY(4px); opacity: 0; transition: transform 180ms var(--ease-out), opacity 140ms ease; }
 .topbar nav a.active, .topbar nav .nav-battle-trigger.open { background: transparent; color: var(--ink); }
-.topbar nav a.active::after, .topbar nav .nav-battle-trigger.open::after { transform: scaleX(1); opacity: 1; }
+.topbar nav a.active::after, .topbar nav .nav-battle-trigger.open::after { transform: none; opacity: 1; }
 .topbar nav a:hover, .topbar nav .nav-battle-trigger:hover { text-decoration: none; color: var(--ink); }
 .topbar nav .nav-battle-trigger:focus-visible { outline: 2px solid var(--focus); outline-offset: -2px; }
 .nav-beta-tag {
@@ -165,7 +200,17 @@ button, input {
   background: var(--brand-soft); color: var(--brand-strong); font-size: 10px; font-weight: 700;
   line-height: 1; letter-spacing: 0.01em;
 }
-.topbar nav a:has(.nav-beta-tag) { display: inline-flex; align-items: center; gap: 5px; }
+.topbar nav a:has(.nav-beta-tag), .topbar nav a:has(.nav-live-dot) { display: inline-flex; align-items: center; gap: 5px; }
+/* A battle is still running on a page the reader left (the battle client stays mounted). */
+.nav-live-dot {
+  width: 7px; height: 7px; border-radius: 50%; background: var(--success);
+  box-shadow: 0 0 0 0 color-mix(in srgb, var(--success) 55%, transparent);
+  animation: navLivePulse 1.6s ease-out infinite;
+}
+@keyframes navLivePulse { to { box-shadow: 0 0 0 6px color-mix(in srgb, var(--success) 0%, transparent); } }
+@media (prefers-reduced-motion: reduce) { .nav-live-dot { animation: none; } }
+.battle-keepalive { display: contents; }
+.battle-keepalive[hidden] { display: none; }
 /* Anchored invite-only notice for Battle Lab (portalled to body; non-blocking, no scrim). */
 .battle-beta-popover {
   z-index: 2050; overflow: auto; padding: 13px 14px; border: 1px solid var(--line-strong);
@@ -362,6 +407,11 @@ main.content:focus { outline: none; }
 }
 .page-title { font-size: clamp(23px, 2vw, 28px); font-weight: 800; margin: 4px 0 16px;
   letter-spacing: -0.035em; line-height: 1.2; }
+/* A page title opens with a charge cell — the brand's one decorative mark on tool pages. */
+.page-header .page-title::before {
+  content: ""; display: inline-block; width: 8px; height: 0.78em; margin-right: 12px; vertical-align: -0.04em;
+  border-radius: 2px; background: linear-gradient(var(--sig) 0 0) bottom / 100% 70% no-repeat, var(--panel-3);
+  box-shadow: 0 0 0 1.5px var(--line-strong); }
 .page-lead {
   max-width: 900px; margin: -10px 0 16px; color: var(--sub); font-size: 13px; line-height: 1.65;
 }
@@ -394,14 +444,15 @@ main.content:focus { outline: none; }
 .muted { color: var(--sub); }
 .mono { font-family: var(--font-mono); }
 .num { font-variant-numeric: tabular-nums; }
+/* Segmented controls are keys in a recessed track; the pressed key lights a small signal LED. */
 .seg, .subtabs {
   display: inline-flex; align-items: stretch; gap: 3px; padding: 3px;
-  border: 1px solid color-mix(in srgb, var(--line) 78%, transparent); border-radius: 12px;
-  background: var(--seg-track);
+  border: 1px solid transparent; border-radius: 10px;
+  background: var(--seg-track); box-shadow: inset 0 1px 2px var(--lip);
 }
 .seg button, .subtabs .subtab {
   display: inline-flex; align-items: center; justify-content: center; gap: 6px;
-  min-height: 32px; padding: 5px 13px; border: 0; border-radius: 8px;
+  min-height: 32px; padding: 5px 13px; border: 0; border-radius: 7px;
   background: transparent; color: var(--sub); font-size: 13px; font-weight: 600;
   white-space: nowrap; cursor: pointer;
 }
@@ -409,8 +460,8 @@ main.content:focus { outline: none; }
   color: var(--ink); background: color-mix(in srgb, var(--panel) 55%, transparent);
 }
 .seg button.on, .subtabs .subtab.on {
-  background: var(--seg-active); color: color-mix(in srgb, var(--brand) 38%, var(--ink));
-  box-shadow: var(--seg-shadow), inset 0 0 0 1px color-mix(in srgb, var(--brand) 14%, var(--line));
+  background: linear-gradient(var(--sig), var(--sig)) top 3px center / 14px 2px no-repeat, var(--seg-active);
+  color: var(--ink); box-shadow: var(--seg-shadow);
 }
 .segmented-control > button {
   transition: color 160ms ease, background-color 160ms ease, box-shadow 160ms ease;
@@ -498,7 +549,7 @@ input[type="number"].num::-webkit-inner-spin-button { -webkit-appearance: none; 
   padding: 7px 10px; border: 1px solid var(--line); border-radius: 7px; background: var(--panel);
   width: 100%;
 }
-.primary-btn { color: #fff; border: 0; border-radius: 8px; padding: 10px 18px;
+.primary-btn { color: var(--action-ink); border: 0; border-radius: 8px; padding: 10px 18px;
   font-weight: 600; cursor: pointer;
 }
 .primary-btn:disabled { opacity: 0.5; cursor: default; }
@@ -675,7 +726,7 @@ td.contested::after { content: ""; position: absolute; inset: 0; pointer-events:
 .speed-tier tr.custom > *:first-child { box-shadow: inset 4px 0 0 var(--build-b),
   inset 0 1px 0 color-mix(in srgb, var(--build-b) 34%, var(--line)),
   inset 0 -1px 0 color-mix(in srgb, var(--build-b) 34%, var(--line)); }
-.rung-you { font-size: 10px; background: var(--brand); color: #fff; border-radius: 999px; padding: 1px 7px; font-weight: 700; }
+.rung-you { font-size: 10px; background: var(--brand); color: var(--brand-ink); border-radius: 999px; padding: 1px 7px; font-weight: 700; }
 .rung-you.custom { background: var(--build-b); }
 /* Scroll minimap: green = mine, red = opponent. It lives just outside the table so the original
    column widths stay untouched; the two lanes remain separately clickable at similar speeds. */
@@ -1495,17 +1546,24 @@ input:focus, .adaptive-select:focus, textarea:focus {
   min-height: 38px; border-radius: var(--radius-sm); border-color: var(--line);
   background: color-mix(in srgb, var(--panel) 97%, var(--bg));
 }
+/* Keys. Every button is one object: the same radius and a lower lip that presses in. */
 .primary-btn {
-  min-height: 40px; border-radius: 9px; padding: 9px 20px; font-weight: 750;
-  background: var(--action); box-shadow: var(--action-shadow);
+  min-height: 40px; border-radius: 8px; padding: 9px 20px; font-weight: 750;
+  background: var(--action);
+  box-shadow: inset 0 -2px 0 var(--action-lip), inset 0 1px 0 rgb(255 255 255 / 0.18), var(--action-shadow);
 }
 .primary-btn:hover:not(:disabled) {
-  background: var(--action-hover); box-shadow: var(--action-shadow-hover);
+  background: var(--action-hover);
+  box-shadow: inset 0 -2px 0 var(--action-lip), inset 0 1px 0 rgb(255 255 255 / 0.2), var(--action-shadow-hover);
   transform: translateY(-1px);
 }
+.primary-btn:active:not(:disabled) { transform: translateY(1px); box-shadow: inset 0 1px 2px rgb(0 0 0 / 0.25); }
 .second-btn, .ghost-btn, .mini-x, .qa-example, .speed-presets button {
   border-color: var(--line); background: color-mix(in srgb, var(--panel) 82%, var(--panel-2));
 }
+.second-btn { border-color: var(--line-strong); background: var(--panel); box-shadow: inset 0 -2px 0 var(--lip); }
+.second-btn:active:not(:disabled) { transform: translateY(1px); box-shadow: inset 0 1px 2px var(--lip); }
+:root[data-theme="dark"] .second-btn { background: var(--panel-2); }
 .second-btn:hover:not(:disabled), .ghost-btn:hover, .qa-example:hover, .speed-presets button:hover {
   border-color: color-mix(in srgb, var(--brand) 58%, var(--line));
   color: var(--brand-strong); background: var(--brand-soft);
@@ -1567,7 +1625,7 @@ input:focus, .adaptive-select:focus, textarea:focus {
 .dex-item-card { min-height: 76px; border-color: var(--line); }
 .dex-item-card:hover {
   border-color: color-mix(in srgb, var(--brand) 52%, var(--line));
-  transform: translateY(-1px); box-shadow: 0 9px 24px rgb(25 39 68 / 0.09);
+  transform: translateY(-1px); box-shadow: 0 9px 24px rgb(var(--shadow-rgb) / 0.09);
 }
 
 /* Pokémon identity + detail */
@@ -1615,7 +1673,7 @@ input:focus, .adaptive-select:focus, textarea:focus {
   border-radius: 13px; box-shadow: var(--shadow);
 }
 .qa-example, .builder-tactics label { min-height: 30px; display: inline-flex; align-items: center; }
-.qa-example:hover, .builder-tactics label:hover { transform: translateY(-1px); box-shadow: 0 5px 12px rgb(25 39 68 / 0.07); }
+.qa-example:hover, .builder-tactics label:hover { transform: translateY(-1px); box-shadow: 0 5px 12px rgb(var(--shadow-rgb) / 0.07); }
 .builder-tactics label.on { color: var(--brand-strong); border-color: var(--brand); background: var(--brand-soft); }
 .party-card { border: 1px solid var(--line); background: color-mix(in srgb, var(--panel-2) 64%, var(--panel)); }
 .party-card:hover { border-color: color-mix(in srgb, var(--brand) 52%, var(--line)); box-shadow: var(--shadow-raised); }
@@ -1628,7 +1686,7 @@ input:focus, .adaptive-select:focus, textarea:focus {
 .ehover-pop, .mon-hover { border-color: var(--line-strong); border-radius: 11px; box-shadow: var(--shadow-raised); }
 
 :root[data-theme="dark"] .topbar { box-shadow: 0 1px 0 rgb(255 255 255 / 0.025); }
-:root[data-theme="dark"] .primary-btn { color: #fff; }
+:root[data-theme="dark"] .primary-btn { color: var(--action-ink); }
 :root[data-theme="dark"] .dex-card:hover,
 :root[data-theme="dark"] .tune-card:hover,
 :root[data-theme="dark"] .party-card:hover { box-shadow: var(--shadow-raised); }
@@ -1637,9 +1695,8 @@ input:focus, .adaptive-select:focus, textarea:focus {
   .topbar { min-height: auto; gap: 8px 10px; padding: 9px 10px 7px; }
   .topbar .logo { font-size: 15px; }
   .topbar .logo img { width: 27px; height: 27px; }
-  .topbar nav { margin: 0 -10px; padding: 2px 10px 4px; }
+  .topbar nav { margin: 0 -10px -8px; padding: 2px 10px 12px; }
   .topbar nav a { padding: 7px 10px; }
-  .topbar nav a::after { left: 10px; right: 10px; }
   .page-title { font-size: 23px; }
   .page-header { margin-bottom: 16px; }
   .dex-grid.dense { grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 8px; }
@@ -1750,7 +1807,7 @@ input:focus, .adaptive-select:focus, textarea:focus {
 .filter-btn .badge {
   position: absolute; top: -6px; right: -6px; min-width: 16px; height: 16px; padding: 0 4px;
   border-radius: 999px; display: grid; place-items: center; font-size: 10px; line-height: 1;
-  background: var(--brand); color: #fff; border: 1px solid var(--panel);
+  background: var(--brand); color: var(--brand-ink); border: 1px solid var(--panel);
 }
 /* The filter panel is hinged to the rail RIGHT edge and may overlap the article. That overlap is
    the point: the checkbox and the list it changes stay on screen together, so a pick is answered
@@ -1777,7 +1834,7 @@ input:focus, .adaptive-select:focus, textarea:focus {
 .facet-tab .lbl { flex: 1; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
 .facet-tab .badge {
   min-width: 16px; height: 16px; padding: 0 4px; border-radius: 999px; display: grid;
-  place-items: center; font-size: 10px; background: var(--brand); color: #fff;
+  place-items: center; font-size: 10px; background: var(--brand); color: var(--brand-ink);
 }
 .flyout-values { display: flex; flex-direction: column; min-height: 0; min-width: 0; }
 .flyout-search { padding: 10px 12px; border-bottom: 1px solid var(--line); flex: none; }
@@ -2425,7 +2482,7 @@ input.stat-cur.hp-cur { text-align: center; }
 }
 .speed-real small.more:empty { border-color: transparent; }
 .speed-real:hover .speed-value, .speed-real.open .speed-value, .speed-real:focus-visible .speed-value {
-  color: var(--ink); box-shadow: inset 0 0 0 1px var(--line-strong), 0 3px 10px rgb(25 39 68 / 0.08);
+  color: var(--ink); box-shadow: inset 0 0 0 1px var(--line-strong), 0 3px 10px rgb(var(--shadow-rgb) / 0.08);
 }
 /* A cell showing one of our own builds is the reference, not a line to read against. */
 .speed-tier td.actual-col.self .speed-value {
@@ -2457,7 +2514,7 @@ button.rung-you {
   background: color-mix(in srgb, var(--brand) 15%, var(--panel)); color: var(--brand-strong);
 }
 button.rung-you.custom { background: color-mix(in srgb, var(--build-b) 15%, var(--panel)); color: var(--build-b); }
-button.rung-you.on { background: var(--brand); color: #fff; }
+button.rung-you.on { background: var(--brand); color: var(--brand-ink); }
 button.rung-you.custom.on { background: var(--build-b); color: #fff; }
 
 /* -- the swap control, in the seam between the two cards (calculator, bulk tool, speed line) ----- */
@@ -2473,7 +2530,7 @@ button.rung-you.custom.on { background: var(--build-b); color: #fff; }
   display: grid; place-items: center; width: var(--seam); height: var(--seam); padding: 0;
   border: 1px solid var(--line-strong); border-radius: 50%;
   background: var(--panel); color: var(--sub); cursor: pointer;
-  box-shadow: 0 0 0 3px var(--bg), 0 2px 8px rgb(16 26 47 / .10);
+  box-shadow: 0 0 0 3px var(--bg), 0 2px 8px rgb(var(--shadow-rgb) / .10);
   transition: color 140ms ease, border-color 140ms ease, background-color 140ms ease;
 }
 .swap-seam svg {
@@ -2885,7 +2942,7 @@ button.swap-seam:active:not(:disabled) { transform: none; }
   display: block; flex: none; width: 18px; height: 18px; border-radius: 6px;
   border: 1px dashed var(--line-strong); background: center / cover no-repeat;
 }
-.wx-swatch[data-weather] { border: 0; box-shadow: inset 0 0 0 1px rgb(16 26 47 / .1); }
+.wx-swatch[data-weather] { border: 0; box-shadow: inset 0 0 0 1px rgb(var(--shadow-rgb) / .1); }
 .wx-swatch[data-weather="Sun"] {
   background-image: url("./assets/weather/sun.webp"); background-position: 8% 50%;
 }
@@ -3355,7 +3412,7 @@ button.swap-seam:active:not(:disabled) { transform: none; }
    stack as one column and swapping a label never resizes anything. */
 .tw-action {
   flex: none; width: 156px; height: 38px; padding: 0 12px; cursor: pointer;
-  border: 1px solid var(--action); border-radius: 9px; background: var(--action); color: #fff;
+  border: 1px solid var(--action); border-radius: 9px; background: var(--action); color: var(--action-ink);
   font: inherit; font-size: 13px; font-weight: 700; white-space: nowrap;
   box-shadow: var(--action-shadow);
   transition: background-color 120ms ease, box-shadow 120ms ease, color 120ms ease;
@@ -3677,7 +3734,7 @@ button.swap-seam:active:not(:disabled) { transform: none; }
   transition: color 120ms, background-color 120ms, border-color 120ms;
 }
 .keep-mon svg { width: 12px; height: 12px; stroke-width: 2.4; }
-.keep-mon:hover:not(:disabled) { color: #fff; background: var(--action); border-color: var(--action); }
+.keep-mon:hover:not(:disabled) { color: var(--action-ink); background: var(--action); border-color: var(--action); }
 .keep-mon:disabled { opacity: 0.5; cursor: default; }
 .keep-mon:focus-visible { outline: 2px solid var(--focus); outline-offset: 1px; }
 /* Beside the environment-build button of an editor, where the row already spaces its controls. */

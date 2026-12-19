@@ -13,6 +13,7 @@ import { LibraryDockButton } from "./components/LibraryDockButton.tsx";
 import { SiteFooter } from "./components/SiteFooter.tsx";
 import { ThemeToggle } from "./components/ThemeToggle.tsx";
 import { useThemePreference, type ThemePreference } from "./lib/theme.ts";
+import { usePalette } from "./lib/palette.ts";
 import { LibraryWorkspaceProvider, useLibraryWorkspace } from "./lib/library/workspace.tsx";
 import { LangContext, detectLang, saveLang, useLang, useT, type Lang } from "./i18n.ts";
 import { HomePage } from "./pages/HomePage.tsx";
@@ -39,7 +40,7 @@ const replayPageModules = import.meta.env.VITE_ENABLE_REPLAY === "1"
   : {};
 const loadReplayPage = replayPageModules["./pages/replay/index.ts"];
 const battlePageModules = import.meta.env.VITE_ENABLE_BATTLE === "1"
-  ? import.meta.glob<{ BattleClientPage: ComponentType }>("./pages/battle/index.ts")
+  ? import.meta.glob<{ BattleClientPage: ComponentType<{ onLiveChange?: (live: boolean) => void }> }>("./pages/battle/index.ts")
   : {};
 const loadBattlePage = battlePageModules["./pages/battle/index.ts"];
 const showdownModules = import.meta.env.VITE_ENABLE_BATTLE === "1"
@@ -92,18 +93,21 @@ const ClientAdminPage = loadClientAdminPage
   ? lazy(() => loadClientAdminPage().then((m) => ({ default: m.ClientAdminPage })))
   : null;
 
-function NavItem({ to, label, badge, preload, end = false }: {
+function NavItem({ to, label, badge, live, preload, end = false }: {
   to: string;
   label: string;
   badge?: string;
+  /** A pulsing dot with this accessible label: something on that page is still running. */
+  live?: string;
   preload?: () => Promise<unknown>;
   end?: boolean;
 }) {
   return (
     <NavLink to={to} end={end} className={({ isActive }) => (isActive ? "active" : "")}
-      onPointerEnter={preload} onFocus={preload}>
+      onPointerEnter={preload} onFocus={preload} title={live}>
       {label}
       {badge ? <span className="nav-beta-tag">{badge}</span> : null}
+      {live ? <span className="nav-live-dot" role="status" aria-label={live} /> : null}
     </NavLink>
   );
 }
@@ -221,6 +225,7 @@ function LibraryDockLayer() {
 }
 
 function Shell({ theme, setTheme }: { theme: ThemePreference; setTheme: (theme: ThemePreference) => void }) {
+  const [palette, setPalette] = usePalette();
   const topbar = useRef<HTMLElement>(null);
   useEffect(() => {
     const node = topbar.current;
@@ -243,7 +248,7 @@ function Shell({ theme, setTheme }: { theme: ThemePreference; setTheme: (theme: 
   const sprite = useSpriteMode();
   const settings = usePopover();
   const nav = useRef<HTMLElement>(null);
-  const { pathname } = useLocation();
+  const { pathname, search } = useLocation();
   useEffect(() => {
     // A narrow window (the desktop client's pinned mini window, a phone) scrolls the section rail;
     // keep the current section in view instead of leaving it clipped at the edge.
@@ -283,6 +288,12 @@ function Shell({ theme, setTheme }: { theme: ThemePreference; setTheme: (theme: 
     && adapter.battle
     && capabilities.capabilities.includes("battle.client"),
   );
+  // The battle client stays mounted once opened, hidden on other pages, so a live battle (its
+  // connection, rooms and stage) is still there when the reader comes back.
+  const battleHere = showBattle && pathname.replace(/\/+$/, "") === "/battle";
+  const [battleKept, setBattleKept] = useState(false);
+  const [battleLive, setBattleLive] = useState(false);
+  useEffect(() => { if (battleHere) setBattleKept(true); }, [battleHere]);
   const showBasic = !adapter.desktop || can("meta.rank");
   const home = showBasic ? "/" : showBattle ? "/battle" : "/replay";
   const preferences = (
@@ -294,6 +305,12 @@ function Shell({ theme, setTheme }: { theme: ThemePreference; setTheme: (theme: 
         </div>
       </div>
       <div className="qd-setting"><span>{t("theme.selector")}</span><ThemeToggle theme={theme} onChange={setTheme} /></div>
+      <div className="qd-setting"><span>{t("settings.palette")}</span>
+        <div role="group" aria-label={t("settings.palette")} className="qd-palette">
+          {(["cool", "warm"] as const).map((id) => <button key={id} type="button" aria-pressed={palette === id}
+            onClick={() => setPalette(id)}><i className={`qd-palette-swatch ${id}`} aria-hidden />{t(`settings.palette.${id}`)}</button>)}
+        </div>
+      </div>
       {battleMediaBase && battleMedia3d !== false && (
         <div className="qd-setting"><span>{t("settings.sprite")}</span>
           <div role="group" aria-label={t("settings.sprite")}>
@@ -309,6 +326,23 @@ function Shell({ theme, setTheme }: { theme: ThemePreference; setTheme: (theme: 
     && adapter.clientUsersAdmin
     && capabilities.capabilities.includes("admin.client_users"),
   );
+  const isObsBroadcast = Boolean(
+    showReplay
+    && ReplayWorkbenchPage
+    && pathname === "/replay"
+    && new URLSearchParams(search).get("streamer") === "obs",
+  );
+  if (isObsBroadcast && ReplayWorkbenchPage) {
+    return (
+      <div className="sm-obs-shell">
+        <EscapeLayers />
+        <Suspense fallback={null}>
+          <ReplayWorkbenchPage />
+          <FirstScreenReady />
+        </Suspense>
+      </div>
+    );
+  }
   return (
     <div className="shell">
       <EscapeLayers />
@@ -344,7 +378,8 @@ function Shell({ theme, setTheme }: { theme: ThemePreference; setTheme: (theme: 
               badge={capabilities.capabilities.includes("replay.api") ? t("nav.test") : undefined} preload={loadReplayPage} />
           )}
           {showBattle ? (
-            <NavItem to="/battle" label={t("nav.battle")} preload={loadBattlePage} />
+            <NavItem to="/battle" label={t("nav.battle")} preload={loadBattlePage}
+              live={battleLive && !battleHere ? t("nav.battleLive") : undefined} />
           ) : (
             /* Battle Lab is invite-only beta on its own origin: open a gentle anchored popover with
                 the community QQ group for invite requests plus a direct link for existing testers.
@@ -440,15 +475,24 @@ function Shell({ theme, setTheme }: { theme: ThemePreference; setTheme: (theme: 
             <Route path="/battles" element={<ShowdownLogPage />} />
           )}
           {showBattle && BattleClientPage && (
-            <Route path="/battle" element={<BattleClientPage />} />
+            /* Rendered below, outside the routes, so it survives leaving the page. */
+            <Route path="/battle" element={null} />
           )}
           {ClientAdminPage && adapter.clientUsersAdmin && (
             <Route path="/admin/clients" element={<ClientAdminPage />} />
           )}
           <Route path="*" element={<MissingRoute />} />
           </Routes>
-          <FirstScreenReady />
+          {!battleHere && <FirstScreenReady />}
         </Suspense>
+        {showBattle && BattleClientPage && (battleHere || battleKept) && (
+          <div className="battle-keepalive" hidden={!battleHere}>
+            <Suspense fallback={battleHere ? <RouteLoading /> : null}>
+              <BattleClientPage onLiveChange={setBattleLive} />
+              {battleHere && <FirstScreenReady />}
+            </Suspense>
+          </div>
+        )}
       </main>
       <SiteFooter />
     </div>

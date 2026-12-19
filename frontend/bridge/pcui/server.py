@@ -474,7 +474,11 @@ def create_app(store: Store, pool: WorkerPool, security: Security,
             length = int(cl) if cl is not None else None
         except ValueError:
             return Response(status_code=400, content="invalid content-length")
-        large_workspace_body = request.url.path.startswith("/api/workspace/records") or request.url.path == "/api/workspace/import-browser"
+        large_workspace_body = (
+            request.url.path.startswith("/api/workspace/records")
+            or request.url.path == "/api/workspace/library"
+            or request.url.path == "/api/workspace/import-browser"
+        )
         if large_workspace_body:
             body_limit = 32 * 1024 * 1024
         elif request.url.path in ("/api/team/ocr", "/api/local/replay-stream/v1/diagnose-frame"):
