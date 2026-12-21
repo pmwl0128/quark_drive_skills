@@ -16,39 +16,56 @@ meta `current.json`); the rule constants themselves live in rules.py.
 """
 from __future__ import annotations
 
+import hashlib as _hashlib
+import importlib.util as _importlib_util
 import json
 from pathlib import Path
+import sys as _sys
 from typing import Any
 
 import team_i18n as i18n
 from rules import SEASON_RULE
+
+
+def _sibling_load_core():
+    sk_path = Path(__file__).resolve().with_name("stat_keys.py").resolve()
+    existing = _sys.modules.get("stat_keys")
+    if existing is not None and getattr(existing, "__file__", None):
+        try:
+            if Path(existing.__file__).resolve() == sk_path:
+                return existing.load_core
+        except OSError:
+            pass
+    tag = _hashlib.sha256(str(sk_path).encode("utf-8")).hexdigest()[:12]
+    mod_name = f"_team_stat_keys_{tag}"
+    mod = _sys.modules.get(mod_name)
+    if mod is None:
+        spec = _importlib_util.spec_from_file_location(mod_name, sk_path)
+        if spec is None or spec.loader is None:
+            raise ImportError(f"cannot load sibling stat_keys at {sk_path}")
+        mod = _importlib_util.module_from_spec(spec)
+        _sys.modules[mod_name] = mod
+        try:
+            spec.loader.exec_module(mod)
+        except BaseException:
+            _sys.modules.pop(mod_name, None)
+            raise
+    return mod.load_core
+
+
+load_core = _sibling_load_core()
+
+_core_env = load_core("adapters.env")
 
 SKILL_DIR = Path(__file__).resolve().parents[1]
 SKILLS_ROOT = SKILL_DIR.parent
 _DEX_JSON = SKILLS_ROOT / "pokemon-champions-dex" / "data" / "champions_dex.json"
 _META_CURRENT = SKILLS_ROOT / "pokemon-champions-meta" / "data" / "current.json"
 
-_FALLBACK_SEASON_RULE = SEASON_RULE       # single source (rules.py); do not re-declare a local copy
+_FALLBACK_SEASON_RULE = SEASON_RULE       # single source (quark_core.rules); do not re-declare a local copy
 def _meta_current() -> tuple[str, str]:
     """Current season/rule from the sibling manifest; missing authority is a hard error."""
-    try:
-        cur = json.loads(_META_CURRENT.read_text(encoding="utf-8"))
-        current = cur.get("current") or {}
-        season = current.get("season")
-        rule = current.get("rule")
-        if not season or not rule:
-            raise RuntimeError("current season/rule is incomplete")
-        recorded = (cur.get("seasons") or {}).get(season, {}).get("rule")
-        pinned = _FALLBACK_SEASON_RULE.get(season)
-        if pinned is None:
-            raise RuntimeError(f"current season {season!r} is absent from the reviewed season map")
-        if recorded and recorded != rule:
-            raise RuntimeError(f"current rule {rule!r} conflicts with season record {recorded!r}")
-        if pinned != rule:
-            raise RuntimeError(f"current rule {rule!r} conflicts with pinned season map {pinned!r}")
-        return str(season), str(rule)
-    except Exception as exc:
-        raise RuntimeError(f"cannot resolve current environment from {_META_CURRENT}: {exc}") from exc
+    return _core_env.read_current_authority(_META_CURRENT)
 
 
 CURRENT_SEASON, CURRENT_RULE = _meta_current()
@@ -56,32 +73,12 @@ CURRENT_SEASON, CURRENT_RULE = _meta_current()
 
 def rule_for_season(season: str | None) -> str | None:
     """Known regulation for a season, preferring meta/current.json and falling back to pinned constants."""
-    if not season:
-        return None
-    try:
-        cur = json.loads(_META_CURRENT.read_text(encoding="utf-8"))
-        row = (cur.get("seasons") or {}).get(season) or {}
-        if row.get("rule"):
-            return row["rule"]
-    except Exception:
-        pass
-    return _FALLBACK_SEASON_RULE.get(season)
+    return _core_env.rule_for_season_manifest(season, path=_META_CURRENT)
 
 
 def base_as_of(*, dex_path: Path | None = None, meta_path: Path | None = None) -> dict[str, str | None]:
     """Best-effort base build timestamps for provenance. Read-only; missing files -> None."""
-    out: dict[str, str | None] = {"dex_built_at": None, "meta_updated_at": None}
-    try:
-        out["dex_built_at"] = json.loads((dex_path or _DEX_JSON).read_text(encoding="utf-8")).get("built_at")
-    except Exception:
-        pass
-    try:
-        cur = json.loads((meta_path or _META_CURRENT).read_text(encoding="utf-8"))
-        season = (cur.get("current") or {}).get("season")
-        out["meta_updated_at"] = (cur.get("seasons") or {}).get(season, {}).get("updated_at")
-    except Exception:
-        pass
-    return out
+    return _core_env.base_as_of(dex_path=dex_path or _DEX_JSON, meta_path=meta_path or _META_CURRENT)
 
 
 def resolve(season: str | None = None, rule: str | None = None, *,

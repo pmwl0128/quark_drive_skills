@@ -312,7 +312,7 @@ def canonicalize(obj: Any) -> Any:
 
 def emit(data: Any, output: str) -> None:
     if output == "json":
-        print(json.dumps(canonicalize(data), ensure_ascii=False, indent=2))
+        print(json.dumps(canonicalize(data), ensure_ascii=False, separators=(",", ":")))
     else:
         print(data if isinstance(data, str) else to_markdown(data))
 
@@ -853,6 +853,61 @@ def command_ko(args: argparse.Namespace) -> None:
                             for name, row in resolved))
 
 
+def command_ko_insights(args: argparse.Namespace) -> None:
+    """Bidirectional KO x usage exposure relations & lethal move profile (`observed_ko_relation.v1`)."""
+    import ko_insights as _ki
+    args.season, args.rule = resolve_season_rule(args.season, args.rule)
+    _require_data(args.season, args.format)
+    meta = load_ko(args.season, args.format)
+    context = f"{args.season} {args.format}"
+    if not meta.get("rows"):
+        emit({"ok": False, "query": context, "error": {
+            "code": "not_found",
+            "message": f"no KO data for {context} (this snapshot was not collected)"}}, "json")
+        return
+    names = list(args.pokemon or []) + list(getattr(args, "pokemon_pos", None) or [])
+    if not names:
+        _emit_meta_error("ko-insights", "bad_input", "ko-insights requires at least one --pokemon name")
+        raise SystemExit(1)
+    ranking_doc = load_ranking_document(args.season, args.format)
+    ranking_rows = ranking_doc.get("rows") or []
+    usage_rank = {
+        str(r.get("pokemon_en") or r.get("name")): int(r["rank"])
+        for r in ranking_rows
+        if (r.get("pokemon_en") or r.get("name")) and isinstance(r.get("rank"), int)
+    }
+    ko_idx = _ki.build_ko_index(meta, usage_rank)
+    resolved = [(n, _ko_row_for(n, args.season, args.format)) for n in names]
+    timestamps = {
+        "ko_updated_at": meta.get("updated_at"),
+        "ranking_updated_at": ranking_doc.get("updated_at"),
+    }
+
+    def _enrich(row: dict[str, Any]) -> dict[str, Any]:
+        out = {**timestamps, **_ki.analyze_species_ko(meta, row, usage_rank, ko_index=ko_idx)}
+        for k in ("name_resolution", "query", "resolved_name"):
+            if k in row:
+                out[k] = row[k]
+        return out
+
+    if len(names) == 1:
+        name, row = resolved[0]
+        if not row:
+            emit({"ok": False, "query": name, "error": {
+                "code": "not_found", "message": f"not found: {name} in {context}"}}, "json")
+            return
+        emit(_enrich(row), "json")
+        return
+    out_list = []
+    for i, (name, row) in enumerate(resolved):
+        if row:
+            out_list.append(_enrich(row))
+        else:
+            out_list.append({"ok": False, "index": i, "query": name, "error": {
+                "code": "not_found", "message": f"not found: {name} in {context}"}})
+    emit(out_list, "json")
+
+
 def iter_panel_rows(season: str, fmt: str, panel: str | None) -> list[dict[str, Any]]:
     rows: list[dict[str, Any]] = []
     panels = [norm_panel(panel)] if panel else ["moves", "items", "abilities", "natures", "partners", "spreads"]
@@ -1259,6 +1314,11 @@ META_SCHEMA = {
               "ranking/details, so `updated_at` here is its own. With no --pokemon it returns "
               "coverage only. A season with no KO snapshot collected is a graceful not_found "
               "(exit 0), NOT an empty result.",
+        "ko-insights": "--format single|double --pokemon <name ...> [--season --rule] -> "
+                       "observed_ko_relation.v1 JSON: bidirectional KO 4-tuple x usage exposure "
+                       "buckets (overrepresented_threats / asymmetric_favorable / "
+                       "asymmetric_unfavorable / mutual_exchanges / high_exposure_baseline) + "
+                       "koed_by_moves physical/special death_profile. Facts only.",
         "report": "--format single|double|both [--season --rule] -> the factual update report "
                   "(rank_moves/new_entries/dropped/config_changes vs the previous snapshot) as "
                   "{season,rule,format,reports:{<fmt>:<report json>}}. The canonical way to read "
@@ -1418,6 +1478,15 @@ def main() -> int:
                          "koed_by_moves")
     ko.add_argument("--output", choices=["md", "json"], default="md")
     ko.set_defaults(func=command_ko)
+
+    ko_ins = sub.add_parser("ko-insights", parents=[common])
+    ko_ins.add_argument("pokemon_pos", nargs="*", help="Pokemon names; convenience alias for --pokemon")
+    ko_ins.add_argument("--format", "--game-format", choices=["single", "double"], required=True)
+    ko_ins.add_argument("--season")
+    ko_ins.add_argument("--rule")
+    ko_ins.add_argument("--pokemon", nargs="+")
+    ko_ins.add_argument("--output", choices=["json"], default="json")
+    ko_ins.set_defaults(func=command_ko_insights)
 
     compare = sub.add_parser("compare", parents=[common])
     compare.add_argument("--season")

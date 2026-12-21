@@ -64,3 +64,24 @@
 @media (pointer: coarse) {
   .desktop-row { min-height: 44px; }
 }
+
+/* The update card (UpdateNotice): opens by itself once per release under the top bar's right end. */
+.desktop-update-notice {
+  position: fixed; top: calc(var(--topbar-offset, 56px) + 10px); right: 14px; z-index: 75;
+  display: grid; gap: 8px; width: min(360px, calc(100vw - 28px)); padding: 12px 12px 10px;
+  border: 1px solid var(--line-strong); border-radius: 12px; background: var(--panel); box-shadow: var(--shadow-raised);
+}
+.desktop-update-notice > header { display: flex; align-items: center; justify-content: space-between; gap: 8px; }
+.desktop-update-notice > header strong { font-size: 14px; }
+.desktop-notice-close { display: grid; place-items: center; width: 26px; height: 26px; padding: 0; border: 0; border-radius: 7px;
+  background: transparent; color: var(--sub); cursor: pointer; }
+.desktop-notice-close:hover { background: var(--panel-2); color: var(--ink); }
+.desktop-notice-close svg { width: 16px; height: 16px; }
+.desktop-update-required { padding: 2px 8px; border-radius: 999px; background: color-mix(in srgb, var(--danger) 12%, var(--panel));
+  color: var(--danger); font-size: 11.5px; font-weight: 700; }
+.desktop-update-notes { display: grid; gap: 4px; max-height: 40vh; overflow-y: auto; padding: 8px 10px; border-radius: 9px; background: var(--panel-2); }
+.desktop-update-notes > span { color: var(--sub); font-size: 11.5px; font-weight: 650; }
+.desktop-update-notes ul { display: grid; gap: 3px; margin: 0; padding-left: 18px; font-size: 12.5px; line-height: 1.5; }
+.desktop-notice-foot { display: flex; justify-content: flex-end; gap: 14px; font-size: 12px; }
+.desktop-notice-foot .linkish { color: var(--sub); }
+.desktop-notice-foot .linkish:hover { color: var(--ink); }

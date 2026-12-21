@@ -42,7 +42,7 @@ import { useRoster } from "./roster.tsx";
 import { useMetaUsage } from "../../lib/metaUsage.ts";
 
 const SIDES: SideId[] = ["a", "b"];
-/** The calc batch bound (DamageBatchRequestDtoSchema). The duel takes at most 8 of it. */
+/** The duel uses up to 8 requests plus 4 for an optional comparison target. */
 const BATCH_MAX = 240;
 
 type PerSide<T> = Record<SideId, T>;
@@ -58,11 +58,11 @@ export function DamageTab({ dex, natures, items, onRailApi }: {
   const t = useCalcT();
   const { lang } = useLang();
   const moveVocab = useMovesByName();
-  const { teams, setTeams, active, setActive, slot, setSlot, field, setField, swaps, swapSides } = useRoster();
+  const { teams, setTeams, active, setActive, slot, setSlot, field, setField, swaps, swapSides, draft } = useRoster();
 
   // This tab's own reading state. It is bound to a SIDE, so a swap of the two teams carries it
   // across with them (below).
-  const savedView = useRef(loadDuelView()).current;
+  const savedView = useRef(draft ? { ...draft, roll: perSide(ROLL_TOP, ROLL_TOP) } : loadDuelView()).current;
   // An index into the engine's sorted 16 rolls; the top one is what a damage question defaults to.
   const [roll, setRoll] = useState<PerSide<number>>(savedView?.roll ?? perSide(ROLL_TOP, ROLL_TOP));
   const [crit, setCrit] = useState<PerSide<boolean>>(savedView?.crit ?? perSide(false, false));
@@ -71,11 +71,14 @@ export function DamageTab({ dex, natures, items, onRailApi }: {
   useEffect(() => {
     if (seenSwaps.current === swaps) return;
     seenSwaps.current = swaps;
+    setCompare(false);
     const flip = <T,>(value: PerSide<T>): PerSide<T> => ({ a: value.b, b: value.a });
     setRoll(flip); setCrit(flip); setSingle(flip);
   }, [swaps]);
 
-  const [duelRun, setDuel] = useState<{ owner: string; slots: PerSide<SlotResult[]> } | null>(null);
+  const [compare, setCompare] = useState(false);
+  const [target, setTarget] = useState(makeMon);
+  const [duelRun, setDuel] = useState<{ owner: string; slots: PerSide<SlotResult[]>; comparison?: SlotResult[]; target?: string } | null>(null);
   const [duelBusy, setDuelBusy] = useState(false);
   const [duelError, setDuelError] = useState<string | null>(null);
   const [gridRun, setGridRun] = useState<{
@@ -91,8 +94,8 @@ export function DamageTab({ dex, natures, items, onRailApi }: {
   // Keep the reading state across a page change (the roster persists itself): only INPUT is
   // stored, so nothing on screen can be a number that no longer follows from the build beside it.
   useEffect(() => {
-    saveDuelView({ roll, crit, single });
-  }, [roll, crit, single]);
+    if (!draft) saveDuelView({ roll, crit, single });
+  }, [roll, crit, single, draft]);
 
   const mon = useMemo(() => perSide(
     teams.a[Math.min(active.a, teams.a.length - 1)] ?? makeMon(),
@@ -189,9 +192,8 @@ export function DamageTab({ dex, natures, items, onRailApi }: {
   const duelPlan = useMemo(() => {
     const requests: DamageRequestDto[] = [];
     const map: PerSide<Array<number | null>> = perSide([], []);
-    for (const side of SIDES) {
+    const append = (side: SideId, to: MonState) => {
       const from = mon[side];
-      const to = mon[otherSide(side)];
       const slots: Array<number | null> = [];
       for (let i = 0; i < MOVE_SLOTS; i++) {
         const name = from.moves[i] ?? "";
@@ -203,10 +205,13 @@ export function DamageTab({ dex, natures, items, onRailApi }: {
         slots.push(requests.length);
         requests.push(req);
       }
-      map[side] = slots;
-    }
-    return { requests, map, moves: perSide(mon.a.moves, mon.b.moves), owner: `${mon.a.uid}:${mon.b.uid}` };
-  }, [mon, field, crit, single, dex, items]);
+      return slots;
+    };
+    for (const side of SIDES) map[side] = append(side, mon[otherSide(side)]);
+    const comparison = compare ? append("a", target) : null;
+    return { requests, map, comparison, target: compare ? target.uid : undefined,
+      moves: perSide(mon.a.moves, mon.b.moves), owner: `${mon.a.uid}:${mon.b.uid}` };
+  }, [mon, field, crit, single, dex, items, compare, target]);
 
   useEffect(() => {
     const { requests, map, moves, owner } = duelPlan;
@@ -225,14 +230,15 @@ export function DamageTab({ dex, natures, items, onRailApi }: {
     const timer = window.setTimeout(() => {
       adapter.damageBatch(requests).then((out) => {
         if (cancelled) return;
-        const read = (side: SideId): SlotResult[] => blank(side).map((s, i) => {
-          const at = map[side][i];
+        const read = (side: SideId, indices = map[side]): SlotResult[] => blank(side).map((s, i) => {
+          const at = indices[i];
           if (at == null) return s;
           const cell = out[at];
           if (!cell || isErrorShape(cell)) return { ...s, failed: true };
           return { ...s, result: cell as DamageResultDto, failed: false };
         });
-        setDuel({ owner, slots: perSide(read("a"), read("b")) });
+        setDuel({ owner, slots: perSide(read("a"), read("b")), target: duelPlan.target,
+          comparison: duelPlan.comparison ? read("a", duelPlan.comparison) : undefined });
         setDuelError(null);
       }).catch((e) => {
         if (cancelled) return;
@@ -480,7 +486,7 @@ export function DamageTab({ dex, natures, items, onRailApi }: {
         {SIDES.map((side) => (
           <Fragment key={side}>
             {side === "b" && <SwapSeam onSwap={flip} />}
-            <section className="panel duel-side">
+            <section className="panel duel-side" data-side={side}>
               {column(side)}
               <MonEditor mon={mon[side]}
                 setMon={setActiveMon[side]} dex={dex} natures={natures} items={items}
@@ -493,6 +499,32 @@ export function DamageTab({ dex, natures, items, onRailApi }: {
         ))}
       </div>
 
+      <section className="panel duel-compare">
+        <button type="button" className="second-btn" aria-expanded={compare} onClick={() => {
+          if (!compare) setTarget({ ...mon.b, uid: makeMon().uid });
+          setCompare(!compare);
+        }}>{t(compare ? "calc.compareClose" : "calc.compareAdd")}</button>
+        {compare && <div className="duel-sides">
+          <table aria-live="polite">
+            <thead><tr><th>{t("calc.compareMove")}</th>
+              {[mon.b, target].map((m, i) => {
+                const entry = effectiveEntry(m, dex, items);
+                return <th key={i}>{t(i ? "calc.compareNew" : "calc.compareCurrent")}<br />{entry && displayName(entry, lang)}</th>;
+              })}
+            </tr></thead>
+            <tbody>{duel.a.map((row, i) => !row.move || row.category === "Status" ? null :
+              <tr key={i}><th scope="row">{row.label}</th>
+                {[row, duelRun?.owner === duelPlan.owner && duelRun.target === target.uid
+                  && duelRun.comparison?.[i]?.move === row.move ? duelRun.comparison[i] : null].map((slot, j) =>
+                  <td className="num" key={j}>{slot?.result
+                    ? `${slot.result.minPercent.toFixed(1)}–${slot.result.maxPercent.toFixed(1)}%`
+                    : duelBusy ? "…" : "—"}</td>)}
+              </tr>)}</tbody>
+          </table>
+          <MonEditor mon={target} setMon={setTarget} dex={dex} items={items} natures={natures} format={field.format}
+            keep={false} onSetPick={(opt, i) => setTarget(current => applyBuildOption(current, opt, i))} />
+        </div>}
+      </section>
       <AllMatchups
         rows={gridRun?.plan.rows ?? []} cols={gridRun?.plan.cols ?? []}
         results={gridRun?.results ?? []}

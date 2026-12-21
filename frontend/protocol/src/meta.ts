@@ -165,6 +165,62 @@ export const KoCoverageDtoSchema = z.object({
 });
 export type KoCoverageDto = z.infer<typeof KoCoverageDtoSchema>;
 
+export const KoRelationEntryDtoSchema = z.object({
+  ...namedFields,
+  slug: z.string(),
+  key: z.string().optional(),
+  nationalDex: z.number().int().positive().nullable().optional(),
+  usageRank: z.number().int().positive().nullable(),
+  koTargetsPos: z.number().int().positive().nullable(),
+  koedByPos: z.number().int().positive().nullable(),
+  reverseTargetsPos: z.number().int().positive().nullable(),
+  reverseKoedByPos: z.number().int().positive().nullable(),
+  reverseSourceForm: z.string().nullable().optional(),
+  exposureGapOut: z.number().int().nullable(),
+  exposureGapIn: z.number().int().nullable(),
+  reciprocalTop5: z.boolean().default(false),
+  formCollapsed: z.boolean().default(false),
+  relationTags: z.array(z.string()).default([]),
+}).passthrough();
+export type KoRelationEntryDto = z.infer<typeof KoRelationEntryDtoSchema>;
+
+export const KoDeathProfileDtoSchema = z.object({
+  available: z.boolean(),
+  reason: z.string().nullable().optional(),
+  physicalPctRaw: z.number().nullable().optional(),
+  specialPctRaw: z.number().nullable().optional(),
+  otherPctRaw: z.number().nullable().optional(),
+  coverageSumPct: z.number().nullable().optional(),
+  physicalShare: z.number().nullable().optional(),
+  specialShare: z.number().nullable().optional(),
+  topTypes: z.array(z.object({
+    type: z.string().nullable(),
+    pctSum: z.number(),
+    moveCount: z.number().int().nonnegative(),
+  })).default([]),
+  topMoves: z.array(z.object({
+    ...namedFields,
+    percentage: z.number(),
+    type: z.string().nullable().optional(),
+    category: z.string().nullable().optional(),
+  })).default([]),
+  note: z.string().optional(),
+}).passthrough();
+export type KoDeathProfileDto = z.infer<typeof KoDeathProfileDtoSchema>;
+
+export const KoInsightsDtoSchema = z.object({
+  schemaVersion: z.string(),
+  opponentDepth: z.number().int().nonnegative(),
+  overrepresentedThreats: z.array(KoRelationEntryDtoSchema).default([]),
+  asymmetricUnfavorable: z.array(KoRelationEntryDtoSchema).default([]),
+  asymmetricFavorable: z.array(KoRelationEntryDtoSchema).default([]),
+  mutualExchanges: z.array(KoRelationEntryDtoSchema).default([]),
+  highExposureBaseline: z.array(KoRelationEntryDtoSchema).default([]),
+  deathProfile: KoDeathProfileDtoSchema.nullable().optional(),
+  boundaryNote: z.string().optional(),
+}).passthrough();
+export type KoInsightsDto = z.infer<typeof KoInsightsDtoSchema>;
+
 export const MetaKoDtoSchema = z.object({
   rank: z.number().int().positive().nullable(),
   slug: z.string().min(1),
@@ -183,6 +239,8 @@ export const MetaKoDtoSchema = z.object({
     koMoves: z.array(KoMoveEntryDtoSchema).nullable(),
     koedByMoves: z.array(KoMoveEntryDtoSchema).nullable(),
   }),
+  /** Additive bidirectional exposure-aware KO relations & lethal move profile (observed_ko_relation.v1). */
+  insights: KoInsightsDtoSchema.optional(),
 });
 export type MetaKoDto = z.infer<typeof MetaKoDtoSchema>;
 

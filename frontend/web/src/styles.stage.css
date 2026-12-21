@@ -1,6 +1,5 @@
-/* The stage palette (derived from the page tokens, so it follows the palette; `--stage-glow` is
-   the one rgb triple and styles.palette.css sets the warm one; `--stage-us` is the battle side —
-   data — and stays blue in both palettes): the light-on-light (and one-step-raised dark) surfaces the home page's opening
+/* The stage palette (derived from the page tokens; `--stage-glow` is the one rgb triple;
+   `--stage-us` is the battle side — data — and stays blue): the light-on-light (and one-step-raised dark) surfaces the home page's opening
    and closing cards and its flow map are drawn on, and the assist page's runs in progress. One set of tokens for every surface that reads them: the home page (`.home`) and any
    other container that opts in with `.stage-tokens`. */
 :is(.home, .stage-tokens) {

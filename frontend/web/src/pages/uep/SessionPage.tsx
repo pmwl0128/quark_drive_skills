@@ -6,7 +6,7 @@
  * lenient readers, raw JSON is always reachable. Live updates ride the SSE feed; the one
  * panel-authored artifact (`decision`) goes through the store's optimistic lock. */
 import {
-  CheckpointDecisionDtoSchema, UEP_GATE_KINDS,
+  CheckpointDecisionDtoSchema,
   type CheckpointDecisionDto, type LedgerEntryDto, type SessionWithLedgerDto,
 } from "@pokemon-champions/protocol";
 import { IconArrowLeft } from "@tabler/icons-react";
@@ -21,7 +21,7 @@ import { stashCalcTeams, stashMatchupFill, stashTuneFill, teamToCalcMembers }
 import { HttpError, type SessionApi } from "../../runtime/adapter.ts";
 import { useRuntime } from "../../runtime/context.tsx";
 import { renderArtifactCard } from "./artifacts.tsx";
-import { KindBadge, localTime, prettyPayload, shortHash } from "./kinds.tsx";
+import { KindBadge, localTime, orderSessionKinds, prettyPayload, shortHash } from "./kinds.tsx";
 import { SessionState, sessionState } from "../../components/session/SessionState.tsx";
 import { SessionHandoff } from "../../components/session/SessionHandoff.tsx";
 import { SessionActivity } from "../../components/session/SessionActivity.tsx";
@@ -37,11 +37,14 @@ import { ReviseSourceTeam } from "./ReviseSourceTeam.tsx";
 // The report and its stylesheet load only for a session that holds a diagnosis.
 const SessionDiagnosis = lazy(() => import("./SessionDiagnosis.tsx"));
 import "../../styles.local.css";
-import { TeamCard } from "../../components/team/TeamCard.tsx";
+import { TeamCard, type ExtraExport } from "../../components/team/TeamCard.tsx";
+import { buildSessionSheet, renderBringSheetMarkdown } from "../../lib/bringSheet.ts";
+import { saveMarkdown } from "../../lib/download.ts";
 import { AdaptiveSelect } from "../../components/AdaptiveSelect.tsx";
 import { useTransferT } from "../../lib/library/transferMessages.ts";
 import { useLibrarySource } from "../../lib/library/workspace.tsx";
 import { toTeamDoc } from "../../lib/teamDoc.ts";
+import { useSharedT } from "../../components/messages.ts";
 
 /** Payload view: a structured card when the kind renderer recognizes the shape (real gate
  * artifacts), with a raw-JSON toggle; raw only when it doesn't. */
@@ -93,26 +96,32 @@ function ArtifactRow({ sessions, entry }: { sessions: SessionApi; entry: LedgerE
 const asObj = (v: unknown): Record<string, unknown> | null =>
   v !== null && typeof v === "object" && !Array.isArray(v) ? (v as Record<string, unknown>) : null;
 
-/** The gate artifacts the status view itself reads (parsed leniently, null on any miss). */
+/** The session artifacts the status view itself reads (parsed leniently, null on any miss). */
 interface GateReads {
   draft: Record<string, unknown> | null;
-  answerAudit: Record<string, unknown> | null;
+  delivery: Record<string, unknown> | null;
   intake: Record<string, unknown> | null;
+  target: Record<string, unknown> | null;
 }
 
 function useGateReads(sessions: SessionApi, session: SessionWithLedgerDto | null): GateReads {
   const heads = session?.heads ?? {};
-  const keys = [heads["draft"], heads["answer-audit"], heads["intake"]];
+  const keys = [heads["draft"], heads["delivery"], heads["intake"], heads["review"], heads["trial"], heads["diagnose"]];
   const state = useAsync(async () => {
     const fetch1 = (h: string | undefined) =>
       h ? sessions.artifact(h).then((a) => asObj(JSON.parse(a.text))).catch(() => null)
         : Promise.resolve(null);
-    const [draft, answerAudit, intake] = await Promise.all(keys.map(fetch1));
-    return { draft: draft ?? null, answerAudit: answerAudit ?? null,
-             intake: intake ?? null };
+    const [draft, delivery, intake] = await Promise.all([fetch1(heads["draft"]), fetch1(heads["delivery"]), fetch1(heads["intake"])]);
+    let target: Record<string, unknown> | null = null;
+    const tk = typeof delivery?.targetKind === "string" ? delivery.targetKind : "";
+    const th = typeof delivery?.targetHash === "string" ? delivery.targetHash : "";
+    if (tk && tk !== "draft" && th && heads[tk] === th) {
+      target = await fetch1(th);
+    }
+    return { draft: draft ?? null, delivery: delivery ?? null, intake: intake ?? null, target };
   }, keys);
   return state.status === "ready" ? state.data
-    : { draft: null, answerAudit: null, intake: null };
+    : { draft: null, delivery: null, intake: null, target: null };
 }
 
 // -- decision card (panel-authored write-back) ----------------------------------------------
@@ -260,15 +269,21 @@ function DecisionForm({ sessions, session, checkpoint, onCommitted, waiting }: {
 
 // -- final result (draft.recommended → party strips + honest disclosures) --------------------
 
-function ResultSection({ draft, intent, sessionId, provisional, teamRef }: {
+function ResultSection({ draft, intent, sessionId, provisional, teamRef, artifact, artifactHash }: {
   draft: Record<string, unknown>; intent?: string; sessionId?: string;
   /** The library team the session started from, which a result can update. */
   teamRef?: string | null;
-  /** true when this draft is NOT covered by a current passing answer-audit — show it as a
+  /** true when this draft is NOT covered by a current explicit delivery — show it as a
    * work-in-progress draft, never as the certified final team. */
   provisional?: boolean;
+  /** Full underlying session artifact (review / trial / diagnose / draft) for watermark & facts. */
+  artifact?: Record<string, unknown> | null;
+  /** Content hash of the exact displayed artifact so Bring Sheet printing binds to it. */
+  artifactHash?: string;
 }) {
   const t = useUepT();
+  const { lang } = useLang();
+  const sharedT = useSharedT();
   const { can } = useRuntime();
   const navigate = useNavigate();
   const loc = useProseRenderer();
@@ -304,11 +319,41 @@ function ResultSection({ draft, intent, sessionId, provisional, teamRef }: {
       {recommended.map((r, i) => {
         const o = asObj(r);
         if (!o) return null;
+        const candTradeoffs = Array.isArray(o.tradeoffs)
+          ? o.tradeoffs.filter((x): x is string => typeof x === "string")
+          : [];
         const megaDev = asObj(o.mega_registration_deviation);
         const megaRat = asObj(o.mega_registration_rationale);
         return (
           <div key={i} className="uep-team-block">
-            <TeamCard team={o.team} keepOrigin="session" />
+            <TeamCard team={o.team} keepOrigin="session" extraExports={(() => {
+              const fmt = (o.team as { format?: string })?.format === "double" ? "double" : "single";
+              const items: ExtraExport[] = [{
+                label: sharedT("sheet.download"),
+                hint: sharedT("sheet.downloadHint"),
+                run: () => {
+                  const sheet = buildSessionSheet(sessionId ?? "session", o.team, {
+                    aiNotes: candTradeoffs,
+                    artifact,
+                    artifactHash,
+                    candidateIndex: i,
+                    delivered: !provisional,
+                  });
+                  saveMarkdown(renderBringSheetMarkdown(sheet, lang), `bring-sheet_session_${fmt}_${sheet.inputDigest.slice(0, 8)}.md`);
+                },
+              }];
+              if (sessionId) {
+                const qp = new URLSearchParams();
+                if (artifactHash) qp.set("artifact", artifactHash);
+                qp.set("candidate", String(i));
+                items.push({
+                  label: sharedT("sheet.print"),
+                  hint: sharedT("sheet.printHint"),
+                  run: () => navigate(`/sheet/session/${sessionId}?${qp.toString()}`),
+                });
+              }
+              return items;
+            })()} />
             <KeepSessionTeam team={o.team} index={i} count={recommended.length} />
             {(megaDev || megaRat) && (
               <div className="uep-result-block muted">
@@ -381,6 +426,35 @@ function ResultSection({ draft, intent, sessionId, provisional, teamRef }: {
 
 // -- page -----------------------------------------------------------------------------------
 
+/** Resolve whether the session's certified final team comes from `draft` or another delivered
+ * artifact (`review` / `trial` / `diagnose`), so an older draft is never shown as the final team
+ * when explicit delivery targets a newer artifact (R0 audit #04). */
+export function resolveSessionDeliveryDisplay(
+  stage: string,
+  heads: Record<string, string>,
+  delivery: Record<string, unknown> | null,
+  target: Record<string, unknown> | null,
+): { draftCertified: boolean; deliveredTargetTeam: Record<string, unknown> | null } {
+  const deliveryHash = heads["delivery"];
+  const targetKind = typeof delivery?.targetKind === "string" ? delivery.targetKind : null;
+  const targetHash = typeof delivery?.targetHash === "string" ? delivery.targetHash : null;
+  const draftCertified = Boolean(
+    stage === "done" && (
+      !deliveryHash
+      || (targetKind === "draft" && targetHash === heads["draft"])
+    ),
+  );
+  let deliveredTargetTeam: Record<string, unknown> | null = null;
+  if (stage === "done" && target && targetKind && targetKind !== "draft") {
+    if (targetKind === "review" || targetKind === "diagnose") {
+      deliveredTargetTeam = asObj(target.team);
+    } else if (targetKind === "trial") {
+      deliveredTargetTeam = asObj(asObj(target.after)?.team) ?? asObj(target.team);
+    }
+  }
+  return { draftCertified, deliveredTargetTeam };
+}
+
 export function SessionPage() {
   const { id = "" } = useParams();
   const { adapter } = useRuntime();
@@ -420,9 +494,13 @@ export function SessionPage() {
   if (!session) return <div className="spinner">{t("state.loading")}</div>;
 
   const stage = sessionState(session);
-  const kinds = [...UEP_GATE_KINDS, ...Object.keys(session.heads)
-    .filter((k) => !(UEP_GATE_KINDS as readonly string[]).includes(k))];
+  const kinds = orderSessionKinds(session.heads);
   const slateHash = session.heads["slate"];
+  const reviewHash = session.heads["review"];
+  const trialHash = session.heads["trial"];
+  const deliveryHash = session.heads["delivery"];
+  const { draftCertified: deliveryBoundToDraft, deliveredTargetTeam } =
+    resolveSessionDeliveryDisplay(stage, session.heads, reads.delivery, reads.target);
 
   return (
     <main className="session-page stage-tokens">
@@ -442,13 +520,15 @@ export function SessionPage() {
           <SessionActivity session={session} />
           <SessionLive session={session} />
         </div>
-        <ol className="gate-track" aria-label={t("uep.stages")}>
-          {kinds.map((k) => (
-            <li key={k} className={`${session.heads[k] ? "on" : ""}${session.lastKind === k ? " last" : ""}`}>
-              <i aria-hidden /><KindBadge kind={k} />
-            </li>
-          ))}
-        </ol>
+        {kinds.length > 0 && (
+          <ol className="gate-track" aria-label={t("uep.stages")}>
+            {kinds.map((k) => (
+              <li key={k} className={`on${session.lastKind === k ? " last" : ""}`}>
+                <i aria-hidden /><KindBadge kind={k} />
+              </li>
+            ))}
+          </ol>
+        )}
         <p className="session-ids mono">
           {t("uep.sessionId").replace("{id}", session.id)} · {t("uep.revision")} {session.revision} · {localTime(session.createdAt)}
         </p>
@@ -471,10 +551,39 @@ export function SessionPage() {
         </Suspense>
       )}
 
-      {reads.draft && (
-        <ResultSection draft={reads.draft} sessionId={session.id} provisional={stage !== "done"}
+      {deliveryHash && stage === "done" && (
+        <div className="panel">
+          <ArtifactBody sessions={sessions} hash={deliveryHash} kind="delivery" />
+        </div>
+      )}
+
+      {deliveredTargetTeam && (
+        <ResultSection draft={{ recommended: [{ team: deliveredTargetTeam }] }}
+          sessionId={session.id} provisional={false}
+          artifact={reads.target}
+          artifactHash={typeof reads.delivery?.targetHash === "string" ? reads.delivery.targetHash : undefined}
           teamRef={sessionTeamId(session)}
           intent={typeof session.meta.intent === "string" ? session.meta.intent : undefined} />
+      )}
+
+      {reads.draft && (
+        <ResultSection draft={reads.draft} sessionId={session.id} provisional={!deliveryBoundToDraft}
+          artifact={reads.draft}
+          artifactHash={session.heads["draft"]}
+          teamRef={sessionTeamId(session)}
+          intent={typeof session.meta.intent === "string" ? session.meta.intent : undefined} />
+      )}
+
+      {reviewHash && (
+        <div className="panel">
+          <ArtifactBody sessions={sessions} hash={reviewHash} kind="review" />
+        </div>
+      )}
+
+      {trialHash && (
+        <div className="panel">
+          <ArtifactBody sessions={sessions} hash={trialHash} kind="trial" />
+        </div>
       )}
 
       {slateHash && (

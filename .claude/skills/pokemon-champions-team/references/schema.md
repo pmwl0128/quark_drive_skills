@@ -5,6 +5,15 @@ installed skill. It intentionally excludes source adapters, refresh procedures, 
 development history. Run `python scripts/team.py schema` for the authoritative live command and
 payload contract; run `python scripts/team.py vocab` for enumerated intent fields and their consumers.
 
+Runtime packaging boundary: the four public skills share the sibling pure-Python package
+`../quark_core/` (`CORE_API_VERSION = 1`, zero credentials, offline/read-only safe, not a fifth
+skill and never ships `SKILL.md`). Team scripts resolve `quark_core` strictly from the sibling
+skills root and fail explicitly if it is missing or API-incompatible rather than falling back to a
+developer checkout. All current `team.py` commands remain supported at least through the next
+regulation rollover after 1.0 acceptance alongside the six unified entry groups (`parse/import`,
+`ground`, `inspect`, `sim`, `tune`, `library`), where new entries standardize on `--format single|double`
+and `--output json|md` while legacy commands keep their original flag parsing.
+
 ## Contents
 
 - [`team-json`](#1-team-json-the-canonical-team-structure)
@@ -26,6 +35,8 @@ payload contract; run `python scripts/team.py vocab` for enumerated intent field
 - [Coordinated reviews and copy trials](#16-coordinated-reviews-and-copy-trials)
 - [Replacement trials and battle scope](#17-replacement-trials-and-battle-scope)
 - [Member-cell tuning](#18-member-cell-tuning)
+- [66-SP Pareto frontier](#19-66-sp-speed-conditioned-pareto-frontier-tune---frontier)
+- [Selection facts, slot CHECK duty, and Bring Sheet](#20-selection-facts-slot-check-duty-and-bring-sheet)
 
 ## 1. `team-json` (the canonical team structure)
 
@@ -76,6 +87,11 @@ Field notes:
   family in explicit opponent/attacker `spread` or `sps`, validates the allocation, and rejects
   conflicting aliases or disagreeing `spread`/`sps`. Legacy cache bytes stay unchanged.
   Original slate/draft inputs are preserved verbatim for receipt rebinding.
+  `by_opponent` comparison rows distinguish clean C2 coverage, uncomputed/missing cells,
+  incomparable pools, and out-of-scope rows rather than conflating C2 and uncomputed under a single
+  `null`. Hard legality/constraint checks are separated from statistical reference evidence:
+  out-of-cluster `repset` choices and non-modal Mega distributions surface as `deviations` /
+  `mega_deviation` notes and never eliminate a legal team.
 - A fully specified AI-authored proposal has `provenance:null` and omitted/null `completeness`.
   This treats the supplied configuration as the scenario to evaluate, without claiming a real-team
   observation. Do not tag it `inferred_set`: that marks guessed source data and makes moves/roles
@@ -390,8 +406,8 @@ It is **structured constraints, not natural language** — the skill never parse
                                           //   operator mechanically filters on it yet
   "meta_conformance": "proven",           // posture knob proven | off_meta: flips the landscape
                                           //   observed_cores VIEW to rare-first (an ordering, never a
-                                          //   score) and disables slate's observed-registration
-                                          //   deviation gate for deliberate off-meta builds
+                                          //   score) and marks slate's descriptive mega_registration_slate
+                                          //   as off_meta_view (observed distribution never eliminates)
   "style_lean": "defense",                // posture knob offense | balance | defense (主动进攻/平衡轮换/
                                           //   稳健防守) — the USER's stated structural posture, a lens the
                                           //   AI reads profile/landscape FACTS through. AI-side intent: no
@@ -424,8 +440,7 @@ It is **structured constraints, not natural language** — the skill never parse
     // kind: survive | outspeed | ohko | 2hko ; vs = canonical species (or a raw Speed number for outspeed);
     // conditions are applied when set explicitly here; survive may set hits: 1 | 2 and member_state;
     // probability: guaranteed | near_guaranteed | likely | three_quarters | half | any
-  ],
-  "frame_required": true                  // build-flow backstop: slate-evaluate refuses without --frame-output
+  ]
 }
 ```
 
@@ -606,7 +621,7 @@ protocol (no forced AI output format, no retry loop) — it is the skill attachi
 - `core-partner` (within-group share ≥ 0.5) represents the structural group's backbone; `recurring-partner` (0.3–0.5) recurs softly with grounded `(item, ability)` clusters.
 - When no current-rule team carries an anchor, `frame` falls back to `data/fallback_frames/<rule>_<format>.json` (`history`, `partners`, `stand_in`, or `generic_library`), marking `fallback` and `confidence: low`.
 - `team.py slate-evaluate <slate.json> [--top-k N] [--frame-output frame.json] [--view full|summary]` evaluates `{context?, teams:[team-json, ...], frame_bindings?:[{frame_id, off_meta?, deviations?, mega_deviation?, off_meta_build?}]}`:
-  - Cheap stage checks `team-json` contract, `validate`, hard constraints (`locked`, `avoid`, `avoid_items`, `mega_posture`), structural profile, and optional `frame_output` core-bearer `(item, ability)` cluster bindings.
+  - Cheap stage checks `team-json` contract, `validate`, hard constraints (`locked`, `avoid`, `avoid_items`, explicit `mega_posture`), structural profile, and optional `frame_output` `frame_id` validity. Core-bearer `(item, ability)` cluster deviations and observed Mega registration distributions are surfaced as descriptive reference evidence and never eliminate legal candidates.
   - Expensive matchup-vs-top-K battery runs only for survivors, emitting `candidates[]`, `survivors`, `grid`, `mega_registration_slate`, and `comparison` (`hole_counts` + `team_floor_differences`). No receipt files or post-hoc prose gates are required.
 
 ## 9. Top Meta (The Library On The Metagame's Fields)
@@ -1051,3 +1066,34 @@ Output contains `source`, `benchmark`, `bound_sets`, `threshold` lanes and `tria
   subsidiary `include_nature_branches` (opportunity-cost disclosure, flips computed against the original
   baseline), and machine-readable `note_codes[]`. `--view summary` drops `frontier_points` while keeping
   all `representatives`, `species_summary`, and `flip_ledger` rows.
+
+## 20. Selection facts, slot CHECK duty, and Bring Sheet
+
+- **Inclusion-minimal static CHECK `slot_duty` (P2)**: computed over the existing single-battery
+  `check_grid` with zero extra NCP calls (`selection_duty.slot_check_duty`), attached to `select --with-check`,
+  `diagnose --with-check`, `matchup --as-checks`, `review`, `try` (`comparison.slot_duty`),
+  `slate-evaluate`, and opt-in `replace --with-check`. For each assessed opponent, subsets of legal
+  size `1..pick_size` (respecting at most one active Mega per battle) that realize the team's best
+  per-variant CHECK vector are reduced to inclusion-minimal witness sets:
+  - `essential_opponents`: members in the intersection of all minimal witness sets for that opponent;
+  - `eligible_opponents`: members in the union minus intersection (interchangeable witnesses);
+  - `unassigned`: true only when `essential_count == 0 and eligible_count == 0` across assessed opponents.
+  Unassessed opponents are bucketed in `unassessed.{all_c0,incomplete,mega_conflict,pick_size_insufficient}`
+  rather than mislabeled as unassigned. `weak_opponents_duty` isolates pre-edit C0/C1 opponents in diffs,
+  preserving `uncompared_opponents` when opponent sets or completeness change. `slot_duty` reflects 1v1
+  static CHECK coverage only, must sit alongside `roles`, and is never a bring rate or strength score.
+- **Declarative selection filters & bidirectional `preview_matrix` (P3a)**: `select --with-check`
+  keeps neutral canonical ordering and accepts optional filters (`--require-no-c0`, `--must-cover`,
+  `--require-member`, `--active-mega FORM|none`, or session `filters` dict). Each filtered-out lineup
+  retains concrete exclusion witnesses (`filter_result.exclusion_witnesses`); incomplete check coverage cannot pass
+  completeness-requiring predicates. With `--opponents` (1–6 members, complete sets or species-only
+  pool fallback; partial sets rejected), `preview_matrix` pairs legal `C(m, pick)` lineups with opponent
+  coverage and incoming `reverse_check` threats using the same battery (zero extra NCP).
+- **Pre-match `bring-sheet` (P3b)**: `bring-sheet <artifact.json> [--team <team.json>] [--candidate N] [--notes TEXT|FILE] [--lang zh|en|ja] [--format md|json]`
+  (and session `{op:"bring-sheet", file, team?, candidate?, notes?}`) renders a deterministic offline
+  Bring Sheet from `review`, `try`, `diagnose`, `matchup`, `slate-evaluate`, or `team-json`. It emits
+  the 5-tuple watermark (`season`, `rule`, `as_of`, `source_fingerprints`, `calc_engine_digest`), marks
+  `incomplete_identity:true` with `missing_identity_fields` without backfilling live values, binds a
+  canonical SHA-256 `input_digest` over normalized roster/opponents/conditions/filters/top-K/operator,
+  strips private provenance/paths/nicknames, discloses missing full rosters unless `--team` is supplied,
+  and separates deterministic facts from hand-authored user notes and non-authoritative AI commentary.

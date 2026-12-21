@@ -171,6 +171,8 @@ export interface BuildPickerSection {
 
 const CARD_WIDTH = 352;
 const SPLIT_GAP = 12;
+/** The least height (about three cards) at which the list stays on one side of its button. */
+const MIN_SIDE_ROOM = 320;
 
 export function BuildPicker({
   options, sections, currentKey, onPick, onClose, anchorRef, hint, busy = false,
@@ -204,14 +206,27 @@ export function BuildPicker({
       const anchor = anchorRef.current?.getBoundingClientRect();
       if (!anchor) return;
       const width = Math.min(split ? CARD_WIDTH * 2 + SPLIT_GAP + 12 : CARD_WIDTH, window.innerWidth - 16);
-      const height = Math.min(ref.current?.offsetHeight ?? 300, window.innerHeight - 16);
       const gap = 8;
       const left = Math.min(Math.max(8, anchor.right - width), window.innerWidth - width - 8);
+      // The sticky top bar is part of the frame: the list opens under it, never over it.
+      const ceiling = (parseFloat(getComputedStyle(document.documentElement).getPropertyValue("--topbar-offset")) || 0) + gap;
+      const floor = window.innerHeight - 8;
+      const node = ref.current;
+      // The stylesheet's own limits (.build-picker): 70vh up to 620px, the whole window on a phone.
+      const cap = window.innerWidth <= 480 ? window.innerHeight - 16 : Math.min(window.innerHeight * 0.7, 620);
+      const height = Math.min(node ? node.scrollHeight + 2 : 300, cap, floor - ceiling);
       const below = anchor.bottom + gap;
-      const top = below + height > window.innerHeight - 8
-        ? Math.max(8, anchor.top - height - gap)
-        : below;
-      setPos({ top, left, width, visibility: "visible" });
+      const roomBelow = floor - below;
+      const roomAbove = anchor.top - gap - ceiling;
+      // Whole below the button, else whole above it. From a button low in the window neither side
+      // holds the whole list: it takes the larger side and scrolls there, keeping the button in
+      // view, unless that side is too short to show a few cards, where it lies over the button.
+      const room = Math.max(roomBelow, roomAbove);
+      const [top, maxHeight] = height <= roomBelow ? [below, height]
+        : height <= roomAbove ? [anchor.top - gap - height, height]
+        : room >= MIN_SIDE_ROOM ? [roomBelow >= roomAbove ? below : ceiling, room]
+        : [Math.max(ceiling, floor - height), height];
+      setPos({ top, left, width, maxHeight, visibility: "visible" });
     };
     place();
     const frame = window.requestAnimationFrame(place);

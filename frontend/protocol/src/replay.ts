@@ -57,6 +57,36 @@ export type ReplayDetailLevel = z.infer<typeof ReplayDetailLevelSchema>;
 export const ReplayMatchupScopeSchema = z.enum(["active", "brought", "full_team", "none"]);
 export type ReplayMatchupScope = z.infer<typeof ReplayMatchupScopeSchema>;
 
+/** Whether a matchup row's multi-turn KO verdict exists: computed, a hit that deals no damage, or
+ * one the row's engine could not produce. A row never borrows a verdict from another engine. */
+export const ReplayKoChanceStatusSchema = z.enum(["ok", "zero_damage", "unavailable"]);
+export type ReplayKoChanceStatus = z.infer<typeof ReplayKoChanceStatusSchema>;
+/** What a matchup row was priced on: the stateless single-frame calculator, the live battle state
+ * (factors the single frame cannot express), or an explicitly chosen oracle backend. */
+export const ReplayLiveCombatScopeSchema = z.enum(["ncp_single_frame", "showdown_live_state", "smogon_oracle"]);
+export type ReplayLiveCombatScope = z.infer<typeof ReplayLiveCombatScopeSchema>;
+/** Per-row calculation source inside `matchups.pairs[].variants[].offense|incoming[]`. Sessions
+ * recorded before it existed carry no `caliber`; readers treat that as an unstated source. */
+export const ReplayMatchupRowCaliberSchema = z.object({
+  damageEngine: z.string(),
+  currentHpKoEngine: z.string(),
+  koChanceEngine: z.string().nullable(),
+  koChanceStatus: ReplayKoChanceStatusSchema,
+  caliberConsistent: z.boolean(),
+  liveCombatScope: ReplayLiveCombatScopeSchema,
+  liveCombatReasons: z.array(z.string()).optional(),
+  koUnavailableReason: z.string().optional(),
+}).passthrough();
+export type ReplayMatchupRowCaliber = z.infer<typeof ReplayMatchupRowCaliberSchema>;
+/** A move its engine could not price, listed under `variants[].uncomputed.offense|incoming`
+ * instead of being dropped, so it reads differently from a 0% hit. */
+export const ReplayUncomputedMoveSchema = z.object({
+  move: z.string(),
+  engine: z.string(),
+  revealed: z.boolean().optional(),
+}).passthrough();
+export type ReplayUncomputedMove = z.infer<typeof ReplayUncomputedMoveSchema>;
+
 export const ReplayLocaleSchema = z.enum(["zh", "ja", "en"]);
 export type ReplayLocale = z.infer<typeof ReplayLocaleSchema>;
 
@@ -699,9 +729,10 @@ export const ReplaySimulateRngOverrideSchema = z.object({
   drawId: z.string().min(1).max(40).optional(),
   step: z.number().int().min(1).max(4).optional(),
   index: z.number().int().min(0).max(256).optional(),
+  occurrence: z.number().int().min(0).max(64).optional(),
   kind: z.enum([
     "damage_roll", "accuracy", "crit", "secondary", "flinch",
-    "paralysis", "confusion", "thaw", "quick_claw", "other",
+    "paralysis", "confusion", "thaw", "sleep", "multihit", "quick_claw", "other",
   ]).optional(),
   actorSlot: ReplaySlotSchema.optional(),
   targetSlot: ReplaySlotSchema.optional(),

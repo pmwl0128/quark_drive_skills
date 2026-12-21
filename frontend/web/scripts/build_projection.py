@@ -362,8 +362,9 @@ def main() -> int:
                     ko_rows = ko_doc.get("rows") or []
                     # `raw` is the CLI ranking, whose rows carry the canonical English join key `name`.
                     usage_rank = {r["name"]: r["rank"] for r in raw.get("rows") or [] if r.get("name")}
+                    ko_index = mappers.build_ko_index(ko_doc, usage_rank)
                     for row in ko_rows:
-                        dto = mappers.map_ko(ko_doc, row, usage_rank)
+                        dto = mappers.map_ko(ko_doc, row, usage_rank, ko_index=ko_index)
                         write(out / "meta" / f"ko_{fmt}" / f"{dto['slug']}.json", dto)
                         ko_count += 1
                 # KO history rides with the KO axis, not with the usage trend: same data, same clock.
@@ -404,6 +405,7 @@ def main() -> int:
                 if not isinstance(landscape, dict) or landscape.get("kind") != "landscape":
                     raise RuntimeError(f"team landscape failed for {fmt}")
                 write(out / "meta" / f"landscape_{fmt}.json", mappers.map_landscape(landscape))
+                write(out / "meta" / f"field_buckets_{fmt}.json", mappers.build_field_buckets_dto(fmt, rule))
                 print(f"  meta[{fmt}]: ranking + {len(details['rows'])} details + trend"
                       f" + {usage_count} usage trends + {ko_count} ko"
                       f" + {ko_trend_count} ko trends + facets + top meta ({len(top['by_slug'])})")

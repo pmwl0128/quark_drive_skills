@@ -1,7 +1,11 @@
 from __future__ import annotations
 
+import hashlib
+import importlib
+import importlib.util
 import json
 import re
+import sys
 import unicodedata
 from pathlib import Path
 from typing import Any
@@ -16,17 +20,65 @@ DATA_DIR = SKILL_DIR / "data"
 CACHE_DIR = DATA_DIR
 CURRENT_PATH = DATA_DIR / "current.json"
 
-SEASON_RULE = {
-    "M-1": "M-A",
-    "M-2": "M-A",
-    "M-3": "M-B",
-    "M-4": "M-B",
-    "M-5": "M-B",
-    "M-6": "M-C",
-    "M-7": "M-C",
-    "M-8": "M-C",
-    "M-9": "M-D",
-}
+_REQUIRED_CORE_API_VERSION = 1
+
+
+def _load_sibling_core_rules():
+    skills_root = Path(__file__).resolve().parents[2]
+    core_init = skills_root / "quark_core" / "__init__.py"
+    if not core_init.is_file():
+        raise ModuleNotFoundError(
+            f"missing sibling shared package 'quark_core' at {core_init.parent} "
+            f"(required CORE_API_VERSION={_REQUIRED_CORE_API_VERSION})",
+            name="quark_core",
+        )
+    resolved_init = core_init.resolve()
+    existing = sys.modules.get("quark_core")
+    if existing is not None and getattr(existing, "__file__", None) and Path(existing.__file__).resolve() == resolved_init:
+        pkg_name = "quark_core"
+        pkg_mod = existing
+    elif existing is not None:
+        digest = hashlib.sha256(str(resolved_init).encode("utf-8")).hexdigest()[:12]
+        pkg_name = f"_quark_core_{digest}"
+        pkg_mod = sys.modules.get(pkg_name)
+    else:
+        pkg_name = "quark_core"
+        pkg_mod = None
+    if pkg_mod is None:
+        spec = importlib.util.spec_from_file_location(
+            pkg_name,
+            resolved_init,
+            submodule_search_locations=[str(resolved_init.parent)],
+        )
+        if spec is None or spec.loader is None:
+            raise ImportError(f"cannot load sibling 'quark_core' from {resolved_init}", name="quark_core")
+        mod = importlib.util.module_from_spec(spec)
+        prefix = f"{pkg_name}."
+        sys.modules[pkg_name] = mod
+        try:
+            spec.loader.exec_module(mod)
+            if type(getattr(mod, "CORE_API_VERSION", None)) is not int or mod.CORE_API_VERSION != _REQUIRED_CORE_API_VERSION:
+                raise ImportError(
+                    f"incompatible sibling 'quark_core' at {resolved_init}: "
+                    f"CORE_API_VERSION={getattr(mod, 'CORE_API_VERSION', None)!r}",
+                    name="quark_core",
+                )
+            pkg_mod = mod
+        except BaseException:
+            for key in list(sys.modules):
+                if key == pkg_name or key.startswith(prefix):
+                    sys.modules.pop(key, None)
+            raise
+    if type(getattr(pkg_mod, "CORE_API_VERSION", None)) is not int or pkg_mod.CORE_API_VERSION != _REQUIRED_CORE_API_VERSION:
+        raise ImportError(
+            f"incompatible sibling 'quark_core' at {resolved_init}: "
+            f"CORE_API_VERSION={getattr(pkg_mod, 'CORE_API_VERSION', None)!r}",
+            name="quark_core",
+        )
+    return importlib.import_module(f"{pkg_mod.__name__}.rules")
+
+
+SEASON_RULE: dict[str, str] = dict(_load_sibling_core_rules().SEASON_RULE)
 
 
 class EnvironmentResolutionError(ValueError):

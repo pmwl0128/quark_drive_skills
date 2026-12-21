@@ -1,0 +1,177 @@
+/* Lazy-loaded print stylesheet for /sheet/:kind/:recordId (P3b Bring Sheet). */
+.sheet-page {
+  max-width: 960px;
+  margin: 0 auto;
+  padding: 1rem 0 2.5rem;
+}
+
+.sheet-toolbar {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.5rem;
+  align-items: center;
+  justify-content: space-between;
+  margin-bottom: 1rem;
+  padding: 0.75rem 1rem;
+  border-radius: 10px;
+  background: var(--panel);
+  border: 1px solid var(--line);
+}
+
+.sheet-toolbar-actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.5rem;
+  align-items: center;
+}
+
+.sheet-doc {
+  background: var(--panel);
+  border: 1px solid var(--line);
+  border-radius: 12px;
+  padding: 1.25rem 1.5rem;
+  max-width: 100%;
+  overflow-x: auto;
+}
+
+.sheet-doc h1 {
+  margin: 0 0 0.75rem;
+  font-size: 1.35rem;
+}
+
+.sheet-doc h2 {
+  margin: 1.25rem 0 0.5rem;
+  font-size: 1rem;
+  border-bottom: 1px solid var(--line);
+  padding-bottom: 0.25rem;
+}
+
+.sheet-wm-grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(210px, 1fr));
+  gap: 0.4rem 1rem;
+  font-size: 0.85rem;
+  margin: 0.5rem 0;
+}
+
+.sheet-wm-grid > div {
+  min-width: 0;
+  overflow-wrap: anywhere;
+}
+
+.sheet-wm-grid b {
+  margin-right: 0.35rem;
+  color: var(--sub);
+  font-weight: 600;
+}
+
+.sheet-wm-grid .sheet-wm-note {
+  grid-column: 1 / -1;
+  font-size: 0.78rem;
+}
+
+.sheet-notes-box {
+  width: 100%;
+  min-height: 5rem;
+  padding: 0.5rem 0.65rem;
+  border: 1px solid var(--line);
+  border-radius: 6px;
+  background: transparent;
+  color: inherit;
+  font: inherit;
+  resize: vertical;
+}
+
+.sheet-ai-box {
+  border-left: 3px solid var(--line);
+  padding-left: 0.85rem;
+  margin-top: 0.5rem;
+  white-space: pre-wrap;
+}
+
+.sheet-plan-group {
+  margin-top: 0.75rem;
+  break-inside: avoid;
+}
+
+.sheet-plan-group h3 {
+  margin: 0.5rem 0 0.35rem;
+  font-size: 0.92rem;
+}
+
+@page {
+  size: A4 landscape;
+  margin: 10mm;
+}
+
+@media print {
+  /* Paper is always light. `[data-skin][data-theme]` matches the tactical skin's dark tokens at the
+     same specificity; this sheet loads after the skin, so these win. */
+  :root,
+  :root[data-theme],
+  :root[data-skin][data-theme],
+  [data-theme="dark"] {
+    color-scheme: light;
+    --bg: #ffffff;
+    --panel: #ffffff;
+    --panel-2: #f4f6f8;
+    --panel-3: #eceff3;
+    --ink: #111111;
+    --sub: #444444;
+    --line: #cccccc;
+    --line-strong: #999999;
+    --brand: #1d4ed8;
+    --sig: #1d4ed8;
+    --tq-faint: #555555;
+    --tq-line-3: #999999;
+  }
+
+  .topbar,
+  .site-footer,
+  .library-dock,
+  .sheet-toolbar,
+  .rail-handle,
+  .side-rail {
+    display: none !important;
+  }
+
+  body,
+  #main-content,
+  .content,
+  .sheet-page,
+  .sheet-doc {
+    background: #ffffff !important;
+    color: #111111 !important;
+    border: none !important;
+    box-shadow: none !important;
+    padding: 0 !important;
+    margin: 0 !important;
+    max-width: 100% !important;
+    overflow: visible !important;
+    font-size: 11px !important;
+  }
+
+  .sheet-doc table {
+    width: 100% !important;
+    border-collapse: collapse !important;
+  }
+
+  .sheet-doc th {
+    background: #f0f2f5 !important;
+    color: #111111 !important;
+  }
+
+  .sheet-doc tr {
+    break-inside: avoid !important;
+    page-break-inside: avoid !important;
+  }
+
+  .sheet-plan-group h3 {
+    break-after: avoid !important;
+    page-break-after: avoid !important;
+  }
+
+  .sheet-notes-box {
+    border: 1px solid #999999 !important;
+  }
+}

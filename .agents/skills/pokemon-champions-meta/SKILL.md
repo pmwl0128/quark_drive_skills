@@ -70,6 +70,7 @@ Query the KO axis (a separate data family with its own upstream snapshot):
 python scripts/meta_query.py ko --format double --pokemon 大狃拉
 python scripts/meta_query.py ko --format single --pokemon Salamence --panel koed_by
 python scripts/meta_query.py ko --format single            # coverage only: what this snapshot has
+python scripts/meta_query.py ko-insights --format double --pokemon Incineroar  # bidirectional KO × usage exposure & lethal move split
 ```
 
 `ko_targets` (alias `beats`) is whom the Pokémon knocks out; `koed_by` (alias `counters`) is who

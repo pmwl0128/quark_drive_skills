@@ -4,7 +4,7 @@ This reference documents the bundled read-only database and the non-obvious sema
 For the live CLI command and output contract, run `python scripts/champdex.py schema`; that executable
 self-description and the CLI behavior are authoritative if this prose ever differs.
 
-The database is a prebuilt, read-only SQLite file with a JSON export mirror. The skill performs no network access.
+The database is a prebuilt, read-only SQLite file with a JSON export mirror. The skill performs no network access, requires no host credentials or writable data directory, and coexists with the sibling shared pure-Python package `../quark_core/` (not a fifth skill).
 
 ## Tables
 

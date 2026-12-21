@@ -5,12 +5,12 @@
   "format": "single",
   "rule": "M-D",
   "season": "M-9",
-  "built_at": "2026-12-19T10:37:02Z"
+  "built_at": "2026-12-21T02:07:13Z"
  },
  "counts": {
-  "history": 101,
-  "partners": 15,
-  "stand_in": 5
+  "history": 96,
+  "partners": 16,
+  "stand_in": 4
  },
  "anchors": {
   "Abomasnow|": {
@@ -94,18 +94,6 @@
     "M-8"
    ],
    "teams": 5
-  },
-  "Avalugg-Hisui|": {
-   "source": "history",
-   "seasons": [
-    "M-3",
-    "M-4",
-    "M-5",
-    "M-6",
-    "M-7",
-    "M-8"
-   ],
-   "teams": 9
   },
   "Basculegion-F|": {
    "source": "history",
@@ -208,10 +196,10 @@
   "Flamigo|": {
    "source": "partners",
    "partners": [
-    "Heatran",
+    "Basculegion",
     "Regieleki"
    ],
-   "teams": 15
+   "teams": 4
   },
   "Flapple|": {
    "source": "history",
@@ -282,10 +270,10 @@
   "Gourgeist-Large|": {
    "source": "partners",
    "partners": [
-    "Gyarados",
-    "Tyranitar"
+    "Mimikyu",
+    "Gyarados"
    ],
-   "teams": 11
+   "teams": 6
   },
   "Gourgeist-Small|": {
    "source": "stand_in",
@@ -297,7 +285,7 @@
     "roles": 4,
     "field": 0
    },
-   "teams": 58
+   "teams": 63
   },
   "Gourgeist-Super|": {
    "source": "history",
@@ -486,16 +474,6 @@
    ],
    "teams": 9
   },
-  "Mega Alakazam|": {
-   "source": "history",
-   "seasons": [
-    "M-2",
-    "M-3",
-    "M-6",
-    "M-7"
-   ],
-   "teams": 9
-  },
   "Mega Altaria|": {
    "source": "history",
    "seasons": [
@@ -525,22 +503,6 @@
     "M-6"
    ],
    "teams": 3
-  },
-  "Mega Banette|": {
-   "source": "history",
-   "seasons": [
-    "M-1",
-    "M-2",
-    "M-3",
-    "M-4",
-    "M-5",
-    "M-6",
-    "M-7",
-    "M-8",
-    "M-B-events",
-    "M-C-events"
-   ],
-   "teams": 61
   },
   "Mega Barbaracle|": {
    "source": "history",
@@ -684,7 +646,7 @@
     "M-7",
     "M-8"
    ],
-   "teams": 17
+   "teams": 18
   },
   "Mega Glalie|": {
    "source": "stand_in",
@@ -747,10 +709,10 @@
   "Mega Manectric|": {
    "source": "partners",
    "partners": [
-    "Gliscor",
-    "Rillaboom"
+    "Corviknight",
+    "Baxcalibur"
    ],
-   "teams": 7
+   "teams": 3
   },
   "Mega Medicham|": {
    "source": "history",
@@ -808,17 +770,6 @@
    ],
    "teams": 46
   },
-  "Mega Raichu X|": {
-   "source": "history",
-   "seasons": [
-    "M-3",
-    "M-4",
-    "M-6",
-    "M-7",
-    "M-8"
-   ],
-   "teams": 13
-  },
   "Mega Scrafty|": {
    "source": "history",
    "seasons": [
@@ -872,15 +823,15 @@
   },
   "Meowstic-F|": {
    "source": "stand_in",
-   "species": "Latios",
+   "species": "Indeedee",
    "hits": {
     "types": 1,
     "lean": 1,
-    "speed_band": 0,
-    "roles": 3,
+    "speed_band": 1,
+    "roles": 2,
     "field": 0
    },
-   "teams": 92
+   "teams": 10
   },
   "Morpeko-Hangry|": {
    "source": "partners",
@@ -945,15 +896,15 @@
    "source": "partners",
    "partners": [
     "Golisopod",
-    "Archaludon"
+    "Rillaboom"
    ],
-   "teams": 12
+   "teams": 21
   },
   "Perrserker|": {
    "source": "partners",
    "partners": [
-    "Metagross",
-    "Rillaboom"
+    "Rillaboom",
+    "Metagross"
    ],
    "teams": 3
   },
@@ -1008,7 +959,7 @@
     "Gyarados",
     "Tyranitar"
    ],
-   "teams": 11
+   "teams": 12
   },
   "Rhyperior|": {
    "source": "history",
@@ -1166,7 +1117,7 @@
     "roles": 2,
     "field": 0
    },
-   "teams": 191
+   "teams": 202
   },
   "Tauros-Paldea-Aqua|": {
    "source": "history",
@@ -1177,16 +1128,12 @@
    "teams": 5
   },
   "Tauros-Paldea-Combat|": {
-   "source": "stand_in",
-   "species": "Blaziken",
-   "hits": {
-    "types": 1,
-    "lean": 1,
-    "speed_band": 0,
-    "roles": 1,
-    "field": 0
-   },
-   "teams": 19
+   "source": "partners",
+   "partners": [
+    "Dragonite",
+    "Gyarados"
+   ],
+   "teams": 3
   },
   "Thievul|": {
    "source": "partners",
@@ -1212,16 +1159,6 @@
     "M-7"
    ],
    "teams": 7
-  },
-  "Toxtricity|": {
-   "source": "history",
-   "seasons": [
-    "M-6",
-    "M-7",
-    "M-8",
-    "M-C-events"
-   ],
-   "teams": 67
   },
   "Typhlosion-Hisui|": {
    "source": "history",

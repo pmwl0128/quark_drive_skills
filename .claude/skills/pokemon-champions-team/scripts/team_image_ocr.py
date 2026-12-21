@@ -25,6 +25,7 @@ import base64
 from difflib import SequenceMatcher
 import hashlib
 import json
+import logging
 import os
 from pathlib import Path
 import re
@@ -88,7 +89,10 @@ STAT_LABEL_REFS = {
     'en': {'atk': ('attack',), 'def': ('defense',), 'spa': ('spatk', 'sp.atk'), 'spd': ('spdef', 'sp.def'), 'spe': ('speed',)},
 }
 
-# Pinned RapidOCR PP-OCRv4 mobile rec models (SHA-256 verified before load).
+# Pinned rec models (SHA-256 verified before load). The current engine is RapidOCR 3.x with ONE
+# 50-language PP-OCRv6 small model for every language; the legacy RapidOCR 1.2.x engine with three
+# PP-OCRv4 mobile models stays readable for a rollback (`QD_OCR_ENGINE=v4`) or an older install.
+MODEL_FILE_V6 = ('PP-OCRv6_rec_small.onnx', '6f327246b50388f3c176ae304bd95767ea6dc0c9ae92153ef8cbe210b3c14884')
 MODEL_FILES = {
     'en': ('en_PP-OCRv4_rec_mobile.onnx', 'e8770c967605983d1570cdf5352041dfb68fa0c21664f49f47b155abd3e0e318'),
     'ch': ('ch_PP-OCRv4_rec_mobile.onnx', '48fc40f24f6d2a207a2b1091d3437eb3cc3eb6b676dc3ef9c37384005483683b'),
@@ -128,6 +132,10 @@ _JP_VISUAL = str.maketrans({
     '力': 'カ', '工': 'エ', '二': 'ニ', '夕': 'タ', 'ユ': 'コ', 'ラ': 'ウ',
     '5': 'ら', '0': 'o',
 })
+# Latin look-alikes the one multilingual model writes inside short kana words (`じしん` read as
+# `Uしh`). Folded only when the string also holds kana, so Latin text and dex spellings stay as they are.
+_JP_LATIN_LOOKALIKE = str.maketrans({'U': 'し', 'u': 'し', 'h': 'ん', 'n': 'ん', 'N': 'ん'})
+_KANA = re.compile(r'[\u3040-\u30ff]')
 
 
 class TeamOcrError(Exception):
@@ -164,7 +172,10 @@ def default_model_dir() -> Path | None:
         p = Path(env).expanduser()
         return p if p.is_dir() else None
     here = Path(__file__).resolve()
+    # Versioned host directories: v2 holds PP-OCRv6 small, v1 the legacy PP-OCRv4 weights.
     candidates = [
+        Path('/var/lib/quark-drive-battle-lab/runtime/ocr-models-v2'),
+        Path('/opt/pcweb/runtime/ocr-models-v2'),
         Path('/var/lib/quark-drive-battle-lab/runtime/ocr-models-v1'),
         Path('/opt/pcweb/runtime/ocr-models-v1'),
     ]
@@ -173,10 +184,80 @@ def default_model_dir() -> Path | None:
         if cache_dir.is_dir():
             candidates.insert(0, cache_dir)
             break
-    for p in candidates:
-        if p.is_dir() and all((p / fn).is_file() for fn, _ in MODEL_FILES.values()):
+    return _pick_model_dir(candidates)
+
+
+def _pick_model_dir(candidates: list[Path]) -> Path | None:
+    legacy = os.environ.get('QD_OCR_ENGINE', '').strip().lower() == 'v4'
+    present = [p for p in candidates if p.is_dir()]
+    # The first directory an engine can actually run from: weights whose package is missing (v2
+    # synced, RapidOCR 3.x not installed) must not hide a usable legacy directory behind them.
+    for p in present:
+        generation = ocr_generation(p)
+        if generation == 'v4' or (generation == 'v6' and not legacy):
+            return p
+    # Nothing runs: name the first directory that holds weights, so the refusal says what is missing.
+    for p in present:
+        if (p / MODEL_FILE_V6[0]).is_file() or all((p / fn).is_file() for fn, _ in MODEL_FILES.values()):
             return p
     return None
+
+
+def _has_module(name: str) -> bool:
+    import importlib.util
+    try:
+        return importlib.util.find_spec(name) is not None
+    except (ImportError, ValueError):
+        return False
+
+
+def _legacy_available(model_dir: Path) -> bool:
+    return all((model_dir / fn).is_file() for fn, _ in MODEL_FILES.values()) and _has_module('rapidocr_onnxruntime')
+
+
+def ocr_generation(model_dir: Path | None) -> str | None:
+    """`v6` when the PP-OCRv6 small weights and RapidOCR 3.x are present, else the legacy `v4`;
+    `QD_OCR_ENGINE=v4` forces the legacy engine (rollback). None when neither can run.
+
+    Presence only: a package that is found but fails to import, or a damaged weight, shows when the
+    engine is built, and `TeamImageOCR` then falls back to the legacy engine."""
+    if model_dir is None or not model_dir.is_dir():
+        return None
+    v6 = (model_dir / MODEL_FILE_V6[0]).is_file() and _has_module('rapidocr')
+    v4 = _legacy_available(model_dir)
+    if os.environ.get('QD_OCR_ENGINE', '').strip().lower() == 'v4' and v4:
+        return 'v4'
+    return 'v6' if v6 else 'v4' if v4 else None
+
+
+class RapidV3Rec:
+    """A RapidOCR 3.x rec-only engine in the 1.2.x shape the readers use:
+    `text_recognizer(imgs) -> ([(text, score), ...], elapsed)`. Threads are capped by the engine's own
+    config (no SessionOptions patching); the model path is explicit, so nothing is ever downloaded."""
+
+    ocr_generation = 'v6'
+
+    def __init__(self, model_path: Path, threads: int = 2):
+        from rapidocr import EngineType, LangRec, ModelType, OCRVersion, RapidOCR  # type: ignore[import-not-found]
+        from rapidocr.ch_ppocr_rec.typings import TextRecInput  # type: ignore[import-not-found]
+        self._input = TextRecInput
+        eng = RapidOCR(params={
+            'Global.use_det': False, 'Global.use_cls': False, 'Global.use_rec': True,
+            'Global.log_level': 'warning',
+            'Rec.engine_type': EngineType.ONNXRUNTIME, 'Rec.ocr_version': OCRVersion.PPOCRV6,
+            'Rec.model_type': ModelType.SMALL, 'Rec.lang_type': LangRec.CH, 'Rec.model_path': str(model_path),
+            'EngineConfig.onnxruntime.intra_op_num_threads': max(1, min(2, int(threads))),
+            'EngineConfig.onnxruntime.inter_op_num_threads': 1,
+        })
+        self._rec = eng._load_rec_model()
+
+    def text_recognizer(self, imgs: list) -> tuple[list[tuple[str, float]], float]:
+        if not imgs:
+            return [], 0.0
+        t0 = time.perf_counter()
+        out = self._rec(self._input(img=list(imgs)))
+        rows = [(str(t or ''), float(sc or 0.0)) for t, sc in zip(out.txts or (), out.scores or ())]
+        return rows, time.perf_counter() - t0
 
 
 def norm(s: str) -> str:
@@ -195,6 +276,8 @@ def jp_skeleton(s: str) -> str:
     s = unicodedata.normalize('NFKD', clean_ocr_noise(s))
     s = ''.join(ch for ch in s if ch not in ('\u3099', '\u309a'))
     s = unicodedata.normalize('NFKC', s).translate(_JP_SMALL).translate(_JP_VISUAL)
+    if _KANA.search(s):
+        s = s.translate(_JP_LATIN_LOOKALIKE)
     out = [chr(ord(ch) - 0x60) if 0x30A1 <= ord(ch) <= 0x30F6 else ch for ch in s]
     folded = ''.join(out).replace('そ', 'ん').replace('つ', 'し').replace('へ', 'は')
     return norm(folded)
@@ -736,34 +819,43 @@ def detect_nature_arrows(warped, slot: int) -> tuple[str | None, str | None]:
     return plus, minus
 
 
-def detect_visual_cues(warped_ab, slot: int) -> dict[str, Any]:
+def _gender_badge(region) -> str | None:
+    """The ♀ / ♂ disc on a card's name bar: 'F', 'M', or None when the card shows none.
+
+    The disc is whatever differs from the bar's own colour: the bar is lavender on a clean capture
+    and plain blue on a white-balance-shifted one, so no fixed colour tells the bar from a ♂ disc.
+    A red disc reads F and a blue one M; anything else reads as no badge rather than as a guess."""
     import cv2
     import numpy as np
+    if region is None or region.size == 0:
+        return None
+    bar = np.median(region.reshape(-1, 3), axis=0).astype(np.int16)
+    hsv = cv2.cvtColor(region, cv2.COLOR_BGR2HSV)
+    hue = hsv[:, :, 0]
+    vivid = (np.abs(region.astype(np.int16) - bar).max(axis=2) > 48) & (hsv[:, :, 1] > 110) & (hsv[:, :, 2] > 80)
+    area = {}
+    for gender, mask in (('F', vivid & ((hue <= 12) | (hue >= 165))), ('M', vivid & (hue >= 95) & (hue <= 128))):
+        n, _, stats, _ = cv2.connectedComponentsWithStats(mask.astype(np.uint8), connectivity=8)
+        area[gender] = max((int(a) for _x, _y, w, h, a in stats[1:n] if 0.6 <= w / max(1, h) <= 1.6), default=0)
+    need = max(40, int(0.045 * region.shape[0] * region.shape[1]))
+    for gender, other in (('F', 'M'), ('M', 'F')):
+        if area[gender] >= need and area[gender] > 2 * area[other]:
+            return gender
+    return None
+
+
+def detect_visual_cues(warped_ab, slot: int) -> dict[str, Any]:
+    import cv2
     ox, oy = CARD_ORIGINS[slot]
-    bar = warped_ab[int(oy + CARD_H * 0.03):int(oy + CARD_H * 0.24), int(ox + CARD_W * 0.30):int(ox + CARD_W * 0.56)]
-    hsv_bar = cv2.cvtColor(bar, cv2.COLOR_BGR2HSV)
+    # The gender badge has a fixed place on the name bar, left of the type icons.
+    badge = warped_ab[int(oy + CARD_H * 0.02):int(oy + CARD_H * 0.25), int(ox + CARD_W * 0.395):int(ox + CARD_W * 0.478)]
     y0, y1 = max(0, oy - 12), min(warped_ab.shape[0], oy + 62)
     x0, x1 = max(0, ox - 6), min(warped_ab.shape[1], ox + 66)
     spr = warped_ab[y0:y1, x0:x1]
     hsv_spr = cv2.cvtColor(spr, cv2.COLOR_BGR2HSV)
     yellow_px = int(((hsv_spr[:, :, 0] >= 18) & (hsv_spr[:, :, 0] <= 38) & (hsv_spr[:, :, 1] >= 100) & (hsv_spr[:, :, 2] >= 120)).sum())
     blue_px = int(((hsv_spr[:, :, 0] >= 95) & (hsv_spr[:, :, 0] <= 125) & (hsv_spr[:, :, 1] >= 80) & (hsv_spr[:, :, 2] >= 100)).sum())
-
-    gender = None
-    mask = ((hsv_bar[:, :, 1] > 125) & (hsv_bar[:, :, 2] > 120)).astype(np.uint8) * 255
-    contours, _ = cv2.findContours(mask, cv2.RETR_EXTERNAL, cv2.CHAIN_APPROX_SIMPLE)
-    blobs = sorted([c for c in contours if cv2.contourArea(c) >= 80], key=lambda c: cv2.boundingRect(c)[0])
-    if len(blobs) >= 2:
-        bx, by, bw, bh = cv2.boundingRect(blobs[0])
-        if 0.65 <= bw / max(1, bh) <= 1.45:
-            patch = hsv_bar[by:by + bh, bx:bx + bw]
-            red_g = int((((patch[:, :, 0] <= 10) | (patch[:, :, 0] >= 162)) & (patch[:, :, 1] > 130)).sum())
-            blue_g = int(((patch[:, :, 0] >= 98) & (patch[:, :, 0] <= 116) & (patch[:, :, 1] > 130)).sum())
-            if red_g > blue_g * 1.8 and red_g >= 50:
-                gender = 'F'
-            elif blue_g > red_g * 1.8 and blue_g >= 50:
-                gender = 'M'
-    return {'gender': gender, 'spr_yellow': yellow_px, 'spr_blue': blue_px}
+    return {'gender': _gender_badge(badge), 'spr_yellow': yellow_px, 'spr_blue': blue_px}
 
 
 class DexIndex:
@@ -870,6 +962,19 @@ def best_match(raw: str, candidates, idx_map: dict[str, list[tuple[str, str]]]) 
                 if best_sc >= 1.0:
                     return 1.0, c
     return best_sc, best_c
+
+
+def _stats_confirmed(hits: int, math_ok: bool, spread: dict[str, Any]) -> bool:
+    """Whether a slot's nature and spread are confirmed rather than merely solved.
+
+    Six (stat value, SP) pairs that agree confirm themselves. With five, the sixth SP digit was
+    unreadable (the slot-number watermark and stream overlays sit behind it), but it can still be
+    pinned twice over: its stat value has a single SP solution, and that SP is exactly what the
+    66-point budget leaves after the five confirmed ones. Two independent derivations agreeing is
+    the same evidence as a second reading."""
+    if hits == 6:
+        return True
+    return hits == 5 and math_ok and sum(int(spread[k]) for k in STATS) == 66
 
 
 def _verify_model_sha256(path: Path, expected: str) -> None:
@@ -1042,18 +1147,12 @@ class TeamImageOCR:
         self._lock = threading.Lock()
         self._dex: DexIndex | None = None
         self._engines: dict[str, Any] = {}
+        self._v6_failed = False
 
     def is_available(self) -> bool:
         if self.model_dir is None or not self.model_dir.is_dir() or not self.dex_db.is_file():
             return False
-        if not all((self.model_dir / fn).is_file() for fn, _ in MODEL_FILES.values()):
-            return False
-        try:
-            import cv2  # noqa: F401
-            import rapidocr_onnxruntime  # noqa: F401
-            return True
-        except ImportError:
-            return False
+        return ocr_generation(self.model_dir) is not None and _has_module('cv2')
 
     def _get_dex(self) -> DexIndex:
         if self._dex is None:
@@ -1070,13 +1169,42 @@ class TeamImageOCR:
                 return self._engines[key]
             if self.model_dir is None:
                 raise TeamOcrError('not_configured')
+            generation = ocr_generation(self.model_dir)
+            if generation is None:
+                raise TeamOcrError('not_configured')
+            if generation == 'v6' and not self._v6_failed:
+                # One model reads every language: the per-language keys share a single engine.
+                try:
+                    if 'v6' not in self._engines:
+                        model_path = self.model_dir / MODEL_FILE_V6[0]
+                        _verify_model_sha256(model_path, MODEL_FILE_V6[1])   # also before a shared engine
+                        shared_v6 = None
+                        if self._shared_rec_getter is not None:
+                            try:
+                                shared_v6 = self._shared_rec_getter(key)
+                            except Exception:
+                                shared_v6 = None
+                        # Shared only when it is the same one-model engine (a v4 engine is per language).
+                        if getattr(shared_v6, 'ocr_generation', None) != 'v6' or not hasattr(shared_v6, 'text_recognizer'):
+                            shared_v6 = RapidV3Rec(model_path, self.threads)
+                        self._engines['v6'] = shared_v6
+                    self._engines[key] = self._engines['v6']
+                    return self._engines[key]
+                except Exception as exc:
+                    # A present package can still fail to import (a missing dependency) and a weight can
+                    # be damaged: use the legacy engine when it can run instead of refusing every image.
+                    if not _legacy_available(self.model_dir):
+                        raise exc if isinstance(exc, TeamOcrError) else TeamOcrError('not_configured') from exc
+                    self._v6_failed = True
+                    logging.getLogger('team_image_ocr').warning(
+                        'PP-OCRv6 engine unavailable (%s: %s); falling back to PP-OCRv4', type(exc).__name__, exc)
             fn, sha = MODEL_FILES[key]
             model_path = self.model_dir / fn
             _verify_model_sha256(model_path, sha)
             if self._shared_rec_getter is not None:
                 try:
                     shared_eng = self._shared_rec_getter(key)
-                    if shared_eng is not None and hasattr(shared_eng, 'text_recognizer'):
+                    if shared_eng is not None and hasattr(shared_eng, 'text_recognizer') and getattr(shared_eng, 'ocr_generation', 'v4') == 'v4':
                         self._engines[key] = shared_eng
                         return shared_eng
                 except Exception:
@@ -1612,7 +1740,8 @@ class TeamImageOCR:
                 'spread': {k: int(solved_sp[k]) for k in STATS},
             })
             debug_slots.append({
-                'hits': hits, 'math_ok': math_ok, 'ab_sc': ab_sc_eff, 'it_sc': it_sc,
+                'hits': hits, 'math_ok': math_ok, 'stats_ok': _stats_confirmed(hits, math_ok, solved_sp),
+                'ab_sc': ab_sc_eff, 'it_sc': it_sc,
                 'mv_scs': mv_scs_eff, 'move_slots': list(move_slots),
                 'raw_item': raw_it, 'raw_ab': raw_ab_cands, 'raw_moves': raw_move_cands,
             })
@@ -1639,7 +1768,7 @@ class TeamImageOCR:
             if not m['moves']:
                 raise TeamOcrError('unsolved_team')
             slot_issues = []
-            if d['hits'] < 6:
+            if not d['stats_ok']:
                 slot_issues.append('stats')
             if m['item'] and d['it_sc'] < self.vlm_score_threshold:
                 slot_issues.append('item')

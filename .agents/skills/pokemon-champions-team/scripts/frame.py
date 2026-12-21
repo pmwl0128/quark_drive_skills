@@ -365,8 +365,9 @@ def _skeleton(sig: tuple[str, ...], group: list[tuple[dict, dict]], *, fmt: str,
             "binding checks) and role 'recurring-partner' (%.2f–%.2f — recurs without being the "
             "backbone; substituting one costs NO declared basis). An aggregate over the group, NOT a "
             "verbatim team and NOT a mandated roster." % (CORE_SUPPORT, PARTNER_SUPPORT, CORE_SUPPORT),
-            "set_guidance (moves/nature/sps) is a REFERENCE, not a hard lock; only a core-bearer's "
-            "(item,ability) leaving its repset clusters WITHOUT an acknowledged deviation is a red flag.",
+            "set_guidance (moves/nature/sps) and core repset (item,ability) clusters are descriptive "
+            "REFERENCE evidence, not statistical elimination gates; deviations are surfaced alongside "
+            "sample evidence rather than rejecting legal builds.",
             "observed_facts is DESCRIPTIVE — how real teams in this group vary at the open slots; "
             "observed_mega_slots is a fact about registered Mega counts, NOT a reserved second-Mega "
             "slot. Second Mega / coverage / utility are the AI's independent calls (flex_slots).",

@@ -8,12 +8,13 @@
 import type { ReactNode } from "react";
 import type { TuneCardDto } from "@pokemon-champions/protocol";
 import { TypeBadge } from "../../components/TypeBadge.tsx";
-import { useLang } from "../../i18n.ts";
+import { displayName, useLang } from "../../i18n.ts";
 import { useUepT, optionalUepKey } from "./messages.ts";
 import { TuneCard } from "../calc/TuneCard.tsx";
 import { MonRow } from "../../components/team/MonChip.tsx";
 import { readTeamMembers, type TeamMemberish } from "../../lib/team.ts";
 import { useDexByName } from "../../hooks.ts";
+import { useKindLabel } from "../../components/session/SessionActivity.tsx";
 
 const obj = (v: unknown): Record<string, unknown> | null =>
   v !== null && typeof v === "object" && !Array.isArray(v) ? (v as Record<string, unknown>) : null;
@@ -43,7 +44,6 @@ function ContextCard({ d }: { d: Record<string, unknown> }) {
           <Chip>{t("ctx.format")}: {t(d.format === "single" ? "format.single" : "format.double")}</Chip>
         )}
         {styleKey && <Chip>{t("ctx.styleLean")}: {t(styleKey)}</Chip>}
-        {d.direct_final === true && <Chip tone="ok">{t("ctx.directFinal")}</Chip>}
         {d.owned_only === true && <Chip>{t("ctx.ownedOnly")}</Chip>}
         {benchmarks.length > 0 && <Chip>{t("ctx.benchmarks")} ×{benchmarks.length}</Chip>}
       </div>
@@ -254,6 +254,30 @@ function SlateCard({ d }: { d: Record<string, unknown> }) {
               )}
             </div>
             {species.length > 0 && <MonRow names={species} dex={dex} lang={lang} />}
+            {(() => {
+              const duty = obj(obj(c.selection)?.slot_duty ?? null);
+              const dMembers = arr(duty?.members).map(obj).filter(Boolean) as Record<string, unknown>[];
+              if (!duty || dMembers.length === 0) return null;
+              return (
+                <div className="uep-card-row">
+                  <span className="muted">{t("slate.slotDuty")} ({num(duty.opponents_considered) ?? 0}/{num(duty.opponents_total) ?? 0}):</span>
+                  {dMembers.map((dm, j) => {
+                    const sp = str(dm.species);
+                    const row = dex.get(sp);
+                    const name = row ? displayName(row, lang) : sp;
+                    const ess = num(dm.essential_count) ?? 0;
+                    const elig = num(dm.eligible_count) ?? 0;
+                    const un = dm.unassigned === true;
+                    return (
+                      <Chip key={`${j}-${sp}`} tone={ess > 0 ? "ok" : undefined}>
+                        {name} {un ? t("slate.slotDutyNone") : `${t("slate.slotDutyEss")}${ess}/${t("slate.slotDutyElig")}${elig}`}
+                      </Chip>
+                    );
+                  })}
+                  <span className="muted small">{t("slate.slotDutyNote")}</span>
+                </div>
+              );
+            })()}
             {flags.length > 0 && <FlagLines flags={flags} />}
             {!valid && legality && (
               <ul className="uep-card-list bad">
@@ -411,6 +435,17 @@ function TuneFrontierArtifactCard({ d }: { d: Record<string, unknown> }) {
   };
   const fmtDelta = (n: number | null) => (n === null ? "" : n > 0 ? `+${n}` : `${n}`);
   const bSpecies = obj(baseline.species_summary);
+  const poolSummary = obj(d.pool_summary);
+  const skippedUncached = strs(poolSummary?.skipped_uncached_species);
+  const skippedNames = skippedUncached.map((sp) => {
+    const e = dex.get(sp);
+    return e ? displayName(e, lang) : sp;
+  }).join(lang === "en" ? ", " : "、");
+  const coveredOpps = num(poolSummary?.evaluated_opponents)
+    ?? ((num(poolSummary?.explicit_complete_count) ?? 0) + (num(poolSummary?.species_only_fallback_count) ?? 0));
+  const requestedOpps = num(poolSummary?.requested_opponents)
+    ?? num(poolSummary?.top_k)
+    ?? (coveredOpps + skippedUncached.length);
 
   return (
     <div className="uep-card">
@@ -422,6 +457,17 @@ function TuneFrontierArtifactCard({ d }: { d: Record<string, unknown> }) {
         {conds?.trick_room === true && <Chip tone="warn">{t("uep.frontier.tr")}</Chip>}
         {natures.length > 0 && <Chip>{t("uep.frontier.natures")} ×{natures.length}</Chip>}
       </div>
+      {skippedUncached.length > 0 && (
+        <div className="uep-card-row muted num">
+          <Chip tone="warn">
+            {t("uep.frontier.skippedUncached")
+              .replace("{n}", String(skippedUncached.length))
+              .replace("{names}", skippedNames)
+              .replace("{covered}", String(coveredOpps))
+              .replace("{requested}", String(requestedOpps))}
+          </Chip>
+        </div>
+      )}
       <div className="uep-card-row muted num">
         <b>{t("uep.frontier.baseline")}:</b>
         <span>{str(baseline.nature)} ({fmtSpread(baseline.spread)}, {num(baseline.total_sp) ?? 0}/66 SP)</span>
@@ -498,6 +544,95 @@ function DecisionCard({ d }: { d: Record<string, unknown> }) {
   );
 }
 
+function DeliveryCard({ d }: { d: Record<string, unknown> }) {
+  const t = useUepT();
+  const kindLabel = useKindLabel();
+  const status = str(d.status) || "delivered";
+  const statusKey = optionalUepKey(`uep.delivery.${status}`);
+  const summary = str(d.summary);
+  const targetKind = str(d.targetKind);
+  const targetHash = str(d.targetHash);
+  return (
+    <div className="uep-card">
+      <div className="uep-card-row">
+        <Chip tone={status === "delivered" ? "ok" : "bad"}>{statusKey ? t(statusKey) : status}</Chip>
+        {targetKind && <Chip>{kindLabel(targetKind)}{targetHash ? ` · ${targetHash.slice(0, 8)}` : ""}</Chip>}
+        {typeof d.sourceRevision === "number" && (
+          <span className="mono muted num">{t("uep.delivery.rev").replace("{n}", String(d.sourceRevision))}</span>
+        )}
+        {str(d.deliveredAt) && <span className="mono muted num">{str(d.deliveredAt)}</span>}
+      </div>
+      {summary && <p className="muted">{summary}</p>}
+    </div>
+  );
+}
+
+function ReviewCard({ d }: { d: Record<string, unknown> }) {
+  const t = useUepT();
+  const { lang } = useLang();
+  const dex = useDexByName();
+  const status = str(d.status);
+  const statusKey = optionalUepKey(`uep.review.${status}`);
+  const legality = obj(d.legality);
+  const legStatus = str(legality?.status);
+  const team = obj(d.team);
+  const species = arr(team?.pokemon).map((m) => str(obj(m)?.species)).filter(Boolean);
+  const matchup = obj(d.matchup);
+  const cc = obj(matchup?.check_coverage);
+  const dist = obj(cc?.grade_distribution);
+  const holes = arr(cc?.holes);
+  return (
+    <div className="uep-card">
+      <div className="uep-card-row">
+        {status && <Chip tone={status === "ready" ? "ok" : "warn"}>{statusKey ? t(statusKey) : status}</Chip>}
+        {legStatus && (
+          <Chip tone={legStatus === "valid" ? "ok" : "bad"}>
+            {legStatus === "valid" ? t("uep.slate.valid") : legStatus === "invalid" ? t("uep.slate.invalid") : legStatus}
+          </Chip>
+        )}
+        {dist && (
+          <Chip>
+            C2 {num(dist.C2) ?? 0} · C1 {num(dist.C1) ?? 0} · C0 {num(dist.C0) ?? 0}
+          </Chip>
+        )}
+        {holes.length > 0 && <Chip tone="warn">{t("uep.review.holes").replace("{n}", String(holes.length))}</Chip>}
+      </div>
+      {species.length > 0 && <MonRow names={species} dex={dex} lang={lang} />}
+    </div>
+  );
+}
+
+function TrialDiffCard({ d }: { d: Record<string, unknown> }) {
+  const t = useUepT();
+  const { lang } = useLang();
+  const dex = useDexByName();
+  const mon = (name: string) => { const row = dex.get(name); return row ? displayName(row, lang) : name; };
+  const changes = arr(d.changes).map((c) => obj(c)).filter((c): c is Record<string, unknown> => !!c);
+  const comp = obj(d.comparison);
+  const floors = arr(comp?.opponent_floors).map((f) => obj(f)).filter((f): f is Record<string, unknown> => !!f);
+  const changed = floors.filter((f) => f.comparable === true && f.same_floor === false);
+  return (
+    <div className="uep-card">
+      <div className="uep-card-row">
+        <Chip tone="ok">{t("uep.trial.badge")}</Chip>
+        {typeof comp?.comparable_opponents === "number" && (
+          <Chip>{t("uep.trial.comparable").replace("{n}", String(comp.comparable_opponents))}</Chip>
+        )}
+        <Chip tone={changed.length > 0 ? "warn" : "ok"}>{t("uep.trial.floorDiff").replace("{n}", String(changed.length))}</Chip>
+      </div>
+      {changes.length > 0 && (
+        <ul className="uep-list">
+          {changes.map((c, idx) => (
+            <li key={idx}>
+              #{typeof c.slot === "number" ? c.slot + 1 : idx + 1}: {mon(str(obj(c.before)?.species))} → {mon(str(obj(c.after)?.species))}
+            </li>
+          ))}
+        </ul>
+      )}
+    </div>
+  );
+}
+
 // Guard + component pairs: the guard is a PLAIN function (no hooks) so the caller knows
 // up front whether a structured card exists and can fall back to raw JSON otherwise.
 const RENDERERS: Record<string, {
@@ -513,6 +648,9 @@ const RENDERERS: Record<string, {
   "slate": { test: (d) => arr(d.candidates).some((c) => obj(c)), Component: SlateCard },
   "checkpoint": { test: (d) => typeof d.pause === "boolean", Component: CheckpointCard },
   "draft": { test: (d) => arr(d.recommended).some((r) => obj(r)), Component: DraftCard },
+  "delivery": { test: (d) => d.status === "delivered" || d.status === "needs_changes", Component: DeliveryCard },
+  "review": { test: (d) => d.kind === "review" && !!str(d.status), Component: ReviewCard },
+  "trial": { test: (d) => d.kind === "try" && !!obj(d.comparison), Component: TrialDiffCard },
   "answer-audit": { test: (d) => typeof d.pass === "boolean", Component: AnswerAuditCard },
   "decision": { test: (d) => d.gate === "checkpoint" && !!str(d.action), Component: DecisionCard },
   "tune-request": { test: (d) => !!str(d.note), Component: TuneRequestCard },

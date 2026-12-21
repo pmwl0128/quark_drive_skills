@@ -17,7 +17,40 @@ import secrets
 import sqlite3
 import time
 from urllib.parse import urlsplit
-from typing import Callable
+from typing import Any, Callable
+
+import sys as _sys
+
+
+def _sibling_load_core():
+    sk_path = Path(__file__).resolve().with_name("stat_keys.py").resolve()
+    existing = _sys.modules.get("stat_keys")
+    if existing is not None and getattr(existing, "__file__", None):
+        try:
+            if Path(existing.__file__).resolve() == sk_path:
+                return existing.load_core
+        except OSError:
+            pass
+    tag = hashlib.sha256(str(sk_path).encode("utf-8")).hexdigest()[:12]
+    mod_name = f"_team_stat_keys_{tag}"
+    mod = _sys.modules.get(mod_name)
+    if mod is None:
+        spec = importlib.util.spec_from_file_location(mod_name, sk_path)
+        if spec is None or spec.loader is None:
+            raise ImportError(f"cannot load sibling stat_keys at {sk_path}")
+        mod = importlib.util.module_from_spec(spec)
+        _sys.modules[mod_name] = mod
+        try:
+            spec.loader.exec_module(mod)
+        except BaseException:
+            _sys.modules.pop(mod_name, None)
+            raise
+    return mod.load_core
+
+
+load_core = _sibling_load_core()
+
+_core_host = load_core("adapters.host")
 
 SCHEMA = "team-code.v1"
 MAP_PATH = Path(__file__).resolve().parents[1] / "data/team-code/entity-map.v18.json"
@@ -79,113 +112,94 @@ def explicit_codes(text: str) -> list[str]:
     return list(dict.fromkeys(out))
 
 
-def _read_env_sources(env_dir: Path) -> dict[str, str]:
-    out: dict[str, str] = {}
+def _decrypt_secrets_enc(_enc_path: Path, raw_text: str) -> str | None:
+    """Platform-specific optional decryptor injected into ``quark_core.adapters.host.EnvFileHostConfig``."""
+    import base64
+
     is_wsl = os.name == "posix" and (
         bool(os.environ.get("WSL_DISTRO_NAME") or os.environ.get("WSL_INTEROP"))
         or (Path("/proc/version").is_file() and "microsoft" in Path("/proc/version").read_text(encoding="utf-8", errors="ignore").lower())
     )
-    if is_wsl and not any((env_dir / n).is_file() for n in ("pc.env", "config.env", "secrets.env", "secrets.enc")):
-        users_root = Path("/mnt/c/Users")
-        if users_root.is_dir():
-            for entry in sorted(users_root.iterdir()):
-                if entry.name in ("All Users", "Default", "Default User", "Public") or not entry.is_dir():
-                    continue
-                cand = entry / ".pokemon-champions"
-                if any((cand / n).is_file() for n in ("config.env", "secrets.enc", "pc.env")):
-                    env_dir = cand
-                    break
-    for name in ("pc.env", "config.env", "secrets.env"):
-        p = env_dir / name
-        if p.is_file():
-            for line in p.read_text(encoding="utf-8-sig", errors="ignore").splitlines():
-                s = line.strip()
-                if s and not s.startswith(("#", ";")) and "=" in s:
-                    k, v = s.split("=", 1)
-                    out[k.strip()] = v.strip().strip("\"'")
-    enc = env_dir / "secrets.enc"
-    if enc.is_file():
-        try:
-            import base64
-            plain = ""
-            for raw in enc.read_text(encoding="utf-8-sig").splitlines():
-                line = raw.strip()
-                if line.startswith("QD_SECRETS_DPAPI_V1:"):
-                    b64 = line.split(":", 1)[1].strip()
-                    if os.name == "nt":
-                        import ctypes
-                        from ctypes import wintypes
-                        class _BLOB(ctypes.Structure):
-                            _fields_ = [("cbData", wintypes.DWORD), ("pbData", ctypes.POINTER(ctypes.c_char))]
-                        raw_bytes = base64.b64decode(b64)
-                        ent = b"QuarkDrive.pc_env.v1"
-                        in_buf = ctypes.create_string_buffer(raw_bytes, len(raw_bytes))
-                        ent_buf = ctypes.create_string_buffer(ent, len(ent))
-                        in_b = _BLOB(len(raw_bytes), ctypes.cast(in_buf, ctypes.POINTER(ctypes.c_char)))
-                        ent_b = _BLOB(len(ent), ctypes.cast(ent_buf, ctypes.POINTER(ctypes.c_char)))
-                        out_b = _BLOB()
-                        if ctypes.windll.crypt32.CryptUnprotectData(
-                            ctypes.byref(in_b), None, ctypes.byref(ent_b), None, None, 0x1, ctypes.byref(out_b)
-                        ):
-                            try:
-                                plain = ctypes.string_at(out_b.pbData, out_b.cbData).decode("utf-8-sig")
-                            finally:
-                                ctypes.windll.kernel32.LocalFree(out_b.pbData)
-                    elif is_wsl:
-                        import subprocess
-                        ps = "/mnt/c/Windows/System32/WindowsPowerShell/v1.0/powershell.exe"
-                        if Path(ps).is_file():
-                            proc = subprocess.run(
-                                [ps, "-NoProfile", "-NonInteractive", "-Command",
-                                 "Add-Type -AssemblyName System.Security; "
-                                 "$r=[Convert]::FromBase64String(([Console]::In.ReadToEnd()).Trim()); "
-                                 "$e=[Text.Encoding]::UTF8.GetBytes('QuarkDrive.pc_env.v1'); "
-                                 "$o=[Security.Cryptography.ProtectedData]::Unprotect($r,$e,[Security.Cryptography.DataProtectionScope]::LocalMachine); "
-                                 "[Console]::Out.Write([Convert]::ToBase64String($o))"],
-                                input=b64, capture_output=True, text=True, timeout=30,
-                            )
-                            if proc.returncode == 0 and proc.stdout.strip():
-                                plain = base64.b64decode(proc.stdout.strip()).decode("utf-8-sig")
-                    break
-                if line.startswith("QD_SECRETS_KEYFILE_V1:"):
-                    import hmac
-                    raw_bytes = base64.b64decode(line.split(":", 1)[1].strip())
-                    if len(raw_bytes) >= 48:
-                        kp = Path(os.environ.get("QD_SECRETS_KEYFILE") or (Path.home() / ".config/quark-drive/.secrets.key"))
-                        key = base64.b64decode(kp.read_text(encoding="ascii").strip())
-                        nonce, mac, ct = raw_bytes[:16], raw_bytes[16:48], raw_bytes[48:]
-                        if hmac.compare_digest(mac, hmac.new(key, b"mac|" + nonce + ct, hashlib.sha256).digest()):
-                            ek = hmac.new(key, b"enc|" + nonce, hashlib.sha256).digest()
-                            buf = bytearray(len(ct))
-                            off = ctr = 0
-                            while off < len(ct):
-                                blk = hashlib.sha256(ek + ctr.to_bytes(8, "big")).digest()
-                                ch = ct[off:off + len(blk)]
-                                for i, b in enumerate(ch):
-                                    buf[off + i] = b ^ blk[i]
-                                off += len(ch); ctr += 1
-                            plain = bytes(buf).decode("utf-8-sig")
-                    break
-            for pl in plain.splitlines():
-                s = pl.strip()
-                if s and not s.startswith(("#", ";")) and "=" in s:
-                    k, v = s.split("=", 1)
-                    out[k.strip()] = v.strip().strip("\"'")
-        except Exception:
-            pass
-    return out
+    for raw in raw_text.splitlines():
+        line = raw.strip()
+        if line.startswith("QD_SECRETS_DPAPI_V1:"):
+            b64 = line.split(":", 1)[1].strip()
+            if os.name == "nt":
+                import ctypes
+                from ctypes import wintypes
+
+                class _BLOB(ctypes.Structure):
+                    _fields_ = [("cbData", wintypes.DWORD), ("pbData", ctypes.POINTER(ctypes.c_char))]
+
+                raw_bytes = base64.b64decode(b64)
+                ent = b"QuarkDrive.pc_env.v1"
+                in_buf = ctypes.create_string_buffer(raw_bytes, len(raw_bytes))
+                ent_buf = ctypes.create_string_buffer(ent, len(ent))
+                in_b = _BLOB(len(raw_bytes), ctypes.cast(in_buf, ctypes.POINTER(ctypes.c_char)))
+                ent_b = _BLOB(len(ent), ctypes.cast(ent_buf, ctypes.POINTER(ctypes.c_char)))
+                out_b = _BLOB()
+                if ctypes.windll.crypt32.CryptUnprotectData(
+                    ctypes.byref(in_b), None, ctypes.byref(ent_b), None, None, 0x1, ctypes.byref(out_b)
+                ):
+                    try:
+                        return ctypes.string_at(out_b.pbData, out_b.cbData).decode("utf-8-sig")
+                    finally:
+                        ctypes.windll.kernel32.LocalFree(out_b.pbData)
+            elif is_wsl:
+                import subprocess
+
+                ps = "/mnt/c/Windows/System32/WindowsPowerShell/v1.0/powershell.exe"
+                if Path(ps).is_file():
+                    proc = subprocess.run(
+                        [ps, "-NoProfile", "-NonInteractive", "-Command",
+                         "Add-Type -AssemblyName System.Security; "
+                         "$r=[Convert]::FromBase64String(([Console]::In.ReadToEnd()).Trim()); "
+                         "$e=[Text.Encoding]::UTF8.GetBytes('QuarkDrive.pc_env.v1'); "
+                         "$o=[Security.Cryptography.ProtectedData]::Unprotect($r,$e,[Security.Cryptography.DataProtectionScope]::LocalMachine); "
+                         "[Console]::Out.Write([Convert]::ToBase64String($o))"],
+                        input=b64, capture_output=True, text=True, timeout=30,
+                    )
+                    if proc.returncode == 0 and proc.stdout.strip():
+                        return base64.b64decode(proc.stdout.strip()).decode("utf-8-sig")
+            return None
+        if line.startswith("QD_SECRETS_KEYFILE_V1:"):
+            import hmac
+
+            raw_bytes = base64.b64decode(line.split(":", 1)[1].strip())
+            if len(raw_bytes) >= 48:
+                kp = Path(os.environ.get("QD_SECRETS_KEYFILE") or (Path.home() / ".config/quark-drive/.secrets.key"))
+                key = base64.b64decode(kp.read_text(encoding="ascii").strip())
+                nonce, mac, ct = raw_bytes[:16], raw_bytes[16:48], raw_bytes[48:]
+                if hmac.compare_digest(mac, hmac.new(key, b"mac|" + nonce + ct, hashlib.sha256).digest()):
+                    ek = hmac.new(key, b"enc|" + nonce, hashlib.sha256).digest()
+                    buf = bytearray(len(ct))
+                    off = ctr = 0
+                    while off < len(ct):
+                        blk = hashlib.sha256(ek + ctr.to_bytes(8, "big")).digest()
+                        ch = ct[off:off + len(blk)]
+                        for i, b in enumerate(ch):
+                            buf[off + i] = b ^ blk[i]
+                        off += len(ch)
+                        ctr += 1
+                    return bytes(buf).decode("utf-8-sig")
+            return None
+    return None
 
 
-def settings() -> dict[str, str]:
+def settings(*, host_config: Any | None = None) -> dict[str, str]:
     # Only this namespace is read; never export the entire private env to children.
-    raw = _read_env_sources(Path.home() / ".pokemon-champions")
-    values = {k: v for k, v in raw.items() if k.startswith("PCUI_TEAMCODE_") or k in IDENTITY_KEYS}
-    values.update({key: value for key, value in os.environ.items()
-                   if key.startswith("PCUI_TEAMCODE_") or key in IDENTITY_KEYS})
+    if host_config is not None:
+        values = host_config.namespace(prefixes=("PCUI_TEAMCODE_",), exact_keys=tuple(IDENTITY_KEYS))
+    else:
+        cfg = _core_host.EnvFileHostConfig(
+            None,
+            secret_decryptor=_decrypt_secrets_enc,
+        )
+        values = cfg.namespace(prefixes=("PCUI_TEAMCODE_",), exact_keys=tuple(IDENTITY_KEYS))
     if values.get("PCUI_GAME_IDENTITY_POOL"):
         from game_identities import pool_identities
         try:
-            pool_identities(values["PCUI_GAME_IDENTITY_POOL"],"team_code")
+            pool_identities(values["PCUI_GAME_IDENTITY_POOL"], "team_code")
         except ValueError:
             raise TeamCodeError("not_configured") from None
     return values

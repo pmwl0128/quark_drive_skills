@@ -33,7 +33,9 @@ import {
 } from "../lib/runRecords.ts";
 import { readTeamMembers, stashCalcTeams, stashMatchupFill, stashTuneFill, teamToCalcMembers } from "../lib/team.ts";
 import { useRuntime } from "../runtime/context.tsx";
+import { TACTICAL_BUILD, useTactical } from "../lib/skin.ts";
 import { useLocalT } from "./local/messages.ts";
+import { HeroField } from "./local/HeroField.tsx";
 import "../styles.local.css";
 
 const ATTENTION = new Set(["awaiting", "questions", "needs_changes"]);
@@ -204,13 +206,10 @@ function Workspace() {
   const { adapter, can } = useRuntime();
   const info = useAsync(() => adapter.storage?.info() ?? Promise.resolve(null), [adapter.storage]);
   if (info.status !== "ready" || !info.data) return null;
-  return <section className="local-workspace" aria-labelledby="local-workspace-heading">
-    <span className="local-workspace-icon" aria-hidden><IconFolder size={18} /></span>
-    <div>
-      <h2 id="local-workspace-heading">{t("workspaceTitle")}</h2>
-      <code title={info.data.path}>{info.data.path}</code>
-      <p>{t(can("team.uep") ? "workspaceBody" : "workspaceBodyApp")}</p>
-    </div>
+  return <section className="local-panel local-workspace" aria-labelledby="local-workspace-heading">
+    <ConsoleSectionHead id="local-workspace-heading" title={t("workspaceTitle")} mark="core" />
+    <code className="local-workspace-path" title={info.data.path}><IconFolder size={15} aria-hidden />{info.data.path}</code>
+    <p>{t(can("team.uep") ? "workspaceBody" : "workspaceBodyApp")}</p>
     <Link className="second-btn" to="/teams">{t("workspaceManage")}</Link>
   </section>;
 }
@@ -219,9 +218,14 @@ export function LocalHomePage() {
   const t = useLocalT();
   const st = useT();
   const { lang } = useLang();
-  const { can } = useRuntime();
+  const { adapter, capabilities, can } = useRuntime();
+  const skinOn = useTactical();
+  const tactical = TACTICAL_BUILD && skinOn;
+  const env = capabilities.environment;
   // Without an assistant (the desktop client ships no `pcui` CLI) the page is the team and its tools.
   const agent = can("team.uep");
+  // The desktop client without the basic module has no ranking to show.
+  const showField = !adapter.desktop || can("meta.rank");
   const team = useActiveTeam();
   const ruleChange = useRuleChange();
   const sessions = useSessionList(team.record?.id);
@@ -249,7 +253,11 @@ export function LocalHomePage() {
   return <div className="local-home stage-tokens">
     <header className="console-hero">
       <h1><span className="console-capsule"><i aria-hidden />{t("workspace")}</span><span className="console-brand">{t("title")}</span></h1>
+      {tactical ? <p className="console-hero-sub" aria-hidden>
+        {adapter.desktop ? "QUARK DRIVE" : "QUARK DRIVE · CONSOLE"} · {env.season} / {env.rule}{env.asOf ? ` · DATA ${env.asOf}` : ""}
+      </p> : null}
       {agent ? <LiveBadge /> : null}
+      {showField ? <HeroField /> : null}
     </header>
     {agent ? <>
       <Attention sessions={attention} count={sessions.data?.attentionCount ?? 0} />
@@ -309,10 +317,12 @@ export function LocalHomePage() {
       <Tools />
     </div>
     <div className="local-grid local-grid-secondary">
-      <RecentResults />
-      <RecentTeams team={team} />
+      <div className="local-recent">
+        <RecentResults />
+        <RecentTeams team={team} />
+      </div>
+      <Workspace />
     </div>
-    <Workspace />
   </div>;
 }
 

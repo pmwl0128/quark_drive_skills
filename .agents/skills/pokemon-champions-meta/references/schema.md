@@ -5,7 +5,7 @@ run `python scripts/meta_query.py schema`; its executable self-description and a
 authoritative. Stored rows may contain source-oriented names or casing that the CLI normalizes at the
 boundary.
 
-Runtime data root: `data/`. This is prebuilt, read-only data.
+Runtime data root: `data/`. This is prebuilt, read-only data (offline and credential-free; shipped alongside the sibling shared pure-Python package `../quark_core/`, which is not a fifth skill). Existing meta CLI commands preserve `--format single|double` and `--output md|json`.
 
 `topmeta` additionally reads the sibling team skill's `data/top_meta/<rule>_<format>.json` through its
 pure comparison code. The table schema stays owned by team `references/schema.md` §9; meta does not

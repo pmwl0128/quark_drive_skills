@@ -1,0 +1,16 @@
+include pyproject.toml setup.py MANIFEST.in
+include pcui/py.typed
+include pcui/companion/SKILL.md
+include pcui/online/data-contract.json
+prune tests
+prune tools
+prune pcui/replay
+prune pcui/replay_video
+exclude pcui/replay_stream_routes.py
+exclude pcui/battle_log.py
+exclude pcui/battle_log_routes.py
+exclude pcui/online/replay_routes.py
+exclude pcui/online/replay_review.py
+exclude pcui/online/client_users.py
+exclude pcui/online/client_updates.py
+global-exclude __pycache__ *.py[cod] *.pyo .DS_Store

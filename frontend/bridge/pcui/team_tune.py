@@ -8,16 +8,26 @@ multi-user controls.
 from __future__ import annotations
 
 import json
-import tempfile
-from pathlib import Path
+import sys
 from typing import Any, Callable
+
+from .paths import SKILLS_ROOT
 
 TUNE_TEAM_MAX = 6
 TUNE_BENCHMARK_MAX = 12
 TUNE_FRONTIER_TOP_K_MAX = 30
 TUNE_FRONTIER_OPPONENTS_MAX = 12
+TUNE_FRONTIER_FIELD_POOL_MAX_OPPS = 30
 TUNE_FRONTIER_SCENARIOS_MAX = 4
 TUNE_TIMEOUT = 120.0
+
+
+def _field_pool_mod():
+    scripts = str(SKILLS_ROOT / "pokemon-champions-team/scripts")
+    if scripts not in sys.path:
+        sys.path.insert(0, scripts)
+    import field_pool
+    return field_pool
 
 
 class TuneInputError(ValueError):
@@ -72,19 +82,11 @@ def run_team_tune(pool: Any, body: Any,
     # Public callers are charged only after the cheap shape gate and before any subprocess work.
     if workload_fn is not None:
         workload_fn(len(benchmarks))
-    with tempfile.TemporaryDirectory(prefix="pcweb-tune-") as tmp:
-        tmp_dir = Path(tmp)
-        team_path = tmp_dir / "team.json"
-        context_path = tmp_dir / "context.json"
-        spec_path = tmp_dir / "session.json"
-        team_path.write_text(json.dumps(team, ensure_ascii=False), encoding="utf-8")
-        context_path.write_text(
-            json.dumps({"benchmarks": benchmarks}, ensure_ascii=False), encoding="utf-8")
-        spec_path.write_text(json.dumps([{
-            "op": "tune", "file": str(team_path), "context": str(context_path),
-        }], ensure_ascii=False), encoding="utf-8")
-        output = pool.request_json(
-            "team", ["session", str(spec_path)], None, TUNE_TIMEOUT)
+    spec_json = json.dumps(
+        [{"op": "tune", "file": team, "context": {"benchmarks": benchmarks}}],
+        ensure_ascii=False, separators=(",", ":"),
+    )
+    output = pool.request_json("team", ["session", "--spec", "-"], spec_json, TUNE_TIMEOUT)
     return _extract_session_result(output, "tune session failed")
 
 
@@ -106,8 +108,30 @@ def _validated_frontier_body(body: Any) -> tuple[dict[str, Any], int]:
         raise TuneInputError(f"team.pokemon must contain 1 to {TUNE_TEAM_MAX} members")
 
     opponents = body.get("opponents")
+    field_pool_raw = body.get("fieldPool")
+    if field_pool_raw is None:
+        field_pool_raw = body.get("fieldPoolText")
     top_k = body.get("topK")
-    if opponents is not None:
+    fmt_battle = body.get("format") or team.get("format") or "double"
+    if opponents is not None and field_pool_raw is not None:
+        raise TuneInputError("cannot specify both opponents and fieldPool")
+    fp_bucket = None
+    fp_opp_count = 0
+    if field_pool_raw is not None:
+        try:
+            fp_mod = _field_pool_mod()
+            fp_bucket = fp_mod.normalize_bucket(field_pool_raw, fmt_battle)
+            fp_opps = fp_mod.bucket_to_frontier_opponents(
+                fp_bucket,
+                max_opps=TUNE_FRONTIER_FIELD_POOL_MAX_OPPS,
+                count_ots_distinct=True,
+            )
+            fp_opp_count = len(fp_opps)
+        except ValueError as exc:
+            raise TuneInputError(str(exc)) from None
+        if fp_opp_count < 1:
+            raise TuneInputError("fieldPool must resolve to at least 1 opponent")
+    elif opponents is not None:
         if not isinstance(opponents, list) or not 1 <= len(opponents) <= TUNE_FRONTIER_OPPONENTS_MAX:
             raise TuneInputError(f"opponents must contain 1 to {TUNE_FRONTIER_OPPONENTS_MAX} members")
     else:
@@ -125,22 +149,27 @@ def _validated_frontier_body(body: Any) -> tuple[dict[str, Any], int]:
 
     spec: dict[str, Any] = {
         "team": {k: v for k, v in team.items() if k != "provenance"},
-        "format": body.get("format") or team.get("format") or "double",
+        "format": fmt_battle,
         "ko_tier": body.get("koTier", "ohko"),
         "survive_hits": body.get("surviveHits", 1),
         "probability": body.get("probability", "guaranteed"),
         "include_multi_scenarios": include_multi,
         "include_nature_branches": include_natures,
     }
-    optional = {"member": body.get("member"), "opponents": opponents,
-                "top_k": None if opponents is not None else top_k,
+    optional = {"member": body.get("member"),
+                "opponents": opponents,
+                "field_pool": fp_bucket,
+                "top_k": None if (opponents is not None or fp_bucket is not None) else top_k,
                 "conditions": body.get("conditions"), "speed_anchor": body.get("speedAnchor"),
-                "scenarios": scenarios or None}
+                "scenarios": scenarios or None, "preset": body.get("preset")}
     spec.update({key: value for key, value in optional.items() if value is not None})
 
     # Workload units scale monotonically with pool depth, extra scenarios, and nature branches
     # (protective pricing pending target-host capacity measurement per frontend/design.md §9.1).
-    pool_units = 2 if (opponents is None and (top_k or 0) > 15) else 1
+    pool_units = (
+        2 if (fp_bucket is not None and fp_opp_count > 15)
+        else (2 if (opponents is None and fp_bucket is None and (top_k or 0) > 15) else 1)
+    )
     scenario_units = len(scenarios or []) + (1 if include_multi else 0)
     nature_units = 2 * pool_units if include_natures else 0
     return spec, pool_units + 1 + scenario_units + nature_units
@@ -151,14 +180,9 @@ def run_team_tune_frontier(pool: Any, body: Any,
     spec, cost = _validated_frontier_body(body)
     if workload_fn is not None:
         workload_fn(cost)
-    with tempfile.TemporaryDirectory(prefix="pcweb-tune-frontier-") as tmp:
-        tmp_dir = Path(tmp)
-        spec_path = tmp_dir / "frontier_spec.json"
-        session_path = tmp_dir / "session.json"
-        spec_path.write_text(json.dumps(spec, ensure_ascii=False), encoding="utf-8")
-        session_path.write_text(json.dumps([{
-            "op": "tune", "file": str(spec_path), "frontier": True,
-        }], ensure_ascii=False), encoding="utf-8")
-        output = pool.request_json(
-            "team", ["session", str(session_path)], None, TUNE_TIMEOUT)
+    spec_json = json.dumps(
+        [{"op": "tune", "file": spec, "frontier": True}],
+        ensure_ascii=False, separators=(",", ":"),
+    )
+    output = pool.request_json("team", ["session", "--spec", "-"], spec_json, TUNE_TIMEOUT)
     return _extract_session_result(output, "tune frontier session failed")

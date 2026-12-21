@@ -5,12 +5,13 @@
  * team-synergy scenario checks (dual-Mega un-Mega, auto-weather/terrain), alternative nature
  * branches with ±10% trade-offs, and expandable per-matchup change details. */
 import type {
-  FlipLedgerDto, FrontierRepresentativeDto, FrontierScenarioResultDto, NatureDto,
+  FieldBucketDto, FlipLedgerDto, FrontierRepresentativeDto, FrontierScenarioResultDto, MetaKoDto, NatureDto,
   TuneFrontierConditionsDto, TuneFrontierRequestDto, TuneFrontierResultDto,
 } from "@pokemon-champions/protocol";
 import { STAT_KEYS } from "@pokemon-champions/protocol";
-import { useMemo, useState } from "react";
+import { useEffect, useMemo, useState } from "react";
 import { useAbilitiesByName, useItemsByName } from "../../../hooks.ts";
+import { loadCustomBuckets, type SavedCustomBucket } from "../../../lib/fieldBuckets.ts";
 import { displayName, useLang, type Lang } from "../../../i18n.ts";
 import { natureLabel } from "../../../lib/buildLabels.ts";
 import { useDamageText } from "../../../lib/damageText.tsx";
@@ -436,6 +437,29 @@ function RepresentativeCard({
         ))}
       </div>
 
+      {rep.action_coupled && (
+        <div className="tw-frontier-coupled num muted" title={t("tune.frontier.actionCoupledHint")}>
+          <span>
+            {t("tune.frontier.firstStrikeKo")}{" "}
+            <b>{rep.action_coupled.first_strike_ko_count}/{rep.action_coupled.first_strike_ko_total}</b>
+            {rep.action_coupled_deltas && rep.action_coupled_deltas.first_strike_ko !== 0 && (
+              <span className={`tw-frontier-delta${rep.action_coupled_deltas.first_strike_ko > 0 ? " pos" : " neg"}`}>
+                {" "}{fmtDelta(rep.action_coupled_deltas.first_strike_ko)}
+              </span>
+            )}
+          </span>
+          <span>
+            {t("tune.frontier.slowerExposure")}{" "}
+            <b>{rep.action_coupled.slower_exposure_count}/{rep.action_coupled.slower_total}</b>
+            {rep.action_coupled_deltas && rep.action_coupled_deltas.slower_exposure !== 0 && (
+              <span className={`tw-frontier-delta${rep.action_coupled_deltas.slower_exposure < 0 ? " pos" : " neg"}`}>
+                {" "}{fmtDelta(rep.action_coupled_deltas.slower_exposure)}
+              </span>
+            )}
+          </span>
+        </div>
+      )}
+
       {rep.scenario_results && rep.scenario_results.length > 0 && (
         <div className="tw-frontier-scenarios">
           {rep.scenario_results.map((sc) => (
@@ -499,8 +523,46 @@ export function FrontierPanel({
   const { lang } = useLang();
   const itemVocab = useItemsByName();
   const abilityVocab = useAbilitiesByName();
-  const [poolMode, setPoolMode] = useState<"meta" | "roster">("meta");
+  const [poolMode, setPoolMode] = useState<"meta" | "roster" | "field_pool">("meta");
   const [topK, setTopK] = useState<number>(15);
+  const [builtinBuckets, setBuiltinBuckets] = useState<FieldBucketDto[]>([]);
+  const [bucketsLoaded, setBucketsLoaded] = useState(false);
+  const [customBuckets, setCustomBuckets] = useState<SavedCustomBucket[]>(() => loadCustomBuckets(field.format));
+  const [selectedBucketKey, setSelectedBucketKey] = useState<string>("builtin:0");
+
+  useEffect(() => {
+    setCustomBuckets(loadCustomBuckets(field.format));
+    setBucketsLoaded(false);
+    let live = true;
+    adapter.fieldBuckets?.(field.format).then((res) => {
+      if (live) { setBuiltinBuckets(res.buckets ?? []); setBucketsLoaded(true); }
+    }, () => {
+      if (live) { setBuiltinBuckets([]); setBucketsLoaded(true); }
+    });
+    return () => { live = false; };
+  }, [adapter, field.format]);
+
+  useEffect(() => {
+    if (!bucketsLoaded && selectedBucketKey.startsWith("builtin:")) return;
+    const validBuiltin = selectedBucketKey.startsWith("builtin:")
+      && Number(selectedBucketKey.slice("builtin:".length)) < builtinBuckets.length;
+    const validCustom = selectedBucketKey.startsWith("custom:")
+      && customBuckets.some((b) => b.id === selectedBucketKey.slice("custom:".length));
+    if (validBuiltin || validCustom) return;
+    if (builtinBuckets.length > 0) setSelectedBucketKey("builtin:0");
+    else if (customBuckets.length > 0) setSelectedBucketKey(`custom:${customBuckets[0]!.id}`);
+  }, [selectedBucketKey, builtinBuckets, customBuckets, bucketsLoaded]);
+
+  const selectedFieldPool: FieldBucketDto | string | null = useMemo(() => {
+    if (selectedBucketKey.startsWith("builtin:")) {
+      return builtinBuckets[Number(selectedBucketKey.slice("builtin:".length))] ?? null;
+    }
+    if (selectedBucketKey.startsWith("custom:")) {
+      const id = selectedBucketKey.slice("custom:".length);
+      return customBuckets.find((b) => b.id === id)?.text ?? null;
+    }
+    return null;
+  }, [selectedBucketKey, builtinBuckets, customBuckets]);
   const [koTier, setKoTier] = useState<"ohko" | "2hko">("ohko");
   const [anchorCurrentSpeed, setAnchorCurrentSpeed] = useState(false);
   const [includeNatures, setIncludeNatures] = useState(false);
@@ -510,6 +572,31 @@ export function FrontierPanel({
   const [error, setError] = useState<string | null>(null);
   const [runsByUid, setRunsByUid] = useState<Record<string, FrontierRun>>({});
   const [openBranch, setOpenBranch] = useState<string | null>(null);
+  const [repFilter, setRepFilter] = useState<"all" | "improve">("all");
+  const [memberKo, setMemberKo] = useState<MetaKoDto | null>(null);
+
+  useEffect(() => {
+    if (!mine.slug) { setMemberKo(null); return; }
+    let live = true;
+    const koSlug = mine.slug.startsWith("mega-")
+      ? mine.slug.slice("mega-".length).replace(/-(x|y|z)$/, "")
+      : mine.slug;
+    adapter.ko(field.format, mine.slug).then(
+      (doc) => { if (live) setMemberKo(doc); },
+      () => {
+        if (!live) return;
+        if (koSlug && koSlug !== mine.slug) {
+          adapter.ko(field.format, koSlug).then(
+            (doc) => { if (live) setMemberKo(doc); },
+            () => { if (live) setMemberKo(null); },
+          );
+        } else {
+          setMemberKo(null);
+        }
+      },
+    );
+    return () => { live = false; };
+  }, [adapter, field.format, mine.slug]);
 
   const dexByName = useMemo(() => new Map(dex.map((e) => [e.name, e])), [dex]);
   const slugToName = useMemo(() => new Map(dex.map((e) => [e.slug, e.name])), [dex]);
@@ -558,19 +645,22 @@ export function FrontierPanel({
       ? t("tune.frontier.needFoe")
       : poolMode === "roster" && incompleteFoe
         ? t("tune.frontier.needFoeComplete")
-        : null;
+        : poolMode === "field_pool" && !selectedFieldPool
+          ? t("tune.frontier.needBucket")
+          : null;
 
   /** Everything a frontier scan depends on except our active member's SP/nature (so clicking Apply
    * never marks the fresh scan stale, while changing moves/item/field/pool options does). */
   const scanSig = useMemo(() => JSON.stringify([
     mine.uid, mine.slug, mine.item, mine.ability, mine.moves,
     teams.a.map((m) => [m.uid, m.slug, m.item, m.ability]),
-    field, hits, target, poolMode, poolMode === "roster" ? foeDocs : topK,
+    field, hits, target, poolMode,
+    poolMode === "roster" ? foeDocs : poolMode === "field_pool" ? selectedBucketKey : topK,
     koTier, anchorCurrentSpeed ? (mine.sps.spe ?? 0) : null,
     includeNatures, includeMulti,
   ]), [
     mine.uid, mine.slug, mine.item, mine.ability, mine.moves, mine.sps.spe,
-    teams.a, field, hits, target, poolMode, foeDocs, topK, koTier,
+    teams.a, field, hits, target, poolMode, foeDocs, selectedBucketKey, topK, koTier,
     anchorCurrentSpeed, includeNatures, includeMulti,
   ]);
 
@@ -614,7 +704,11 @@ export function FrontierPanel({
       probability: target,
       includeNatureBranches: includeNatures,
       includeMultiScenarios: includeMulti,
-      ...(poolMode === "roster" ? { opponents: foeDocs } : { topK }),
+      ...(poolMode === "roster"
+        ? { opponents: foeDocs }
+        : poolMode === "field_pool" && selectedFieldPool
+          ? { fieldPool: selectedFieldPool }
+          : { topK }),
       ...(Object.keys(conditions).length ? { conditions } : {}),
       ...(anchorCurrentSpeed ? { speedAnchor: { spe_sp: mine.sps.spe ?? 0 } } : {}),
     };
@@ -684,6 +778,25 @@ export function FrontierPanel({
         </div>
       )}
 
+      {memberKo?.insights?.deathProfile?.available && memberKo.insights.deathProfile.physicalShare != null && (
+        <div className="tw-frontier-ko-hint muted num">
+          <strong>{t("tune.frontier.koDeathHintTitle")}:</strong>{" "}
+          <span>
+            {t("tune.frontier.koDeathHintSplit")
+              .replace("{phys}", String(Math.round(memberKo.insights.deathProfile.physicalShare * 100)))
+              .replace("{spec}", String(Math.round((memberKo.insights.deathProfile.specialShare ?? 0) * 100)))}
+          </span>
+          {memberKo.insights.deathProfile.topMoves.length > 0 && (
+            <span>
+              {" · "}
+              {memberKo.insights.deathProfile.topMoves.slice(0, 3).map(
+                (mv) => `${displayName(mv, lang)} ${mv.percentage}%`,
+              ).join(" / ")}
+            </span>
+          )}
+        </div>
+      )}
+
       <div className="tw-frontier-controls">
         <div className="tw-frontier-primary-row">
           <div className="tw-frontier-group">
@@ -701,7 +814,30 @@ export function FrontierPanel({
                 onClick={() => setPoolMode("roster")}>
                 {t("tune.frontier.poolRoster").replace("{n}", String(foeDocs.length))}
               </button>
+              <button type="button"
+                className={`tw-frontier-pill${poolMode === "field_pool" ? " on" : ""}`}
+                onClick={() => setPoolMode("field_pool")}>
+                {t("tune.frontier.poolBucket")}
+              </button>
             </div>
+            {poolMode === "field_pool" && (builtinBuckets.length > 0 || customBuckets.length > 0) && (
+              <select
+                className="tw-frontier-bucket-select"
+                value={selectedBucketKey}
+                onChange={(e) => setSelectedBucketKey(e.target.value)}
+              >
+                {builtinBuckets.map((b, idx) => (
+                  <option key={`builtin:${idx}`} value={`builtin:${idx}`}>
+                    {b.name} ({b.teams.length})
+                  </option>
+                ))}
+                {customBuckets.map((b) => (
+                  <option key={`custom:${b.id}`} value={`custom:${b.id}`}>
+                    ★ {b.name}
+                  </option>
+                ))}
+              </select>
+            )}
           </div>
 
           <div className="tw-frontier-group">
@@ -803,17 +939,70 @@ export function FrontierPanel({
                 <span>
                   {t("tune.frontier.actFirst")} <b>{result.baseline.outspeed_count}/{result.baseline.outspeed_total}</b>
                 </span>
+                {result.baseline.action_coupled && (
+                  <>
+                    <span title={t("tune.frontier.actionCoupledHint")}>
+                      {t("tune.frontier.firstStrikeKo")}{" "}
+                      <b>{result.baseline.action_coupled.first_strike_ko_count}/{result.baseline.action_coupled.first_strike_ko_total}</b>
+                    </span>
+                    <span title={t("tune.frontier.actionCoupledHint")}>
+                      {t("tune.frontier.slowerExposure")}{" "}
+                      <b>{result.baseline.action_coupled.slower_exposure_count}/{result.baseline.action_coupled.slower_total}</b>
+                    </span>
+                  </>
+                )}
               </div>
             </div>
 
             <div className="tw-frontier-summary-sub muted num">
               <span>
-                {(result.pool_summary.source === "explicit"
-                  ? t("tune.frontier.poolSummaryRoster")
-                  : t("tune.frontier.poolSummary"))
-                  .replace("{species}", String(result.pool_summary.species_count))
-                  .replace("{variants}", String(result.pool_summary.variants_evaluated))
-                  .replace("{n}", String(result.representatives.length))}
+                {result.pool_summary.source === "field_pool" ? (
+                  <>
+                    {t("tune.frontier.poolSummaryBucket")
+                      .replace("{bucket}", String(result.pool_summary.bucket_name ?? t("tune.frontier.poolBucket")))
+                      .replace("{species}", String(result.pool_summary.species_count))
+                      .replace("{variants}", String(result.pool_summary.variants_evaluated))
+                      .replace("{n}", String(result.representatives.length))}
+                    {result.pool_summary.truncated_from ? (
+                      t("tune.frontier.poolSummaryBucketTrunc")
+                        .replace("{total}", String(result.pool_summary.truncated_from))
+                        .replace("{kept}", String(
+                          result.pool_summary.requested_opponents
+                          ?? result.pool_summary.top_k
+                          ?? result.pool_summary.variants_evaluated,
+                        ))
+                    ) : null}
+                    {result.pool_summary.degraded_to_species_only?.length ? (
+                      t("tune.frontier.poolSummaryDegraded")
+                        .replace("{n}", String(result.pool_summary.degraded_to_species_only.length))
+                    ) : null}
+                    {result.pool_summary.skipped_uncached_species?.length ? (() => {
+                      const skipped = result.pool_summary.skipped_uncached_species;
+                      const names = skipped.map((sp) => {
+                        const e = dexByName.get(sp);
+                        return e ? displayName(e, lang) : sp;
+                      }).join(lang === "en" ? ", " : "、");
+                      const covered = result.pool_summary.evaluated_opponents
+                        ?? ((result.pool_summary.explicit_complete_count ?? 0)
+                          + (result.pool_summary.species_only_fallback_count ?? 0));
+                      const requested = result.pool_summary.requested_opponents
+                        ?? result.pool_summary.top_k
+                        ?? (covered + skipped.length);
+                      return t("tune.frontier.poolSummarySkippedUncached")
+                        .replace("{n}", String(skipped.length))
+                        .replace("{names}", names)
+                        .replace("{covered}", String(covered))
+                        .replace("{requested}", String(requested));
+                    })() : null}
+                  </>
+                ) : (
+                  (result.pool_summary.source === "explicit"
+                    ? t("tune.frontier.poolSummaryRoster")
+                    : t("tune.frontier.poolSummary"))
+                    .replace("{species}", String(result.pool_summary.species_count))
+                    .replace("{variants}", String(result.pool_summary.variants_evaluated))
+                    .replace("{n}", String(result.representatives.length))
+                )}
               </span>
               {result.baseline.species_summary
                 && result.baseline.species_summary.survive_total !== result.baseline.survive_total && (
@@ -831,62 +1020,103 @@ export function FrontierPanel({
             </div>
           </div>
 
-          <div className="tw-frontier-cards">
-            {result.representatives.map((rep, idx) => (
-              <RepresentativeCard key={`${rep.nature}:${idx}`} rep={rep} current={mine}
-                natures={natures} dexByName={dexByName} moveLabelOf={moveLabelOf}
-                itemLabelOf={itemLabelOf} abilityLabelOf={abilityLabelOf} natureLabelOf={natureLabelOf}
-                koTier={result.objective.ko_tier}
-                onApply={(spread, nature) => onApply(mine.uid, spread, nature)} />
-            ))}
-          </div>
-
-          {result.nature_branches.length > 0 && (
-            <div className="tw-frontier-branches">
-              <div className="tw-frontier-branches-head">
-                <h3>{t("tune.frontier.natureBranches")}</h3>
-                <span className="tw-note">{t("tune.frontier.natureBranchesHint")}</span>
-              </div>
-              {result.nature_branches.map((branch) => {
-                const natObj = natures.find((n) => n.name === branch.nature);
-                const costText = branch.plus_stat && branch.penalty_stat
-                  ? t("tune.frontier.natureCost")
-                    .replace("{plus}", statName(branch.plus_stat))
-                    .replace("{minus}", statName(branch.penalty_stat))
-                  : t("tune.frontier.natureNeutral");
-                const expanded = openBranch === branch.nature;
-                return (
-                  <div key={branch.nature} className="tw-frontier-branch">
-                    <div className="tw-frontier-branch-head">
-                      <span className="tw-frontier-branch-title">
-                        <strong>{natObj ? displayName(natObj, lang) : branch.nature}</strong>
-                        <span className="muted">{costText}</span>
-                        {branch.meta_pct != null && (
-                          <span className="muted">· {t("tune.ws.metaPct").replace("{n}", String(branch.meta_pct))}</span>
-                        )}
-                      </span>
-                      <button type="button" className="tw-more" aria-expanded={expanded}
-                        onClick={() => setOpenBranch(expanded ? null : branch.nature)}>
-                        {expanded ? "▾" : "▸"} {t("tune.frontier.repsCount")
-                          .replace("{n}", String(branch.representatives.length))}
-                      </button>
-                    </div>
-                    {expanded && (
-                      <div className="tw-frontier-cards">
-                        {branch.representatives.map((rep, idx) => (
-                          <RepresentativeCard key={`${branch.nature}:${idx}`} rep={rep} current={mine}
-                            natures={natures} dexByName={dexByName} moveLabelOf={moveLabelOf}
-                            itemLabelOf={itemLabelOf} abilityLabelOf={abilityLabelOf} natureLabelOf={natureLabelOf}
-                            koTier={result.objective.ko_tier} isNatureBranch
-                            onApply={(spread, nature) => onApply(mine.uid, spread, nature)} />
-                        ))}
-                      </div>
-                    )}
+          {(() => {
+            const strictReps = result.representatives.filter((r) => r.strict_dominating_baseline || r.labels.includes("strict_improve"));
+            const shownReps = repFilter === "improve" ? strictReps : result.representatives;
+            return (
+              <>
+                <div className="tw-frontier-pills" style={{ marginBottom: 8 }}>
+                  <button type="button"
+                    className={`tw-frontier-pill${repFilter === "all" ? " on" : ""}`}
+                    onClick={() => setRepFilter("all")}>
+                    {t("tune.frontier.filterAll").replace("{n}", String(result.representatives.length))}
+                  </button>
+                  <button type="button"
+                    className={`tw-frontier-pill${repFilter === "improve" ? " on" : ""}`}
+                    onClick={() => setRepFilter("improve")}>
+                    {t("tune.frontier.filterImprove").replace("{n}", String(strictReps.length))}
+                  </button>
+                </div>
+                {repFilter === "improve" && shownReps.length === 0 ? (
+                  <div className="tw-note">{t("tune.frontier.noStrictImprove")}</div>
+                ) : (
+                  <div className="tw-frontier-cards">
+                    {shownReps.map((rep) => {
+                      const spreadKey = STAT_KEYS.map((k) => rep.spread[k] ?? 0).join("/");
+                      return (
+                        <RepresentativeCard key={`${rep.nature}:${spreadKey}`} rep={rep} current={mine}
+                          natures={natures} dexByName={dexByName} moveLabelOf={moveLabelOf}
+                          itemLabelOf={itemLabelOf} abilityLabelOf={abilityLabelOf} natureLabelOf={natureLabelOf}
+                          koTier={result.objective.ko_tier}
+                          onApply={(spread, nature) => onApply(mine.uid, spread, nature)} />
+                      );
+                    })}
                   </div>
-                );
-              })}
-            </div>
-          )}
+                )}
+              </>
+            );
+          })()}
+
+          {(() => {
+            const visibleBranches = result.nature_branches
+              .map((branch) => ({
+                ...branch,
+                representatives: repFilter === "improve"
+                  ? branch.representatives.filter((r) => r.strict_dominating_baseline || r.labels.includes("strict_improve"))
+                  : branch.representatives,
+              }))
+              .filter((branch) => repFilter !== "improve" || branch.representatives.length > 0);
+            if (!visibleBranches.length) return null;
+            return (
+              <div className="tw-frontier-branches">
+                <div className="tw-frontier-branches-head">
+                  <h3>{t("tune.frontier.natureBranches")}</h3>
+                  <span className="tw-note">{t("tune.frontier.natureBranchesHint")}</span>
+                </div>
+                {visibleBranches.map((branch) => {
+                  const natObj = natures.find((n) => n.name === branch.nature);
+                  const costText = branch.plus_stat && branch.penalty_stat
+                    ? t("tune.frontier.natureCost")
+                      .replace("{plus}", statName(branch.plus_stat))
+                      .replace("{minus}", statName(branch.penalty_stat))
+                    : t("tune.frontier.natureNeutral");
+                  const expanded = openBranch === branch.nature;
+                  return (
+                    <div key={branch.nature} className="tw-frontier-branch">
+                      <div className="tw-frontier-branch-head">
+                        <span className="tw-frontier-branch-title">
+                          <strong>{natObj ? displayName(natObj, lang) : branch.nature}</strong>
+                          <span className="muted">{costText}</span>
+                          {branch.meta_pct != null && (
+                            <span className="muted">· {t("tune.ws.metaPct").replace("{n}", String(branch.meta_pct))}</span>
+                          )}
+                        </span>
+                        <button type="button" className="tw-more" aria-expanded={expanded}
+                          onClick={() => setOpenBranch(expanded ? null : branch.nature)}>
+                          {expanded ? "▾" : "▸"} {t("tune.frontier.repsCount")
+                            .replace("{n}", String(branch.representatives.length))}
+                        </button>
+                      </div>
+                      {expanded && (
+                        <div className="tw-frontier-cards">
+                          {branch.representatives.map((rep) => {
+                            const spreadKey = STAT_KEYS.map((k) => rep.spread[k] ?? 0).join("/");
+                            return (
+                              <RepresentativeCard key={`${branch.nature}:${spreadKey}`} rep={rep} current={mine}
+                                natures={natures} dexByName={dexByName} moveLabelOf={moveLabelOf}
+                                itemLabelOf={itemLabelOf} abilityLabelOf={abilityLabelOf} natureLabelOf={natureLabelOf}
+                                koTier={result.objective.ko_tier} isNatureBranch
+                                onApply={(spread, nature) => onApply(mine.uid, spread, nature)} />
+                            );
+                          })}
+                        </div>
+                      )}
+                    </div>
+                  );
+                })}
+              </div>
+            );
+          })()}
         </div>
       )}
     </section>

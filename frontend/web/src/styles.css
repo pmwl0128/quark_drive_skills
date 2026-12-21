@@ -1,8 +1,6 @@
 /* Design tokens — a data tool scanned by battlers, not read. The house language is "the capsule":
    machined plates on a neutral ground, keys that press, small signal lights (design §2.2).
-   Two palettes share it (`html[data-palette]`, lib/palette.ts): cool (default) and warm
-   (styles.palette.css). A palette recolours the chrome and interaction only — types, KO buckets,
-   check grades, build labels and battle sides are data and read the same in both.
+   One cool palette: core blue for interaction, the logo orange only as the signal.
    Numbers everywhere -> tabular-nums is the house rule.
    The theme blocks also match any element carrying `data-theme`, so a subtree can wear the other
    theme than the page (the metagame share image renders its frame this way). */
@@ -45,7 +43,7 @@
   --pct-fill: color-mix(in srgb, var(--brand) 11%, transparent);   /* in-row usage bar */
   /* Build labels A/B/C. Deliberately blue/violet/cyan: the grid cells already own the whole
      red-orange-amber-olive-green ramp (KO buckets) plus green/amber/grey (check grades), so a
-     warm or green chip would read as a GRADE rather than a position. Data: same in both palettes. */
+     warm or green chip would read as a GRADE rather than a position. */
   --build-a: #2457df; --build-b: #7b45d6; --build-c: #0d7f92;
   --seg-track: #e3e7ed;
   --seg-active: #ffffff;
@@ -555,6 +553,7 @@ input[type="number"].num::-webkit-inner-spin-button { -webkit-appearance: none; 
 .primary-btn:disabled { opacity: 0.5; cursor: default; }
 .result-panel { padding: 16px 18px; display: grid; gap: 10px; }
 .notice { padding: 10px 14px; border-radius: 8px; background: var(--panel-2); font-size: 13.5px; }
+.calc-draft-note { white-space: pre-line; line-height: 1.6; }
 
 /* fallback / placeholder states must be visible, never disguised (design §12) */
 .img-fallback-note { font-size: 11px; color: var(--sub); }
@@ -1166,7 +1165,7 @@ button:active:not(:disabled), .dex-card:active {
 .thinking-help::after { content: attr(data-tooltip); display: none; position: absolute; z-index: 80;
   right: 0; bottom: calc(100% + 9px); width: min(280px, calc(100vw - 32px));
   padding: 8px 10px; border: 1px solid var(--line);
-  border-radius: 8px; background: var(--ink); color: var(--panel); font: 12px/1.55 var(--font-sans);
+  border-radius: 8px; background: var(--ink); color: var(--panel); font: 12px/1.55 var(--font-ui);
   text-align: left; white-space: normal; overflow-wrap: anywhere; box-sizing: border-box;
   box-shadow: var(--shadow); pointer-events: none; }
 .thinking-help:hover::after, .thinking-help:focus-visible::after {

@@ -1,14 +1,28 @@
-/** Shared bits of the UEP panel chunk: kind badges + payload pretty-printing. Artifact
+/** Shared bits of the Console session chunk: kind badges + payload pretty-printing. Artifact
  * payloads are agent-authored skill JSON the panel must NOT re-validate (design §4.2 keeps
  * them verbatim) — rendering is best-effort, the raw text is always the fallback. */
-import { UEP_GATE_KINDS } from "@pokemon-champions/protocol";
+import { SESSION_ARTIFACT_ORDER } from "@pokemon-champions/protocol";
 import { useKindLabel } from "../../components/session/SessionActivity.tsx";
 
-const isGateKind = (kind: string) => (UEP_GATE_KINDS as readonly string[]).includes(kind);
+const STYLED_KINDS = new Set<string>([
+  ...SESSION_ARTIFACT_ORDER,
+  "audit",
+  "answer-audit",
+  "team",
+  "tune-request",
+]);
+
+export function orderSessionKinds(heads: Record<string, string>): string[] {
+  const present = Object.keys(heads);
+  const ordered = SESSION_ARTIFACT_ORDER.filter((k) => k in heads);
+  const rest = present.filter((k) => !(SESSION_ARTIFACT_ORDER as readonly string[]).includes(k));
+  return [...ordered, ...rest];
+}
 
 export function KindBadge({ kind }: { kind: string }) {
   const label = useKindLabel();
-  return <span className={`uep-kind uep-kind-${isGateKind(kind) ? kind : "other"}`}>{label(kind)}</span>;
+  const cls = STYLED_KINDS.has(kind) ? kind : "other";
+  return <span className={`uep-kind uep-kind-${cls}`}>{label(kind)}</span>;
 }
 
 /** Pretty-print a payload for DISPLAY only (the stored artifact stays verbatim). */

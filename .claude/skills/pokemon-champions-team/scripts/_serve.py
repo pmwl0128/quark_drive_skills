@@ -60,6 +60,9 @@ def _exit_code(code: object) -> int:
 def main() -> int:
     cli_path = sys.argv[1]
     mod = _load(cli_path)
+    # The parent writes and reads UTF-8 NDJSON even when Windows pipes default to a legacy code page.
+    sys.stdin.reconfigure(encoding="utf-8")
+    sys.stdout.reconfigure(encoding="utf-8")
     proto = sys.stdout                      # the protocol channel (after the CLI reconfigured it)
     # readline() loop, NOT `for line in sys.stdin`: the latter read-aheads and would deadlock.
     while True:

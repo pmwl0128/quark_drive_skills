@@ -103,6 +103,18 @@ class Tools:
                     "kinds": {"type": "array", "minItems": 1, "items": {"type": "string", "enum": list(PANEL_KINDS)}},
                     "timeout": {"type": "number", "minimum": 1, "maximum": 50, "default": 25}}},
                 self.session_wait),
+            "session_deliver": (
+                "Explicitly mark a session delivered (or needs_changes) at the revision you read, "
+                "binding the final deliverable artifact hash. Any later work artifact supersedes "
+                "completion. A revision conflict is returned as is (re-read, then decide).",
+                {"type": "object", "required": ["session", "revision"], "properties": {
+                    "session": {"type": "string"},
+                    "revision": {"type": "integer", "minimum": 0},
+                    "target_kind": {"type": "string",
+                                    "description": "artifact kind to bind (defaults to newest of draft/trial/review/diagnose/tune-result/slate)"},
+                    "summary": {"type": "string"},
+                    "status": {"type": "string", "enum": ["delivered", "needs_changes"], "default": "delivered"}}},
+                self.session_deliver),
             "open_link": (
                 "A direct loopback link to the Console, optionally straight to a session.",
                 {"type": "object", "properties": {"session": {"type": "string"}}},
@@ -167,6 +179,26 @@ class Tools:
             raise ToolError("`revision` must be the session revision you read")
         return self.client.request("POST", DaemonClient.session_path(_session_id(args), "/artifacts"),
                                    {"kind": args.get("kind"), "payload": payload, "revision": revision})
+
+    def session_deliver(self, args: dict) -> Any:
+        from .session_views import build_delivery_payload
+        sid = _session_id(args)
+        revision = args.get("revision")
+        if not isinstance(revision, int) or isinstance(revision, bool) or revision < 0:
+            raise ToolError("`revision` must be the session revision you read")
+        session = self.client.request("GET", DaemonClient.session_path(sid))
+        try:
+            doc = build_delivery_payload(
+                session,
+                target_kind=args.get("target_kind"),
+                summary=str(args.get("summary") or ""),
+                status=str(args.get("status") or "delivered"),
+            )
+        except ValueError as exc:
+            raise ToolError(str(exc)) from exc
+        payload = json.dumps(doc, ensure_ascii=False, indent=2)
+        return self.client.request("POST", DaemonClient.session_path(sid, "/artifacts"),
+                                   {"kind": "delivery", "payload": payload, "revision": revision})
 
     def run_operator(self, args: dict) -> Any:
         op = args.get("op")

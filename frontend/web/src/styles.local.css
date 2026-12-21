@@ -17,18 +17,35 @@
   border: 1px solid var(--stage-edge); border-radius: var(--radius); color: var(--stage-ink);
   background: var(--panel); box-shadow: var(--shadow);
 }
-/* The home plate's gauge: the brand name, made literal. Decoration only (aria-hidden by being CSS),
-   never a reading — it does not move and carries no number. */
-.console-hero::before {
-  content: ""; position: absolute; top: 50%; right: 40px; z-index: 0; width: min(220px, 30%); height: 26px; margin-top: -13px;
-  border-radius: 5px; box-shadow: 0 0 0 1.5px var(--line-strong), inset 0 1px 2px var(--lip);
-  background: repeating-linear-gradient(90deg, transparent 0 4px, var(--sig) 4px 16px, transparent 16px 20px) 0 0 / 70% 100% no-repeat,
-    repeating-linear-gradient(90deg, transparent 0 4px, var(--panel-3) 4px 16px, transparent 16px 20px), var(--panel-2);
+/* The hero: the brand on the left, the current environment's front line on the right (HeroField). */
+.console-hero { display: grid; grid-template-columns: minmax(0, 1fr) auto; align-items: end; gap: 10px 28px; padding: 24px 30px 22px; }
+.console-hero > :not(.console-field) { grid-column: 1; justify-self: start; }
+.console-field { grid-column: 2; grid-row: 1 / span 3; align-self: center; display: grid; justify-items: end; gap: 8px; }
+.console-field-title { margin: 0; color: var(--sub); font-size: 11.5px; font-weight: 650; letter-spacing: 0.04em; }
+.console-field-row { display: flex; align-items: center; gap: 10px; }
+.console-field-format { min-width: 2.6em; color: var(--sub); font-size: 12px; font-weight: 650; text-align: right; text-decoration: none; }
+.console-field-format:hover { color: var(--brand); }
+.console-field-mons { display: flex; gap: 6px; margin: 0; padding: 0; list-style: none; }
+.console-field-mons > li { display: block; }
+.console-field-mon, .console-field-slot { position: relative; display: grid; place-items: center; width: 54px; height: 54px;
+  border: 1px solid var(--line); border-radius: 12px; background: var(--panel-2); }
+.console-field-mon { overflow: hidden; text-decoration: none; transition: border-color 160ms ease, background-color 160ms ease; }
+.console-field-mon img { width: 46px; height: 46px; object-fit: contain; transition: transform 160ms ease; }
+.console-field-mon:hover { border-color: var(--line-strong); background: var(--panel); }
+.console-field-mon:hover img { transform: translateY(-2px); }
+.console-field-mon:focus-visible { outline: 2px solid var(--focus); outline-offset: 2px; }
+.console-field-rank { position: absolute; left: 5px; top: 3px; color: var(--sub); font-size: 10px; font-weight: 700; }
+.console-field-slot { border-style: dashed; background: transparent; }
+@media (prefers-reduced-motion: reduce) { .console-field-mon, .console-field-mon img { transition: none; } .console-field-mon:hover img { transform: none; } }
+@media (max-width: 1000px) {
+  .console-field-mon, .console-field-slot { width: 46px; height: 46px; }
+  .console-field-mon img { width: 40px; height: 40px; }
 }
-.console-hero::after { content: ""; position: absolute; top: 50%; right: 34px; width: 4px; height: 10px; margin-top: -5px;
-  border-radius: 0 2px 2px 0; background: var(--line-strong); }
-@media (max-width: 640px) { .console-hero::before, .console-hero::after { display: none; } }
-.console-hero { display: flex; align-items: flex-end; justify-content: space-between; gap: 16px; padding: 26px 30px 24px; }
+@media (max-width: 720px) {
+  .console-hero { grid-template-columns: minmax(0, 1fr); }
+  .console-field { grid-column: 1; grid-row: auto; justify-items: start; margin-top: 6px; }
+  .console-field-format { text-align: left; }
+}
 .console-hero h1 { display: grid; justify-items: start; gap: 10px; margin: 0; }
 .console-capsule {
   display: inline-flex; align-items: center; gap: 7px; padding: 3px 12px 3px 8px;
@@ -60,8 +77,9 @@
 /* Cards in a row share its height; the shorter one's content stretches to fill it (the session list,
    the tool tiles), so no card ends in empty space. */
 .local-grid { display: grid; grid-template-columns: minmax(0, 1.55fr) minmax(300px, 1fr); gap: 20px; align-items: stretch; }
-.local-grid > .local-panel { display: flex; flex-direction: column; }
-.local-grid-secondary { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+.local-grid > .local-panel, .local-recent > .local-panel { display: flex; flex-direction: column; }
+.local-recent { display: grid; grid-auto-flow: column; grid-auto-columns: minmax(0, 1fr); gap: inherit; min-width: 0; }
+.local-grid-secondary > .local-recent:only-child { grid-column: 1 / -1; }
 .local-panel { min-width: 0; padding: 20px 22px 22px; border: 1px solid var(--line); border-radius: var(--radius);
   background: var(--panel); box-shadow: var(--shadow); }
 .local-muted { margin: 0; color: var(--sub); font-size: 13px; line-height: 1.7; }
@@ -165,15 +183,12 @@
 .local-tag { flex: none; padding: 1px 8px; border-radius: 999px; background: var(--panel-2); color: var(--sub); font-size: 11px; font-weight: 650; }
 .local-tag.warn { background: color-mix(in srgb, var(--warning) 14%, var(--panel)); color: var(--warning); }
 .local-tag.brand { background: var(--brand-soft); color: var(--brand); }
-.local-workspace { display: flex; align-items: center; gap: 14px; padding: 14px 18px; border: 1px solid var(--line);
-  border-radius: var(--radius); background: color-mix(in srgb, var(--panel-2) 55%, var(--panel)); }
-.local-workspace-icon { display: grid; flex: none; place-items: center; width: 36px; height: 36px; border-radius: 10px;
-  background: var(--panel); box-shadow: inset 0 0 0 1px var(--line); color: var(--sub); }
-.local-workspace > div { display: grid; flex: 1; gap: 3px; min-width: 0; }
-.local-workspace h2 { margin: 0; padding: 0; border: 0; font-size: 13px; font-weight: 700; text-transform: none; letter-spacing: 0; }
-.local-workspace code { color: var(--ink); font-family: var(--font-mono); font-size: 11.5px; overflow-wrap: anywhere; }
-.local-workspace p { margin: 0; color: var(--sub); font-size: 11.5px; line-height: 1.65; }
-.local-workspace .second-btn { flex: none; }
+.local-workspace-path { display: flex; align-items: flex-start; gap: 8px; padding: 9px 11px; border: 1px solid var(--line);
+  border-radius: 8px; background: var(--panel-2); color: var(--ink); font-family: var(--font-mono); font-size: 11.5px;
+  line-height: 1.55; overflow-wrap: anywhere; }
+.local-workspace-path svg { flex: none; margin-top: 1px; color: var(--sub); }
+.local-workspace p { margin: 10px 0 14px; color: var(--sub); font-size: 12px; line-height: 1.65; }
+.local-workspace .second-btn { align-self: flex-start; margin-top: auto; }
 
 /* ---- the sessions page -------------------------------------------------------------------- */
 .console-sessions { display: grid; max-width: 1240px; margin: 0 auto; }
@@ -283,12 +298,11 @@
   .console-brand { font-size: 27px; }
   .local-panel { padding: 18px 16px 20px; }
   .local-roster { grid-template-columns: repeat(3, minmax(0, 1fr)); }
-  .local-grid-secondary { grid-template-columns: minmax(0, 1fr); }
+  .local-recent { grid-auto-flow: row; }
   .local-tools { grid-template-columns: minmax(0, 1fr); }
   .console-attention-item { grid-template-columns: minmax(0, 1fr) auto; gap: 4px 10px; }
   .console-attention-item .session-state { grid-column: 1 / -1; }
   .session-hero { padding: 16px 16px 14px 20px; border-radius: 16px; }
   .session-row { margin: 0 -8px; padding: 12px 30px 12px 8px; }
-  .local-workspace { flex-wrap: wrap; }
-  .local-workspace .second-btn { width: 100%; justify-content: center; }
+  .local-workspace .second-btn { align-self: stretch; text-align: center; }
 }

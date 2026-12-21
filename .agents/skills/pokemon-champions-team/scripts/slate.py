@@ -306,12 +306,13 @@ def _pair_in_clusters(item: Any, ability: Any, clusters: list[dict[str, Any]]) -
 
 def frame_binding(team_c: dict[str, Any], binding: Any, skeletons_by_id: dict[str, Any],
                   repset_fn: Callable[[str], list[dict]] | None) -> tuple[dict[str, Any], list[str]]:
-    """Bind ONE candidate against the frame it declares. Returns (binding_info, red_reasons) — red
-    reasons feed the cheap-stage elimination (design §19.10: an ungrounded core-bearer with no
-    declared basis does not bill the expensive battery). Per-candidate contract is minimal — a single
-    `frame_id` (core-bearers are then DERIVED as members ∈ that frame's core_candidates at the CORE
-    tier; the frame's `recurring-partner` tier binds softly and is reported under
-    `recurring_partners`), plus an optional `off_meta`/`deviations` escape."""
+    """Bind ONE candidate against the frame it declares. Returns ``(binding_info, red_reasons)``.
+
+    Only missing or unknown ``frame_id`` (when not ``off_meta_build``) produces a cheap-stage
+    elimination reason.  Core-bearer ``(item, ability)`` deviations outside observed repset
+    clusters are surfaced in ``info["deviations"]`` as descriptive reference evidence (never
+    statistical elimination), alongside optional ``off_meta``/``deviations`` explanations.
+    """
     members = {m.get("species"): m for m in team_c.get("pokemon", []) if m.get("species")}
     b = binding if isinstance(binding, dict) else {}
     frame_id = b.get("frame_id")
@@ -361,11 +362,7 @@ def frame_binding(team_c: dict[str, Any], binding: Any, skeletons_by_id: dict[st
                     "species": sp, "declared": {"item": item, "ability": ability},
                     "grounded_clusters": clusters, "acknowledged": ack, "tier": tier,
                     "reason": reasons_by_sp.get(sp),
-                    "severity": "yellow" if (ack or soft) else "red"})
-                if not (ack or soft):
-                    red.append(f"{sp}: item={item!r}/ability={ability!r} is outside this core "
-                               f"candidate's repset clusters {clusters} and no deviation rationale / "
-                               "off_meta was declared (core-bearer red deviation)")
+                    "severity": "yellow"})
         elif repset_fn and item is not None and sp not in acked:
             # Off-frame / substitute member: advisory own-repset check (never eliminates — the AI may
             # substitute a core member, but a substitute wants its OWN repset basis; §19.10 correction 3).
@@ -430,7 +427,7 @@ def _mega_slate_summary(ctx: dict[str, Any], candidates: list[dict[str, Any]],
         "modal_lane_indices": modal,
         "note": "whether at least one survivor is modal relative to its own bound frame's observed "
                 "Mega-registration distribution; "
-                "a descriptive conformance gate, never a strength ranking",
+                "descriptive reference evidence only, never an elimination gate or strength ranking",
     }
 
 
@@ -553,10 +550,9 @@ def evaluate_slate(slate: dict[str, Any], *,
                 reasons.append("frame binding contains unresolved or ambiguous species names")
         bound_skeleton: dict[str, Any] | None = None
         if frame_active:
-            # P4.5: bind this candidate against the frame it declares. A RED core-bearer deviation
-            # (ungrounded set, no rationale/off_meta) eliminates in the funnel (design §19.10 correction:
-            # 严重时淘汰); yellow deviations + off-frame advisories survive and are surfaced for the
-            # answer-audit disclosure check.
+            # Bind this candidate against the frame it declares. Missing/unknown frame_id
+            # eliminates; core-bearer cluster deviations and off-frame advisories survive as
+            # yellow descriptive reference evidence (never statistical elimination, R0-4).
             binfo, red = frame_binding(battle_team, binding,
                                        skeletons_by_id, repset_fn)
             entry["frame_binding"] = binfo
@@ -575,16 +571,10 @@ def evaluate_slate(slate: dict[str, Any], *,
         if deviation_payload is not None:
             assessment["declared_deviation"] = deviation_payload
         entry["mega_registration_assessment"] = assessment
-        if assessment.get("hard_conflict"):
-            if assessment.get("source") == "user_posture":
-                reasons.append(
-                    f"registered Mega count {assessment['registered_mega_count']} conflicts with explicit "
-                    f"mega_posture={assessment.get('mega_posture')!r}")
-            else:
-                reasons.append(
-                    f"registered Mega bucket {assessment['bucket']!r} is an observed "
-                    f"{assessment.get('relation')} lane (share={assessment.get('observed_share')}) for "
-                    "the bound frame and no frame_bindings[i].mega_deviation reason was declared")
+        if assessment.get("hard_conflict") and assessment.get("source") == "user_posture":
+            reasons.append(
+                f"registered Mega count {assessment['registered_mega_count']} conflicts with explicit "
+                f"mega_posture={assessment.get('mega_posture')!r}")
         if reasons:
             # Funnel: a definitive cheap-stage failure never bills the expensive battery.
             entry["eliminated"] = {"stage": "cheap", "reasons": reasons}
@@ -649,15 +639,13 @@ def evaluate_slate(slate: dict[str, Any], *,
             "the expensive battery ran ONLY for survivors (funnel) — eliminated candidates carry "
             "their reasons and no matchup_risk.",
             "quantitative extremes carry evidence_id (" + EVIDENCE_ID_GRAMMAR + ").",
-            "Mega registration is compared with the frame's observed distribution when bound. Reliable "
-            "minority/rare lanes need frame_bindings[i].mega_deviation under the proven view; the slate "
-            "also reports whether survivors cover an observed modal lane.",
+            "Mega registration is compared with the frame's observed distribution when bound as "
+            "descriptive reference evidence (never an elimination gate); only explicit "
+            "mega_posture conflicts eliminate.",
         ] + ([
-            "FRAME-BOUND: each candidate's core-bearer sets were checked against the "
-            "frame's repset clusters. A RED core-bearer deviation (ungrounded set, no rationale/"
-            "off_meta) eliminated the candidate; YELLOW deviations + off-frame advisories are in "
-            "candidates[].frame_binding. set_guidance (moves/nature/spread) is NOT checked here — "
-            "only (item,ability) cluster membership.",
+            "FRAME-BOUND: each candidate's frame_id was verified and core-bearer (item,ability) "
+            "cluster deviations are surfaced in candidates[].frame_binding as descriptive reference "
+            "evidence (never statistical elimination). Missing or unknown frame_id still eliminates.",
         ] if frame_active else []),
     }
 

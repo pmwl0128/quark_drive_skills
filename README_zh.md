@@ -10,7 +10,7 @@
 </p>
 
 <p align="center">
-  <b>环境快照</b> · M-9 / M-D · 更新于 <b>2026-12-19</b>
+  <b>环境快照</b> · M-9 / M-D · 更新于 <b>2026-12-20</b>
 </p>
 
 <p align="center">
@@ -23,100 +23,81 @@
 
 ---
 
-用于 AI Agent 的《宝可梦冠军》对战工具 Skills：支持图鉴信息、环境查询、伤害计算等事实查询，以及基于事实和工作流的建队、诊断和 SP 调整等任务。支持单打、双打，以及中英日名称检索，可供 Claude Code、Codex、WorkBuddy 等能加载 Agent Skills、运行本地 Python 的助手使用。
+Quark Drive Skills（夸克充能）是面向《宝可梦冠军》（Pokémon Champions）的数据查询、伤害计算与建队备战工具集。把队伍交给 AI 助手，即可核对规则合法性、检索真实队伍中的常见搭配、对比换人或 66 点能力点数（SP）调校的得失，并整理选出方案与赛前备战单。单打与双打独立统计，支持中、英、日三语名称检索。
 
-## 安装
-
-需要 **Python 3.10 或更高版本**。伤害计算器推荐安装 `quickjs-ng`；未安装时会尝试使用 Node.js。普通图鉴、环境和队伍查询不需要额外的 Python 库。
-
-如果助手能执行终端命令，直接把这段话发给它即可：
-
-> 从 https://github.com/pmwl0128/quark_drive_skills 安装全部四个技能，放到当前助手能识别的位置。安装 `quickjs-ng>=0.15`，如果装不上，就确认 Node.js 备用方式可用。检查四份 `SKILL.md` 都能被发现，再运行一次计算器的 `schema` 命令。
-
-也可以按所用工具自行安装：
-
-| 工具 | 安装方式 |
+| 想做的事 | 从哪里开始 |
 |---|---|
-| Claude Code | 使用下方插件命令，或把仓库 `.agents/skills/` 下的四个技能目录复制到 `~/.claude/skills/`。 |
-| Codex | 把四个技能目录复制到 `~/.agents/skills/`。 |
-| WorkBuddy | 在技能页选择「添加技能 → 上传技能」，导入本地技能包，操作见 [WorkBuddy 官方说明](https://www.codebuddy.cn/docs/workbuddy/From-Beginner-to-Expert-Guide/Function-Description/Skills-Market)。 |
-| 其他兼容助手 | 复制到该工具的技能目录，或使用下方的 `skills` 安装器。 |
+| 查环境与图鉴、算伤害与速度线、根据实战伤害反推对手配置 | 打开 [Quark Drive Web](https://champion.mpan.top)，数据浏览与浏览器内计算免登录。 |
+| 在项目或终端里让 AI 助手读取队伍文件，多轮讨论组队与改队 | 在 Claude Code、Codex 等能运行本地 Python 的助手中安装四个技能及同级 `quark_core/`。 |
+| 在浏览器管理本地队伍库、查看计算记录，并与本地助手协作 | 下载 [Quark Drive Console](https://github.com/pmwl0128/quark_drive_skills/releases/tag/data-latest)。预构建包已内置技能，仅做浏览与计算无需配置助手。 |
 
-在 Claude Code 中执行：
+## 安装技能
+
+需要 **Python 3.10 或更高版本**。如果所用助手能执行终端命令，可以直接把下面这段话发给它完成安装：
+
+> 请从 https://github.com/pmwl0128/quark_drive_skills 的 `.agents/skills/` 安装全部四个技能及同级共享包 `quark_core/` 到当前助手的技能目录。在运行技能的 Python 环境中安装 `quickjs-ng>=0.15`，然后验证计算器 `schema`、当前规则和双打使用率前五名能否正常读取。
+
+**安装或升级时，请将四个技能目录与共享包 `quark_core/` 一并更新并保持在同一父目录下。** `quark_core/` 是共享运行时库而非第五个技能，不含 `SKILL.md`，助手正常应识别到四个技能。
+
+- **Claude Code**：执行下方插件安装命令（自动包含 `quark_core/`），或将 `.agents/skills/` 下的五个目录复制到 `~/.claude/skills/`（仓库内的 `.claude/skills/` 为同一套文件的镜像）。如果此前装过旧插件 `pokemon-champions@pmwl`，请先运行 `/plugin uninstall pokemon-champions@pmwl` 卸载；后续升级可执行 `/plugin marketplace update`。
+- **Codex**：将 `.agents/skills/` 下的五个目录复制到 `~/.agents/skills/`。
+- **WorkBuddy 及其他兼容助手**：可按 [WorkBuddy 上传指南](https://www.codebuddy.cn/docs/workbuddy/From-Beginner-to-Expert-Guide/Function-Description/Skills-Market)导入，或通过 [Skills CLI](https://github.com/vercel-labs/skills) 运行 `npx skills add pmwl0128/quark_drive_skills`（全局安装加 `-g`）。这类安装器通常只复制包含 `SKILL.md` 的目录，安装后请从同一版本手动将 `quark_core/` 复制到技能父目录中。
+
+**Claude Code 插件命令**
 
 ```text
 /plugin marketplace add pmwl0128/quark_drive_skills
 /plugin install quark-drive-skills@quark-drive
 ```
 
-若装过旧插件，先执行 `/plugin uninstall pokemon-champions@pmwl`。
+**安装计算器依赖并自检**
 
-装有 Node.js 时，也可用 [Vercel Skills CLI](https://github.com/vercel-labs/skills) 选择目标助手并安装：
-
-```bash
-npx skills add pmwl0128/quark_drive_skills
-```
-
-加 `-g` 表示全局安装。手动安装则先下载或克隆仓库，复制四个技能目录，再安装计算器依赖：
+`quickjs-ng` 用于在 Python 进程内运行计算器及对手配置反推；未安装时，基础伤害与速度计算会自动回退到 Node.js。在包含上述五个目录的父文件夹中运行以下命令完成安装与自检（最后两条会输出当前规则与双打前五名）：
 
 ```bash
 python -m pip install "quickjs-ng>=0.15"
+python ncp-damage-calculator/scripts/ncp-calc-api.py schema
+python pokemon-champions-team/scripts/team.py inspect rules-facts --output json
+python pokemon-champions-meta/scripts/meta_query.py ranking --format double --limit 5 --output json
 ```
 
-完成后应能找到 `pokemon-champions-dex`、`pokemon-champions-meta`、`ncp-damage-calculator`、`pokemon-champions-team` 四个目录。新开一次会话，先问一个图鉴问题，再提一个建队需求，检查助手是否调用了相应技能。
+## 从一支队伍开始
 
-更新时，按原安装方式执行 `npx skills update`、`/plugin marketplace update`，或重新复制、导入最新版本，四个技能一起更新。仓库的 `.claude/skills/` 与 `.agents/skills/` 内容相同。
+新开一次助手会话，直接粘贴 Showdown 文本或 JSON、附上游戏内队伍界面的两张截图（特性/招式页与能力页），或指定本地队伍文件。例如将队伍保存为 `team.txt`，按备战顺序逐步追问：
 
-## 使用方法
+> 1. 检查 `team.txt` 这支双打队在当前规则下是否合法，对照当前环境常见配置与上位队伍找出最难处理的两个对手。
+> 2. 保留现有六只成员，扫描或对比两套 SP 调校方案，说明哪些对位能抢先出手，又有哪些原本能扛下的招式会变成乱数或被击倒。
+> 3. 根据我发来的对手阵容生成六选四备战单，按可行的选出组合列出各自负责应对的威胁和剩余盲点。
 
-Web 和 Console 的队伍输入框、导入菜单，以及 AI 问答和队伍诊断支持队伍码，每次导入一个公开队伍码。运行者需要配置自有查询身份或自己的查询网关，配置与可选联网依赖见[队伍码指南](.agents/skills/pokemon-champions-team/references/team-codes.md)。
+从零组队时，说明赛制、核心成员与排除条件；如果只想从已有宝可梦中挑选，附上持有列表并明确要求只用其中成员。长期备战可将仓库根目录的 [AGENTS.md](AGENTS.md) 放入项目文件夹（Claude Code 用户请同时放入同级的 [CLAUDE.md](CLAUDE.md)）。若个别助手或模型跳过工具直接凭印象作答，可要求它先阅读 `pokemon-champions-team/SKILL.md` 并按完整流程核验。
 
-自然语言直接描述需求。队伍可以粘贴 Showdown 文本、提供清晰截图，也可以放在本地文件里，让助手读取；
-
-| 技能 | 适合处理的问题 |
+| 技能 | 可直接提问的内容 |
 |---|---|
-| `pokemon-champions-dex` | 属性、种族值、特性、学习集、招式、道具、性格、超级石，以及中英日名称对应和条件反查。 |
-| `pokemon-champions-meta` | 单双打使用率、常见配置与队友、SP 分布、历史环境及本次更新的变化。 |
-| `ncp-damage-calculator` | 伤害乱数、确一／确二与击倒概率、耐久线、速度线，以及顺风、戏法空间等条件下的比较。 |
-| `pokemon-champions-team` | 组队、补位、改队、合法性与结构检查、环境对位、单打六选三／双打六选四和 SP 调整；按需调用前三个技能。 |
+| [pokemon-champions-dex](.agents/skills/pokemon-champions-dex/SKILL.md) | 种族值、属性、特性、道具、超级石、《宝可梦冠军》学习集，以及中英日名称解析与多条件反查。 |
+| [pokemon-champions-meta](.agents/skills/pokemon-champions-meta/SKILL.md) | 单双打使用率、常用配置与队友、多期趋势、双向击倒（KO）暴露分析，以及高分段与赛事真实队伍统计（`topmeta --scope high`）。 |
+| [ncp-damage-calculator](.agents/skills/ncp-damage-calculator/SKILL.md) | 精确伤害乱数、确一/确二与击倒概率、耐久线、顺风与戏法空间下的出手顺序，以及根据实战承伤反推对手配置。 |
+| [pokemon-champions-team](.agents/skills/pokemon-champions-team/SKILL.md) | 建队与换人对比、合法性与结构诊断、加权对手池对位、成员联防职责见证、66-SP 前沿调校、选出筛选与可打印赛前备战单。 |
 
-比如：
+### 如何阅读分析结果
 
-```text
-围绕超级巨金怪组一个双打顺风队。
-我的队伍在 team.txt ，对位当前环境前 30 有哪些困难点并改进，要求保留炽焰咆哮虎，说明换人的收益和代价。
-只用 roster.md 里我已有的宝可梦组队，并说明遇到这类对手时怎么选出。
-```
-
-长期使用时，建议建立项目目录，存放持有列表、各版队伍和对战笔记，并将仓库里的 [AGENTS.md](AGENTS.md) 或 [CLAUDE.md](CLAUDE.md) 作为助手的项目说明。实战后输入你的经验和要求作为反馈 ，能够帮助 AI 助手更好的理解你的意图并完成工作。
-
-### 结果该怎么看
-
-工具负责查数据、计算和规则检查，助手负责选方案、讲取舍。建队时会先确认限制，参考环境和真实队伍，比较候选，再核对最终结果。真实数据和工作流约束能减少记错数据、配出非法招式或算错伤害等问题，复杂需求如建队/诊断结果是否合理，仍需要实战检验。选用基础能力更强、世界知识更丰富的模型能显著提高结果质量。
-
-如果助手偶尔跳过工具、仍自由发挥作答，可以明确要求：「先读 `pokemon-champions-team/SKILL.md`，按完整流程完成，不要跳过候选比较与最终核对。」不同助手和模型对技能的调用、对长流程的执行并不一致。
-
-- **数据仅适用于《宝可梦冠军》。** 种族值、学习集和机制可能与宝可梦正作不同，未在宝可梦冠军中开放的内容不在支持范围内。
-- **合法性有三种结果。** `valid` 表示通过已有检查，`invalid` 有明确错误，`unknown` 表示信息不足。
-- **对位结论有条件。** 要看清具体配置、能力等级、场地和假设。KO／CHECK 表主要依据伤害、速度及有限的回合条件，不能涵盖所有强化、回复、异常状态和长期周旋。分析自己的队伍时应使用实际配置；标准配置只是置信度较低的参考。
+- **规则合法性**：按《宝可梦冠军》口径检查。`valid` 表示通过现有检查，`invalid` 指明具体违规项，`unknown` 表示信息不足。每只宝可梦单项最多分配 32 SP、合计最多 66 SP；种族值、学习集和部分机制可能与正作不同。
+- **对位与职责**：可对照环境前列、按真实队伍出现频率加权的对手池（`field-buckets`）或指定对手配置测试。先核对双方配置、场地与速度状态——KO 与静态 CHECK 等级（及成员极小职责见证 `slot_duty`）刻画的是给定条件下的单轮攻防关系，不能代替强化、回复或长局轮转判断。
+- **SP 调校、选出与备战单**：对比不同 SP 方案跨过了哪些速度、耐久与击倒断点，按必选成员或必须覆盖的威胁筛选单打六选三、双打六选四方案，并导出带数据快照水印的备战单到实战中检验。
 
 ## 网页与本地工作台
 
-访问 **[Quark Drive Web](https://champion.mpan.top)** 可先行体验基本功能 ，包括浏览环境、图鉴，计算伤害与速度，查看对位表和保存队伍。浏览及浏览器内计算不需要账号。在线问答、简化建队、诊断和解读按当前开放功能与额度提供；建队向导提交一次表单、返回一次结果，持续讨论和改队可交给本地助手。
-
-本地界面名为 **Quark Drive Console**，提供工作区和会话页面：把任务交给助手后，可以在页面上回答问题、确认方案、查看产出。
-
-| 功能 | 在线版 | 本地版 |
+| 能力 | Quark Drive Web | Quark Drive Console |
 |---|---|---|
-| 环境、图鉴、伤害／速度、对位表和快速耐久试算 | 支持 | 支持 |
-| 队伍、宝可梦箱、计算记录 | 存在当前浏览器 | 存在本地工作区 |
-| 精确 SP 调整 | 依当前开放功能与服务额度 | 支持 |
-| AI 建队与改队 | 使用在线服务与额度 | 使用你配置的本地助手 |
-| 会话交接、提问与方案确认 | 不支持 | 支持 |
+| 环境与竞技环境、图鉴、算伤与速度线、配置反推、对位表、备战单打印 | 在线即用 | 本地运行 |
+| 游戏内队伍界面双截图识别导入 | 支持 | 支持 |
+| 队伍库、宝可梦箱子、计算与对位记录 | 保存在当前浏览器 | 保存在本地工作区文件夹 |
+| 66-SP 前沿扫描与精确断点调校 | 按当前开放功能与服务额度提供 | 本地直接计算，无额度限制 |
+| AI 问答、建队向导与队伍诊断 | 按在线服务功能与额度提供 | 由你配置的本地 AI 助手驱动 |
+| 多轮会话交接、澄清提问与改队方案确认 | 不支持 | 内置会话工作台 |
 
 ### 启动本地版
 
-下载 [Quark_Drive_Web.zip](https://github.com/pmwl0128/quark_drive_skills/releases/download/data-latest/Quark_Drive_Web.zip)，解压后在该文件夹打开终端。预构建包需要 Python 3.10+，不需要 Node.js。
+下载 [Quark_Drive_Web.zip](https://github.com/pmwl0128/quark_drive_skills/releases/download/data-latest/Quark_Drive_Web.zip)，解压后在该目录打开终端。预构建包需要 Python 3.10+，无需安装 Node.js。
 
 Windows PowerShell：
 
@@ -133,14 +114,14 @@ chmod +x start-local.sh
 ./start-local.sh
 ```
 
-直接在浏览器打开启动时打印的 `http://127.0.0.1:<port>/` 地址即可使用。端口可在 `~/.pokemon-champions/config.env`（兼容旧 `pc.env`）中通过 `PCUI_LOCAL_PORT` 修改。
+在浏览器打开终端打印的 `http://127.0.0.1:<port>/` 地址即可使用。如需修改端口，可在 `~/.pokemon-champions/config.env`（兼容旧 `pc.env`）中设置 `PCUI_LOCAL_PORT`。
 
-连接助手时按本地首页的引导卡操作。`python bridge/pcui install-agent` 安装配套指令；Codex 加 `--target codex`。把会话页的交接指令发给助手，之后可在页面回答问题和确认方案。支持 MCP 的客户端也可连接 `python bridge/pcui mcp`，加 `--print-config` 可打印 Claude Code、Codex 的注册配置。
+接入本地 AI 助手时，按工作台首页引导运行 `python bridge/pcui install-agent`（Codex 用户加 `--target codex`）。将会话页生成的交接指令发给助手后，即可在同一页面回答助手追问、审批改队候选并查看写回的核验报告。若使用 MCP 客户端，运行 `python bridge/pcui mcp --print-config` 可打印 Claude Code 与 Codex 的注册配置。
 
 <details>
 <summary>从源码构建</summary>
 
-需要 Python 3.10+，以及与发布校验一致的 Node.js 22。
+需要 Python 3.10+，以及与发布校验一致的 Node.js 22：
 
 ```powershell
 git clone https://github.com/pmwl0128/quark_drive_skills.git
@@ -150,46 +131,39 @@ python -m pip install -r frontend/requirements-ui.txt
 .\frontend\start-ui.ps1
 ```
 
-Linux/macOS 将对应的 `frontend/build-ui.sh`、`frontend/start-ui.sh` 设为可执行后运行。构建脚本会安装 npm 依赖、生成数据投影并构建界面；bridge、技能、投影和界面应来自同一版本。
+Linux / macOS 请将 `frontend/build-ui.sh` 与 `frontend/start-ui.sh` 设为可执行后运行。构建脚本会自动安装 npm 依赖、生成静态数据投影并打包前端界面；请确保本地 bridge、技能、数据投影与前端界面来自同一版本。
 
 </details>
 
-### 保存、备份和更新
+### 存储、隐私与更新
 
-本地服务默认只监听 `127.0.0.1`，浏览和计算不需要模型 API Key。预构建包的工作区默认位于 `~/.pokemon-champions/workspace`，源码版默认位于启动目录的 `storage`，可在「存储」页迁移。备份时先停止服务，再复制整个工作区文件夹。
+本地服务默认仅监听 `127.0.0.1`，数据浏览与各类计算无需配置模型 API Key。预构建包的工作区默认保存在 `~/.pokemon-champions/workspace`，源码启动默认保存在当前启动目录下的 `storage/`，均可在「存储」页迁移位置；备份时先停止本地服务，再完整复制工作区文件夹。
 
-在线 AI 功能会把相关输入发送到服务端。本地工具虽然在你的电脑上运行，助手本身是否发送内容、发往哪里，仍由其模型服务和配置决定。
+使用 Quark Drive Web 的在线 AI 功能时，相关提问与队伍输入会发送至在线服务端处理；在本地运行技能或 Console 时，计算在你的电脑上完成，但 AI 助手自身的对话通信仍取决于你所选用的模型服务与客户端配置。
 
-更新本地版时，把完整新包解压到新目录。若曾把工作区放进旧程序目录，先迁出再删除旧目录。源码版更新后重新运行构建、启动脚本；不要只替换部分生成目录，以免混用不同版本。
+升级预构建本地包时，请将新版压缩包完整解压到新文件夹（若此前曾把工作区放在旧程序目录内，删除旧目录前请先迁出工作区）。源码版拉取更新后重新运行构建与启动脚本即可，切勿只覆盖单个生成目录以免混用不同版本的数据快照。
 
 ## 环境数据与下载
 
-技能日常查询读取随包附带的本地数据。环境会变化，使用前请核对页首或界面里的赛季、规则和快照日期，需要新数据时更新整套技能。单双打排名与使用率趋势图可在 **[Quark Drive Web](https://champion.mpan.top)** 与本地工作台中交互查看。KO 目标与威胁列表显示名次，不是使用率百分比；采集时间和覆盖范围也可能不同。
+页首徽章展示了当前随包技能数据的赛季、规则与更新日期。日常查询直接离线读取本地数据，单打与双打分别统计：随包环境使用率与衍生对位缓存对应当前赛季与规则（过往赛季环境归档保留在历史 GitHub Release 中），真实队伍库则按规则分区保存并在查询时严格按规则隔离。使用率与 KO 记录可能采集自不同日期（例如单打 KO 沿用同赛季较早快照），击倒与被击倒列表中的数字代表顺位名次而非胜率或单次击倒概率。
 
-[data-latest](https://github.com/pmwl0128/quark_drive_skills/releases/tag/data-latest) 滚动提供预构建的本地运行包 [Quark_Drive_Web.zip](https://github.com/pmwl0128/quark_drive_skills/releases/download/data-latest/Quark_Drive_Web.zip)，随完整发布替换。当前最新发行版本的 Skills 不会携带历史规则和数据（早期历史归档保留在过往 GitHub Release 中）。
+[data-latest](https://github.com/pmwl0128/quark_drive_skills/releases/tag/data-latest) 中的 `Quark_Drive_Web.zip` 会在每次完整版本发布时同步替换；仅刷新仓库技能数据时不会重打本地版压缩包，可在界面设置面板核对当前加载的数据日期。
 
-### 来源与致谢
+### 数据来源与致谢
 
-| 内容 | 来源 |
+| 类别 | 来源 |
 |---|---|
-| 环境数据 | 主源 [ChampionsBattleData](https://championsbattledata.com/)；双打 KO 源 [MetaRoll](https://metaroll.app/ladder)；[PokeChamp DB](https://pokechamdb.com/)、[GameWith](https://gamewith.jp/) 作备用。 |
-| 图鉴与名称 | [Serebii](https://www.serebii.net/)、[神奇宝贝百科](https://wiki.52poke.com/)、[PokéAPI](https://pokeapi.co/) |
-| 伤害计算 | 内置 [NCP VGC Damage Calculator](https://github.com/nerd-of-now/NCP-VGC-Damage-Calculator) 核心；[smogon/damage-calc](https://github.com/smogon/damage-calc) 独立核验 |
+| 环境数据 | [ChampionsBattleData](https://championsbattledata.com/) 提供使用率与常见配置；[MetaRoll](https://metaroll.app/ladder) 提供双打 KO 记录；[PokeChamp DB](https://pokechamdb.com/) 与 [GameWith](https://gamewith.jp/) 作为备用来源 |
+| 图鉴与译名 | [Serebii](https://www.serebii.net/)、[神奇宝贝百科（52Poke）](https://wiki.52poke.com/)、[PokéAPI](https://pokeapi.co/) |
+| 伤害计算内核 | 内置 [NCP VGC Damage Calculator](https://github.com/nerd-of-now/NCP-VGC-Damage-Calculator) 计算核心，并与 [smogon/damage-calc](https://github.com/smogon/damage-calc) 独立交叉核验 |
 | 单打队伍 | [ポケモン徹底攻略](https://yakkun.com/)、[OP.GG](https://op.gg/)、[GameWith](https://gamewith.jp/)、[Game8](https://game8.jp/)、[POCH](https://poch.ms/en) |
 | 双打队伍 | [Limitless](https://play.limitlesstcg.com/)、[Nimbasa City Post](https://www.nimbasacitypost.com/)、[VGCPastes / Pokepaste](https://pokepast.es/) |
+| 单双打构筑文章 | [PokeSol](https://pokesol.app/) |
 
-感谢公开数据和工具的作者、赛事组织者与社区贡献者。发布包只包含整理后的查询数据，不分发原始抓取缓存。
-
-特别感谢 [Silph Scope](https://silph-scope.com/) 在环境数据查询接口和队伍码查询方面提供的帮助。
-
-## 后续方向
-
-- 减少重复调用，改善不同助手完成建队流程的稳定性。
-- 继续改进队伍分析，让建议更能考虑对局中的选择和变化。
-- 改善在线加载和响应速度，按实际使用情况调整服务容量。
+感谢上述公开资料与工具的作者、赛事组织者及社区贡献者。公开版本仅分发整理脱敏后的查询表与衍生缓存，不包含原始抓取缓存。
 
 ## 许可
 
-项目采用 [MIT 许可](LICENSE)。NCP 计算器的上游许可保留在 `ncp-damage-calculator/references/upstream-LICENSE`，署名说明见 [NOTICE](NOTICE)。
+本项目采用 [MIT 许可证](LICENSE)。第三方组件许可与署名详见 [NCP 计算器上游许可](.agents/skills/ncp-damage-calculator/references/upstream-LICENSE)及 [NOTICE](NOTICE)。
 
-Pokémon 及相关角色名称是 Nintendo / Creatures Inc. / GAME FREAK inc. 的商标。本项目是非官方同人工具，与上述公司无关联，也未获其背书。
+Pokémon 及相关角色名称是 Nintendo / Creatures Inc. / GAME FREAK inc. 的商标。本项目为非官方爱好者工具，与上述公司无关联，亦未获其背书。

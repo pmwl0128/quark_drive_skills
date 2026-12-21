@@ -245,11 +245,6 @@ def validate_frontier_conditions(raw: Any, fmt: str, *, path: str = "conditions"
     }
 
 
-def _normalize_conditions(raw: dict[str, Any] | None, fmt: str) -> dict[str, Any]:
-    """Compatibility alias delegating to strict directional condition validation."""
-    return validate_frontier_conditions(raw, fmt)
-
-
 def _conds_for_damage_field(norm_conds: dict[str, Any], side: str) -> dict[str, Any]:
     """Build single-direction ncp damage field conditions (`side` is 'defending' or 'attacking').
 
@@ -740,6 +735,17 @@ def solve_decomposable_frontier(
                         hp, df, sd = b_ent[2]
                         atk, spa = o_ent[2]
                         dest.append(_make_pt(hp, atk, df, spa, sd, e, b_ent[3], o_ent[3], smask))
+            # Explicitly inject the minimum-SP feasible pair so SP-saving zero-regression points
+            # are preserved even when higher-SP points consume the full remaining budget.
+            if b_steps and o_steps and (b_steps[0] + o_steps[0]) <= rem:
+                b_ent, o_ent = b_tbl[b_steps[0]], o_tbl[o_steps[0]]
+                if b_ent is not None and o_ent is not None:
+                    pair = (b_ent[1], o_ent[1])
+                    if pair not in seen_pairs:
+                        seen_pairs.add(pair)
+                        hp, df, sd = b_ent[2]
+                        atk, spa = o_ent[2]
+                        dest.append(_make_pt(hp, atk, df, spa, sd, e, b_ent[3], o_ent[3], smask))
 
         for e in e_candidates:
             _combine_tables(e, bulk_all, off_all, bulk_steps, off_steps, all_candidates)
@@ -831,6 +837,15 @@ def solve_decomposable_frontier(
                         hp, df, sd = bk[cb][2]
                         atk, spa = off_keep[co][2]
                         preserve_both_candidates.append(_make_pt(hp, atk, df, spa, sd, e, bk[cb][3], off_keep[co][3], smask))
+                # Mirror Path 1: explicitly inject the minimum-SP feasible pair so SP-saving
+                # zero-regression points are not lost when higher-SP points fill `rem_e`.
+                min_cb = next((c for c, ent in enumerate(bk) if ent is not None), None)
+                min_co = next((c for c, ent in enumerate(off_keep) if ent is not None), None)
+                if min_cb is not None and min_co is not None and (min_cb + min_co) <= rem_e:
+                    b_ent, o_ent = bk[min_cb], off_keep[min_co]
+                    hp, df, sd = b_ent[2]
+                    atk, spa = o_ent[2]
+                    preserve_both_candidates.append(_make_pt(hp, atk, df, spa, sd, e, b_ent[3], o_ent[3], smask))
 
     frontier = _pareto_filter_3d(all_candidates, baseline_sps)
     anchored_frontier = _pareto_filter_3d(anchored_candidates, baseline_sps)
@@ -852,6 +867,49 @@ def solve_decomposable_frontier(
             rep_map[k] = {**pt, "labels": [label]}
         elif label not in rep_map[k]["labels"]:
             rep_map[k]["labels"].append(label)
+
+    # 0. Strictly dominating zero-regression improvements (keep EVERY baseline survive/KO/speed threshold)
+    base_total_sp = sum(baseline_sps)
+    strict_improve_cands = [
+        p for p in preserve_both_candidates
+        if p["preserves_survive"] and p["preserves_ko"] and p["preserves_speed"]
+        and (
+            p["survive_count"] > base_obj[0]
+            or p["ko_count"] > base_obj[1]
+            or p["outspeed_count"] > base_obj[2]
+            or p["total_sp"] < base_total_sp
+        )
+    ]
+    strict_improve_frontier = _pareto_filter_3d(strict_improve_cands, baseline_sps)
+    if strict_improve_cands:
+        if strict_improve_frontier:
+            _register(
+                "strict_improve",
+                _pick_best(
+                    strict_improve_frontier,
+                    lambda p: (p["survive_count"], p["ko_count"], p["outspeed_count"], -p["total_sp"], -_l1_dist(p["spread_tuple"], baseline_sps)),
+                ),
+            )
+            _register(
+                "strict_improve",
+                _pick_best(
+                    strict_improve_frontier,
+                    lambda p: (p["ko_count"], p["survive_count"], p["outspeed_count"], -p["total_sp"], -_l1_dist(p["spread_tuple"], baseline_sps)),
+                ),
+            )
+            _register(
+                "strict_improve",
+                _pick_best(
+                    strict_improve_frontier,
+                    lambda p: (p["outspeed_count"], p["survive_count"], p["ko_count"], -p["total_sp"], -_l1_dist(p["spread_tuple"], baseline_sps)),
+                ),
+            )
+        # Pick the lowest-SP zero-regression candidate BEFORE 3D Pareto pruning drops SP-savers.
+        sp_saver = _pick_best(
+            [p for p in strict_improve_cands if p["total_sp"] < base_total_sp],
+            lambda p: (-p["total_sp"], p["survive_count"], p["ko_count"], p["outspeed_count"], -_l1_dist(p["spread_tuple"], baseline_sps)),
+        )
+        _register("strict_improve", sp_saver)
 
     # 1. Max survive without dropping offense (preferring speed preservation first)
     po_keep_spe = [p for p in preserve_off_candidates if p["preserves_speed"]]
@@ -908,13 +966,27 @@ def solve_decomposable_frontier(
         if g_off and g_off["ko_count"] > max((r["ko_count"] for r in rep_map.values()), default=-1):
             _register("offense_frontier_ceiling", g_off)
 
-    representatives = list(rep_map.values())
+    representatives = []
+    for rep in rep_map.values():
+        is_strict = bool(
+            rep["preserves_survive"] and rep["preserves_ko"] and rep["preserves_speed"]
+            and (
+                rep["survive_count"] > base_obj[0]
+                or rep["ko_count"] > base_obj[1]
+                or rep["outspeed_count"] > base_obj[2]
+                or rep["total_sp"] < base_total_sp
+            )
+        )
+        if is_strict and "strict_improve" not in rep["labels"]:
+            rep["labels"] = ["strict_improve", *rep["labels"]]
+        representatives.append({**rep, "strict_dominating_baseline": is_strict})
     return {
         "baseline": baseline_pt,
         "anchor_e": target_anchor_e,
         "frontier": frontier,
         "anchored_frontier": anchored_frontier,
         "representatives": representatives,
+        "strict_improvement_count": len(strict_improve_frontier),
         "base_objective": base_obj,
     }
 
@@ -1095,6 +1167,7 @@ def pool_from_explicit_opponents(
     dex_fn: Callable,
     item_fn: Callable | None,
     cache: dict[str, Any] | None = None,
+    skip_uncached_species: bool = False,
 ) -> tuple[list[dict[str, Any]], dict[str, Any]]:
     """Build an opponent pool directly from explicit team-json member objects with completeness gating.
 
@@ -1112,6 +1185,7 @@ def pool_from_explicit_opponents(
     explicit_complete = 0
     species_fallback = 0
     skipped = 0
+    skipped_uncached_species: list[str] = []
 
     for idx, opp in enumerate(opponents):
         if not isinstance(opp, dict) or not (isinstance(opp.get("species"), str) and opp["species"].strip()
@@ -1137,36 +1211,53 @@ def pool_from_explicit_opponents(
 
         is_species_only = not (has_moves or has_ability or has_nature or has_spread or has_item)
         if is_species_only:
-            matched: list[dict[str, Any]] = []
-            for vid, entry in cache_sets.items():
-                if not isinstance(entry, dict):
-                    continue
-                run_form = entry.get("run_form") or entry.get("species")
-                if run_form != sp:
-                    continue
-                sps = entry.get("sps")
-                emoves = [m for m in (entry.get("moves") or []) if isinstance(m, str) and m]
-                if not isinstance(sps, dict) or not sps:
-                    skipped += 1
-                    continue
-                real_backed = entry.get("real_team_backed", True) is not False and entry.get("source") != "meta_only"
-                matched.append({
-                    "variant_id": f"fallback:{idx}:{vid}",
-                    "species": entry.get("species") or sp,
-                    "run_form": run_form,
-                    "ability": entry.get("ability"),
-                    "base_ability": entry.get("base_ability"),
-                    "item": entry.get("item"),
-                    "nature": entry.get("nature") or "Hardy",
-                    "sps": canonical_spread(sps),
-                    "moves": emoves if real_backed else [],
-                    "coverage": entry.get("coverage"),
-                    "is_modal": bool(entry.get("is_modal")),
-                    "usage_rank": idx + 1,
-                    "source": "opponent_cache_fallback",
-                    "has_real_moves": bool(emoves) and real_backed,
-                })
+            def _collect_cache_matches(match_by_species: bool) -> list[dict[str, Any]]:
+                nonlocal skipped
+                found: list[dict[str, Any]] = []
+                for vid, entry in cache_sets.items():
+                    if not isinstance(entry, dict):
+                        continue
+                    run_form = entry.get("run_form") or entry.get("species")
+                    if match_by_species:
+                        if entry.get("species") != sp:
+                            continue
+                    elif run_form != sp:
+                        continue
+                    sps = entry.get("sps")
+                    emoves = [m for m in (entry.get("moves") or []) if isinstance(m, str) and m]
+                    if not isinstance(sps, dict) or not sps:
+                        skipped += 1
+                        continue
+                    real_backed = entry.get("real_team_backed", True) is not False and entry.get("source") != "meta_only"
+                    found.append({
+                        "variant_id": f"fallback:{idx}:{vid}",
+                        "species": entry.get("species") or sp,
+                        "run_form": run_form,
+                        "ability": entry.get("ability"),
+                        "base_ability": entry.get("base_ability"),
+                        "item": entry.get("item"),
+                        "nature": entry.get("nature") or "Hardy",
+                        "sps": canonical_spread(sps),
+                        "moves": emoves if real_backed else [],
+                        "coverage": entry.get("coverage"),
+                        "is_modal": bool(entry.get("is_modal")),
+                        "usage_rank": idx + 1,
+                        "source": "opponent_cache_fallback",
+                        "has_real_moves": bool(emoves) and real_backed,
+                    })
+                return found
+
+            # Prefer exact battle run_form first; if absent (e.g. Golisopod whose retained cache
+            # sets all Mega-evolve into Mega Golisopod), fall back to matching canonical species.
+            matched = _collect_cache_matches(match_by_species=False)
             if not matched:
+                matched = _collect_cache_matches(match_by_species=True)
+            if not matched:
+                if skip_uncached_species:
+                    skipped += 1
+                    if sp not in skipped_uncached_species:
+                        skipped_uncached_species.append(sp)
+                    continue
                 raise ValueError(
                     f"opponents[{idx}] ({sp}) is species-only and has no retained build in opponent_cache; "
                     f"supply complete set (moves, ability, nature, spread)"
@@ -1220,6 +1311,13 @@ def pool_from_explicit_opponents(
         })
         explicit_complete += 1
 
+    if not pool:
+        if skipped_uncached_species:
+            raise ValueError(
+                "no evaluable opponents remained in opponent pool "
+                f"(no retained build in opponent_cache for: {', '.join(skipped_uncached_species)})"
+            )
+        raise ValueError("no evaluable opponents remained in opponent pool")
     if explicit_complete and species_fallback:
         src_label = "explicit+opponent_cache_fallback"
     elif species_fallback:
@@ -1227,14 +1325,18 @@ def pool_from_explicit_opponents(
     else:
         src_label = "explicit"
     v_min, v_max = _species_variant_span(pool)
+    evaluated_opponents = explicit_complete + species_fallback
     return pool, {
         "source": src_label,
         "top_k": len(opponents),
+        "requested_opponents": len(opponents),
+        "evaluated_opponents": evaluated_opponents,
         "variants_evaluated": len(pool),
         "skipped_variants": skipped,
         "species_count": len({r["species"] for r in pool}),
         "explicit_complete_count": explicit_complete,
         "species_only_fallback_count": species_fallback,
+        **({"skipped_uncached_species": skipped_uncached_species} if skipped_uncached_species else {}),
         "variants_per_species_min": v_min,
         "variants_per_species_max": v_max,
     }
@@ -2053,6 +2155,44 @@ def _eval_point_on_scenario(
     return dmask, omask, smask
 
 
+def _action_coupled_summary(dmask: int, omask: int, smask: int, sc: dict[str, Any]) -> dict[str, Any]:
+    """Speed-order coupled offense/defense ledger (zero extra NCP, TR-aware via smask).
+
+    - `first_strike_ko_count`: opponent variants we act before AND reach `ko_tier`.
+    - `slower_exposure_count`: opponent variants that act before or tie us AND break survival
+      on at least one checked move (going faster removes a threat from slower exposure).
+    - `slower_survive_count`: opponent variants that act before or tie us AND we survive all
+      checked moves.
+    """
+    opp_off = sc["opp_off_items"]
+    first_strike_ko = sum(
+        1 for idx, oi in enumerate(opp_off)
+        if ((omask >> idx) & 1) and ((smask >> oi["opp_idx"]) & 1)
+    )
+    def_by_opp: dict[int, list[int]] = {}
+    for idx, it in enumerate(sc["ordered_def_items"]):
+        def_by_opp.setdefault(it["opp_idx"], []).append(idx)
+    slower_total = 0
+    slower_survive = 0
+    slower_exposure = 0
+    for o_idx, d_indices in def_by_opp.items():
+        if (smask >> o_idx) & 1:
+            continue
+        slower_total += 1
+        if all((dmask >> d_idx) & 1 for d_idx in d_indices):
+            slower_survive += 1
+        else:
+            slower_exposure += 1
+    return {
+        "first_strike_ko_count": first_strike_ko,
+        "first_strike_ko_total": len(opp_off),
+        "slower_survive_count": slower_survive,
+        "slower_exposure_count": slower_exposure,
+        "slower_total": slower_total,
+        "trick_room": bool((sc.get("norm_conds") or {}).get("trick_room", False)),
+    }
+
+
 def _species_summary(dmask: int, omask: int, smask: int, sc: dict[str, Any]) -> dict[str, int]:
     """Species-level observed floor: a species counts only when ALL its retained checks/variants pass."""
     d_masks = sc["def_species_masks"]
@@ -2660,8 +2800,11 @@ def scan_frontier(
     damage_batch_fn: Callable[[list[dict[str, Any]]], list[dict[str, Any]]],
     speed_batch_fn: Callable[[list[dict[str, Any]]], list[dict[str, Any]]] | None = None,
     all_opponent_moves: bool = False,
+    preset: str | None = None,
 ) -> dict[str, Any]:
     """Run the 66-SP speed-conditioned decomposable Pareto frontier scan for one team member."""
+    if preset is not None and preset not in ("all", "improve"):
+        raise ValueError("preset must be 'all' or 'improve'")
     raw_fmt = fmt if fmt is not None else team.get("format") or "double"
     fmt_battle = str(raw_fmt).strip().lower()
     if fmt_battle not in ("single", "double"):
@@ -2759,6 +2902,12 @@ def scan_frontier(
         solved["baseline"]["spe_mask"],
         primary_sc,
     )
+    base_coupled = _action_coupled_summary(
+        solved["baseline"]["def_mask"],
+        solved["baseline"]["off_mask"],
+        solved["baseline"]["spe_mask"],
+        primary_sc,
+    )
 
     # Parallel scenarios (explicit + auto-detected dual-Mega / self-weather / self-terrain)
     extra_defs: list[dict[str, Any]] = []
@@ -2795,8 +2944,32 @@ def scan_frontier(
             damage_batch_fn=damage_batch_fn,
         )
         cand_species = _species_summary(pt["def_mask"], pt["off_mask"], pt["spe_mask"], sc_data)
+        cand_coupled = _action_coupled_summary(pt["def_mask"], pt["off_mask"], pt["spe_mask"], sc_data)
+        # Always judge strict zero-regression dominance against the PRIMARY (original nature) baseline,
+        # never against an alternate nature's own base_sps mask.
+        base_pt = solved["baseline"]
+        preserves_primary = (
+            (pt["def_mask"] & base_pt["def_mask"]) == base_pt["def_mask"]
+            and (pt["off_mask"] & base_pt["off_mask"]) == base_pt["off_mask"]
+            and (pt["spe_mask"] & base_pt["spe_mask"]) == base_pt["spe_mask"]
+        )
+        strict_dom = bool(
+            preserves_primary
+            and (
+                pt["survive_count"] > base_pt["survive_count"]
+                or pt["ko_count"] > base_pt["ko_count"]
+                or pt["outspeed_count"] > base_pt["outspeed_count"]
+                or pt["total_sp"] < base_pt["total_sp"]
+            )
+        )
+        labels = list(pt.get("labels") or [])
+        if strict_dom and "strict_improve" not in labels:
+            labels = ["strict_improve", *labels]
+        elif not strict_dom and "strict_improve" in labels:
+            labels = [lb for lb in labels if lb != "strict_improve"]
         out: dict[str, Any] = {
-            "labels": list(pt.get("labels") or []),
+            "labels": labels,
+            "strict_dominating_baseline": strict_dom,
             "spread": pt["spread"],
             "total_sp": pt["total_sp"],
             "nature": cand_nature,
@@ -2818,6 +2991,12 @@ def scan_frontier(
                 "survive": cand_species["survive_count"] - base_species["survive_count"],
                 "ko": cand_species["ko_count"] - base_species["ko_count"],
                 "outspeed": cand_species["outspeed_count"] - base_species["outspeed_count"],
+            },
+            "action_coupled": cand_coupled,
+            "action_coupled_deltas": {
+                "first_strike_ko": cand_coupled["first_strike_ko_count"] - base_coupled["first_strike_ko_count"],
+                "slower_exposure": cand_coupled["slower_exposure_count"] - base_coupled["slower_exposure_count"],
+                "slower_survive": cand_coupled["slower_survive_count"] - base_coupled["slower_survive_count"],
             },
             "flip_ledger": ledger,
         }
@@ -2856,9 +3035,12 @@ def scan_frontier(
             out["scenario_results"] = sc_results
         return out
 
+    raw_reps = solved["representatives"]
+    if preset == "improve":
+        raw_reps = [pt for pt in raw_reps if pt.get("strict_dominating_baseline")]
     representatives = [
         _format_candidate(pt, primary_sc, cur_nature, include_scenarios=True)
-        for pt in solved["representatives"]
+        for pt in raw_reps
     ]
     frontier_points = [
         {
@@ -2898,10 +3080,15 @@ def scan_frontier(
                 speed_coupled_off_reqs=n_sc["speed_coupled_off_reqs"],
                 anchor_e=n_anchor_e,
             )
-            branch_reps = [
+            formatted_branch = [
                 _format_candidate(pt, n_sc, cn["nature"], include_scenarios=False)
-                for pt in n_solved["representatives"][:3]
+                for pt in n_solved["representatives"]
             ]
+            if preset == "improve":
+                formatted_branch = [r for r in formatted_branch if r.get("strict_dominating_baseline")]
+            branch_reps = formatted_branch[:3]
+            if preset == "improve" and not branch_reps:
+                continue
             nature_branches.append({
                 **cn,
                 "frontier_count": len(n_solved["frontier"]),
@@ -2974,7 +3161,23 @@ def scan_frontier(
         notes.append("Nature branches are subsidiary opportunity-cost options; review lost_* entries in each branch's flip_ledger before adopting.")
     if resolved_pool_summary.get("species_only_fallback_count"):
         note_codes.append("species_only_cache_fallback")
-        notes.append("Species-only opponent entries were expanded from exact battle-form retained builds in opponent_cache (source=opponent_cache_fallback).")
+        notes.append("Species-only opponent entries were expanded from retained builds in opponent_cache (exact battle-form first, canonical species fallback when absent; source=opponent_cache_fallback).")
+    skipped_uncached = resolved_pool_summary.get("skipped_uncached_species")
+    if isinstance(skipped_uncached, list) and skipped_uncached:
+        note_codes.append("field_pool_uncached_species_skipped")
+        eval_n = resolved_pool_summary.get("evaluated_opponents")
+        if eval_n is None:
+            eval_n = int(resolved_pool_summary.get("explicit_complete_count", 0)) + int(
+                resolved_pool_summary.get("species_only_fallback_count", 0)
+            )
+        req_n = resolved_pool_summary.get("requested_opponents") or resolved_pool_summary.get("top_k") or (
+            eval_n + len(skipped_uncached)
+        )
+        notes.append(
+            f"Omitted {len(skipped_uncached)} uncached species-only field-pool opponent(s) with no retained build "
+            f"in opponent_cache ({', '.join(skipped_uncached)}); actual coverage: {eval_n}/{req_n} bucket entries "
+            f"({resolved_pool_summary.get('species_count', 0)} species / {resolved_pool_summary.get('variants_evaluated', 0)} variants)."
+        )
     if primary_sc["pruning_stats"].get("skipped_offense_hp_moves"):
         note_codes.append("offense_hp_moves_skipped")
         notes.append("HP-dependent offensive moves (e.g. Final Gambit / Super Fang / Ruination) are excluded from the decoupled offense axis.")
@@ -3025,6 +3228,8 @@ def scan_frontier(
             "outspeed_count": solved["baseline"]["outspeed_count"],
             "outspeed_total": len(primary_sc["opponent_pool"]),
             "species_summary": base_species,
+            "action_coupled": base_coupled,
+            "strict_improvement_count": int(solved.get("strict_improvement_count", 0)),
         },
         "representatives": representatives,
         "frontier_points": frontier_points,
@@ -3068,6 +3273,19 @@ def format_frontier_md(doc: dict[str, Any]) -> str:
         ),
         f"- {i18n.t('tn_frontier_unit', variants=doc['pool_summary'].get('variants_evaluated', 0), species=doc['pool_summary'].get('species_count', 0))}",
     ]
+    skipped_uncached = doc["pool_summary"].get("skipped_uncached_species")
+    if isinstance(skipped_uncached, list) and skipped_uncached:
+        eval_n = doc["pool_summary"].get("evaluated_opponents")
+        if eval_n is None:
+            eval_n = int(doc["pool_summary"].get("explicit_complete_count", 0)) + int(
+                doc["pool_summary"].get("species_only_fallback_count", 0)
+            )
+        req_n = doc["pool_summary"].get("requested_opponents") or doc["pool_summary"].get("top_k") or (
+            eval_n + len(skipped_uncached)
+        )
+        lines.append(
+            f"- {i18n.t('tn_frontier_skipped_uncached', count=len(skipped_uncached), names=', '.join(skipped_uncached), covered=eval_n, requested=req_n, species=doc['pool_summary'].get('species_count', 0), variants=doc['pool_summary'].get('variants_evaluated', 0))}"
+        )
     if doc["conditions"].get("trick_room"):
         lines.append(f"- **{i18n.t('tn_frontier_trick_room')}**")
 

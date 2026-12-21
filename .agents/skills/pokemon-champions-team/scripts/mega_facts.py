@@ -2,10 +2,11 @@
 """Mega-registration facts shared by landscape, frame, slate and checkpoint.
 
 The distribution and its modal/common/minority/rare labels are descriptive facts over an observed
-sample, never a strength score or a legality rule.  Slate may use a reliable observed distribution as
-an explicit conformance gate: a candidate outside the common observed lanes needs a declared basis,
-while ``off_meta`` or an explicit user posture remains an escape.  The battle rule stays selection-side:
-a registered team may carry several Mega options, but at most one can Mega Evolve in a battle.
+sample, never a strength score, a legality rule, or a statistical elimination gate.  Only an
+explicit user ``mega_posture`` is a hard composition constraint; observed distributions surface
+sample counts, shares and uncertainty as reference evidence while optional ``mega_deviation``
+rationale remains informational.  The battle rule stays selection-side: a registered team may carry
+several Mega options, but at most one can Mega Evolve in a battle.
 """
 from __future__ import annotations
 
@@ -115,12 +116,13 @@ def assess_registration(count: int, distribution: dict[str, Any] | None, *,
                         mega_posture: str | None = None,
                         meta_conformance: str | None = None,
                         deviation_declared: bool = False) -> dict[str, Any]:
-    """Assess one candidate against user posture or a reliable observed reference.
+    """Assess one candidate against explicit user posture or an observed reference distribution.
 
-    This emits an explainable relation and gate facts only.  It never calls a count "better" and never
-    makes a legal/illegal verdict.  Explicit user posture is a hard composition constraint; otherwise
-    reliable observed minority/rare lanes need a declared deviation under the default ``proven`` view.
+    Emits explainable relation facts only; never calls a count "better" and never makes a
+    legal/illegal verdict.  Explicit user posture is a hard composition constraint; observed
+    distributions are descriptive reference facts (never ``hard_conflict``).
     """
+    del meta_conformance  # kept in signature for caller compatibility; observed distribution never gates
     bucket = mega_count_bucket(count)
     posture = mega_posture or "environment"
     if posture != "environment":
@@ -160,7 +162,6 @@ def assess_registration(count: int, distribution: dict[str, Any] | None, *,
         relation = "minority"
     else:
         relation = "rare"
-    requires = meta_conformance != "off_meta" and relation in {"minority", "rare"}
     return {
         "registered_mega_count": count,
         "bucket": bucket,
@@ -169,7 +170,7 @@ def assess_registration(count: int, distribution: dict[str, Any] | None, *,
         "observed_share": ref["bucket_shares"][bucket],
         "reliable": True,
         "reference": ref,
-        "requires_deviation_ack": requires,
+        "requires_deviation_ack": False,
         "deviation_declared": deviation_declared,
-        "hard_conflict": bool(requires and not deviation_declared),
+        "hard_conflict": False,
     }

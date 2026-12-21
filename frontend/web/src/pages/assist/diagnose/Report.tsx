@@ -11,14 +11,19 @@ import { optionalAssistKey, useAssistT } from "../messages.ts";
 import { useNavigate } from "react-router-dom";
 import { useDamageText } from "../../../lib/damageText.tsx";
 import { useAbilitiesByName, useOppSets } from "../../../hooks.ts";
-import { readTeamMembers, stashCalcTeams, stashDamageFill, stashMatchupFill, teamToCalcMembers } from "../../../lib/team.ts";
+import { readTeamMembers, stashCalcTeams, stashDamageFill, stashMatchupFill, stashTuneFill, teamToCalcMembers } from "../../../lib/team.ts";
 import { MemberHover, slugify, useMemberProse, useMemberSets } from "../../../components/team/MonChip.tsx";
 import type { TeamMemberish } from "../../../lib/team.ts";
 import { useProseRenderer } from "../../../lib/prose.tsx";
-import { TeamCard } from "../../../components/team/TeamCard.tsx";
+import { TeamCard, type ExtraExport } from "../../../components/team/TeamCard.tsx";
+import { buildDiagnoseSheet, renderBringSheetMarkdown } from "../../../lib/bringSheet.ts";
+import { saveMarkdown } from "../../../lib/download.ts";
+import type { AssistSnapshot } from "../../../lib/runRecords.ts";
 import { HintButton } from "../../../components/HintButton.tsx";
 import { setMember } from "../../../components/BuildPicker.tsx";
 import { KeepMonButton } from "../../../components/KeepMonButton.tsx";
+import { useSharedT } from "../../../components/messages.ts";
+import { useEntityLabels } from "../../../lib/entityLabels.ts";
 
 /** The diagnosed team's members by species, for the chips below that name one of them. */
 const MemberSets = createContext<(species: string) => TeamMemberish | undefined>(() => undefined);
@@ -430,9 +435,16 @@ function ModePressure({ report }: { report: DiagnoseFactsDto }) {
   );
 }
 
-function ReportView({ report, onAdopt }: { report: DiagnoseFactsDto; onAdopt?: (card: DiagnosisChangeCardDto) => void }) {
+function ReportView({ report, onAdopt, onSaveCandidate, recordId, snapshot, saveSource }: {
+  report: DiagnoseFactsDto; onAdopt?: (card: DiagnosisChangeCardDto) => void;
+  onSaveCandidate?: (card: DiagnosisChangeCardDto) => void;
+  recordId?: string; snapshot?: AssistSnapshot; saveSource?: string;
+}) {
   const t = useAssistT();
-  const { adapter } = useRuntime();
+  const { lang } = useLang();
+  const sharedT = useSharedT();
+  const labels = useEntityLabels();
+  const { adapter, can } = useRuntime();
   const navigate = useNavigate();
   const prose = useProseRenderer();
   const memberProse = useMemberProse(report.team);
@@ -533,7 +545,24 @@ function ReportView({ report, onAdopt }: { report: DiagnoseFactsDto; onAdopt?: (
               : <li>{t("diag.warningGeneric")}</li>}
           </ul>
         )}
-        <TeamCard team={report.team} keepOrigin="diagnose" badges={
+        <TeamCard team={report.team} keepOrigin="diagnose" saveSource={saveSource} extraExports={(() => {
+          const items: ExtraExport[] = [{
+            label: sharedT("sheet.download"),
+            hint: lang === "zh" ? "含五元组水印、速度线与静态 CHECK 承担" : lang === "ja" ? "5要素・素早さ・静的CHECK担当付き" : "Includes 5-tuple watermark, speeds & static CHECK duty",
+            run: () => {
+              const sheet = buildDiagnoseSheet(report, snapshot);
+              saveMarkdown(renderBringSheetMarkdown(sheet, lang), `bring-sheet_diagnose_${teamFormat}_${sheet.inputDigest.slice(0, 8)}.md`);
+            },
+          }];
+          if (recordId) {
+            items.push({
+              label: sharedT("sheet.print"),
+              hint: sharedT("sheet.printHint"),
+              run: () => navigate(`/sheet/diagnose/${recordId}`),
+            });
+          }
+          return items;
+        })()} badges={
           <div className="builder-badges">
             <span className={valid ? "badge-ok" : unknown ? "badge-note" : "badge-err"}>
               {valid ? "✓ " : unknown ? "? " : "✗ "}
@@ -541,6 +570,15 @@ function ReportView({ report, onAdopt }: { report: DiagnoseFactsDto; onAdopt?: (
             </span>
           </div>
         } actions={<>
+          {can("team.tune") && (
+            <HintButton hint={t("team.sendTuneHint")} onClick={() => {
+              stashTuneFill({
+                team: report.team,
+                label: report.analysis?.goal || t("actual.source.diagnose"),
+              });
+              navigate("/calc?tab=tune");
+            }}>{t("team.sendTune")}</HintButton>
+          )}
           <HintButton hint={t("team.sendCalcHint")}
             onClick={() => {
               stashCalcTeams({ format: teamFormat,
@@ -556,7 +594,7 @@ function ReportView({ report, onAdopt }: { report: DiagnoseFactsDto; onAdopt?: (
       </div>
       <Summary report={report} />
       <div className="diag-grid">
-      {report.assistance && <ChangeCards assistance={report.assistance} format={teamFormat} onAdopt={onAdopt} />}
+      {report.assistance && <ChangeCards assistance={report.assistance} format={teamFormat} onAdopt={onAdopt} onSaveCandidate={onSaveCandidate} />}
 
       {/* Opt-in LLM reading — a decorated aside; the deterministic report stands alone. */}
       {report.explanation && (
@@ -815,17 +853,186 @@ function ReportView({ report, onAdopt }: { report: DiagnoseFactsDto; onAdopt?: (
           </tbody>
         </table>
         <div className="diag-signals">
-          <p className="muted diag-note">{t("diag.compressionHint")}</p>
-          {report.roles.members.map((m) => (
-            <div key={m.species} className="gate-detail-row">
-              <SpeciesChips names={[m.species]} />
-              <span className="muted">{m.signals.length
-                ? m.signals.map((signal, i) => <span key={`${signal}-${i}`}>{i > 0 ? " · " : ""}{signalText(signal)}</span>)
-                : "—"}</span>
-            </div>
-          ))}
+          {report.checks?.slotDuty ? (() => {
+            const duty = report.checks.slotDuty;
+            const signalsBySpecies = new Map(report.roles.members.map((m) => [m.species, m.signals]));
+            const un = duty.unassessed;
+            const unParts = [
+              un.allC0.length ? t("diag.slotDuty.allC0").replace("{n}", String(un.allC0.length)) : null,
+              un.incomplete.length ? t("diag.slotDuty.incomplete").replace("{n}", String(un.incomplete.length)) : null,
+              un.megaConflict.length ? t("diag.slotDuty.megaConflict").replace("{n}", String(un.megaConflict.length)) : null,
+              un.pickSizeInsufficient.length ? t("diag.slotDuty.pickInsufficient").replace("{n}", String(un.pickSizeInsufficient.length)) : null,
+            ].filter(Boolean);
+            return (
+              <>
+                <div className="gate-detail-row">
+                  <strong>{t("diag.slotDuty.title")}</strong>
+                  <span className="muted num">
+                    {t("diag.slotDuty.denom")
+                      .replace("{considered}", String(duty.opponentsConsidered))
+                      .replace("{total}", String(duty.opponentsTotal))}
+                    {unParts.length > 0 ? ` · ${unParts.join(" · ")}` : ""}
+                  </span>
+                </div>
+                <table className="data-table diag-table">
+                  <thead>
+                    <tr>
+                      <th>{t("diag.slotDuty.member")}</th>
+                      <th>{t("diag.slotDuty.roles")}</th>
+                      <th>{t("diag.slotDuty.duty")}</th>
+                    </tr>
+                  </thead>
+                  <tbody>
+                    {duty.members.map((dm) => {
+                      const sigs = signalsBySpecies.get(dm.species) ?? [];
+                      return (
+                        <tr key={`${dm.slot}-${dm.species}`}>
+                          <td><SpeciesChips names={[dm.species]} /></td>
+                          <td>
+                            <span className="muted">
+                              {sigs.length > 0
+                                ? sigs.map((signal, i) => (
+                                    <span key={`${signal}-${i}`}>{i > 0 ? " · " : ""}{signalText(signal)}</span>
+                                  ))
+                                : "—"}
+                            </span>
+                          </td>
+                          <td>
+                            {dm.unassigned ? (
+                              <span className="muted">{t("diag.slotDuty.unassigned")}</span>
+                            ) : dm.essentialCount === 0 && dm.eligibleCount === 0 ? (
+                              <span className="muted">{t("diag.slotDuty.none")}</span>
+                            ) : (
+                              <div className="diag-duty-cell">
+                                {dm.essentialCount > 0 && (
+                                  <div>
+                                    <span className="badge-ok">{t("diag.slotDuty.essential").replace("{n}", String(dm.essentialCount))}</span>{" "}
+                                    <SpeciesChips names={dm.essentialOpponents.slice(0, 6)} opponent />
+                                    {dm.essentialOpponents.length > 6 && (
+                                      <span className="muted num"> +{dm.essentialOpponents.length - 6}</span>
+                                    )}
+                                  </div>
+                                )}
+                                {dm.eligibleCount > 0 && (
+                                  <div>
+                                    <span className="badge-note">{t("diag.slotDuty.eligible").replace("{n}", String(dm.eligibleCount))}</span>{" "}
+                                    <SpeciesChips names={dm.eligibleOpponents.slice(0, 6)} opponent />
+                                    {dm.eligibleOpponents.length > 6 && (
+                                      <span className="muted num"> +{dm.eligibleOpponents.length - 6}</span>
+                                    )}
+                                  </div>
+                                )}
+                              </div>
+                            )}
+                          </td>
+                        </tr>
+                      );
+                    })}
+                  </tbody>
+                </table>
+                <p className="muted diag-note">
+                  {t("diag.slotDuty.note").replace("{pick}", String(duty.pickSize))}
+                </p>
+              </>
+            );
+          })() : (
+            <>
+              <p className="muted diag-note">{t("diag.compressionHint")}</p>
+              {report.roles.members.map((m) => (
+                <div key={m.species} className="gate-detail-row">
+                  <SpeciesChips names={[m.species]} />
+                  <span className="muted">{m.signals.length
+                    ? m.signals.map((signal, i) => <span key={`${signal}-${i}`}>{i > 0 ? " · " : ""}{signalText(signal)}</span>)
+                    : "—"}</span>
+                </div>
+              ))}
+            </>
+          )}
         </div>
       </div>}
+      {(report.observedDeathProfile || report.checks?.koRouted || (report.checks?.koCheckDivergences?.length ?? 0) > 0) && (
+        <div className="panel builder-result diag-section wide">
+          <h2>{t("diag.ko.section")}</h2>
+          {report.observedDeathProfile && (
+            <div className="diag-ko-death">
+              {report.observedDeathProfile.physicalShare != null && report.observedDeathProfile.specialShare != null && (
+                <p className="num">
+                  {t("diag.ko.deathSplit")
+                    .replace("{n}", String(report.observedDeathProfile.membersWithData))
+                    .replace("{total}", String(report.observedDeathProfile.membersTotal))
+                    .replace("{phys}", String(Math.round(report.observedDeathProfile.physicalShare * 100)))
+                    .replace("{spec}", String(Math.round(report.observedDeathProfile.specialShare * 100)))}
+                </p>
+              )}
+              {report.observedDeathProfile.sharedFatalMoves.length > 0 && (
+                <div>
+                  <p className="muted diag-note"><strong>{t("diag.ko.sharedMoves")}</strong></p>
+                  <table className="data-table diag-table">
+                    <tbody>
+                      {report.observedDeathProfile.sharedFatalMoves.map((mv) => (
+                        <tr key={mv.name}>
+                          <td>
+                            {mv.type && <TypeBadge type={mv.type} iconOnly />}{" "}
+                            <strong>{displayName(mv, lang)}</strong>{" "}
+                            <span className="muted num">({mv.memberCount} · ~{mv.avgPct ?? 0}%)</span>
+                          </td>
+                          <td>
+                            <SpeciesChips names={mv.exposedMembers.map((em) => em.species)} />
+                          </td>
+                        </tr>
+                      ))}
+                    </tbody>
+                  </table>
+                </div>
+              )}
+            </div>
+          )}
+          {report.checks?.koRouted && report.checks.koRouted.byOpponent.length > 0 && (
+            <div className="diag-ko-routed">
+              <h3>{t("diag.ko.routedTitle")}</h3>
+              <p className="muted diag-note">{t("diag.ko.routedNote")}</p>
+              <table className="data-table diag-table">
+                <tbody>
+                  {report.checks.koRouted.byOpponent.map((row) => (
+                    <tr key={row.opponent}>
+                      <td>
+                        <SpeciesChips names={[row.opponent]} opponent />{" "}
+                        {row.usageRank != null && <span className="muted num">#{row.usageRank}</span>}
+                      </td>
+                      <td>
+                        <span className={`diag-grade diag-grade-${row.observedFloor ?? "unknown"}`}>
+                          {row.observedFloor ?? "?"}
+                        </span>
+                      </td>
+                      <td className="muted">
+                        ← <SpeciesChips names={row.triggeredBy} />{" "}
+                        {row.minKoedByPos != null && <span className="num">(KO#{row.minKoedByPos})</span>}
+                      </td>
+                    </tr>
+                  ))}
+                </tbody>
+              </table>
+            </div>
+          )}
+          {report.checks?.koCheckDivergences && report.checks.koCheckDivergences.length > 0 && (
+            <div className="diag-ko-divs">
+              <h3>{t("diag.ko.divTitle")}</h3>
+              <p className="muted diag-note">{t("diag.ko.divNote")}</p>
+              <ul>
+                {report.checks.koCheckDivergences.map((div) => (
+                  <li key={div.opponent}>
+                    <SpeciesChips names={[div.opponent]} opponent />{" "}
+                    <span className={`diag-grade diag-grade-${div.staticFloor}`}>{div.staticFloor}</span>{" "}
+                    <span className="muted">
+                      ↔ {div.affectedMembers.map((am) => `${labels.mon(am.member)} (KO←#${am.koedByPos ?? "?"})`).join(lang === "en" ? ", " : "、")}
+                    </span>
+                  </li>
+                ))}
+              </ul>
+            </div>
+          )}
+        </div>
+      )}
       </div>
     </MemberSets.Provider>
   );

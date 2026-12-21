@@ -631,6 +631,11 @@ MESSAGES: dict[str, dict[str, str]] = {
         "ja": '集計単位：保持された相手構成ごと（防御は物理/特殊の最大脅威）；括弧内は種族全構成の観測下限',
         "en": 'Counting unit: per retained opponent variant (defense per phys/spec category); species all-variant floor in parentheses',
     },
+    'tn_frontier_skipped_uncached': {
+        "zh": '缺算披露：跳过无对手缓存配置的 {count} 个物种（{names}）；实际覆盖 {covered}/{requested} 项（{species} 种 / {variants} 套配置）',
+        "ja": '未計算の開示：キャッシュ型のない {count} 種族を除外（{names}）；実カバー {covered}/{requested} 件（{species} 種族 / {variants} 構成）',
+        "en": 'Uncached omissions: skipped {count} species with no retained cache build ({names}); actual coverage {covered}/{requested} entries ({species} species / {variants} variants)',
+    },
     'tn_frontier_trick_room': {"zh": '戏法空间生效：同优先度下慢速先动（面板速度数值不变）', "ja": 'トリックルーム適用：同優先度で遅い方が先制（素早さ実数値は不変）', "en": 'Trick Room active: slower acts first at equal priority (numeric Speed unchanged)'},
     'tn_frontier_reps': {"zh": '语义帕累托代表点', "ja": '意味ラベル付きパレート代表点', "en": 'Pareto Representatives'},
     'tn_frontier_natures': {"zh": '性格变更附属分支（含机会成本）', "ja": '性格変更ブランチ（機会コスト明示）', "en": 'Subsidiary Nature Branches (Opportunity Cost)'},

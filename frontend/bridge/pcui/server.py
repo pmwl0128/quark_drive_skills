@@ -26,14 +26,21 @@ from starlette.staticfiles import StaticFiles
 
 from . import mappers
 from .capabilities import assemble
-from .paths import META_DATA
+from .local_reuse import (
+    LOCAL_CLI_OP_MAX_BYTES,
+    LocalReuseError,
+    dex_data_digest,
+    validate_cli_op_request,
+    verify_server_identity,
+)
+from .paths import META_DATA, SKILLS_ROOT
 from .security import COOKIE_NAME, Security
 from .session_gates import gate_artifacts
 from .store import Conflict, NotFound, Store
 from .team_diagnose import validate_team
 from .team_matchup import MatchupInputError, run_actual_matchup
 from .team_tune import TuneInputError, run_team_tune, run_team_tune_frontier
-from .worker import WorkerError, WorkerPool
+from .worker import WorkerError, WorkerPool, WorkerTimeoutError
 
 MAX_BODY = 2 * 1024 * 1024
 LOCAL_REPLAY_SESSION_IDLE_TTL_SECONDS = 7 * 24 * 3600
@@ -131,12 +138,12 @@ TEAM_OPS = {"parse", "validate", "diagnose", "matchup", "select", "repset", "obs
             "landscape", "search", "show", "oppmatrix", "topmeta", "frame",
             "slate-evaluate", "fill", "tune", "replace", "vocab", "schema", "review", "try",
             "type-matchup", "rules-facts", "speed-ladder", "counters", "ko-scan", "scenario",
-            "threshold", "code", "team-code", "code-status", "image-ocr"}
+            "threshold", "code", "team-code", "code-status", "image-ocr", "field-buckets"}
 # Session-op fields team.py treats as LOCAL FILE PATHS. The bridge never forwards client
 # strings here (arbitrary-file read, §4.3); clients send inline JSON and the bridge
 # materializes it into controlled temp files.
 TEAM_FILE_FIELDS = ("file", "context", "frame_output", "seen_teams", "set",
-                    "conditions", "changes", "focus", "opponents")
+                    "conditions", "changes", "focus", "opponents", "field_pool")
 
 
 def _raw_or_error(doc: Any) -> Any:
@@ -272,8 +279,8 @@ def create_app(store: Store, pool: WorkerPool, security: Security,
     ko_trend_cache: dict[str, tuple[float, dict, dict[str, Any]]] = {}
     oppcache_cache: dict[str, tuple[float, Any]] = {}   # "format:view" -> (mtime, mapped DTO)
     learners_cache: dict[str, Any] = {"doc": None}      # read-only dex data: build once per process
-    # format -> (mtime, raw KO doc, row-by-slug, mapped per-Pokemon DTOs)
-    ko_cache: dict[str, tuple[float, dict, dict, dict[str, Any]]] = {}
+    # format -> ((ko_mtime, rk_mtime), raw KO doc, row-by-slug, mapped DTOs, ko_index, usage_ranks)
+    ko_cache: dict[str, tuple[tuple[float, float], dict, dict, dict[str, Any], dict | None, dict[str, int]]] = {}
     # format -> (input mtimes, {docs, mapped rankings by scope, mapped details by slug})
     top_meta_cache: dict[str, tuple[tuple, dict[str, Any]]] = {}
     # format -> ((details mtime, ko mtime), facets DTO)
@@ -483,6 +490,8 @@ def create_app(store: Store, pool: WorkerPool, security: Security,
             body_limit = 32 * 1024 * 1024
         elif request.url.path in ("/api/team/ocr", "/api/local/replay-stream/v1/diagnose-frame"):
             body_limit = 6 * 1024 * 1024
+        elif request.url.path == "/api/local/cli-op":
+            body_limit = LOCAL_CLI_OP_MAX_BYTES
         else:
             body_limit = MAX_BODY
         if length is not None and length > body_limit:
@@ -528,9 +537,38 @@ def create_app(store: Store, pool: WorkerPool, security: Security,
     async def bootstrap():
         return {"ok": True}
 
+    def _capabilities_data_generation() -> str:
+        """Fast stat-only generation stamp over shipped skill data so in-place data refreshes
+        invalidate cached capabilities instead of serving stale fingerprints."""
+        parts: list[str] = []
+        scan_dirs = (
+            SKILLS_ROOT / "pokemon-champions-meta" / "data",
+            SKILLS_ROOT / "pokemon-champions-dex" / "data",
+            SKILLS_ROOT / "pokemon-champions-team" / "data" / "teams",
+            SKILLS_ROOT / "pokemon-champions-team" / "data" / "opponent_cache",
+            SKILLS_ROOT / "pokemon-champions-team" / "data" / "top_meta",
+            SKILLS_ROOT / "ncp-damage-calculator" / "scripts",
+            SKILLS_ROOT / "ncp-damage-calculator" / "scripts" / "script_res",
+        )
+        for directory in scan_dirs:
+            if not directory.is_dir():
+                continue
+            try:
+                for p in sorted(directory.iterdir(), key=lambda x: x.name):
+                    if not p.is_file() or p.name.endswith(("-wal", "-shm", "-journal")):
+                        continue
+                    if p.suffix not in (".json", ".jsonl", ".sqlite", ".js"):
+                        continue
+                    st = p.stat()
+                    parts.append(f"{p.relative_to(SKILLS_ROOT).as_posix()}:{st.st_mtime_ns}:{st.st_size}")
+            except OSError:
+                continue
+        return "|".join(parts)
+
     async def assembled_capabilities() -> dict:
-        async with caps_lock:                  # assembled once; the lock stops two concurrent
-            if state["capabilities"] is None:  # first requests from each running the full pass
+        async with caps_lock:                  # assembled once per data generation; the lock stops
+            gen = _capabilities_data_generation()
+            if state["capabilities"] is None or state.get("capabilities_gen") != gen:
                 report: dict[str, Any] = {}
                 caps = await asyncio.to_thread(
                     assemble, pool, deployment_id, None, report)
@@ -541,6 +579,7 @@ def create_app(store: Store, pool: WorkerPool, security: Security,
                 if battle_log_box.get("mounted") and "battle.log" not in caps.get("capabilities", []):
                     caps = {**caps, "capabilities": [*caps.get("capabilities", []), "battle.log"]}
                 state["capabilities"] = caps
+                state["capabilities_gen"] = gen
                 state["projection_stale"] = bool(report.get("projectionStale"))
         return state["capabilities"]
 
@@ -790,18 +829,23 @@ def create_app(store: Store, pool: WorkerPool, security: Security,
             if not path.exists():
                 return None
             mtime = path.stat().st_mtime
+            rk_path = META_DATA / f"ranking_{season}_{format}.json"
+            rk_mtime = rk_path.stat().st_mtime if rk_path.exists() else 0.0
+            cache_key = (mtime, rk_mtime)
             cached = ko_cache.get(format)
-            if cached is None or cached[0] != mtime:
+            if cached is None or cached[0] != cache_key:
                 doc = json.loads(path.read_text(encoding="utf-8"))
                 by_slug = {r.get("slug") or mappers.slugify(r["pokemon_en"]): r
                            for r in doc.get("rows") or []}
-                cached = (mtime, doc, by_slug, {})
+                ranks = _usage_ranks(season, format)
+                ko_idx = mappers.build_ko_index(doc, ranks)
+                cached = (cache_key, doc, by_slug, {}, ko_idx, ranks)
                 ko_cache[format] = cached
             row = cached[2].get(slug)
             if row is None:
                 return None
             if slug not in cached[3]:
-                cached[3][slug] = mappers.map_ko(cached[1], row, _usage_ranks(season, format))
+                cached[3][slug] = mappers.map_ko(cached[1], row, cached[5], ko_index=cached[4])
             return cached[3][slug]
 
         try:
@@ -830,6 +874,17 @@ def create_app(store: Store, pool: WorkerPool, security: Security,
             cached = (stamp, {"docs": docs, "ranking": {}, "detail": {}})
             top_meta_cache[format] = cached
         return cached[1] if cached[1]["docs"] is not None else None
+
+    @app.get("/api/meta/field-buckets")
+    async def meta_field_buckets(format: str = "double"):
+        if format not in ("single", "double"):
+            raise HTTPException(400, "format must be single|double")
+
+        def _load() -> Any:
+            current = json.loads((META_DATA / "current.json").read_text(encoding="utf-8"))["current"]
+            return mappers.build_field_buckets_dto(format, current.get("rule"))
+
+        return await asyncio.to_thread(_load)
 
     @app.get("/api/meta/top-ranking")
     async def meta_top_ranking(format: str, scope: str = "season"):
@@ -1131,30 +1186,23 @@ def create_app(store: Store, pool: WorkerPool, security: Security,
             if session_id:
                 activity[session_id] = run
                 publish("activity", {"sessionId": session_id})
-            import tempfile
             inputs: list[dict[str, bytes]] = []
-            with tempfile.TemporaryDirectory() as tmp:
-                tmp_dir = Path(tmp)
-                spec_ops: list[dict] = []
-                for i, op in enumerate(ops):
-                    out = dict(op)
-                    materialized: dict[str, bytes] = {}
-                    for field in TEAM_FILE_FIELDS:
-                        value = out.get(field)
-                        if value is None:
-                            continue
-                        if not isinstance(value, (dict, list)):
-                            raise HTTPException(400, f"ops[{i}].{field} must be inline JSON, not a path")
-                        path = tmp_dir / f"op{i}-{field}.json"
-                        materialized[field] = json.dumps(value, ensure_ascii=False).encode("utf-8")
-                        path.write_bytes(materialized[field])
-                        out[field] = str(path)
-                    spec_ops.append(out)
-                    inputs.append(materialized)
-                spec = tmp_dir / "session.json"
-                spec.write_text(json.dumps(spec_ops, ensure_ascii=False), encoding="utf-8")
-                doc = await asyncio.to_thread(
-                    pool.request_json, "team", ["session", str(spec)], None, TEAM_TIMEOUT)
+            spec_ops: list[dict] = []
+            for i, op in enumerate(ops):
+                out = dict(op)
+                materialized: dict[str, bytes] = {}
+                for field in TEAM_FILE_FIELDS:
+                    value = out.get(field)
+                    if value is None:
+                        continue
+                    if not isinstance(value, (dict, list)):
+                        raise HTTPException(400, f"ops[{i}].{field} must be inline JSON, not a path")
+                    materialized[field] = json.dumps(value, ensure_ascii=False).encode("utf-8")
+                spec_ops.append(out)
+                inputs.append(materialized)
+            spec_json = json.dumps(spec_ops, ensure_ascii=False, separators=(",", ":"))
+            doc = await asyncio.to_thread(
+                pool.request_json, "team", ["session", "--spec", "-"], spec_json, TEAM_TIMEOUT)
             if not isinstance(doc, list) or len(doc) != len(ops):
                 raise HTTPException(502, "operator returned an incomplete batch")
             if session_id:
@@ -1182,6 +1230,108 @@ def create_app(store: Store, pool: WorkerPool, security: Security,
                 else:
                     run.update(state="failed", ended=time.time())
                 publish("activity", {"sessionId": session_id})
+
+    @app.post("/api/local/cli-op")
+    async def local_cli_op(request: Request):
+        """Local-only CLI reuse endpoint (frontend/design.md §4.1).
+
+        Never mounted in `online/server.py`. Strictly requires BOTH loopback bind/origin AND the
+        user-private `X-PCUI-Secret` (blocking browser access and non-loopback binds), checks
+        protocol/workspace/data/dex/calc identity, and accepts ONLY whitelisted read-only operators
+        with bounded inline JSON payloads.
+        """
+        client_host = (request.client.host if request.client else "").strip().lower()
+        if (
+            allow_any_host
+            or not security.host_allowed(request.headers.get("host"))
+            or (client_host and client_host not in ("127.0.0.1", "::1", "localhost", "testclient"))
+        ):
+            raise HTTPException(
+                403,
+                {"error": {"code": "loopback_required", "message": "/api/local/cli-op is restricted to loopback binds"}},
+            )
+        if not security.is_cli(request.headers.get("x-pcui-secret")):
+            raise HTTPException(
+                403,
+                {"error": {"code": "forbidden", "message": "local CLI authorization required"}},
+            )
+        raw_body = await request.body()
+        if len(raw_body) > LOCAL_CLI_OP_MAX_BYTES:
+            raise HTTPException(
+                413,
+                {"error": {"code": "body_too_large", "limit": LOCAL_CLI_OP_MAX_BYTES}},
+            )
+        try:
+            body = json.loads(raw_body.decode("utf-8"))
+        except Exception:
+            raise HTTPException(
+                400,
+                {"error": {"code": "bad_input", "message": "invalid JSON body"}},
+            ) from None
+        try:
+            op, params, identity = validate_cli_op_request(body)
+        except LocalReuseError as exc:
+            raise HTTPException(
+                exc.status,
+                {"error": {"code": exc.code, "message": str(exc)}},
+            ) from None
+
+        caps = await assembled_capabilities()
+        live_dex_digest = await asyncio.to_thread(dex_data_digest)
+        server_ws_id = workspace.identity if workspace is not None else None
+        mismatches = verify_server_identity(
+            identity,
+            caps,
+            server_workspace_id=server_ws_id,
+            server_dex_digest=live_dex_digest,
+        )
+        env = caps.get("environment") or {}
+        expected_summary = {
+            "webProtocolVersion": caps.get("webProtocolVersion"),
+            "deploymentId": caps.get("deploymentId"),
+            "season": env.get("season"),
+            "rule": env.get("rule"),
+            "calcEngineDigest": env.get("calcEngineDigest"),
+            "sourceFingerprints": env.get("sourceFingerprints"),
+            "dexDataDigest": live_dex_digest,
+            **({"workspaceId": server_ws_id} if server_ws_id is not None else {}),
+        }
+        if mismatches:
+            raise HTTPException(
+                409,
+                {
+                    "error": {
+                        "code": "identity_mismatch",
+                        "message": "local daemon identity does not match caller",
+                        "mismatches": mismatches,
+                        "expected": expected_summary,
+                    }
+                },
+            )
+
+        # Defensive ordering: `op` is placed LAST even though `validate_cli_op_request` already
+        # rejects `"op"` inside `params`, ensuring whitelist override is structurally impossible.
+        spec_op = {**params, "op": op}
+        spec_json = json.dumps([spec_op], ensure_ascii=False, separators=(",", ":"))
+        try:
+            doc = await asyncio.to_thread(
+                pool.request_json, "team", ["session", "--spec", "-"], spec_json, TEAM_TIMEOUT,
+            )
+        except WorkerTimeoutError as exc:
+            raise HTTPException(504, {"error": {"code": "timeout", "message": str(exc)}}) from None
+        except WorkerError as exc:
+            raise HTTPException(502, {"error": {"code": "worker_failed", "message": str(exc)}}) from None
+        except (json.JSONDecodeError, ValueError):
+            raise HTTPException(
+                502,
+                {"error": {"code": "bad_gateway", "message": "team operator produced no parseable output"}},
+            ) from None
+        if not isinstance(doc, list) or len(doc) != 1 or not isinstance(doc[0], dict):
+            raise HTTPException(
+                502,
+                {"error": {"code": "bad_gateway", "message": "operator returned an incomplete response"}},
+            )
+        return {"ok": True, "op": op, "identity": expected_summary, "entry": doc[0]}
 
     @app.post("/api/team/code")
     async def team_code_import(body: dict):
@@ -1237,7 +1387,7 @@ def create_app(store: Store, pool: WorkerPool, security: Security,
         try:
             return await asyncio.to_thread(run_actual_matchup, pool, body)
         except MatchupInputError as exc:
-            raise HTTPException(400, str(exc)) from exc
+            raise HTTPException(400, exc.detail()) from exc
         except HTTPException:
             raise
         except Exception as exc:
@@ -1427,6 +1577,25 @@ def create_app(store: Store, pool: WorkerPool, security: Security,
         revision = body.get("revision")
         if not kind or not isinstance(payload, str) or not isinstance(revision, int):
             raise HTTPException(400, "kind, payload (string), revision (int) required")
+        if kind == "answer-audit":
+            raise HTTPException(400, "answer-audit is legacy read-only; use explicit delivery instead")
+        if kind == "delivery":
+            from .session_views import validate_delivery_payload
+            try:
+                sess = store.get_session(session_id)
+            except NotFound:
+                raise HTTPException(404, "session not found")
+            if sess["revision"] != revision:
+                changes = store.changes_since_revision(session_id, revision)
+                raise HTTPException(409, {"expected": revision, "actual": sess["revision"],
+                                          "changedKinds": list(dict.fromkeys(e["kind"] for e in changes))})
+            try:
+                parsed = json.loads(payload)
+            except ValueError:
+                raise HTTPException(400, "delivery payload must be valid JSON")
+            err = validate_delivery_payload(parsed, heads=sess["heads"], expected_revision=revision)
+            if err:
+                raise HTTPException(400, err)
         try:
             return store.append_artifact(session_id, kind, payload.encode("utf-8"), revision)
         except NotFound:
@@ -1477,10 +1646,19 @@ def create_app(store: Store, pool: WorkerPool, security: Security,
     replay_handles: dict[str, Any] | None = None
     local_stream_handles: dict[str, Any] | None = None
     if replay_enabled:
-        from .online.replay_routes import install_replay_routes
-        from .replay_stream_routes import install_local_replay_stream_routes
-
-        from .replay.session_store import ReplaySessionStore
+        try:
+            from .online.replay_routes import install_replay_routes
+            from .replay_stream_routes import install_local_replay_stream_routes
+            from .replay.session_store import ReplaySessionStore
+        except ModuleNotFoundError as exc:
+            if exc.name and exc.name.startswith((
+                "pcui.replay", "pcui.replay_stream_routes", "pcui.online.replay_routes",
+            )):
+                raise RuntimeError(
+                    "private replay modules are not included in this public build "
+                    "(disable enable_replay / PCUI_ENABLE_REPLAY_API)"
+                ) from None
+            raise
 
         # Single-user Console: a battle stays open in the workbench for hours (live capture, then
         # review), so sessions only leave by LRU, not by the public API's 30-minute idle expiry.

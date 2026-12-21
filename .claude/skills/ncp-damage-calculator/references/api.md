@@ -6,7 +6,9 @@ authoritative: run `python scripts/ncp-calc-api.py schema` and
 preferred runtime with `python -m pip install -r requirements.txt`. The Python CLIs host the vendored
 NCP JavaScript in-process via `quickjs-ng` — no Node needed; without it the
 same Python entries automatically delegate to the Node CLIs `node scripts/ncp-calc-api.js`, whose
-calculation/query results are identical. Each `schema` truthfully names its own runtime entry.)
+calculation/query results are identical. Each `schema` truthfully names its own runtime entry. NCP is
+the single-frame damage, speed, and recovery-aware KO authority for Champions; missing or out-of-scope
+mechanics report explicit errors or unknown states rather than silently substituting another engine.)
 
 ## Contents
 

@@ -179,21 +179,23 @@ def team_from_showdown(text: str) -> Team:
 # --------------------------------------------------------------------------- #
 
 def parse_text(text: str) -> Team:
-    stripped = text.lstrip()
+    cleaned = text.lstrip("\ufeff")
+    stripped = cleaned.lstrip()
     if stripped.startswith("{"):
-        return team_from_dict(json.loads(text))
-    return team_from_showdown(text)
+        return team_from_dict(json.loads(cleaned))
+    return team_from_showdown(cleaned)
 
 
 def load_team(source: str | Path | dict[str, Any]) -> Team:
     if isinstance(source, dict):
         return team_from_dict(source)
     if isinstance(source, str):
-        stripped = source.lstrip()
-        if "\n" in source or (stripped.startswith("{") and not Path(source).exists()):
-            return parse_text(source)
+        cleaned = source.lstrip("\ufeff")
+        stripped = cleaned.lstrip()
+        if "\n" in cleaned or (stripped.startswith("{") and not Path(source).exists()):
+            return parse_text(cleaned)
     p = Path(source)
-    return parse_text(p.read_text(encoding="utf-8"))
+    return parse_text(p.read_text(encoding="utf-8-sig"))
 
 
 # --------------------------------------------------------------------------- #
@@ -237,10 +239,6 @@ class BuildContext:
     #    role: name|[names], min_speed: int, answer: species|[species]}
     replace: dict[str, Any] = field(default_factory=dict)            # L3 replace-impact:
     #   {member: "<species to remove>", with: <full team-json member: species + set>}
-    direct_final: bool = False                  # checkpoint: user explicitly delegated final convergence
-    skip_checkpoint: bool = False               # checkpoint: explicit orchestration override
-    checkpoint_required: bool = False           # user requested an intermediate choice before continuing
-    frame_required: bool = False                # build-flow slate must carry a frame receipt/binding
 
 
 def context_from_dict(d: dict[str, Any]) -> BuildContext:
@@ -264,10 +262,6 @@ def context_from_dict(d: dict[str, Any]) -> BuildContext:
         goals=[dict(g) for g in (d.get("goals") or [])],
         need=dict(d.get("need") or {}),
         replace=dict(d.get("replace") or {}),
-        direct_final=d.get("direct_final") is True,
-        skip_checkpoint=d.get("skip_checkpoint") is True,
-        checkpoint_required=d.get("checkpoint_required") is True,
-        frame_required=d.get("frame_required") is True,
     )
 
 
@@ -275,7 +269,8 @@ def load_context(source: str | Path | dict[str, Any]) -> BuildContext:
     if isinstance(source, dict):
         return context_from_dict(source)
     if isinstance(source, str):
-        stripped = source.lstrip()
+        cleaned = source.lstrip("\ufeff")
+        stripped = cleaned.lstrip()
         if stripped.startswith("{") and not Path(source).exists():
-            return context_from_dict(json.loads(source))
-    return context_from_dict(json.loads(Path(source).read_text(encoding="utf-8")))
+            return context_from_dict(json.loads(cleaned))
+    return context_from_dict(json.loads(Path(source).read_text(encoding="utf-8-sig")))

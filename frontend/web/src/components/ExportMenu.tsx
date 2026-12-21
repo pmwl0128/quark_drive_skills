@@ -26,7 +26,7 @@ export interface ExtraExport {
   run: () => void;
 }
 
-export function ExportMenu({ text, textHint, shot, fileName, exclude, extra, imageOptions,
+export function ExportMenu({ text, textHint, shot, fileName, exclude, extra, extras, imageOptions,
   prepareShot, imageWidth, onExportActiveChange, className = "" }: {
   /** The text to copy; read when chosen. */
   text: string | (() => string);
@@ -37,6 +37,7 @@ export function ExportMenu({ text, textHint, shot, fileName, exclude, extra, ima
   /** Selector of parts of `shot` the picture leaves out (the menu's own button row). */
   exclude?: string;
   extra?: ExtraExport;
+  extras?: ExtraExport[];
   imageOptions?: ReactNode;
   /** Optional offscreen export layout. Dispose it even if capture or download fails. */
   prepareShot?: (node: HTMLElement) => { node: HTMLElement; dispose: () => void };
@@ -129,13 +130,13 @@ export function ExportMenu({ text, textHint, shot, fileName, exclude, extra, ima
             <b>{t("team.export.text")}</b>
             {textHint && <small>{textHint}</small>}
           </button>
-          {extra && (
-            <button type="button" role="menuitem" className="team-export-row"
-                    onClick={() => { pop.setOpen(false); extra.run(); }}>
-              <b>{extra.label}</b>
-              <small>{extra.hint}</small>
+          {[...(extra ? [extra] : []), ...(extras ?? [])].map((item, idx) => (
+            <button key={`${item.label}-${idx}`} type="button" role="menuitem" className="team-export-row"
+                    onClick={() => { pop.setOpen(false); item.run(); }}>
+              <b>{item.label}</b>
+              <small>{item.hint}</small>
             </button>
-          )}
+          ))}
           <div className="team-export-sep" role="separator" />
           <div className="team-export-cap"><span>{t("team.export.image")}</span>{imageOptions}</div>
           {EXPORT_SCALES.map((scale) => (

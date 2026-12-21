@@ -4,7 +4,7 @@ import { usePopover } from "./lib/popover.ts";
 import { useSpriteMode, chooseSpriteMode } from "./lib/spriteMode.ts";
 import "./settings.css";
 import { IconAdjustmentsHorizontal, IconChevronRight, IconClock, IconUsers, IconX } from "@tabler/icons-react";
-import { Component, Suspense, lazy, useEffect, useRef, useState, type ComponentType, type ReactNode } from "react";
+import { Component, Suspense, lazy, useEffect, useLayoutEffect, useRef, useState, type ComponentType, type ReactNode } from "react";
 import { Link, Navigate, NavLink, Route, Routes, useLocation } from "react-router-dom";
 import { signalAppReady } from "./appReady.ts";
 import { BRAND_LOGO } from "./assets/icons.ts";
@@ -13,7 +13,8 @@ import { LibraryDockButton } from "./components/LibraryDockButton.tsx";
 import { SiteFooter } from "./components/SiteFooter.tsx";
 import { ThemeToggle } from "./components/ThemeToggle.tsx";
 import { useThemePreference, type ThemePreference } from "./lib/theme.ts";
-import { usePalette } from "./lib/palette.ts";
+import { TACTICAL_BUILD, setSkin, useSkin } from "./lib/skin.ts";
+import { ShellNavContext } from "./lib/shellNav.ts";
 import { LibraryWorkspaceProvider, useLibraryWorkspace } from "./lib/library/workspace.tsx";
 import { LangContext, detectLang, saveLang, useLang, useT, type Lang } from "./i18n.ts";
 import { HomePage } from "./pages/HomePage.tsx";
@@ -64,6 +65,8 @@ const MatchupPage = lazy(() => loadMatchupPage().then((m) => ({ default: m.Match
 const CalcPage = lazy(() => loadCalcPage().then((m) => ({ default: m.CalcPage })));
 const AssistantPage = lazy(() => loadAssistantPage().then((m) => ({ default: m.AssistantPage })));
 const TeamsPage = lazy(() => loadTeamsPage().then((m) => ({ default: m.TeamsPage })));
+// Non-navigation lazy print route for P3b pre-match Bring Sheet (zero entry-chunk impact).
+const BringSheetPage = lazy(() => import("./pages/BringSheetPage.tsx").then((m) => ({ default: m.BringSheetPage })));
 // The environment search pages without their own fall back to, and the library dock (with the storage
 // code under it), are fetched on intent — a hover or focus of their entry — and open without a wait.
 const MetaSearch = preloadable(() => import("./components/MetaSearch.tsx").then((m) => ({ default: m.MetaSearch })));
@@ -225,7 +228,8 @@ function LibraryDockLayer() {
 }
 
 function Shell({ theme, setTheme }: { theme: ThemePreference; setTheme: (theme: ThemePreference) => void }) {
-  const [palette, setPalette] = usePalette();
+  const skin = useSkin();
+  const tactical = TACTICAL_BUILD && skin === "tq";
   const topbar = useRef<HTMLElement>(null);
   useEffect(() => {
     const node = topbar.current;
@@ -268,6 +272,16 @@ function Shell({ theme, setTheme }: { theme: ThemePreference; setTheme: (theme: 
     observer.observe(bar);
     return () => observer.disconnect();
   }, [pathname]);
+  // The bar's sections in order, read back from the bar itself, so a page header can carry its
+  // section's number (tactical skin) without a second copy of the bar's visibility rules.
+  const [navOrder, setNavOrder] = useState<readonly string[]>([]);
+  useLayoutEffect(() => {
+    const bar = nav.current;
+    if (!bar) return;
+    const next = Array.from(bar.children, (el) => el.getAttribute("href")
+      ?? (el.classList.contains("nav-battle-trigger") ? "/battle" : ""));
+    setNavOrder((prev) => (prev.length === next.length && prev.every((v, i) => v === next[i]) ? prev : next));
+  });
   const showAssistant = (can("team.validate") && !!adapter.diagnose)
     || (can("llm.qa") && !!adapter.qa)
     || (can("llm.builder") && !!adapter.builder);
@@ -305,12 +319,14 @@ function Shell({ theme, setTheme }: { theme: ThemePreference; setTheme: (theme: 
         </div>
       </div>
       <div className="qd-setting"><span>{t("theme.selector")}</span><ThemeToggle theme={theme} onChange={setTheme} /></div>
-      <div className="qd-setting"><span>{t("settings.palette")}</span>
-        <div role="group" aria-label={t("settings.palette")} className="qd-palette">
-          {(["cool", "warm"] as const).map((id) => <button key={id} type="button" aria-pressed={palette === id}
-            onClick={() => setPalette(id)}><i className={`qd-palette-swatch ${id}`} aria-hidden />{t(`settings.palette.${id}`)}</button>)}
+      {TACTICAL_BUILD && (
+        <div className="qd-setting"><span>{t("settings.skin")}</span>
+          <div role="group" aria-label={t("settings.skin")}>
+            {(["tq", "classic"] as const).map((id) => <button key={id} type="button" aria-pressed={skin === id}
+              onClick={() => setSkin(id)}>{t(`settings.skin.${id}`)}</button>)}
+          </div>
         </div>
-      </div>
+      )}
       {battleMediaBase && battleMedia3d !== false && (
         <div className="qd-setting"><span>{t("settings.sprite")}</span>
           <div role="group" aria-label={t("settings.sprite")}>
@@ -355,6 +371,7 @@ function Shell({ theme, setTheme }: { theme: ThemePreference; setTheme: (theme: 
           <img src={BRAND_LOGO} alt="" aria-hidden />
           {/* The desktop client is plain "Quark Drive", like its window title and installer. */}
           <span className="logo-text">Quark Drive{adapter.desktop ? null : <>{" "}<span className="logo-sub">{adapter.runtime === "local" ? "Console" : "Web"}</span></>}</span>
+          {tactical && <small className="logo-tag" aria-hidden>{adapter.runtime === "local" ? "LOCAL OPS TERMINAL" : "WEB TERMINAL"}</small>}
         </Link>
         <nav ref={nav} aria-label={t("a11y.primaryNav")}>
           {showBasic && <NavItem to="/ranking" label={t("nav.ranking")} preload={loadRankingPage} />}
@@ -390,6 +407,15 @@ function Shell({ theme, setTheme }: { theme: ThemePreference; setTheme: (theme: 
             <NavItem to="/battles" label={t("nav.battleLog")} preload={showBattleLog ? loadReplayPage : loadShowdownLog} />
           )}
         </nav>
+        {tactical && (
+          <dl className="tq-tele" aria-label={t("shell.telemetry")} title={capabilities.deploymentId}>
+            <div><dt>SEASON</dt><dd>{capabilities.environment.season}</dd></div>
+            <div><dt>RULE</dt><dd>{capabilities.environment.rule}</dd></div>
+            {capabilities.environment.asOf && (
+              <div><dt>DATA</dt><dd>{capabilities.environment.asOf.slice(5).replace("-", ".")}</dd></div>
+            )}
+          </dl>
+        )}
         {adapter.desktop ? (
           <Suspense fallback={null}><DesktopMenu desktop={adapter.desktop}>{preferences}</DesktopMenu></Suspense>
         ) : (
@@ -435,6 +461,7 @@ function Shell({ theme, setTheme }: { theme: ThemePreference; setTheme: (theme: 
       </header>
       <LibraryDockLayer />
       <FallbackSearch />
+      <ShellNavContext.Provider value={navOrder}>
       <main id="main-content" className="content" tabIndex={-1}>
         <StorageFailureNotice />
         {can("team.uep") && adapter.sessions ? <Suspense fallback={null}><ConnectionNotice /></Suspense> : null}
@@ -481,6 +508,7 @@ function Shell({ theme, setTheme }: { theme: ThemePreference; setTheme: (theme: 
           {ClientAdminPage && adapter.clientUsersAdmin && (
             <Route path="/admin/clients" element={<ClientAdminPage />} />
           )}
+          <Route path="/sheet/:kind/:recordId" element={<BringSheetPage />} />
           <Route path="*" element={<MissingRoute />} />
           </Routes>
           {!battleHere && <FirstScreenReady />}
@@ -494,6 +522,7 @@ function Shell({ theme, setTheme }: { theme: ThemePreference; setTheme: (theme: 
           </div>
         )}
       </main>
+      </ShellNavContext.Provider>
       <SiteFooter />
     </div>
   );

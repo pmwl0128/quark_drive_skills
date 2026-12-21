@@ -4,7 +4,11 @@ __pycache__/
 node_modules/
 frontend/web/dist/
 frontend/web/public/projection/
+frontend/web/public/.projection.*
 frontend/protocol/dist/
+storage/
+frontend/storage/
+.cache/
 
 # Generated archives ship on the rolling data-latest release, not in Git history.
 *.zip

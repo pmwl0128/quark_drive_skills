@@ -2,7 +2,8 @@
  * lazily-imported uep chunk behind the team.uep capability; the online runtime never
  * downloads it. Sessions start from the same form as the Console home, and the list follows the
  * bridge's feed: a new session, an assistant's artifact or a reconnect re-reads it. */
-import { UEP_GATE_KINDS, type SessionDto } from "@pokemon-champions/protocol";
+import type { SessionDto } from "@pokemon-champions/protocol";
+import { orderSessionKinds } from "./kinds.tsx";
 import { IconArrowRight } from "@tabler/icons-react";
 import { useMemo, useState } from "react";
 import { Link, useSearchParams } from "react-router-dom";
@@ -37,10 +38,11 @@ function matches(filter: Filter, session: SessionDto): boolean {
 }
 
 
-/** How far the gate sequence got: one tick per gate kind the session has produced. */
+/** Compact artifact ticks: one active tick per artifact kind the session has actually produced. */
 export function GateTicks({ session }: { session: SessionDto }) {
-  return <span className="gate-ticks" aria-hidden>{UEP_GATE_KINDS.map((kind) =>
-    <i key={kind} className={session.heads[kind] ? "on" : ""} />)}</span>;
+  const kinds = orderSessionKinds(session.heads);
+  return <span className="gate-ticks" aria-hidden>{kinds.map((kind) =>
+    <i key={kind} className="on" title={kind} />)}</span>;
 }
 
 export function SessionChips({ session }: { session: SessionDto }) {

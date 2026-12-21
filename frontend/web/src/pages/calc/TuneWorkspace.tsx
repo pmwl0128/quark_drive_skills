@@ -82,7 +82,7 @@ export function TuneWorkspace({ dex, natures, items, onRailApi }: {
     baselineOf } = roster;
   // The build session a team was handed over from, if any: its team-level fields ride along with
   // every solve. (The roster itself was filled from it once, by the provider.)
-  const fill = useRef(takeTuneFill()).current;
+  const fill = useRef(roster.draft ? null : takeTuneFill()).current;
 
   const [hits, setHits] = useState<Hits>(1);
   const [target, setTarget] = useState<GoalTarget>("guaranteed");

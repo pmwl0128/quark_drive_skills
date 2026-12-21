@@ -67,4 +67,5 @@ export const useLocalT = defineMessages({
   workspaceBody: { zh: "队伍、宝可梦、计算结果和 AI 会话都保存在这个文件夹。备份时先停止本地服务，再复制整个文件夹。", en: "Teams, Pokémon, results and AI sessions live in this folder. To back up, stop the local service and copy the whole folder.", ja: "チーム、ポケモン、計算結果、AIセッションはこのフォルダに保存されます。バックアップ時はローカルサービスを止めてからフォルダごとコピーしてください。" },
   workspaceBodyApp: { zh: "队伍、宝可梦和计算结果都保存在这个文件夹。备份时先退出客户端，再复制整个文件夹。", en: "Teams, Pokémon and results live in this folder. To back up, quit the client and copy the whole folder.", ja: "チーム、ポケモン、計算結果はこのフォルダに保存されます。バックアップ時はクライアントを終了してからフォルダごとコピーしてください。" },
   workspaceManage: { zh: "更改位置或迁移", en: "Move or change location", ja: "場所の変更・移行" },
+  fieldTitle: { zh: "当前环境前列", en: "Front line now", ja: "現在の環境上位" },
 });

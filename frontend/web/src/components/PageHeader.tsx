@@ -1,4 +1,6 @@
 import type { ReactNode } from "react";
+import { TACTICAL_BUILD, useTactical } from "../lib/skin.ts";
+import { useSectionMark } from "../lib/shellNav.ts";
 
 export function PageHeader({
   title,
@@ -18,8 +20,15 @@ export function PageHeader({
    * The lead is not part of it: it sits under the ruled header and scrolls away with the page. */
   sticky?: boolean;
 }) {
+  const skinOn = useTactical();
+  const mark = useSectionMark();
+  const tactical = TACTICAL_BUILD && skinOn;
+  // The tactical skin sets the header as a banner: the section's number as an outlined ghost, and an
+  // English caption under the title. Both are decoration, hidden from assistive technology.
+  const caption = tactical && mark.caption ? <span className="page-caption" aria-hidden>{mark.caption}</span> : null;
   const header = (
     <header className={`page-header${sticky ? " page-header-sticky" : ""}${className ? ` ${className}` : ""}`}>
+      {tactical && mark.index && <span className="page-index" aria-hidden>{mark.index}</span>}
       <div className="page-heading-row">
         {titleAside ? (
           <div className="page-title-group">
@@ -27,6 +36,7 @@ export function PageHeader({
             {titleAside}
           </div>
         ) : <h1 className="page-title">{title}</h1>}
+        {caption}
         {children && <div className="page-heading-actions">{children}</div>}
       </div>
       {!sticky && description && <p className="page-lead">{description}</p>}

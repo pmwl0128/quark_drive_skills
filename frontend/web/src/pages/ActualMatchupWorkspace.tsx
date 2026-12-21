@@ -1,4 +1,4 @@
-import type { ActualMatchupResponseDto, FormatId, TeamDoc, TeamMemberDoc } from "@pokemon-champions/protocol";
+import type { ActualMatchupResponseDto, ActualOpponentsDto, BattleConditionsDto, FieldBucketDto, FormatId, TeamDoc, TeamMemberDoc } from "@pokemon-champions/protocol";
 import { ActualMatchupResponseDtoSchema } from "@pokemon-champions/protocol";
 import { lazy, Suspense, useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { IconFileImport, IconHistory } from "@tabler/icons-react";
@@ -6,10 +6,16 @@ import { CalcRail, type CalcRailApi, type CalcRailTarget } from "../components/C
 import { RailHandle, useSideRail } from "../components/SideRail.tsx";
 import { SegmentedControl } from "../components/SegmentedControl.tsx";
 import { useAsync, useDexIndex } from "../hooks.ts";
+import {
+  bucketSpeciesCount, deleteCustomBucket, estimateBucketTargets, loadCustomBuckets, saveCustomBucket,
+  serializeBucketToText, type SavedCustomBucket,
+} from "../lib/fieldBuckets.ts";
 import { parseTeamInput } from "../lib/parseTeamInput.ts";
-import { useLang } from "../i18n.ts";
+import { displayName, useLang } from "../i18n.ts";
+import { matchupError } from "./matchup/errors.ts";
 import { useMatchupT } from "./matchup/messages.ts";
-import { readTeamMembers, takeMatchupFill, type TeamMemberish } from "../lib/team.ts";
+import { formatTeamPlainText, readTeamMembers, takeMatchupFill, type TeamMemberish } from "../lib/team.ts";
+import { TeamImageImport } from "../components/library/TeamImageImport.tsx";
 import { useRuntime } from "../runtime/context.tsx";
 import { useTransferT } from "../lib/library/transferMessages.ts";
 import { useLibraryDrop, useLibraryReceiver, useLibrarySource } from "../lib/library/workspace.tsx";
@@ -28,8 +34,12 @@ const ActualResult = lazy(() => import("./matchup/ActualResult.tsx").then(module
 const TeamImportList = preloadable(() => import("../components/library/TeamImportList.tsx"));
 
 type InputMode = "manual" | "text";
+type OpponentScope = "top_k" | "roster" | "field_pool";
 type Spread = Record<"hp" | "atk" | "def" | "spa" | "spd" | "spe", number>;
 interface DraftMember extends TeamMemberish { id: string; spread: Spread; moves: string[] }
+
+const WEATHER_OPTIONS = ["", "Sun", "Rain", "Sand", "Snow"] as const;
+const TERRAIN_OPTIONS = ["", "Electric", "Grassy", "Psychic", "Misty"] as const;
 
 /** Session storage keeps the editable draft. Complete batteries live in runRecords; writing their
  * tables synchronously on every draft edit would duplicate IndexedDB and block the page. */
@@ -40,6 +50,11 @@ interface Stash {
   members?: DraftMember[];
   text?: string;
   topK?: number;
+  opponentScope?: OpponentScope;
+  opponentsText?: string;
+  opponentsDoc?: unknown;
+  fieldPoolText?: string;
+  conditions?: BattleConditionsDto;
   /** Read-only compatibility with a session saved before runRecords. */
   response?: unknown;
 }
@@ -60,8 +75,16 @@ function writeStash(s: Omit<Stash, "response">): void {
 
 /** Module scope keeps a paid battery alive across navigation. The original continuation finishes
  * its run record even after unmount; a returning workspace attaches to the same promise. */
+/** What a battery in flight is calculating, for the progress line; a count the page cannot know
+ * before the server has read the text (a pasted team, typed opponents, a pool) stays null. */
+interface BatteryScope {
+  kind: OpponentScope;
+  sources: number | null;
+  targets: number | null;
+}
 interface ActiveBatteryTask {
   promise: Promise<ActualMatchupResponseDto>;
+  scope: BatteryScope;
 }
 let activeBatteryTask: ActiveBatteryTask | null = null;
 
@@ -170,7 +193,77 @@ function Elapsed() {
 }
 
 /** A battery as it was run: its format, its opponent range and its team (builds or text). */
-interface BatteryInput { format: FormatId; topK: number; mode: InputMode; members?: DraftMember[]; text?: string }
+interface BatteryInput {
+  format: FormatId;
+  topK: number;
+  mode: InputMode;
+  members?: DraftMember[];
+  text?: string;
+  opponentScope?: OpponentScope;
+  opponents?: unknown;
+  opponentsText?: string;
+  fieldPool?: FieldBucketDto;
+  fieldPoolText?: string;
+  conditions?: BattleConditionsDto;
+}
+
+/** The stated roster as the request carries it: every member the lenient reader sees, with empty
+ * fields left out so a bare name stays a name. Whether a half-filled set is acceptable is the
+ * server's call, and it names the member. */
+function opponentsRequest(doc: unknown): ActualOpponentsDto {
+  return {
+    pokemon: readTeamMembers(doc).map((m) => ({
+      species: m.species,
+      ...(m.item ? { item: m.item } : {}),
+      ...(m.ability ? { ability: m.ability } : {}),
+      ...(m.nature ? { nature: m.nature } : {}),
+      ...(m.moves?.length ? { moves: m.moves } : {}),
+      ...(m.spread && Object.values(m.spread).some((v) => Number(v) > 0) ? { spread: m.spread } : {}),
+    })),
+  };
+}
+
+function recoverConditions(record: AssistRecord<BatteryInput>, past: ActualMatchupResponseDto | null): BattleConditionsDto {
+  const fromInput = record.input.conditions;
+  if (fromInput && Object.keys(fromInput).length > 0) return { ...fromInput };
+  const fromRes = (past?.result as { conditions?: BattleConditionsDto } | undefined)?.conditions;
+  return fromRes && typeof fromRes === "object" ? { ...fromRes } : {};
+}
+
+function recoverOpponentState(record: AssistRecord<BatteryInput>, past: ActualMatchupResponseDto | null): {
+  scope: OpponentScope;
+  opponentsDoc: unknown;
+  opponentsText: string;
+  fieldPoolText: string;
+  partialRecovery: boolean;
+} {
+  const resScope = (past?.result as { opponent_scope?: string } | undefined)?.opponent_scope;
+  const isFieldPool = record.input.opponentScope === "field_pool"
+    || Boolean(record.input.fieldPool) || Boolean(record.input.fieldPoolText?.trim())
+    || Boolean(past?.fieldPlan) || resScope === "field_pool";
+  if (isFieldPool) {
+    const txt = record.input.fieldPoolText?.trim()
+      || (record.input.fieldPool ? serializeBucketToText(record.input.fieldPool) : "");
+    return { scope: "field_pool", opponentsDoc: null, opponentsText: "", fieldPoolText: txt, partialRecovery: !txt };
+  }
+  const isRoster = record.input.opponentScope === "roster" || Boolean(record.input.opponents)
+    || Boolean(record.input.opponentsText?.trim()) || Boolean(past?.opponents) || resScope === "stated_roster";
+  if (!isRoster) {
+    return { scope: "top_k", opponentsDoc: null, opponentsText: "", fieldPoolText: "", partialRecovery: false };
+  }
+  const doc = record.input.opponents ?? past?.opponents ?? null;
+  if (doc && readTeamMembers(doc).length > 0) {
+    return { scope: "roster", opponentsDoc: doc, opponentsText: "", fieldPoolText: "", partialRecovery: false };
+  }
+  if (record.input.opponentsText?.trim()) {
+    return { scope: "roster", opponentsDoc: null, opponentsText: record.input.opponentsText.trim(), fieldPoolText: "", partialRecovery: false };
+  }
+  const previewOpps = past?.selection?.preview_matrix?.opponents ?? [];
+  if (previewOpps.length > 0) {
+    return { scope: "roster", opponentsDoc: null, opponentsText: previewOpps.join("\n"), fieldPoolText: "", partialRecovery: true };
+  }
+  return { scope: "roster", opponentsDoc: null, opponentsText: "", fieldPoolText: "", partialRecovery: true };
+}
 
 function batteryOf(record: AssistRecord<BatteryInput>): ActualMatchupResponseDto | null {
   return readResult(record, ActualMatchupResponseDtoSchema);
@@ -205,16 +298,20 @@ function BatteryHistory({ records, shown, onPick }: {
             const species = result ? readTeamMembers(result.team).map((m) => m.species)
               : (record.input.members ?? []).map((m) => m.species).filter(Boolean);
             const cutOff = isCutOff(record);
-            const { dataChanged } = freshness(record, capabilities, [record.input.format]);
+            const { dataChanged, engineChanged } = freshness(record, capabilities, [record.input.format]);
             const badge = record.status === "running" ? (cutOff ? "actual.historyInterrupted" : "actual.historyRunning")
-              : dataChanged ? "actual.historyStale" : null;
+              : (dataChanged || engineChanged) ? "actual.historyStale" : null;
             return (
               <div key={record.id} className={`battery-row${record.id === shown ? " on" : ""}`}>
                 <button type="button" role="menuitem" className="battery-pick" disabled={!result}
                   onClick={() => { if (result) { pop.setOpen(false); onPick(record); } }}>
                   <TeamSprites species={species} />
                   <span className="battery-meta">
-                    <span>{t(`format.${record.input.format}`)} · {t("actual.historyTop").replace("{k}", String(record.input.topK))}</span>
+                    <span>{t(`format.${record.input.format}`)} · {record.input.opponentScope === "field_pool" || record.input.fieldPool || record.input.fieldPoolText
+                      ? t("actual.scope.fieldPool")
+                      : record.input.opponentScope === "roster" || record.input.opponents || record.input.opponentsText
+                        ? t("actual.customOpponents")
+                        : t("actual.historyTop").replace("{k}", String(record.input.topK))}</span>
                     <span className="num">{relativeTime(record.createdAt, lang, t("actual.justNow"))}</span>
                     {badge && <span className={`battery-badge${dataChanged ? " stale" : ""}`}>{t(badge)}</span>}
                   </span>
@@ -247,13 +344,15 @@ function BatteryHistory({ records, shown, onPick }: {
 function BatteryFreshness({ record, onRerun }: { record: AssistRecord<BatteryInput>; onRerun: () => void }) {
   const t = useMatchupT();
   const { capabilities } = useRuntime();
-  const { dataChanged, ruleChanged } = freshness(record, capabilities, [record.input.format]);
-  if (!dataChanged && !ruleChanged) return null;
+  const { dataChanged, ruleChanged, engineChanged } = freshness(record, capabilities, [record.input.format]);
+  if (!dataChanged && !ruleChanged && !engineChanged) return null;
   return (
     <div className="notice battery-fresh" role="status">
       {record.snapshot.deploymentId === "legacy-session" ? t("actual.legacyNote") : ruleChanged
         ? t("actual.ruleNote").replace("{season}", record.snapshot.season).replace("{rule}", record.snapshot.rule)
-        : t("actual.staleNote").replace("{asOf}", record.snapshot.asOf ?? "—")}
+        : dataChanged
+          ? t("actual.staleNote").replace("{asOf}", record.snapshot.asOf ?? "—")
+          : t("actual.engineNote")}
       <button type="button" className="linkish" onClick={onRerun}>{t("actual.rerun")}</button>
     </div>
   );
@@ -268,6 +367,16 @@ export function ActualMatchupWorkspace({ format, onFormatChange }: {
   const { lang } = useLang();
   const dexIndex = useDexIndex();
   const species = dexIndex.status === "ready" ? dexIndex.data : [];
+  /** A refusal the reader can fix names what to fix (by error code, design §7); anything else keeps
+   * the generic retry line. Canonical names read in the page's language; typed text stays as typed. */
+  const errorText = (reason: unknown): string => {
+    const { key, names } = matchupError(reason);
+    const shown = names.map((name) => {
+      const mon = species.find((m) => m.name === name);
+      return mon ? displayName(mon, lang) : name;
+    });
+    return t(key).replace("{names}", shown.join(lang === "en" ? ", " : "、"));
+  };
   const stash = useMemo(readStash, []);
   const { records, ready } = useAssistRecords<BatteryInput>("matchup");
   // The history record whose result is on screen, when it came from one.
@@ -281,8 +390,67 @@ export function ActualMatchupWorkspace({ format, onFormatChange }: {
     () => (stash.members?.length ? stash.members.slice(0, MAX_BUILDS) : [newMember()]));
   const [text, setText] = useState(stash.text ?? "");
   const [topK, setTopK] = useState(stash.topK ?? 30);
+  const [opponentScope, setOpponentScope] = useState<OpponentScope>(
+    stash.opponentScope === "roster" || stash.opponentScope === "field_pool" ? stash.opponentScope : "top_k",
+  );
+  const [opponentsText, setOpponentsText] = useState(stash.opponentsText ?? "");
+  const [opponentsDoc, setOpponentsDoc] = useState<unknown>(stash.opponentsDoc ?? null);
+  const [builtinBuckets, setBuiltinBuckets] = useState<FieldBucketDto[]>([]);
+  const [bucketsLoaded, setBucketsLoaded] = useState(false);
+  const [customBuckets, setCustomBuckets] = useState<SavedCustomBucket[]>(() => loadCustomBuckets(format));
+  const [selectedBucketId, setSelectedBucketId] = useState<string>("builtin:0");
+  const [fieldPoolText, setFieldPoolText] = useState(stash.fieldPoolText ?? "");
+  const [customBucketName, setCustomBucketName] = useState("");
+  const [conditions, setConditions] = useState<BattleConditionsDto>(stash.conditions ?? {});
+
+  useEffect(() => {
+    setCustomBuckets(loadCustomBuckets(format));
+    setBucketsLoaded(false);
+    let live = true;
+    adapter.fieldBuckets?.(format).then((res) => {
+      if (!live) return;
+      setBuiltinBuckets(res.buckets ?? []);
+      setBucketsLoaded(true);
+    }, () => {
+      if (live) {
+        setBuiltinBuckets([]);
+        setBucketsLoaded(true);
+      }
+    });
+    return () => { live = false; };
+  }, [adapter, format]);
+
+  useEffect(() => {
+    if (selectedBucketId === "text") return;
+    if (!bucketsLoaded && selectedBucketId.startsWith("builtin:")) return;
+    const validBuiltin = selectedBucketId.startsWith("builtin:")
+      && Number(selectedBucketId.slice("builtin:".length)) < builtinBuckets.length;
+    const validCustom = selectedBucketId.startsWith("custom:")
+      && customBuckets.some((b) => b.id === selectedBucketId.slice("custom:".length));
+    if (validBuiltin || validCustom) return;
+    if (builtinBuckets.length > 0) setSelectedBucketId("builtin:0");
+    else if (customBuckets.length > 0) setSelectedBucketId(`custom:${customBuckets[0]!.id}`);
+    else setSelectedBucketId("text");
+  }, [selectedBucketId, builtinBuckets, customBuckets, bucketsLoaded]);
+
+  const activeBuiltinBucket = useMemo(() => {
+    if (!selectedBucketId.startsWith("builtin:")) return null;
+    const idx = Number(selectedBucketId.slice("builtin:".length));
+    return builtinBuckets[idx] ?? null;
+  }, [selectedBucketId, builtinBuckets]);
+
+  const activeCustomBucket = useMemo(() => {
+    if (!selectedBucketId.startsWith("custom:")) return null;
+    const id = selectedBucketId.slice("custom:".length);
+    return customBuckets.find((b) => b.id === id) ?? null;
+  }, [selectedBucketId, customBuckets]);
+  const [restoreWarning, setRestoreWarning] = useState(false);
+  const [initialResultView, setInitialResultView] = useState<"ko" | "check" | "selection" | undefined>(undefined);
   const [running, setRunning] = useState(false);
-  const [error, setError] = useState<string | null>(null);
+  const [runScope, setRunScope] = useState<BatteryScope | null>(null);
+  const [error, setError] = useState<unknown>(null);
+  // A refusal names what to fix in the opponent input; once that input changes it no longer applies.
+  useEffect(() => { setError(null); }, [opponentScope, opponentsText, opponentsDoc, fieldPoolText, selectedBucketId]);
   const [quota, setQuota] = useState<{ used: number; limit: number } | null>(null);
   const [response, setResponse] = useState<ActualMatchupResponseDto | null>(() => {
     // Re-validate through the schema rather than trusting readStash's raw JSON.parse: a response
@@ -294,6 +462,32 @@ export function ActualMatchupWorkspace({ format, onFormatChange }: {
   });
   const resultRef = useRef<HTMLDivElement>(null);
   const rail = useSideRail(380, "calc");
+  const restoreHistoryRecord = useCallback((record: AssistRecord<BatteryInput>, past: ActualMatchupResponseDto) => {
+    if (record.input.format !== format) onFormatChange(record.input.format);
+    const loaded = membersFromTeam(past.team);
+    if (loaded.length) {
+      setMembers(loaded);
+      setMode("manual");
+    } else if (record.input.mode === "text" && record.input.text) {
+      setText(record.input.text);
+      setMode("text");
+    }
+    setTopK(record.input.topK);
+    const oppRecovered = recoverOpponentState(record, past);
+    setOpponentScope(oppRecovered.scope);
+    setOpponentsDoc(oppRecovered.opponentsDoc);
+    setOpponentsText(oppRecovered.opponentsText);
+    if (oppRecovered.scope === "field_pool" && oppRecovered.fieldPoolText) {
+      setSelectedBucketId("text");
+      setFieldPoolText(oppRecovered.fieldPoolText);
+    }
+    setRestoreWarning(oppRecovered.partialRecovery);
+    setConditions(recoverConditions(record, past));
+    setError(null);
+    setResponse(past);
+    showRecord(record.id);
+  }, [format, onFormatChange, showRecord]);
+
   const restored = useRef(false);
   useEffect(() => {
     if (!ready || restored.current) return;
@@ -301,9 +495,8 @@ export function ActualMatchupWorkspace({ format, onFormatChange }: {
     if (activeBatteryTask) return;
     const saved = records.find(record => record.id === shownId && record.status === "done");
     const previous = saved && batteryOf(saved);
-    if (previous) {
-      setResponse(previous);
-      if (saved.input.format !== format) onFormatChange(saved.input.format);
+    if (saved && previous) {
+      restoreHistoryRecord(saved, previous);
       return;
     }
     // A legacy session result without an associated record is retained once in the asynchronous
@@ -316,7 +509,7 @@ export function ActualMatchupWorkspace({ format, onFormatChange }: {
     finishRecord(record.id, legacy.data);
     showRecord(record.id);
     if (legacy.data.result.format !== format) onFormatChange(legacy.data.result.format);
-  }, [ready, records, shownId, format, onFormatChange, stash, mode, members, text, lang, showRecord]);
+  }, [ready, records, shownId, format, onFormatChange, stash, mode, members, text, lang, showRecord, restoreHistoryRecord]);
 
   const pickFromRail = useCallback((_target: CalcRailTarget, entry: DexIndexEntry,
                                     option: BuildOption | null) => {
@@ -359,11 +552,25 @@ export function ActualMatchupWorkspace({ format, onFormatChange }: {
   };
   useEffect(() => {
     const fill = takeMatchupFill();
-    if (fill) loadTeam(fill.team, fill.format);
+    if (fill) {
+      loadTeam(fill.team, fill.format);
+      if (fill.opponents && readTeamMembers(fill.opponents).length > 0) {
+        setOpponentScope("roster");
+        setOpponentsDoc(fill.opponents);
+        setOpponentsText("");
+      } else {
+        setOpponentScope("top_k");
+        setOpponentsDoc(null);
+        setOpponentsText("");
+      }
+      setConditions(fill.conditions ? { ...fill.conditions } : {});
+      setRestoreWarning(false);
+      setInitialResultView(fill.initialView ?? "check");
+    }
   }, []);
   useEffect(() => {
-    writeStash({ mode, members, text, topK });
-  }, [mode, members, text, topK]);
+    writeStash({ mode, members, text, topK, opponentScope, opponentsText, opponentsDoc, fieldPoolText, conditions });
+  }, [mode, members, text, topK, opponentScope, opponentsText, opponentsDoc, fieldPoolText, conditions]);
 
   const sourceTeam = useMemo(() => teamFromMembers(format, members), [format, members]);
   const parsedText = useAsync(() => mode === "text" ? parseTeamInput(text, format, adapter, canTeamCode)
@@ -390,12 +597,28 @@ export function ActualMatchupWorkspace({ format, onFormatChange }: {
       setMode("manual"); setResponse(null); showRecord(null); setError(null);
       return { ok: true };
     } });
+  useLibraryReceiver({ id: "matchup-opponents", kind: "team", label: t("actual.opponentsImport"),
+    receive: ({ doc }) => {
+      if (!readTeamMembers(doc).length) return { ok: false, message: bt("transfer.unreadable") };
+      setOpponentScope("roster");
+      setOpponentsDoc(doc);
+      setOpponentsText("");
+      setRestoreWarning(false);
+      return { ok: true };
+    } });
   useLibrarySource({ id: "matchup-keep", origin: "matchup", kind: "team", label: bt("transfer.matchup.save"),
     read: () => mode === "text" ? (parsedText.status === "ready" ? parsedText.data.doc : null)
       : toTeamDoc(sourceTeam, format) });
   const drop = useLibraryDrop(["matchup-team", "matchup-mon"]);
   const sourceCount = mode === "text" ? null : readTeamMembers(sourceTeam).length;
-  const estimatedUnits = sourceCount ? Math.ceil(sourceCount * topK / 30) : null;
+  const oppRosterMembers = useMemo(() => readTeamMembers(opponentsDoc), [opponentsDoc]);
+  const effectiveFieldPoolText = activeCustomBucket ? activeCustomBucket.text : fieldPoolText;
+  const effectiveTargets = opponentScope === "roster"
+    ? (oppRosterMembers.length || 6)
+    : opponentScope === "field_pool"
+      ? estimateBucketTargets(activeBuiltinBucket, effectiveFieldPoolText)
+      : topK;
+  const estimatedUnits = sourceCount ? Math.ceil(sourceCount * effectiveTargets / 30) : null;
   const refreshQuota = () => adapter.quota?.().then(
     (all) => setQuota(all.matchup), () => {});
   useEffect(() => { refreshQuota(); }, [adapter]);
@@ -405,6 +628,7 @@ export function ActualMatchupWorkspace({ format, onFormatChange }: {
     if (!task) return;
     let live = true;
     setRunning(true);
+    setRunScope(task.scope);
     setError(null);
     task.promise.then((next) => {
       if (!live) return;
@@ -413,7 +637,7 @@ export function ActualMatchupWorkspace({ format, onFormatChange }: {
       if (normalized.length) setMembers(normalized);
       refreshQuota();
     }, (reason: unknown) => {
-      if (live) setError(String(reason));
+      if (live) setError(reason ?? new Error("failed"));
     }).finally(() => {
       if (live) setRunning(false);
     });
@@ -423,16 +647,87 @@ export function ActualMatchupWorkspace({ format, onFormatChange }: {
   const hasIllegalSpread = mode === "manual" && members.some((member) =>
     Object.values(member.spread).reduce((sum, value) => sum + value, 0) > 66);
 
-  const run = async () => {
-    const hasInput = mode === "text" ? !!text.trim() : readTeamMembers(sourceTeam).length > 0;
-    if (!hasInput || hasIllegalSpread || textError || running || activeBatteryTask) return;
-    setRunning(true); setError(null); setResponse(null);
-    const record = startRecord<BatteryInput>("matchup", { format, topK, mode,
-      ...(mode === "text" ? { text: text.trim() } : { members }) }, lang, snapshotOf(capabilities));
+  const cleanConditions = useMemo<BattleConditionsDto | undefined>(() => {
+    const out: BattleConditionsDto = {};
+    if (conditions.weather) out.weather = conditions.weather;
+    if (conditions.terrain) out.terrain = conditions.terrain;
+    if (conditions.trick_room) out.trick_room = true;
+    return Object.keys(out).length > 0 ? out : undefined;
+  }, [conditions]);
+
+  const hasOpponentInput = opponentScope === "top_k"
+    || (opponentScope === "roster" && (oppRosterMembers.length > 0 || !!opponentsText.trim()))
+    || (opponentScope === "field_pool" && (
+      Boolean(activeBuiltinBucket && activeBuiltinBucket.teams.length > 0)
+      || Boolean(effectiveFieldPoolText.trim())
+    ));
+
+  const runWith = async (override?: { input: BatteryInput; past?: ActualMatchupResponseDto | null }) => {
+    const reqFmt = override ? override.input.format : format;
+    const reqTopK = override ? override.input.topK : topK;
+    const reqMode: InputMode = override
+      ? (override.input.mode === "text" && override.input.text ? "text" : "manual")
+      : mode;
+    const reqTeam = override
+      ? (override.past?.team ?? (override.input.members?.length ? teamFromMembers(reqFmt, override.input.members) : null))
+      : sourceTeam;
+    const reqText = override ? (override.input.text ?? "").trim() : text.trim();
+    const oppRec = override ? recoverOpponentState(override.input ? { input: override.input } as AssistRecord<BatteryInput> : shownRecord!, override.past ?? null) : null;
+    const reqOppScope: OpponentScope = oppRec ? oppRec.scope : opponentScope;
+    const reqOppDoc = oppRec ? oppRec.opponentsDoc : opponentsDoc;
+    const reqOppText = oppRec ? oppRec.opponentsText : opponentsText.trim();
+    const reqOppDocCount = readTeamMembers(reqOppDoc).length;
+    const reqFieldPoolObj = override ? override.input.fieldPool : (reqOppScope === "field_pool" ? activeBuiltinBucket ?? undefined : undefined);
+    const reqFieldPoolText = override
+      ? (override.input.fieldPoolText ?? oppRec?.fieldPoolText ?? "").trim()
+      : (reqOppScope === "field_pool" && !activeBuiltinBucket ? effectiveFieldPoolText.trim() : "");
+    const rawConds = override ? recoverConditions({ input: override.input } as AssistRecord<BatteryInput>, override.past ?? null) : conditions;
+    const reqConds: BattleConditionsDto | undefined = (() => {
+      const out: BattleConditionsDto = {};
+      if (rawConds.weather) out.weather = rawConds.weather;
+      if (rawConds.terrain) out.terrain = rawConds.terrain;
+      if (rawConds.trick_room) out.trick_room = true;
+      return Object.keys(out).length > 0 ? out : undefined;
+    })();
+
+    const hasInput = reqMode === "text" ? !!reqText : readTeamMembers(reqTeam).length > 0;
+    const hasOpp = reqOppScope === "top_k"
+      || (reqOppScope === "roster" && (reqOppDocCount > 0 || !!reqOppText))
+      || (reqOppScope === "field_pool" && (Boolean(reqFieldPoolObj) || !!reqFieldPoolText));
+    if (!hasInput || !hasOpp || (!override && (hasIllegalSpread || textError)) || running || activeBatteryTask) return;
+    const scope: BatteryScope = {
+      kind: reqOppScope,
+      sources: reqMode === "text" ? null : readTeamMembers(reqTeam).length,
+      targets: reqOppScope === "top_k" ? reqTopK : reqOppScope === "roster" && reqOppDocCount > 0 ? reqOppDocCount : null,
+    };
+    setRunning(true); setRunScope(scope); setError(null); setResponse(null); setRestoreWarning(false);
+    const reqMembers = reqMode === "manual" ? (override?.input.members ?? members) : undefined;
+    const record = startRecord<BatteryInput>("matchup", {
+      format: reqFmt,
+      topK: reqTopK,
+      mode: reqMode,
+      opponentScope: reqOppScope,
+      ...(reqMode === "text" ? { text: reqText } : { members: reqMembers }),
+      ...(reqOppScope === "roster" && reqOppDocCount > 0 ? { opponents: reqOppDoc } : {}),
+      ...(reqOppScope === "roster" && reqOppDocCount === 0 && reqOppText ? { opponentsText: reqOppText } : {}),
+      ...(reqOppScope === "field_pool" && reqFieldPoolObj ? { fieldPool: reqFieldPoolObj } : {}),
+      ...(reqOppScope === "field_pool" && !reqFieldPoolObj && reqFieldPoolText ? { fieldPoolText: reqFieldPoolText } : {}),
+      ...(reqConds ? { conditions: reqConds } : {}),
+    }, lang, snapshotOf(capabilities));
     showRecord(record.id);
-    const promise = adapter.actualMatchup({ format, topK,
-      ...(mode === "text" ? { text: text.trim() } : { team: sourceTeam }) });
-    const task: ActiveBatteryTask = { promise };
+    const promise = adapter.actualMatchup({
+      format: reqFmt,
+      topK: reqTopK,
+      ...(reqMode === "text" ? { text: reqText } : { team: reqTeam }),
+      ...(reqOppScope === "roster"
+        ? (reqOppDocCount > 0 ? { opponents: opponentsRequest(reqOppDoc) } : { opponentsText: reqOppText })
+        : reqOppScope === "field_pool"
+          ? (reqFieldPoolObj ? { fieldPool: reqFieldPoolObj } : { fieldPoolText: reqFieldPoolText })
+          : {}),
+      ...(reqConds ? { conditions: reqConds } : {}),
+      includeSelection: true,
+    });
+    const task: ActiveBatteryTask = { promise, scope };
     activeBatteryTask = task;
     try {
       const next = await promise;
@@ -440,17 +735,22 @@ export function ActualMatchupWorkspace({ format, onFormatChange }: {
       setResponse(next);
       const normalized = membersFromTeam(next.team);
       if (normalized.length) setMembers(normalized);
+      if (next.opponents && readTeamMembers(next.opponents).length > 0) {
+        setOpponentsDoc(next.opponents);
+        setOpponentsText("");
+      }
       refreshQuota();
       requestAnimationFrame(() => resultRef.current?.scrollIntoView({ behavior: "smooth", block: "start" }));
     } catch (reason) {
       // A refused or failed battery leaves no record; its team is still in the editor.
       deleteRecord(record.id);
-      setError(String(reason));
+      setError(reason ?? new Error("failed"));
     } finally {
       if (activeBatteryTask === task) activeBatteryTask = null;
       setRunning(false);
     }
   };
+  const run = () => { void runWith(); };
 
   return <>
     <RailHandle state={rail} label={t("calc.rail.title")} />
@@ -474,13 +774,7 @@ export function ActualMatchupWorkspace({ format, onFormatChange }: {
           <BatteryHistory records={records} shown={shownRecord?.id ?? null} onPick={(record) => {
             const past = batteryOf(record);
             if (!past) return;
-            if (record.input.format !== format) onFormatChange(record.input.format);
-            const loaded = membersFromTeam(past.team);
-            if (loaded.length) { setMembers(loaded); setMode("manual"); }
-            setTopK(record.input.topK);
-            setError(null);
-            setResponse(past);
-            showRecord(record.id);
+            restoreHistoryRecord(record, past);
             requestAnimationFrame(() => resultRef.current?.scrollIntoView({ behavior: "smooth", block: "start" }));
           }} />
           <TeamImport format={format} replaceCurrent={mode === "text" ? !!text.trim() : members.some(m => !!m.species)} onPick={(doc) => loadTeam(doc)} />
@@ -493,25 +787,162 @@ export function ActualMatchupWorkspace({ format, onFormatChange }: {
       {mode === "manual" && <div className="actual-members">
         {members.map((member, index) => <MemberEditor key={member.id} member={member} index={index} count={members.length}
           format={format}
-          onChange={(next) => setMembers((rows) => rows.map((row) => row.id === member.id ? next : row))}
+          onChange={(next) => { setError(null); setMembers((rows) => rows.map((row) => row.id === member.id ? next : row)); }}
           onRemove={() => setMembers((rows) => rows.filter((row) => row.id !== member.id))} />)}
         {members.length < MAX_BUILDS && <button type="button" className="actual-add-member"
           onClick={() => setMembers((rows) => [...rows, newMember(undefined, rows.length)])}>
           <span>＋</span><b>{t("actual.addMember")}</b><small>{t("actual.addMemberHint")}</small></button>}
       </div>}
       {mode === "text" && <div className="actual-text-import"><label htmlFor="actual-text">{t(canTeamCode ? "actual.textLabel" : "actual.textLabelNoCode")}</label>
-        <textarea id="actual-text" rows={12} maxLength={16000} value={text} onChange={(e) => setText(e.target.value)}
+        <textarea id="actual-text" rows={12} maxLength={16000} value={text} onChange={(e) => { setText(e.target.value); setError(null); }}
           placeholder={t(canTeamCode ? "actual.textPlaceholder" : "actual.textPlaceholderNoCode")} />
         <p>{t("actual.textSupport")}</p>
-        {textError && <p className="notice" role="alert">{t(textError === "too-many" ? "actual.textTooMany" : "actual.textInvalid")}</p>}
+        {textError && <p className="notice" role="alert">{t(textError === "too-many" ? "actual.textTooMany" : "actual.textInvalid")}
+          {parsedText.status === "ready" && "unresolved" in parsedText.data && parsedText.data.unresolved?.join("、")}</p>}
         </div>}
     </section>
     <section className="panel actual-runbar">
-      <div className="actual-topk"><div><b>{t("actual.topK")}</b><span>{t("actual.topKHint")}</span></div>
-        <div className="actual-topk-presets">{TOP_K_PRESETS.map((value) => <button type="button" key={value}
-          className={topK === value ? "on" : ""} onClick={() => setTopK(value)}>{value}</button>)}
-          <label><span>{t("actual.custom")}</span><input className="num" type="number" min={1} max={60} value={topK}
-            onChange={(e) => setTopK(Math.max(1, Math.min(60, Number(e.target.value) || 1)))} /></label></div></div>
+      <div className={`actual-topk${opponentScope === "top_k" ? "" : " scoped"}`}>
+        <div>
+          <b>{t("actual.scope")}</b>
+          <SegmentedControl<OpponentScope> kind="radio" value={opponentScope} onChange={setOpponentScope}
+            ariaLabel={t("actual.scope")} className="seg"
+            items={[
+              { id: "top_k", label: t("actual.scope.topK") },
+              { id: "roster", label: t("actual.scope.roster") },
+              { id: "field_pool", label: t("actual.scope.fieldPool") },
+            ]} />
+        </div>
+        {opponentScope === "top_k" ? (
+          <div className="actual-topk-presets">
+            {TOP_K_PRESETS.map((value) => <button type="button" key={value}
+              className={topK === value ? "on" : ""} onClick={() => setTopK(value)}>{value}</button>)}
+            <label><span>{t("actual.custom")}</span><input className="num" type="number" min={1} max={60} value={topK}
+              onChange={(e) => setTopK(Math.max(1, Math.min(60, Number(e.target.value) || 1)))} /></label>
+          </div>
+        ) : opponentScope === "field_pool" ? (
+          <div className="actual-opponents-box">
+            <div className="actual-opponents-tools">
+              <label>
+                <span>{t("actual.fieldPool.select")}</span>{" "}
+                <select value={selectedBucketId} onChange={(e) => {
+                  const val = e.target.value;
+                  setSelectedBucketId(val);
+                  if (val.startsWith("custom:")) {
+                    const found = customBuckets.find((b) => b.id === val.slice("custom:".length));
+                    if (found) { setFieldPoolText(found.text); setCustomBucketName(found.name); }
+                  }
+                }}>
+                  {builtinBuckets.map((b, idx) => (
+                    <option key={`builtin:${idx}`} value={`builtin:${idx}`}>
+                      {b.name} ({b.teams.length})
+                    </option>
+                  ))}
+                  {customBuckets.map((b) => (
+                    <option key={`custom:${b.id}`} value={`custom:${b.id}`}>
+                      ★ {b.name}
+                    </option>
+                  ))}
+                  <option value="text">{t("actual.fieldPool.customOpt")}</option>
+                </select>
+              </label>
+              {activeBuiltinBucket && (
+                <button type="button" className="ghost-btn" onClick={() => {
+                  setFieldPoolText(serializeBucketToText(activeBuiltinBucket));
+                  setCustomBucketName(`${activeBuiltinBucket.name} (Edit)`);
+                  setSelectedBucketId("text");
+                }}>{t("actual.fieldPool.cloneEdit")}</button>
+              )}
+              {activeCustomBucket && (
+                <button type="button" className="linkish danger" onClick={() => {
+                  deleteCustomBucket(activeCustomBucket.id);
+                  setCustomBuckets(loadCustomBuckets(format));
+                  setSelectedBucketId(builtinBuckets.length > 0 ? "builtin:0" : "text");
+                }}>{t("actual.fieldPool.deleteLocal")}</button>
+              )}
+            </div>
+            {activeBuiltinBucket ? (
+              <p className="muted num">
+                {t("actual.fieldPool.builtinInfo")
+                  .replace("{teams}", String(activeBuiltinBucket.teams.length))
+                  .replace("{species}", String(bucketSpeciesCount(activeBuiltinBucket)))}
+              </p>
+            ) : (
+              <div className="actual-text-import">
+                <p className="muted">{t("actual.fieldPool.textHint")}</p>
+                <textarea id="actual-field-pool-text" rows={6} maxLength={32000} value={fieldPoolText}
+                  onChange={(e) => {
+                    setFieldPoolText(e.target.value);
+                    if (selectedBucketId.startsWith("custom:")) setSelectedBucketId("text");
+                  }}
+                  placeholder={t("actual.fieldPool.textPlaceholder")} />
+                <div className="actual-opponents-tools">
+                  <input type="text" value={customBucketName} onChange={(e) => setCustomBucketName(e.target.value)}
+                    placeholder={t("actual.fieldPool.namePlaceholder")} maxLength={60} />
+                  <button type="button" className="ghost-btn" disabled={!fieldPoolText.trim()} onClick={() => {
+                    const saved = saveCustomBucket({ name: customBucketName || "Custom Bucket", format, text: fieldPoolText });
+                    setCustomBuckets(loadCustomBuckets(format));
+                    setSelectedBucketId(`custom:${saved.id}`);
+                  }}>{t("actual.fieldPool.saveLocal")}</button>
+                </div>
+              </div>
+            )}
+          </div>
+        ) : (
+          <div className="actual-opponents-box roster">
+            <div className="actual-opponents-tools">
+              <TeamImport format={format} replaceCurrent={oppRosterMembers.length > 0 || !!opponentsText.trim()}
+                onPick={(doc) => { setOpponentsDoc(doc); setOpponentsText(""); setRestoreWarning(false); }} />
+              <TeamImageImport format={format} replaceCurrent={oppRosterMembers.length > 0 || !!opponentsText.trim()}
+                onPick={(doc) => { setOpponentsDoc(doc); setOpponentsText(""); setRestoreWarning(false); }} />
+            </div>
+            {oppRosterMembers.length > 0 ? (
+              <div className="actual-opponents-loaded">
+                <TeamSprites species={oppRosterMembers.map((m) => m.species)} />
+                <span>{t("actual.opponentsLoaded").replace("{n}", String(oppRosterMembers.length))}</span>
+                <button type="button" className="linkish" onClick={() => {
+                  // Lossless conversion to Showdown plain text so items/moves/SP survive editing (audit #15).
+                  const fullText = formatTeamPlainText(opponentsDoc);
+                  setOpponentsDoc(null);
+                  setOpponentsText(fullText || oppRosterMembers.map((m) => m.species).join("\n"));
+                }}>{t("actual.opponentsClear")}</button>
+              </div>
+            ) : (
+              <div className="actual-text-import">
+                <label htmlFor="actual-opponents-text">{t("actual.opponentsLabel")}</label>
+                <textarea id="actual-opponents-text" rows={4} maxLength={16000} value={opponentsText}
+                  onChange={(e) => { setOpponentsText(e.target.value); setRestoreWarning(false); }}
+                  placeholder={t("actual.opponentsPlaceholder")} />
+              </div>
+            )}
+            {restoreWarning && <p className="notice">{t("actual.opponentsRestoreMissing")}</p>}
+          </div>
+        )}
+        <div className="actual-conditions-row">
+          <span className="muted">{t("actual.conditions")}:</span>
+          <label>
+            <span>{t("actual.cond.weather")}</span>{" "}
+            <select value={conditions.weather ?? ""} onChange={(e) => setConditions((c) => ({
+              ...c, weather: e.target.value || undefined,
+            }))}>
+              {WEATHER_OPTIONS.map((w) => <option key={w || "none"} value={w}>{w ? t(`actual.cond.weather.${w}`) : t("actual.cond.none")}</option>)}
+            </select>
+          </label>
+          <label>
+            <span>{t("actual.cond.terrain")}</span>{" "}
+            <select value={conditions.terrain ?? ""} onChange={(e) => setConditions((c) => ({
+              ...c, terrain: e.target.value || undefined,
+            }))}>
+              {TERRAIN_OPTIONS.map((tr) => <option key={tr || "none"} value={tr}>{tr ? t(`actual.cond.terrain.${tr}`) : t("actual.cond.none")}</option>)}
+            </select>
+          </label>
+          <label>
+            <input type="checkbox" checked={!!conditions.trick_room}
+              onChange={(e) => setConditions((c) => ({ ...c, trick_room: e.target.checked || undefined }))} />{" "}
+            <span>{t("actual.cond.trickRoom")}</span>
+          </label>
+        </div>
+      </div>
       <div className="actual-run-action"><span className="actual-budget muted num">
           {!adapter.quota
             ? t("actual.budget.local")
@@ -525,16 +956,26 @@ export function ActualMatchupWorkspace({ format, onFormatChange }: {
                     .replace("{remaining}", quota
                       ? String(Math.max(0, quota.limit - quota.used)) : "—")}
         </span>
-        <button type="button" className="primary-btn" disabled={running || hasIllegalSpread || !!textError || (mode === "text" ? !text.trim() || parsedText.status === "loading" : readTeamMembers(sourceTeam).length === 0)}
+        <button type="button" className="primary-btn" disabled={running || hasIllegalSpread || !!textError || !hasOpponentInput || (mode === "text" ? !text.trim() || parsedText.status === "loading" : readTeamMembers(sourceTeam).length === 0)}
           onClick={run}>{running ? t("actual.running") : t("actual.run")}</button></div>
     </section>
     {running && <section className="panel actual-progress" aria-live="polite"><span className="actual-progress-orbit" aria-hidden />
-      <div><h3>{t("actual.progressTitle")}</h3><p>{t("actual.progressScope").replace("{sources}", String(mode === "text" ? "—" : readTeamMembers(sourceTeam).length)).replace("{targets}", String(topK))}</p></div><Elapsed /></section>}
-    {error && <div className="notice actual-error">{t("actual.error")}<button type="button" className="linkish" onClick={run}>{t("actual.retry")}</button></div>}
+      <div><h3>{t("actual.progressTitle")}</h3><p>{t("actual.progressScope")
+        .replace("{own}", runScope?.sources != null ? t("actual.progress.own").replace("{n}", String(runScope.sources)) : t("actual.progress.ownText"))
+        .replace("{targets}", runScope?.kind === "field_pool" ? t("actual.progress.fieldPool")
+          : runScope?.kind === "roster"
+            ? runScope.targets != null ? t("actual.progress.roster").replace("{n}", String(runScope.targets)) : t("actual.progress.rosterText")
+            : t("actual.progress.topK").replace("{n}", String(runScope?.targets ?? topK)))}</p></div><Elapsed /></section>}
+    {error != null && <div className="notice actual-error" role="alert">{errorText(error)}<button type="button" className="linkish" onClick={run}>{t("actual.retry")}</button></div>}
       <div ref={resultRef}>
-        {response && shownRecord && <BatteryFreshness record={shownRecord} onRerun={run} />}
+        {response && shownRecord && (
+          <BatteryFreshness record={shownRecord} onRerun={() => void runWith({ input: shownRecord.input, past: response })} />
+        )}
         {response && <Suspense fallback={<div className="spinner">{t("state.loading")}</div>}>
-          <ActualResult response={response} format={format} sourceTeam={response.team} />
+          <ActualResult response={response} format={shownRecord?.input.format ?? response.result.format}
+            sourceTeam={response.team}
+            initialView={initialResultView} recordId={shownRecord?.id} snapshot={shownRecord?.snapshot}
+            conditions={shownRecord ? recoverConditions(shownRecord, response) : cleanConditions} />
         </Suspense>}
       </div>
     </div>

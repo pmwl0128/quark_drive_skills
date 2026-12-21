@@ -86,8 +86,13 @@ TOOLS = [
                "min_speed": {"type": "integer", "minimum": 1, "maximum": 400,
                              "description": "reachable final Speed with a fastest build"}},
                "additionalProperties": False}}, ["slot", "need"]),
-    _tool("selection_options", "Enumerate this registered team's legal selection sizes and one-active-Mega routes. "
-          "No winner ranking, lead-sequence proof or battle win rates.", {}),
+    _tool("selection_options", "Enumerate this registered team's legal selection sizes, one-active-Mega routes, "
+          "in-memory static CHECK coverage, slot_duty, and optional declarative filters (zero extra NCP). "
+          "No winner ranking, lead-sequence proof or battle win rates.",
+          {"require_no_c0": {"type": "boolean"},
+           "must_cover": {"type": "array", "items": {"type": "string", "minLength": 1}},
+           "require_member": {"type": "array", "items": {"type": ["integer", "string"]}},
+           "active_mega": {"type": "string", "minLength": 1}}),
     _tool("tune_member", "Calculate native SP thresholds for ONE unlocked member against 1-3 exact observed "
           "member-cell refs. The referenced cell supplies the move for survive/ohko/2hko and the joint "
           "opponent set. For outspeed OMIT probability and hits. For damage probability is optional. The "
@@ -294,6 +299,85 @@ def _validate_note_ref(executor: TeamAssist, ref, verification) -> None:
     raise ValueError("reference is outside this report and linked comparison")
 
 
+def _card_has_losses(executor: TeamAssist, verification_id: str | None) -> bool:
+    if not verification_id:
+        return False
+    for card in executor.actions + executor.previous_actions:
+        if card.get("verificationId") == verification_id:
+            return bool(executor.card_for_model(card).get("hasTeamLosses"))
+    return False
+
+
+# Dropped-sentence semantic-inversion guard (R0-5 / §4.5): never drop a caveat, correction,
+# negation, or tradeoff sentence while keeping a preceding endorsement intact.
+_INVERSION_CUE = re.compile(
+    r"\b(?:but|however|although|though|except|unless|instead|correction|not|never|avoid|"
+    r"don't|doesn't|didn't|won't|wouldn't|can't|cannot|shouldn't|caveat|warning|downside|"
+    r"risk|loss|losses|lose|loses|drop|drops|worse|worsens|degrades|fail|fails|tradeoff|trade-off|"
+    r"sacrifice|sacrifices|cost|costs|only\s+if|provided\s+that|conditional)\b|"
+    r"但是|但|不过|然而|相反|除非|否则|更正|纠正|不要|不能|不应|不宜|不建议|避免|代价|风险|损失|退化|劣势|注意|牺牲|前提|条件|"
+    r"ただし|しかし|だが|訂正|避け|ない|リスク|損失|注意|欠点|条件",
+    re.IGNORECASE,
+)
+
+
+def _salvage_with_dropped(text: str, authority: str) -> tuple[str, int, list[str]]:
+    parts = [p for p in prose_gate._SENTENCE_END.split(text) if p.strip()]
+    kept: list[str] = []
+    dropped: list[str] = []
+    for part in parts:
+        if {code for code, _m in prose_gate.problems(part, "en", authority)} & prose_gate.SALVAGEABLE:
+            dropped.append(part)
+        else:
+            kept.append(part)
+    return "".join(kept).strip(), len(kept), dropped
+
+
+def _salvage_summary(doc: dict, notes: list[dict], lang: str, authority: str,
+                     executor: TeamAssist) -> tuple[str, list[dict]] | None:
+    """R0-5 sentence-level salvage after the single retry: ONLY for `entities`/`percentages`.
+
+    Synchronizes priority card notes with overview, refuses salvage whenever a dropped sentence
+    carries negation/correction/caveat/condition/tradeoff language (preventing semantic inversion),
+    drops any loss-bearing card note whose text was partially stripped, and re-verifies remaining
+    text for entities, percentages, translated names, language, and tool markup.
+    """
+    from . import qa
+
+    overview_raw = str(doc.get("overview") or "")
+    salvaged_overview, kept_ov, dropped_ov = _salvage_with_dropped(overview_raw, authority)
+    if kept_ov <= 0 or not salvaged_overview:
+        return None
+    if dropped_ov and any(_INVERSION_CUE.search(s) for s in dropped_ov):
+        return None
+    kept_notes: list[dict] = []
+    for note in notes:
+        ntext = str(note.get("text") or "")
+        nprobs = prose_gate.problems(ntext, "en", authority)
+        ncodes = {c for c, _m in nprobs}
+        if not ncodes:
+            kept_notes.append(note)
+            continue
+        if not (ncodes <= prose_gate.SALVAGEABLE):
+            continue
+        salvaged_n, kept_n, dropped_n = _salvage_with_dropped(ntext, authority)
+        if kept_n <= 0 or not salvaged_n:
+            continue
+        if dropped_n and any(_INVERSION_CUE.search(s) for s in dropped_n):
+            continue
+        # Do not keep a truncated explanation of a loss-bearing verified card (tradeoff inversion risk).
+        if dropped_n and _card_has_losses(executor, note.get("verificationId")):
+            continue
+        kept_notes.append({**note, "text": salvaged_n})
+    prose = [salvaged_overview, *(n["text"] for n in kept_notes)]
+    salvaged_text = "\n\n".join(p.strip() for p in prose if p.strip())
+    if not salvaged_text or qa._TOOL_MARKUP.search(salvaged_text):
+        return None
+    if prose_gate.problems(salvaged_text, lang, authority, language_text=salvaged_overview):
+        return None
+    return salvaged_text, kept_notes
+
+
 def explain(provider, report: dict, lang: str, executor: TeamAssist) -> tuple[str, int]:
     from . import qa
     from .builder import _extract_json
@@ -427,6 +511,7 @@ def explain(provider, report: dict, lang: str, executor: TeamAssist) -> tuple[st
                     continue
                 verification = note.get("verificationId")
                 if verification is not None and verification not in {a["verificationId"] for a in executor.actions + executor.previous_actions}:
+                    malformed_refs = True
                     continue
                 refs = note.get("evidenceRefs") or []
                 if not isinstance(refs, list) or len(refs) > 3:
@@ -443,20 +528,38 @@ def explain(provider, report: dict, lang: str, executor: TeamAssist) -> tuple[st
                               "verificationId": verification, "evidenceRefs": refs})
             prose = [doc["overview"], *(n["text"] for n in notes)]
             text = "\n\n".join(p.strip() for p in prose if isinstance(p, str) and p.strip())
+            authority = json.dumps(_closing_payload(executor, lang), ensure_ascii=False)
             # Internal tool/field names are rewritten into page wording below; these are not.
-            found = prose_gate.problems(text, lang, json.dumps(_closing_payload(executor, lang), ensure_ascii=False),
-                                        language_text=doc["overview"])
+            found = prose_gate.problems(text, lang, authority, language_text=doc["overview"])
             if malformed_refs:
-                found.append(("refs", "evidenceRefs must be coordinate objects copied from the report or the "
+                found.append(("refs", "verificationId must match a supplied verified change (or null) and "
+                                      "evidenceRefs must be coordinate objects copied from the report or the "
                                       "comparison linked by verificationId, or []"))
+            if qa._TOOL_MARKUP.search(text):
+                found.append(("markup", "do not include tool call markup in the explanation"))
             if found:
                 if not retried and executor.remaining() > 1:
                     retried = True
                     messages.append({"role": "user", "content": prose_gate.retry_message(
                         found, "Explain only the supplied outcomes and losses.")})
                     continue
-                metrics["failure"] = "language" if [c for c, _m in found] == ["language"] else "evidence_gate"
-                raise qa.QaFailed("diagnosis summary exceeded supplied evidence", tokens)
+                codes = {c for c, _m in found}
+                if codes <= prose_gate.SALVAGEABLE and not malformed_refs:
+                    salvaged = _salvage_summary(doc, notes, lang, authority, executor)
+                    if salvaged is not None:
+                        text, notes = salvaged
+                        metrics["salvaged"] = True
+                        found = []
+                if found:
+                    if "markup" in codes:
+                        metrics["failure"] = "malformed_output"
+                    elif "refs" in codes:
+                        metrics["failure"] = "refs"
+                    elif codes == {"language"}:
+                        metrics["failure"] = "language"
+                    else:
+                        metrics["failure"] = "evidence_gate"
+                    raise qa.QaFailed("diagnosis summary exceeded supplied evidence", tokens)
             if qa._TOOL_MARKUP.search(text):
                 metrics["failure"] = "malformed_output"
             qa._reject_tool_markup(text, tokens)

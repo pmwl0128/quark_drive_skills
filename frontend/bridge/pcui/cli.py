@@ -315,11 +315,14 @@ def cmd_online_serve(ns) -> int:
     )
     access_log = AccessLog(data_dir() / "access-log.db")
     pool = WorkerPool()
+    # Resolve `projection_dir` once at process startup so in-flight requests keep reading the same
+    # release directory even if `deploy.py` repoints the `current` symlink before restarting us.
+    resolved_projection = Path(ns.projection).resolve() if ns.projection else None
     app = create_online_app(
         pool, provider, limits, thinking_provider=thinking_provider, qa_provider=qa_provider,
-        dist_dir=Path(ns.dist) if ns.dist else None,
-        projection_dir=Path(ns.projection) if ns.projection else None,
-        deployment_id=_projection_deployment_id(ns.projection),
+        dist_dir=Path(ns.dist).resolve() if ns.dist else None,
+        projection_dir=resolved_projection,
+        deployment_id=_projection_deployment_id(str(resolved_projection) if resolved_projection else None),
         public_origin=public_origin,
         idle_reap_seconds=ns.worker_idle if ns.worker_idle > 0 else None,
         deterministic_workers=ns.deterministic_workers,
@@ -357,8 +360,12 @@ def cmd_doctor(ns) -> int:
     checks: list[tuple[str, bool, str]] = []
     for cli_id, path in CLIS.items():
         checks.append((i18n.t("check_skill", name=cli_id), path.exists(), str(path)))
-    mirror = SKILLS_ROOT.parent.parent / ".claude" / "skills"
-    checks.append((i18n.t("check_mirror"), mirror.is_dir(), str(mirror)))
+    quark_core_dir = SKILLS_ROOT / "quark_core"
+    quark_core_ok = (quark_core_dir / "__init__.py").is_file() and not (quark_core_dir / "SKILL.md").exists()
+    checks.append((i18n.t("check_quark_core"), quark_core_ok, str(quark_core_dir)))
+    if not os.environ.get("PCUI_SKILLS_ROOT", "").strip() and SKILLS_ROOT == (PROJECT_ROOT / ".agents" / "skills").resolve():
+        mirror = PROJECT_ROOT / ".claude" / "skills"
+        checks.append((i18n.t("check_mirror"), mirror.is_dir(), str(mirror)))
     try:
         import quickjs  # type: ignore  # noqa: F401
         checks.append((i18n.t("check_quickjs"), True, i18n.t("calc_runtime")))
@@ -382,13 +389,25 @@ def cmd_doctor(ns) -> int:
         status = i18n.t("status_ok" if passed else "status_fail")
         print(f"  [{status}] {name}: {detail}")
     if ok:
-        # end-to-end: one real dex query through a one-shot subprocess
-        from .runner import run_cli
-        probe = json.loads(run_cli("dex", ["resolve", "Garchomp", "--format", "json"])["stdout"])
-        good = bool(probe and probe[0].get("ok"))
+        # end-to-end: one real dex query and one team schema check through one-shot subprocesses
+        from .runner import SkillError, run_cli
+        try:
+            probe = json.loads(run_cli("dex", ["resolve", "Garchomp", "--format", "json"])["stdout"])
+            good = bool(probe and probe[0].get("ok"))
+        except (SkillError, json.JSONDecodeError, KeyError, IndexError, TypeError):
+            good = False
         status = i18n.t("status_ok" if good else "status_fail")
         print(f"  [{status}] {i18n.t('check_probe')}")
         ok &= good
+        try:
+            team_res = run_cli("team", ["schema"])
+            team_doc = json.loads(team_res["stdout"] or "{}")
+            team_good = bool(team_res.get("ok")) and isinstance(team_doc.get("commands"), dict)
+        except (SkillError, json.JSONDecodeError, TypeError):
+            team_good = False
+        team_status = i18n.t("status_ok" if team_good else "status_fail")
+        print(f"  [{team_status}] {i18n.t('check_team_probe')}")
+        ok &= team_good
     # The assistant link is optional for browsing, so it informs without failing the check.
     statuses = {target: companion_status(agent_skill_dir(target)) for target in TARGETS}
     for target, status in statuses.items():
@@ -502,6 +521,39 @@ def cmd_session(ns) -> int:
         return 0
     elif ns.action == "wait":
         return _wait(daemon, _session_id(explicit), ns.wait_for, ns.timeout)
+    elif ns.action == "deliver":
+        from .session_views import build_delivery_payload
+        sid = _session_id(explicit)
+        if ns.revision is None or ns.revision < 0:
+            raise SystemExit(i18n.t("artifact_revision_required"))
+        sess = _read_session(daemon, sid)
+        try:
+            payload_doc = build_delivery_payload(
+                sess, target_kind=ns.target, summary=ns.summary or "", status=ns.delivery_status)
+        except ValueError as exc:
+            raise SystemExit(str(exc)) from exc
+        payload = json.dumps(payload_doc, ensure_ascii=False, indent=2)
+        if daemon:
+            try:
+                out = _http(daemon, "POST", f"/api/sessions/{sid}/artifacts",
+                            {"kind": "delivery", "payload": payload, "revision": ns.revision})
+            except urllib.error.HTTPError as exc:
+                if exc.code == 409:
+                    print(exc.read().decode("utf-8", errors="replace"), file=sys.stderr)
+                    return 2
+                raise
+        else:
+            s = _store()
+            try:
+                out = s.append_artifact(sid, "delivery", payload.encode("utf-8"), ns.revision)
+            except Conflict as exc:
+                print(json.dumps({"error": "conflict", "expected": exc.expected,
+                                  "actual": exc.actual}, ensure_ascii=False), file=sys.stderr)
+                return 2
+            except NotFound as exc:
+                raise SystemExit(i18n.t("session_not_found", id=sid)) from exc
+            finally:
+                s.close()
     else:                                     # show
         out = _read_session(daemon, _session_id(explicit))
     print(json.dumps(out, ensure_ascii=False, indent=2))
@@ -534,6 +586,8 @@ def cmd_artifact(ns) -> int:
     if ns.action == "put":
         if ns.revision is None or ns.revision < 0:
             raise SystemExit(i18n.t("artifact_revision_required"))
+        if ns.kind == "answer-audit":
+            raise SystemExit("answer-audit is legacy read-only; use `pcui session deliver` instead")
         payload = Path(ns.file).read_text(encoding="utf-8") if ns.file else sys.stdin.read()
         if daemon:
             try:
@@ -548,6 +602,18 @@ def cmd_artifact(ns) -> int:
         else:
             s = _store()
             try:
+                if ns.kind == "delivery":
+                    from .session_views import validate_delivery_payload
+                    sess = s.get_session(ns.session)
+                    if sess["revision"] != ns.revision:
+                        raise Conflict(ns.session, ns.revision, sess["revision"])
+                    try:
+                        parsed = json.loads(payload)
+                    except ValueError as exc:
+                        raise SystemExit("delivery payload must be valid JSON") from exc
+                    err = validate_delivery_payload(parsed, heads=sess["heads"], expected_revision=ns.revision)
+                    if err:
+                        raise SystemExit(err)
                 out = s.append_artifact(ns.session, ns.kind, payload.encode("utf-8"), ns.revision)
             except Conflict as exc:
                 raise SystemExit(i18n.t("artifact_conflict", expected=exc.expected, actual=exc.actual)) from exc
@@ -654,12 +720,24 @@ def cmd_uninstall_agent(ns) -> int:
 
 
 def cmd_replay(ns) -> int:
-    from .replay.cli import run_replay_cli
+    try:
+        from .replay.cli import run_replay_cli
+    except ModuleNotFoundError as exc:
+        if exc.name and (exc.name == "pcui.replay" or exc.name.startswith("pcui.replay.")):
+            raise SystemExit(i18n.t("replay_unavailable")) from None
+        raise
     return run_replay_cli(ns)
 
 
 def main(argv: list[str] | None = None) -> int:
     raw_argv = list(sys.argv[1:] if argv is None else argv)
+    # Agents read pcui through pipes as UTF-8, like the skill CLIs it wraps; a pipe otherwise takes
+    # the locale's code page (GBK on a Chinese Windows) and localized help or JSON turns unreadable.
+    for stream in (sys.stdout, sys.stderr):
+        try:
+            stream.reconfigure(encoding="utf-8")  # type: ignore[union-attr]
+        except (AttributeError, ValueError, OSError):
+            pass
     # Select the display language before constructing argparse so --help itself is
     # localized. Keep command names and machine-readable JSON language-invariant.
     pre = argparse.ArgumentParser(add_help=False)
@@ -752,9 +830,14 @@ def main(argv: list[str] | None = None) -> int:
     open_.set_defaults(fn=cmd_open)
 
     session = sub.add_parser("session", help=i18n.t("session_help"))
-    session.add_argument("action", choices=["create", "list", "show", "use", "wait"])
+    session.add_argument("action", choices=["create", "list", "show", "use", "wait", "deliver"])
     session.add_argument("session_id", nargs="?", help=i18n.t("session_id_help"))
     session.add_argument("--id")
+    session.add_argument("--revision", type=int, help="expected session revision for `session deliver`")
+    session.add_argument("--target", help="final deliverable artifact kind to bind (e.g. draft, review, trial)")
+    session.add_argument("--summary", help="short delivery summary for `session deliver`")
+    session.add_argument("--status", dest="delivery_status", choices=["delivered", "needs_changes"],
+                         default="delivered", help="delivery status for `session deliver`")
     session.add_argument("--intent", help=i18n.t("intent_help"))
     session.add_argument("--format", choices=["single", "double"])
     session.add_argument("--kind", choices=["build", "rework", "diagnose", "tune"],
@@ -795,8 +878,8 @@ def main(argv: list[str] | None = None) -> int:
             p.add_argument("--yes", action="store_true", help=i18n.t("yes_help"))
         p.set_defaults(fn=fn)
 
-    replay = sub.add_parser("replay", help="Run, benchmark, or batch-evaluate official replay deduction")
-    replay.add_argument("action", choices=["run", "benchmark", "eval"])
+    replay = sub.add_parser("replay", help="Run, benchmark, lead-probe, or batch-evaluate official replay deduction")
+    replay.add_argument("action", choices=["run", "benchmark", "eval", "lead-probe"])
     replay.add_argument("--input", default=None, help="Path to replay JSON fixture or portable snapshot")
     replay.add_argument("--dir", default=None, help="Directory of portable snapshots for `eval`")
     replay.add_argument("--pattern", default="*_snapshot.json", help="Glob pattern inside `--dir` for `eval`")

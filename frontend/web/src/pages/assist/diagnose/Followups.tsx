@@ -21,12 +21,13 @@ export function clearFollowupDraft(recordId: string) {
   catch { /* storage may be unavailable */ }
 }
 
-export function Followups({ recordId, report, busy, canAsk, quota, thinkingUnavailable, onAsk, onAdopt }: {
+export function Followups({ recordId, report, busy, canAsk, quota, thinkingUnavailable, onAsk, onAdopt, onSaveCandidate }: {
   recordId: string;
   report: DiagnoseReportDto; busy: boolean; canAsk: boolean;
   quota: { used: number; limit: number } | null; thinkingUnavailable: boolean;
   onAsk: (question: string, thinking: boolean, testChange: boolean) => Promise<void>;
   onAdopt?: (card: DiagnosisChangeCardDto) => void;
+  onSaveCandidate?: (card: DiagnosisChangeCardDto) => void;
 }) {
   const t = useAssistT();
   const prose = useProseRenderer();
@@ -76,7 +77,7 @@ export function Followups({ recordId, report, busy, canAsk, quota, thinkingUnava
       <p className="diag-followup-question">{turn.question}</p>
       {turn.explanation && <div className="diag-followup-answer">{turn.explanation.split(/\n\n+/).map((text, n) => <p key={n}>{prose(text)}</p>)}</div>}
       {turn.explanationError && <p className="notice">{t("diag.followup.answerFailed")}</p>}
-      {turn.assistance && <div className="diag-grid"><ChangeCards assistance={turn.assistance} format={format} onAdopt={onAdopt} /></div>}
+      {turn.assistance && <div className="diag-grid"><ChangeCards assistance={turn.assistance} format={format} onAdopt={onAdopt} onSaveCandidate={onSaveCandidate} /></div>}
     </article>)}
     {canAsk && <div className="panel form-panel diag-followup-form">
       <h2>{t("diag.followup.title")}</h2>

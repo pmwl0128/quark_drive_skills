@@ -12,6 +12,7 @@ from __future__ import annotations
 import asyncio
 import functools
 import hmac
+import inspect
 import json
 import os
 import re
@@ -45,6 +46,7 @@ from ..team_tune import TuneInputError, run_team_tune, run_team_tune_frontier
 
 QA_COOKIE = "pcqa_device"
 MAX_BODY = 32 * 1024            # /api/qa and /api/builder bodies are small
+TEAM_ANALYSIS_MAX_BODY = 128 * 1024  # /api/team/matchup and /api/team/tune/frontier may carry multi-team fieldPoolText
 OCR_MAX_BODY = 6 * 1024 * 1024  # /api/team/ocr accepts two pre-resized screenshots
 QA_QUEUE_WAIT = 15.0            # seconds a request may wait for a QA slot before 429
 BUILDER_QUEUE_CAP = 3           # queued builds beyond the running one before 429 busy
@@ -120,6 +122,8 @@ def create_online_app(pool, provider: LlmProvider | None, limits: OnlineLimits, 
                       jobs: JobStore | None = None,
                       enable_replay: bool | None = None,
                       battle_media_base: str | None = None) -> FastAPI:
+    if projection_dir is not None and projection_dir.exists():
+        projection_dir = projection_dir.resolve()
     replay_enabled = (
         os.environ.get("PCUI_ENABLE_REPLAY_API") == "1"
         if enable_replay is None else bool(enable_replay)
@@ -236,7 +240,8 @@ def create_online_app(pool, provider: LlmProvider | None, limits: OnlineLimits, 
                 _push("error", {"type": "error", "status": 500,
                                 "detail": _err("bad_input", "request failed")})
             else:
-                request.state.outcome = (200, None)
+                if not hasattr(request.state, "outcome"):
+                    request.state.outcome = (200, None)
                 _push("done", {"type": "done", "result": result})
 
         task = asyncio.create_task(worker())
@@ -370,6 +375,8 @@ def create_online_app(pool, provider: LlmProvider | None, limits: OnlineLimits, 
         )
         if request.url.path == "/api/team/ocr":
             body_limit = OCR_MAX_BODY
+        elif request.url.path in ("/api/team/matchup", "/api/team/tune/frontier"):
+            body_limit = TEAM_ANALYSIS_MAX_BODY
         elif is_replay:
             body_limit = replay_max_body
         else:
@@ -429,6 +436,8 @@ def create_online_app(pool, provider: LlmProvider | None, limits: OnlineLimits, 
             device = device_tag(device_id)
             client_ip = request.client.host if request.client else "unknown"
             network = limits.ip_hash(client_ip)[:12]
+            request.state.device_tag = device
+            request.state.network_tag = network
             supplied = {
                 "dev": request.headers.get("x-pcui-dev-key", ""),
                 "tester": request.headers.get("x-pcui-tester-key", ""),
@@ -569,7 +578,15 @@ def create_online_app(pool, provider: LlmProvider | None, limits: OnlineLimits, 
             advertised.append("replay.api")
         if client_users is not None and _is_owner_dev_request(request) and "admin.client_users" not in advertised:
             advertised.append("admin.client_users")
-        return {**doc, "capabilities": advertised}
+        env = dict(doc.get("environment") or {}) if isinstance(doc.get("environment"), dict) else {}
+        if not env.get("calcEngineDigest"):
+            try:
+                manifest = json.loads((projection_dir / "manifest.json").read_text(encoding="utf-8"))
+                if isinstance(manifest.get("calcEngineDigest"), str) and manifest["calcEngineDigest"]:
+                    env["calcEngineDigest"] = manifest["calcEngineDigest"]
+            except (OSError, json.JSONDecodeError):
+                pass
+        return {**doc, "environment": env, "capabilities": advertised}
 
     def _quota_for(device_id: str, client_ip: str, device_prefix: str,
                    ip_prefix: str, limit: int) -> dict:
@@ -645,14 +662,27 @@ def create_online_app(pool, provider: LlmProvider | None, limits: OnlineLimits, 
                 raise HTTPException(503, _err("budget_exhausted",
                                               "daily model budget exhausted — try tomorrow"))
 
-        def fail_cleanup(tokens: int = 0) -> None:
-            """Visitors get their count back on our failure. Authorized traffic settles its
-            own optional tester reservation and always records real aggregate provider spend."""
+        settled = False
+        qa_pess = limits.cfg.pessimistic_tokens
+
+        def settle_once(tokens: int = 0, *, refund: bool = False, usage_known: bool = True) -> None:
+            """Idempotent single-settlement guard: every QA request settles quota/budget once.
+            When upstream usage is unknown, conservatively book the pessimistic reservation in
+            the safety budget without fabricating measured usage in debug payloads."""
+            nonlocal settled
+            if settled:
+                return
+            settled = True
+            booked = max(tokens, qa_pess) if not usage_known else tokens
             if bypass_limits:
-                _settle_authorized(tester_reservation, tokens)
+                _settle_authorized(tester_reservation, booked)
             else:
-                limits.settle_budget(tokens, budget_day)
-                limits.refund(ids, quota_day)
+                limits.settle_budget(booked, budget_day)
+                if refund:
+                    limits.refund(ids, quota_day)
+
+        def fail_cleanup(tokens: int = 0, *, usage_known: bool = True) -> None:
+            settle_once(tokens, refund=True, usage_known=usage_known)
 
         started = time.monotonic()
         # Acquire a QA slot with a bounded queue wait. We deliberately do NOT wrap acquire() in
@@ -661,7 +691,17 @@ def create_online_app(pool, provider: LlmProvider | None, limits: OnlineLimits, 
         # deadlocks the endpoint. asyncio.wait never cancels the task, so on timeout we hand the
         # permit back if/when it lands.
         acq = asyncio.ensure_future(qa_slots.acquire())
-        done, _pending = await asyncio.wait({acq}, timeout=QA_QUEUE_WAIT)
+        try:
+            done, _pending = await asyncio.wait({acq}, timeout=QA_QUEUE_WAIT)
+        except BaseException:
+            if acq.done() and not acq.cancelled() and acq.exception() is None:
+                qa_slots.release()
+            else:
+                acq.add_done_callback(
+                    lambda t: qa_slots.release()
+                    if not t.cancelled() and t.exception() is None else None)
+            fail_cleanup()
+            raise
         if acq not in done:
             acq.add_done_callback(
                 lambda t: qa_slots.release()
@@ -672,21 +712,21 @@ def create_online_app(pool, provider: LlmProvider | None, limits: OnlineLimits, 
             result = await _in(llm_pool, qa.answer, pool, question_provider, question, lang,
                                _thread_reporter(emit), _team_code_consumer(request), projection_dir)
         except LlmUnavailable as e:
-            fail_cleanup(getattr(e, "tokens", 0))   # earlier rounds' spend settles truthfully
+            fail_cleanup(getattr(e, "tokens", 0), usage_known=getattr(e, "usage_known", True))
             raise HTTPException(503, _err("llm_unavailable", str(e)))
         except qa.QaFailed as e:
-            fail_cleanup(e.tokens)      # tokens were really burned — settle truthfully
+            fail_cleanup(e.tokens, usage_known=getattr(e, "usage_known", True))
             raise HTTPException(502, _err("llm_failed", str(e)))
-        except Exception:
+        except asyncio.CancelledError:
+            fail_cleanup()
+            raise
+        except Exception as e:
             traceback.print_exc()       # see the builder path: the client gets a code, the
-            fail_cleanup()              # operator gets the cause. The reservation must never leak.
+            fail_cleanup(getattr(e, "tokens", 0), usage_known=getattr(e, "usage_known", True))
             raise HTTPException(500, _err("bad_input", "qa pipeline failed"))
         finally:
             qa_slots.release()
-        if bypass_limits:
-            _settle_authorized(tester_reservation, result["tokens"])
-        else:
-            limits.settle_budget(result["tokens"], budget_day)
+        settle_once(result["tokens"], refund=False, usage_known=bool(result.get("usageKnown", True)))
         payload = {"answer": result["answer"], "toolTrace": result["toolTrace"],
                    "grounded": bool(result.get("grounded", result["toolTrace"])),
                    "quota": {"used": used, "limit": limit}}
@@ -698,6 +738,8 @@ def create_online_app(pool, provider: LlmProvider | None, limits: OnlineLimits, 
                 "cacheHitTokens": result.get("cacheHitTokens", 0),
                 "llmCalls": result.get("llmCalls", 0),
                 "toolBytes": result.get("toolBytes", 0),
+                "usageKnown": bool(result.get("usageKnown", True)),
+                **({"model": result["model"]} if result.get("model") else {}),
                 "ms": round((time.monotonic() - started) * 1000),
             }
         return payload
@@ -836,6 +878,7 @@ def create_online_app(pool, provider: LlmProvider | None, limits: OnlineLimits, 
         if report["analysis"]["status"] == "needs_input":
             if want_explain:
                 report["explanationError"] = "needs_input"
+                request.state.outcome = (200, "explanation:needs_input")
             if thinking and not bypass_limits:
                 limits.refund(ids, quota_day, cost=1)
                 report["quota"] = _quota_for(device_id, client_ip, "td", "ti", limit)
@@ -880,9 +923,10 @@ def create_online_app(pool, provider: LlmProvider | None, limits: OnlineLimits, 
             previous_questions=[turn["question"] for turn in previous_turns if turn.get("question")],
             allow_test=body["followup"].get("testChange", False) if lease else True)
 
-        def _finish_reading():
+        def _verify_snapshot() -> bool:
             try:
                 executor.check_snapshot()
+                return True
             except AssistToolError as exc:
                 executor.actions.clear()
                 executor.tunings.clear()
@@ -893,9 +937,11 @@ def create_online_app(pool, provider: LlmProvider | None, limits: OnlineLimits, 
                     report["assistance"] = executor.public_result()
                 if lease:
                     diagnosis_contexts.discard(lease.id)
-                retain = False
-            else:
-                retain = True
+                return False
+
+        def _finish_reading(retain: bool | None = None):
+            if retain is None:
+                retain = _verify_snapshot()
             if lease:
                 result = deepcopy(previous_report)
                 result.pop("continuation", None)
@@ -910,6 +956,11 @@ def create_online_app(pool, provider: LlmProvider | None, limits: OnlineLimits, 
                                                          result, executor.export_reads()) if retain else None
             if continuation is not None:
                 result["continuation"] = continuation
+            exp_err = report.get("explanationError")
+            if exp_err:
+                failure_kind = (executor.metrics or {}).get("failure")
+                code_tag = f"explanation:{exp_err}:{failure_kind}" if failure_kind and failure_kind != exp_err else f"explanation:{exp_err}"
+                request.state.outcome = (200, code_tag)
             return result
 
         def _unanswered_followup() -> None:
@@ -935,53 +986,78 @@ def create_online_app(pool, provider: LlmProvider | None, limits: OnlineLimits, 
         if want_explain and selected_provider is not None:
             if bypass_limits:
                 tester_reservation: TesterReservation | None = None
+                auth_settled = False
+
+                def _settle_auth_once(known_tokens: int) -> None:
+                    nonlocal auth_settled
+                    if auth_settled:
+                        return
+                    auth_settled = True
+                    _settle_authorized(tester_reservation, _settled_spend(known_tokens))
+
                 try:
                     tester_reservation = _reserve_authorized(request, explain_reservation)
                     async with qa_slots:
                         explanation, tokens = await _in(
                             llm_pool, qa.explain_diagnose, selected_provider, report, lang, executor)
-                    _settle_authorized(tester_reservation, _settled_spend(tokens))
+                    _settle_auth_once(tokens)
                     report["explanation"] = explanation
                 except TesterBudgetExhausted:
                     report["explanationError"] = "tester_budget_exhausted"
                 except AccessDenied:
                     report["explanationError"] = "access_revoked"
+                except asyncio.CancelledError:
+                    _settle_auth_once(0)
+                    raise
+                except LlmUnavailable as e:
+                    _settle_auth_once(getattr(e, "tokens", 0))
+                    report["explanationError"] = "llm_unavailable"
                 except Exception as e:
-                    _settle_authorized(tester_reservation, _settled_spend(getattr(e, "tokens", 0)))
+                    _settle_auth_once(getattr(e, "tokens", 0))
                     report["explanationError"] = "llm_failed"
                 _unanswered_followup()
                 report["assistance"] = executor.public_result()
                 return _finish_reading()
+            budget_day: str | None = None
+            budget_settled = False
+
+            def _settle_visitor_once(known_tokens: int) -> None:
+                nonlocal budget_settled
+                if budget_settled or budget_day is None:
+                    return
+                budget_settled = True
+                limits.settle_budget(_settled_spend(known_tokens), budget_day, explain_reservation)
+
             try:
-                try:
-                    budget_day = limits.reserve_budget(explain_reservation)
-                except BudgetExhausted:
-                    raise
+                budget_day = limits.reserve_budget(explain_reservation)
                 async with qa_slots:
-                    try:
-                        explanation, tokens = await _in(
-                            llm_pool, qa.explain_diagnose, selected_provider, report, lang, executor)
-                    except Exception as e:
-                        limits.settle_budget(_settled_spend(getattr(e, "tokens", 0)), budget_day,
-                                             explain_reservation)
-                        raise
-                limits.settle_budget(_settled_spend(tokens), budget_day, explain_reservation)
+                    explanation, tokens = await _in(
+                        llm_pool, qa.explain_diagnose, selected_provider, report, lang, executor)
+                _settle_visitor_once(tokens)
                 report["explanation"] = explanation
             except BudgetExhausted:
                 report["explanationError"] = "budget_exhausted"
-            except Exception:
+            except asyncio.CancelledError:
+                _settle_visitor_once(0)
+                raise
+            except LlmUnavailable as e:
+                _settle_visitor_once(getattr(e, "tokens", 0))
+                report["explanationError"] = "llm_unavailable"
+            except Exception as e:
+                _settle_visitor_once(getattr(e, "tokens", 0))
                 report["explanationError"] = "llm_failed"
         elif want_explain:
             report["explanationError"] = "llm_unavailable"
         _unanswered_followup()
         if executor.trace or executor.metrics:
             report["assistance"] = executor.public_result()
+        retain = _verify_snapshot()
         if report.get("explanationError") and thinking and not bypass_limits:
             # The ordinary deterministic diagnosis was delivered; return only the extra
             # thinking unit when the enhanced reading itself failed.
             limits.refund(ids, quota_day, cost=1)
             report["quota"] = _quota_for(device_id, client_ip, "td", "ti", limit)
-        return _finish_reading()
+        return _finish_reading(retain=retain)
 
     @app.post("/api/team/diagnose")
     async def team_diagnose(request: Request, body: dict):
@@ -995,6 +1071,9 @@ def create_online_app(pool, provider: LlmProvider | None, limits: OnlineLimits, 
         if (isinstance(body.get("text"), str) and body.get("team") is None
                 and body.get("format") in ("single", "double")):
             body = {**body, "text": await _resolve_code_text(request, body["text"], body["format"])}
+        if (isinstance(body.get("opponentsText"), str) and body.get("opponents") is None
+                and body.get("format") in ("single", "double")):
+            body = {**body, "opponentsText": await _resolve_code_text(request, body["opponentsText"], body["format"])}
         acquire = asyncio.ensure_future(matchup_slots.acquire())
         done, _pending = await asyncio.wait({acquire}, timeout=MATCHUP_QUEUE_WAIT)
         if acquire not in done:
@@ -1027,7 +1106,7 @@ def create_online_app(pool, provider: LlmProvider | None, limits: OnlineLimits, 
             except MatchupInputError as exc:
                 if not bypass_limits and quota_cost:
                     limits.refund(ids, quota_day, cost=quota_cost)
-                raise HTTPException(400, _err("bad_input", str(exc))) from exc
+                raise HTTPException(400, exc.detail()) from exc
             except HTTPException:
                 if not bypass_limits and quota_cost:
                     limits.refund(ids, quota_day, cost=quota_cost)
@@ -1306,6 +1385,20 @@ def create_online_app(pool, provider: LlmProvider | None, limits: OnlineLimits, 
         misses = [n for n in pending if n not in resolved]
         if misses:
             raise HTTPException(400, _err("unresolved_names", ", ".join(misses[:10])))
+        debug_access = _access_kind(request) in {"dev", "smoke"}
+        req_candidates = builder.BUILDER_CANDIDATES
+        req_seed: int | None = None
+        if debug_access:
+            if "candidates" in body and body["candidates"] is not None:
+                raw_cands = body["candidates"]
+                if type(raw_cands) is not int or not 1 <= raw_cands <= len(builder.CANDIDATE_LABELS):
+                    raise HTTPException(400, _err("bad_input", "bad candidates"))
+                req_candidates = raw_cands
+            if "seed" in body and body["seed"] is not None:
+                raw_seed = body["seed"]
+                if type(raw_seed) is not int:
+                    raise HTTPException(400, _err("bad_input", "bad seed"))
+                req_seed = raw_seed
         anchor = resolved.get(anchor_raw) if anchor_raw else None
         form = builder.BuilderForm(
             format=fmt, anchor=anchor,
@@ -1316,7 +1409,9 @@ def create_online_app(pool, provider: LlmProvider | None, limits: OnlineLimits, 
             wants=[str(t) for t in wants],
             lang=body.get("lang") if body.get("lang") in ("zh", "en", "ja") else "zh",
             goal=goal.strip(),
+            candidates=req_candidates,
             seen=seen,
+            seed=req_seed,
         )
         if anchor and anchor in form.avoid:
             raise HTTPException(400, _err("bad_input", "anchor is in the avoid list"))
@@ -1328,7 +1423,6 @@ def create_online_app(pool, provider: LlmProvider | None, limits: OnlineLimits, 
         # Distinct identity prefix = a separate daily counter from QA (same table/expiry).
         ids = [f"bd:{device_id}", f"bi:{limits.ip_hash(client_ip)}"]
         cost = 2 if thinking else 1
-        debug_access = _access_kind(request) in {"dev", "smoke"}
         bypass_limits = _authorized(request) or unmetered
         pess = limits.cfg.builder_pessimistic_tokens
         quota_day: str | None = None
@@ -1359,96 +1453,185 @@ def create_online_app(pool, provider: LlmProvider | None, limits: OnlineLimits, 
                     limits.refund(ids, quota_day, cost=cost - 1)
                     used, cost = used - (cost - 1), 1
 
-        def fail_cleanup(tokens: int = 0) -> None:
-            if bypass_limits:
-                _settle_authorized(tester_reservation, tokens)
-            elif preview_only:
-                limits.refund(ids, quota_day, cost=cost)
-            else:
-                limits.settle_budget(tokens, budget_day, pess)
-                limits.refund(ids, quota_day, cost=cost)
+        settled = False
 
-        jobs.sweep()
-        if jobs.queued_count() >= BUILDER_QUEUE_CAP:
+        def settle_once(tokens: int = 0, *, refund: bool = False, usage_known: bool = True) -> None:
+            """Idempotent single-settlement guard: every builder job settles quota/budget once.
+            When upstream usage is unknown (non-preview), conservatively book the pessimistic
+            reservation in the safety budget without fabricating measured usage in debug payloads."""
+            nonlocal settled
+            if settled:
+                return
+            settled = True
+            booked = max(tokens, pess) if (not usage_known and not preview_only) else tokens
+            if bypass_limits:
+                _settle_authorized(tester_reservation, booked)
+            elif preview_only:
+                if refund:
+                    limits.refund(ids, quota_day, cost=cost)
+            else:
+                limits.settle_budget(booked, budget_day, pess)
+                if refund:
+                    limits.refund(ids, quota_day, cost=cost)
+
+        def fail_cleanup(tokens: int = 0, *, usage_known: bool = True) -> None:
+            settle_once(tokens, refund=True, usage_known=usage_known)
+
+        try:
+            jobs.sweep()
+            if jobs.queued_count() >= BUILDER_QUEUE_CAP:
+                fail_cleanup()
+                raise HTTPException(429, _err("busy", "build queue is full — retry later"))
+            job_id = jobs.create()
+        except HTTPException:
+            raise
+        except BaseException:
             fail_cleanup()
-            raise HTTPException(429, _err("busy", "build queue is full — retry later"))
-        job_id = jobs.create()
+            raise
+        submitted_at = time.monotonic()
+        # Pin pipeline switches & snapshot identity at job acceptance so queued/in-flight jobs
+        # never mix legacy and v2 paths mid-run (refactoring-plan R4 step 2).
+        pinned_pipeline = builder.resolve_builder_pipeline()
+        pinned_snapshot = builder.pinned_snapshot_identity()
+        log_access = _access_kind(request)
+        log_key_id = getattr(request.state, "tester_key_id", None)
+        log_device = getattr(request.state, "device_tag", None)
+        log_network = getattr(request.state, "network_tag", None)
+
+        logged_terminal = False
+
+        def log_job_terminal(status_code: int, code: str) -> None:
+            nonlocal logged_terminal
+            if logged_terminal or access_log is None:
+                return
+            logged_terminal = True
+            try:
+                access_log.record(
+                    access=log_access, route="/api/builder/job", method="JOB",
+                    status=status_code, code=f"{code}:job={job_id[:8]}", key_id=log_key_id,
+                    device=log_device, network=log_network,
+                    duration_ms=int((time.monotonic() - submitted_at) * 1000))
+            except Exception:
+                traceback.print_exc()
 
         async def run() -> None:
-            async with builder_slots:
-                jobs.set_running(job_id)
+            try:
+                async with builder_slots:
+                    jobs.set_running(job_id)
 
-                def progress(gate: str, status: str, detail: dict | None = None,
-                             raw: dict | None = None) -> None:
-                    jobs.set_gate(job_id, gate, status, detail, raw)
-                if preview_only:
+                    def progress(gate: str, status: str, detail: dict | None = None,
+                                 raw: dict | None = None) -> None:
+                        jobs.set_gate(job_id, gate, status, detail, raw)
+                    def _accepted_kwargs(fn: Any, candidates: dict[str, Any]) -> dict[str, Any]:
+                        params = inspect.signature(fn).parameters
+                        accepts_var_kw = any(
+                            p.kind == inspect.Parameter.VAR_KEYWORD for p in params.values()
+                        )
+                        if accepts_var_kw:
+                            return dict(candidates)
+                        return {k: v for k, v in candidates.items() if k in params}
+
+                    if preview_only:
+                        try:
+                            preview_kw = _accepted_kwargs(builder.preview, {
+                                "pipeline": pinned_pipeline["mode"],
+                                "dedup_fetch": pinned_pipeline["dedupFetch"],
+                                "snapshot_identity": pinned_snapshot,
+                            })
+                            preview = await _in(
+                                builder_pool, builder.preview, pool, form, progress, **preview_kw,
+                            )
+                        except builder.BuilderFailed as e:
+                            fail_cleanup()
+                            jobs.fail(job_id, e.code)
+                            log_job_terminal(504 if e.code == "deadline" else 502, f"preview_failed:{e.code}")
+                        except Exception:
+                            traceback.print_exc()
+                            fail_cleanup()
+                            jobs.fail(job_id, "internal")
+                            log_job_terminal(500, "preview_failed:internal")
+                        else:
+                            settle_once(0, refund=False)
+                            jobs.finish_preview(job_id, preview)
+                            log_job_terminal(200, "preview_only")
+                        return
                     try:
-                        preview = await _in(builder_pool, builder.preview, pool, form, progress)
+                        build_kw = _accepted_kwargs(builder.build, {
+                            "pipeline": pinned_pipeline["mode"],
+                            "dedup_fetch": pinned_pipeline["dedupFetch"],
+                            "snapshot_identity": pinned_snapshot,
+                        })
+                        result = await _in(
+                            builder_pool, builder.build, pool, selected_provider, form, progress,
+                            projection_dir, explain_provider, **build_kw,
+                        )
+                    except LlmUnavailable as e:
+                        fail_cleanup(getattr(e, "tokens", 0), usage_known=getattr(e, "usage_known", True))
+                        jobs.fail(job_id, "llm_unavailable")
+                        log_job_terminal(503, "failed:llm_unavailable")
                     except builder.BuilderFailed as e:
-                        fail_cleanup()
+                        fail_cleanup(e.tokens, usage_known=getattr(e, "usage_known", True))
                         jobs.fail(job_id, e.code)
-                    except asyncio.CancelledError:
-                        fail_cleanup()
-                        jobs.fail(job_id, "internal")
-                        raise
-                    except Exception:
+                        log_job_terminal(504 if e.code == "deadline" else 502, f"failed:{e.code}")
+                    except Exception as e:
+                        # "internal" is all the CLIENT may learn (a traceback can echo prompt or
+                        # config fragments), but swallowing it entirely left operators with a job
+                        # marked failed and no cause anywhere — the reason this class of fault took
+                        # a manual repro to diagnose twice. Log it where the operator already looks.
                         traceback.print_exc()
-                        fail_cleanup()
+                        fail_cleanup(getattr(e, "tokens", 0), usage_known=getattr(e, "usage_known", True))
                         jobs.fail(job_id, "internal")
+                        log_job_terminal(500, "failed:internal")
                     else:
-                        jobs.finish_preview(job_id, preview)
-                    return
-                try:
-                    result = await _in(
-                        builder_pool, builder.build, pool, selected_provider, form, progress,
-                        projection_dir, explain_provider)
-                except LlmUnavailable as e:
-                    fail_cleanup(getattr(e, "tokens", 0))
-                    jobs.fail(job_id, "llm_unavailable")
-                except builder.BuilderFailed as e:
-                    fail_cleanup(e.tokens)     # our failure — count AND reservation returned
-                    jobs.fail(job_id, e.code)
-                except asyncio.CancelledError:
-                    # A graceful shutdown / deploy restart cancels the in-flight task.
-                    # CancelledError is a BaseException, so `except Exception` below never
-                    # sees it — without this the quota count and the up-to-60k token
-                    # reservation would leak until the UTC-midnight rollover (audit
-                    # 2026-07-16). Refund, then re-raise to honour the cancellation.
-                    fail_cleanup()
-                    jobs.fail(job_id, "internal")
-                    raise
-                except Exception:
-                    # "internal" is all the CLIENT may learn (a traceback can echo prompt or
-                    # config fragments), but swallowing it entirely left operators with a job
-                    # marked failed and no cause anywhere — the reason this class of fault took
-                    # a manual repro to diagnose twice. Log it where the operator already looks.
-                    traceback.print_exc()
-                    fail_cleanup()
-                    jobs.fail(job_id, "internal")
-                else:
-                    if bypass_limits:
-                        _settle_authorized(tester_reservation, result["tokens"])
-                    else:
-                        limits.settle_budget(result["tokens"], budget_day, pess)
-                    payload = {k: result[k] for k in
-                               ("team", "legality", "audit", "checkpointDecisions",
-                                "assumptions", "slateTopK", "repaired", "worstMatchup",
-                                "rationale", "threats", "matchupThreats", "megaCount",
-                                "candidates", "comparison", "goal", "droppedCandidates")
-                         if k in result}
-                    if debug_access:
-                        payload["debug"] = {
-                            "tokens": result["tokens"],
-                            "promptTokens": result.get("promptTokens", 0),
-                            "completionTokens": result.get("completionTokens", 0),
-                            "cacheHitTokens": result.get("cacheHitTokens", 0),
-                            "llmCalls": result.get("llmCalls", 0),
-                            **{k: result[k] for k in ("rationaleGate", "rationaleGateDetail",
-                                                      "rationaleSalvaged", "variation") if k in result},
-                        }
-                    jobs.finish(job_id, payload)
+                        settle_once(result["tokens"], refund=False, usage_known=bool(result.get("usageKnown", True)))
+                        payload = {k: result[k] for k in
+                                   ("team", "legality", "audit", "checkpointDecisions",
+                                    "assumptions", "slateTopK", "repaired", "worstMatchup",
+                                    "rationale", "rationaleDegraded", "fixes", "libraryOverlap",
+                                    "threats", "matchupThreats", "matchupSkipped", "megaCount",
+                                    "candidates", "comparison", "goal",
+                                    "droppedCandidates", "droppedReasons")
+                             if k in result}
+                        req_cands = int(result.get("requestedCandidates") or max(1, min(form.candidates, len(builder.CANDIDATE_LABELS))))
+                        del_cands = int(result.get("deliveredCandidates") or (len(result.get("candidates") or []) if result.get("candidates") else 1))
+                        if debug_access:
+                            payload["debug"] = {
+                                "tokens": result["tokens"],
+                                "promptTokens": result.get("promptTokens", 0),
+                                "completionTokens": result.get("completionTokens", 0),
+                                "cacheHitTokens": result.get("cacheHitTokens", 0),
+                                "llmCalls": result.get("llmCalls", 0),
+                                "usageKnown": bool(result.get("usageKnown", True)),
+                                **({"model": result["model"]} if result.get("model") else {}),
+                                "requestedCandidates": req_cands,
+                                "deliveredCandidates": del_cands,
+                                **{k: result[k] for k in ("rationaleGate", "rationaleGateDetail",
+                                                          "rationaleSalvaged", "variation", "pipeline") if k in result},
+                            }
+                        jobs.finish(job_id, payload)
+                        if del_cands < req_cands:
+                            term_code = "partial"
+                        elif result.get("rationaleDegraded"):
+                            term_code = "degraded"
+                        else:
+                            term_code = "done"
+                        log_job_terminal(200, term_code)
+            except asyncio.CancelledError:
+                # Handles cancellation both while queued on builder_slots and mid-build.
+                fail_cleanup()
+                jobs.fail(job_id, "cancelled")
+                log_job_terminal(499, "cancelled")
+                raise
 
-        task = asyncio.get_running_loop().create_task(run())
+        request.state.outcome = (200, f"preview_queued:job={job_id[:8]}" if preview_only else f"queued:job={job_id[:8]}")
+
+        try:
+            task = asyncio.get_running_loop().create_task(run())
+        except BaseException:
+            fail_cleanup()
+            jobs.fail(job_id, "internal")
+            log_job_terminal(500, "failed:internal")
+            raise
         builder_tasks.add(task)
         task.add_done_callback(builder_tasks.discard)
         snap = jobs.snapshot(job_id) or {"queuePosition": 0}
@@ -1557,7 +1740,15 @@ def create_online_app(pool, provider: LlmProvider | None, limits: OnlineLimits, 
         return doc
 
     if replay_enabled:
-        from .replay_routes import REPLAY_MAX_BODY, REPLAY_PREFIX, install_replay_routes
+        try:
+            from .replay_routes import REPLAY_MAX_BODY, REPLAY_PREFIX, install_replay_routes
+        except ModuleNotFoundError as exc:
+            if exc.name and exc.name.startswith(("pcui.online.replay_routes", "pcui.replay")):
+                raise RuntimeError(
+                    "private replay modules are not included in this public build "
+                    "(disable enable_replay / PCUI_ENABLE_REPLAY_API)"
+                ) from None
+            raise
 
         replay_prefix = REPLAY_PREFIX
         replay_max_body = REPLAY_MAX_BODY
@@ -1841,6 +2032,8 @@ def create_online_app(pool, provider: LlmProvider | None, limits: OnlineLimits, 
                 build_seq = int(body.get("buildSeq") or 0)
             except (TypeError, ValueError):
                 build_seq = 0
+            raw_dp_compat = body.get("dataPackCompatMax")
+            dp_compat_max = raw_dp_compat if type(raw_dp_compat) is int and raw_dp_compat >= 0 else None
             return await _in(client_pool, desktop_updates.evaluate,
                 platform_id=str(body.get("platform") or "win64"),
                 build_seq=build_seq,
@@ -1849,6 +2042,7 @@ def create_online_app(pool, provider: LlmProvider | None, limits: OnlineLimits, 
                 active_layers=body.get("layers") if isinstance(body.get("layers"), dict) else None,
                 channel=str(body.get("channel") or "stable"),
                 min_required_override=min_override,
+                data_pack_compat_max=dp_compat_max,
             )
 
     if packaged_release:

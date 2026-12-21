@@ -195,7 +195,7 @@ export default function TrendChart({ trend }: { trend: TrendDto }) {
     const label = clip(line.endText, emphasis ? 12.5 : 11, LABEL_WIDTH);
     const chipW = textWidth(label, 12.5) + 14;
     return (
-      <g key={`${line.slug}${emphasis ? ":hot" : ""}`} className={`trend-line${emphasis ? " hot" : ""}`}
+      <g key={`${line.slug}${emphasis ? ":hot" : ""}`} className={`trend-line ${line.kind}${emphasis ? " hot" : ""}`}
          onPointerEnter={() => setHot(line.slug)}
          onPointerLeave={() => { setHot((current) => current === line.slug ? null : current); setTip(null); }}
          onClick={() => open(line.slug)}>

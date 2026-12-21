@@ -37,7 +37,8 @@ function useRecordState(record: AssistRecord, formats: FormatId[]): RecordState 
   const { capabilities } = useRuntime();
   if (record.status === "running") return isCutOff(record) ? "interrupted" : "running";
   if (record.status === "failed") return "failed";
-  return freshness(record, capabilities, formats).dataChanged ? "stale" : "done";
+  const fresh = freshness(record, capabilities, formats);
+  return fresh.dataChanged || fresh.engineChanged ? "stale" : "done";
 }
 
 const BADGES: Partial<Record<RecordState, Parameters<ReturnType<typeof useAssistT>>[0]>> = {
@@ -50,14 +51,14 @@ function StateBadge({ state }: { state: RecordState }) {
   return key ? <span className={`aw-rec-badge ${state}`}>{t(key)}</span> : null;
 }
 
-/** What the reader is told about a finished record's footing: data replaced since, another rule. */
+/** What the reader is told about a finished record's footing: data replaced since, another rule, or engine update. */
 export function FreshnessNote({ record, formats, action }: {
   record: AssistRecord; formats: FormatId[]; action?: ReactNode;
 }) {
   const t = useAssistT();
   const { capabilities } = useRuntime();
-  const { dataChanged, ruleChanged } = freshness(record, capabilities, formats);
-  if (!dataChanged && !ruleChanged) return null;
+  const { dataChanged, ruleChanged, engineChanged } = freshness(record, capabilities, formats);
+  if (!dataChanged && !ruleChanged && !engineChanged) return null;
   const asOf = record.snapshot.asOf ?? t("rec.unknownDate");
   return (
     <div className="aw-fresh" role="status">
@@ -65,7 +66,9 @@ export function FreshnessNote({ record, formats, action }: {
       <span className="aw-fresh-text">
         {ruleChanged
           ? t("rec.ruleNote").replace("{season}", record.snapshot.season).replace("{rule}", record.snapshot.rule)
-          : t("rec.staleNote").replace("{asOf}", asOf)}
+          : dataChanged
+            ? t("rec.staleNote").replace("{asOf}", asOf)
+            : t("rec.engineNote")}
       </span>
       {action}
     </div>

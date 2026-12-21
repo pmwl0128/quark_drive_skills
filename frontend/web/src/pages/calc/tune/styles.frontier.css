@@ -722,6 +722,33 @@
   gap: 4px 8px;
 }
 
+.tw-frontier-coupled {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px 14px;
+  font-size: 12px;
+  padding: 6px 10px;
+  border-radius: 7px;
+  background: var(--panel-2);
+  border: 1px dashed var(--line);
+}
+
+.tw-frontier-ko-hint {
+  margin-top: 8px;
+  padding: 7px 11px;
+  border-radius: 8px;
+  background: var(--panel-2);
+  border: 1px solid var(--line);
+  font-size: 12px;
+  line-height: 1.45;
+}
+
+.tw-frontier-bucket-select {
+  margin-top: 6px;
+  max-width: 280px;
+  font-size: 12.5px;
+}
+
 /* -- responsive ----------------------------------------------------------------------------- */
 
 @media (max-width: 960px) {

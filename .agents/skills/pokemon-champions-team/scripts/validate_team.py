@@ -35,8 +35,11 @@ sys.path.insert(0, str(Path(__file__).resolve().parent))
 from team_io import Team, STATS, BuildContext  # noqa: E402
 from dexlink import lookup_pokemon, lookup_items, DexUnavailable  # noqa: E402
 from rules import get_ruleset  # noqa: E402
+from stat_keys import load_core  # noqa: E402
 from mega import form_base_species, legal_member_abilities  # noqa: E402
 import team_i18n as i18n  # noqa: E402
+
+_core_legality = load_core("legality")
 
 
 @dataclass
@@ -66,13 +69,7 @@ class ValidationResult:
 
     @property
     def status(self) -> str:
-        # A concrete violation is definitive even if other checks were skipped; absent any
-        # violation, an incomplete check set means we cannot certify legality.
-        if self._errors:
-            return "invalid"
-        if self._skipped:
-            return "unknown"
-        return "valid"
+        return _core_legality.legality_status(len(self._errors), len(self._skipped))
 
     @property
     def valid(self) -> bool:
@@ -81,9 +78,7 @@ class ValidationResult:
 
     @property
     def confidence(self) -> str:
-        # invalid: we found a real violation -> high. valid: every check ran clean -> high.
-        # unknown: legality couldn't be fully established -> low.
-        return "low" if self.status == "unknown" else "high"
+        return _core_legality.legality_confidence(self.status)
 
     # --- localizable views (Msg = localized value for md, .en() for JSON via i18n.jsonify) ---
     def errors_msg(self) -> list[i18n.Msg]:
@@ -135,26 +130,16 @@ class ValidationResult:
 
 
 def _norm(s: str | None) -> str:
-    return (s or "").strip().lower()
+    return _core_legality.norm_key(s)
 
 
 def _incomplete_reason(m: Any) -> str | None:
-    """Return why a tagged member cannot be fully certified, or None when present fields suffice.
-
-    `completeness` is a source-trust tag, not an automatic legality veto. A fully specified
-    extracted/inferred set can still be checked for hard legality; only absent critical fields keep
-    the verdict in the unknown state. `observed_species_only` remains incomplete by definition.
-    """
-    if m.completeness == "observed_species_only":
-        return "species only"
-    if m.completeness not in ("extracted_set", "inferred_set"):
-        return None
-    missing = []
-    if not m.moves:
-        missing.append("moves")
-    if not m.ability:
-        missing.append("ability")
-    return ", ".join(missing) if missing else None
+    """Return why a tagged member cannot be fully certified, or None when present fields suffice."""
+    return _core_legality.incomplete_member_reason(
+        completeness=m.completeness,
+        moves=m.moves,
+        ability=m.ability,
+    )
 
 
 def validate(team: Team, context: BuildContext | None = None, *,
@@ -238,20 +223,11 @@ def validate(team: Team, context: BuildContext | None = None, *,
         if m.item:
             item_seen.setdefault(_norm(m.item), []).append(sp)
 
-        # move count + uniqueness (dex-independent, definitive — a learnset-legal set can still be
-        # illegal by carrying >4 moves or the same move twice; the learnset loop above never caught
-        # that, so e.g. 6 legal moves or 4x Protect passed as valid/high. audit 2026-06-28).
+        # move count + uniqueness (dex-independent, definitive)
         if m.moves:
-            if len(m.moves) > rs.moves_per_pokemon:
+            too_many, dups = _core_legality.check_member_moves(m.moves, cap=rs.moves_per_pokemon)
+            if too_many:
                 r.err('val_move_count', sp=sp, n=len(m.moves), cap=rs.moves_per_pokemon)
-            seen_moves: set[str] = set()
-            dups: list[str] = []
-            for mv in m.moves:
-                k = _norm(mv)
-                if k and k in seen_moves:
-                    dups.append(mv)
-                else:
-                    seen_moves.add(k)
             if dups:
                 r.err('val_dup_moves', sp=sp, dups=', '.join(dups))
 
@@ -259,21 +235,8 @@ def validate(team: Team, context: BuildContext | None = None, *,
             r.warn('val_sp_missing', sp=sp)
         # SP caps (dex-independent, definitive)
         if m.spread:
-            # Shape first: an unknown key ("speed"), a non-int value, or a negative would either
-            # silently DROP SP from the cap math below (32 Spe vanishing while the verdict says
-            # valid) or crash int() — the legality authority must reject the same shapes
-            # rules.legal_spread rejects (external audit 2026-07-02).
-            bad = sorted(k for k, v in m.spread.items()
-                         if k not in STATS or isinstance(v, bool) or not isinstance(v, int) or v < 0)
-            if bad:
-                r.err('val_sp_shape', sp=sp, bad=', '.join(bad), keys='/'.join(STATS))
-            else:
-                over = [s.upper() for s in STATS if int(m.spread.get(s, 0)) > rs.sp_per_stat_cap]
-                total = sum(int(m.spread.get(s, 0)) for s in STATS)
-                if over:
-                    r.err('val_sp_over', sp=sp, cap=rs.sp_per_stat_cap, over=', '.join(over))
-                if total > rs.sp_total_cap:
-                    r.err('val_sp_total', sp=sp, total=total, cap=rs.sp_total_cap)
+            for code, params in _core_legality.check_member_spread(m.spread, rs, ordered_stats=STATS):
+                r.err(code, sp=sp, **params)
 
     # item pool legality (dex is the authority for the Champions item pool)
     held = sorted({m.item for m in team.pokemon if m.item})
@@ -307,15 +270,13 @@ def validate(team: Team, context: BuildContext | None = None, *,
 
     # species clause (base resolution needs the dex; skipped above if it was down)
     if rs.species_clause and dex_ok:
-        for base, owners in base_seen.items():
-            if len(owners) > 1:
-                r.err('val_species_clause', owners=', '.join(owners))
+        for _base, owners in _core_legality.find_clause_duplicates(base_seen):
+            r.err('val_species_clause', owners=', '.join(owners))
 
     # item clause (dex-independent)
     if rs.item_clause:
-        for item, owners in item_seen.items():
-            if len(owners) > 1:
-                r.err('val_item_clause', owners=', '.join(owners))
+        for _item, owners in _core_legality.find_clause_duplicates(item_seen):
+            r.err('val_item_clause', owners=', '.join(owners))
 
     # missing vs illegal: on a tagged low-trust/incomplete set, ABSENT critical fields are unknown,
     # not legal. The tag itself is not a hard veto: a fully specified extracted/inferred set can be

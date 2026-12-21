@@ -27,6 +27,7 @@ import { autofillSig, buildConfigSig, sideIsBare } from "../../lib/buildState.ts
 import { cloneSps, type Baseline } from "./tune/model.ts";
 import { TEAM_SIZE } from "../../lib/battle.ts";
 import { loadRoster, saveRoster, type RosterSnapshot } from "./duel/persist.ts";
+import type { DuelDraft } from "./duel/draft.ts";
 import { applyEntryFields, entryFieldPlan, resolveEntryFields, type EntryFieldPlan, type EntryFields } from "./duel/entryFields.ts";
 import {
   EMPTY_FIELD, applyBuildOption, makeMon, newMonUid, withMoves, type FieldState, type MonState,
@@ -39,6 +40,7 @@ const SIDES: SideId[] = ["a", "b"];
 const DEMO_PAIR: PerSide<string> = { a: "garchomp", b: "mimikyu" };
 
 interface RosterApi {
+  draft?: DuelDraft;
   teams: PerSide<MonState[]>;
   active: PerSide<number>;
   /** Each side's selected move slot (the move that side's result reads). */
@@ -122,11 +124,12 @@ function initialRoster(dex: DexIndexEntry[]): RosterSnapshot & { demo?: boolean 
   return base;
 }
 
-export function RosterProvider({ dex, items, natures, children }: {
+export function RosterProvider({ dex, items, natures, children, draft }: {
+  draft?: DuelDraft;
   dex: DexIndexEntry[]; items: ItemRef[]; natures: NatureDto[]; children: ReactNode;
 }) {
   const { adapter } = useRuntime();
-  const [initial] = useState(() => initialRoster(dex));
+  const [initial] = useState<RosterSnapshot & { demo?: boolean }>(() => draft?.roster ?? initialRoster(dex));
   const [teams, setTeams] = useState(initial.teams);
   const [active, setActive] = useState(initial.active);
   const [slot, setSlot] = useState(initial.slot);
@@ -139,7 +142,8 @@ export function RosterProvider({ dex, items, natures, children }: {
   const neutral = natures.find((nature) => nature.upStat === nature.downStat)?.name ?? "Serious";
   const entryPlan = entryFieldPlan(teams, active, field, dex, items, neutral);
   const entryKey = JSON.stringify([entryPlan.weather.key, entryPlan.terrain.key]);
-  const appliedEntries = useRef({ weather: "", terrain: "" });
+  // A replay already observed its field. Loading it is not a fresh switch-in.
+  const appliedEntries = useRef({ weather: draft ? entryPlan.weather.key : "", terrain: draft ? entryPlan.terrain.key : "" });
   const [resolvedEntries, setResolvedEntries] = useState<{
     weather?: { key: string; choice: EntryFields["weather"] };
     terrain?: { key: string; choice: EntryFields["terrain"] };
@@ -221,8 +225,8 @@ export function RosterProvider({ dex, items, natures, children }: {
   }, [demo]);
 
   useEffect(() => {
-    saveRoster({ teams, active, slot, field });
-  }, [teams, active, slot, field]);
+    if (!draft) saveRoster({ teams, active, slot, field });
+  }, [teams, active, slot, field, draft]);
 
   // Observed-build-first environment auto-fill. A fresh pick is seeded from the first card (the
   // highest-share joint configuration, Meta only without an aggregate). A FORMAT switch re-seeds
@@ -291,7 +295,7 @@ export function RosterProvider({ dex, items, natures, children }: {
 
   const value = useMemo<RosterApi>(() => ({
     teams, active, slot, field, entryFields, swaps, setTeams, setActive, setSlot, setField, swapSides, demoMon,
-    baselineOf,
-  }), [teams, active, slot, field, resolvedEntries, swaps, swapSides, demoMon, baselineOf]);
+    baselineOf, draft,
+  }), [teams, active, slot, field, resolvedEntries, swaps, swapSides, demoMon, baselineOf, draft]);
   return <RosterContext.Provider value={value}>{children}</RosterContext.Provider>;
 }

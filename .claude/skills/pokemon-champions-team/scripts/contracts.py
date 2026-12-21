@@ -14,6 +14,7 @@ third-party deps (same constraint as the rest of scripts/). The validators ARE t
 from __future__ import annotations
 
 from dataclasses import dataclass, field
+import re
 from typing import Any
 
 import team_i18n as i18n
@@ -49,8 +50,7 @@ MEMBER_FIELDS = {"species", "name", "item", "ability", "moves", "attacks", "natu
                  "spread", "tera", "completeness"}
 CONTEXT_FIELDS = {"season", "rule", "format", "locked", "owned_only", "owned", "wants",
                   "keep_mega", "mega_posture", "avoid", "avoid_soft", "prefer", "exclude_tactics", "meta_conformance", "style_lean",
-                  "variance_tolerance", "benchmarks", "need", "replace", "direct_final", "skip_checkpoint",
-                  "frame_required", "checkpoint_required", "goals"}
+                  "variance_tolerance", "benchmarks", "need", "replace", "goals"}
 # The posture knob's values (proven = common-first views, off_meta = rare-first). A VIEW ordering
 # consumed by landscape; never a score.
 META_CONFORMANCE = {"proven", "off_meta"}
@@ -68,6 +68,104 @@ BENCHMARK_FIELDS = {
     "member", "kind", "vs", "move", "hits", "conditions", "probability",
     "attacker_set", "opponent_set", "member_state",
 }
+
+# --- R0-7 facts-only structural-key contract (§2.5) -------------------------
+# Exact normalized (lowercase) evaluative / subjective / opaque-ranking keys banned in structural
+# operator outputs. Replaces ad-hoc substring matching so computable factual keys (`usage_rank`,
+# `slot_duty`, `best_by`, `role_composition`, coverage counts) and entity-map / provenance keys are
+# never misclassified, while composite scores, tiers, win-rate claims and alias bypasses are caught.
+EVALUATIVE_KEYS = frozenset({
+    "recommended", "recommendation", "recommendations",
+    "best", "optimal", "winner", "strongest", "weakest", "better", "worse",
+    "score", "rating", "tier", "strength", "power_level", "viability",
+    "win_rate", "winrate", "predicted_win_rate", "expected_win_rate",
+    "rank", "ranking", "similarity", "fit",
+    "archetype", "playstyle_label", "balance", "stall", "hyper", "hyper_offense",
+})
+EVALUATIVE_SUFFIXES = ("_score", "_rating", "_tier", "_win_rate", "_winrate", "_strength",
+                       "_similarity", "_fit", "_archetype", "_winner", "_optimal", "_recommended")
+EVALUATIVE_PREFIXES = ("recommended_", "best_", "optimal_", "predicted_win", "composite_score",
+                       "overall_rank", "candidate_rank", "strength_")
+# Explicit factual keys allowed even if they share a prefix/token with an evaluative word.
+ALLOWED_STRUCTURAL_KEYS = frozenset({
+    "usage_rank", "slot_duty", "best_by", "role_composition", "roles",
+    "evidence_tier",
+    "opponents_considered", "essential_count", "essential_opponents",
+    "eligible_count", "eligible_opponents", "unassigned", "weak_opponents_duty",
+    "weak_considered",
+})
+# Frame-binding role tiers emitted by slate.frame_binding (`deviations[].tier`): structural frame
+# role labels (`anchor` / `core-partner` / `recurring-partner`), never an S/A/B strength tier.
+_FRAME_ROLE_TIERS = frozenset({"anchor", "core-partner", "recurring-partner"})
+_CAMEL_1 = re.compile(r"([a-z0-9])([A-Z])")
+_CAMEL_2 = re.compile(r"([A-Z]+)([A-Z][a-z])")
+_SEP_RE = re.compile(r"[-\s]+")
+_IDX_RE = re.compile(r"\[\d+\]")
+# Dict containers whose immediate keys are entity names (Pokemon, move, item, ability, type,
+# bucket or variant id) — never structural schema keys.
+ENTITY_MAP_CONTAINERS = frozenset({
+    "opponents_we_ohko_guaranteed", "opponents_we_ohko_possible",
+    "opponents_with_guaranteed_ohko_on_us", "by_attack_type", "by_species", "species",
+    "floors", "opponent_sets", "buckets", "bucket_shares", "usage_details",
+    "role_composition", "role_composition_norms", "defense_matrix", "offense_matrix",
+})
+# Containers holding raw source provenance or dex fuzzy-match metadata (not structural judgments).
+NON_STRUCTURAL_CONTAINERS = frozenset({
+    "provenance", "name_resolution", "binding_name_resolution", "binding_name_errors",
+})
+
+
+def _normalize_key(key: str) -> str:
+    """Normalize snake_case, camelCase, and kebab-case structural keys for alias-proof checks."""
+    s = str(key).strip()
+    s = _CAMEL_2.sub(r"\1_\2", _CAMEL_1.sub(r"\1_\2", s))
+    s = _SEP_RE.sub("_", s)
+    return s.lower().strip("_")
+
+
+def is_evaluative_key(key: str) -> bool:
+    """True when a structural schema key violates the facts-only contract."""
+    norm = _normalize_key(key)
+    if not norm or norm in ALLOWED_STRUCTURAL_KEYS:
+        return False
+    if norm in EVALUATIVE_KEYS:
+        return True
+    if norm.endswith(EVALUATIVE_SUFFIXES) or norm.startswith(EVALUATIVE_PREFIXES):
+        return True
+    return False
+
+
+def _is_allowed_structural_path(path: str, val: Any) -> bool:
+    norm_path = _IDX_RE.sub("[]", path)
+    if norm_path == "deviations[].tier" or norm_path.endswith(".deviations[].tier"):
+        return val is None or (isinstance(val, str) and val in _FRAME_ROLE_TIERS)
+    return False
+
+
+def find_evaluative_keys(obj: Any, *, _path: str = "", _skip_direct_keys: bool = False) -> list[str]:
+    """Walk a structural operator output and return ``path`` strings for every evaluative key.
+
+    Respects entity-name maps (e.g. a move named ``Hyper Voice`` or ability ``Stall`` used as a
+    dict key), raw provenance / dex match metadata containers, and documented structural role paths
+    such as ``frame_binding.deviations[].tier``.
+    """
+    offenders: list[str] = []
+    if isinstance(obj, dict):
+        for raw_k, val in obj.items():
+            k = str(raw_k)
+            low = k.lower()
+            here = f"{_path}.{k}" if _path else k
+            if low in NON_STRUCTURAL_CONTAINERS:
+                continue
+            if not _skip_direct_keys and is_evaluative_key(k) and not _is_allowed_structural_path(here, val):
+                offenders.append(f"{here}")
+            offenders.extend(find_evaluative_keys(
+                val, _path=here, _skip_direct_keys=(low in ENTITY_MAP_CONTAINERS),
+            ))
+    elif isinstance(obj, list):
+        for idx, item in enumerate(obj):
+            offenders.extend(find_evaluative_keys(item, _path=f"{_path}[{idx}]", _skip_direct_keys=False))
+    return offenders
 
 
 # --- error model ------------------------------------------------------------
@@ -205,9 +303,6 @@ def check_context(d: Any) -> list[ContractError]:
         _err(out, Code.ENUM, "format", i18n.Msg('ct_format_enum', allowed=sorted(FORMATS), got=fmt))
     if d.get("owned_only") is not None and not isinstance(d.get("owned_only"), bool):
         _err(out, Code.TYPE, "owned_only", i18n.Msg('ct_owned_only_bool'))
-    for key in ("direct_final", "skip_checkpoint", "frame_required", "checkpoint_required"):
-        if d.get(key) is not None and not isinstance(d.get(key), bool):
-            _err(out, Code.TYPE, key, i18n.Msg('ct_bool', k=key))
     # keep_mega is a NAME (species / Mega form) — it gets dex-canonicalized on load and fed to the
     # resolver, so a non-string (e.g. a legacy boolean) must be refused here, not crash in subprocess
     # argv (audit 2026-07-02).

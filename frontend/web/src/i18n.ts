@@ -14,9 +14,10 @@ const STRINGS = {
   "settings.title": { zh: "设置", en: "Settings", ja: "設定" },
   "settings.sprite": { zh: "对战形象", en: "Sprites", ja: "表示形式" },
   "settings.pixel": { zh: "像素", en: "Pixel", ja: "ドット" },
-  "settings.palette": { zh: "色系", en: "Palette", ja: "カラー" },
-  "settings.palette.cool": { zh: "冷色", en: "Cool", ja: "クール" },
-  "settings.palette.warm": { zh: "暖色", en: "Warm", ja: "ウォーム" },
+  "settings.skin": { zh: "界面风格", en: "Interface", ja: "インターフェース" },
+  "settings.skin.tq": { zh: "战术终端", en: "Tactical", ja: "タクティカル" },
+  "settings.skin.classic": { zh: "经典", en: "Classic", ja: "クラシック" },
+  "shell.telemetry": { zh: "当前环境", en: "Current environment", ja: "現在の環境" },
   "nav.battleLog": { zh: "对局库", en: "Battle log", ja: "対戦記録" },
   "library.open": {
     zh: "我的队伍与宝可梦箱", en: "My teams and Pokémon Box", ja: "マイチームとボックス" },

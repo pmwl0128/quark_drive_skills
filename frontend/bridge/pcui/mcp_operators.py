@@ -23,6 +23,12 @@ CHANGES = {"type": "array", "minItems": 1, "items": {"type": "object", "addition
     "set": {"type": "object", "additionalProperties": False, "properties": {
         "species": STRING, "ability": STRING, "nature": STRING, "item": {"type": ["string", "null"]},
         "moves": STRINGS, "spread": OBJECT}}}}}
+SELECTION_FILTERS = {"type": "object", "additionalProperties": False, "properties": {
+    "require_no_c0": {"type": "boolean"},
+    "must_cover": STRINGS,
+    "require_member": {"type": "array", "items": {"type": ["integer", "string"]}},
+    "active_mega": STRING,
+}}
 REVIEW = {"file": TEAM, "context": OBJECT, "top_k": TOP_K, "focus": FOCUS,
           "opponents": TEAM, "conditions": FIELD, "view": VIEW}
 
@@ -73,6 +79,10 @@ def install(tools, error_type):
     definitions = {
         "team_review": ("review", REVIEW, ["file"], "Validate and review one complete team using one shared matchup battery."),
         "team_try": ("try", {**REVIEW, "changes": CHANGES}, ["file", "changes"], "Apply explicit edits to a copy and compare qualified before/after facts."),
+        "team_select": ("select", {
+            "file": TEAM, "context": OBJECT, "with_check": {"type": "boolean"}, "top_k": TOP_K,
+            "opponents": TEAM, "conditions": FIELD, "filters": SELECTION_FILTERS, "view": VIEW,
+        }, ["file"], "Enumerate legal pick subsets, one-active-Mega routes, declarative CHECK filters, slot_duty, and 1-6 opponent preview facts (no ranking)."),
         "team_counters": ("counters", {"species": STRING, "game_format": FORMAT, "top_n": TOP_K, "view": VIEW},
             ["species", "game_format"], "Retrieve qualified observed-build answers to one exact form."),
         "team_ko_scan": ("ko-scan", {"species": STRING, "game_format": FORMAT, "top_n": TOP_K, "view": VIEW,

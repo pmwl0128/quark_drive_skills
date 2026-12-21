@@ -1,6 +1,6 @@
 /** Completed matchup tables and cell inspection. Requests and history stay in the workspace. */
-import type { ActualDamageFactDto, ActualMatchupCellDto, ActualMatchupResponseDto, FormatId, OppSetDto, SpeciesRowDto } from "@pokemon-champions/protocol";
-import { memo, useMemo, useState, type ReactNode } from "react";
+import type { ActualDamageFactDto, ActualMatchupCellDto, ActualMatchupResponseDto, ActualSelectionDto, FieldPlanDto, FormatId, OppSetDto, SpeciesRowDto } from "@pokemon-champions/protocol";
+import { memo, useEffect, useMemo, useState, type ReactNode } from "react";
 import { useNavigate } from "react-router-dom";
 import { useCellHistory } from "../../lib/useCellHistory.ts";
 import { GameImage } from "../../components/GameImage.tsx";
@@ -9,7 +9,13 @@ import { useDexByName, useOppSets } from "../../hooks.ts";
 import { displayName, useLang } from "../../i18n.ts";
 import { useMatchupT } from "./messages.ts";
 import { koTone } from "../../lib/ko.ts";
-import { readTeamMembers, stashDamageFill, type TeamMemberish } from "../../lib/team.ts";
+import { readTeamMembers, stashCalcTeams, stashDamageFill, teamToCalcMembers, type TeamMemberish } from "../../lib/team.ts";
+import { buildMatchupSheet, filterFieldPlanForCombos, renderBringSheetMarkdown } from "../../lib/bringSheet.ts";
+import { saveMarkdown } from "../../lib/download.ts";
+import { useEntityLabels, variantFacts } from "../../lib/entityLabels.ts";
+import { evaluateCombo, NO_SELECTION_FILTERS, selectionFiltersToParams, summarizeSelectionFilters, type SelectionFilters, type SelectionWitness } from "../../lib/selectionFilters.ts";
+import { useSharedT } from "../../components/messages.ts";
+import type { AssistSnapshot } from "../../lib/runRecords.ts";
 import { CellInspector, InspectorMon, InspectorToolbar, type InspectorBuild, type InspectorDamage } from "../../components/CellInspector.tsx";
 import { activeKey, ColHead } from "../../components/MatchupHeads.tsx";
 import { slugify } from "../../components/team/MonChip.tsx";
@@ -18,8 +24,379 @@ import { slugify } from "../../components/team/MonChip.tsx";
 const variantKey = (cell: { opponent_variant?: string }, fallback: string): string =>
   cell.opponent_variant ?? fallback;
 
-type ResultView = "check" | "ko";
+type ResultView = "check" | "ko" | "selection";
 const actualCellKey = (cell: { sourceId: string; cellId: string }) => JSON.stringify([cell.sourceId, cell.cellId]);
+
+/** Grouped Field-Pool neutral 3-column selection table (0 extra NCP). */
+function FieldPlanView({ fieldPlan, mon }: {
+  fieldPlan: FieldPlanDto;
+  mon: (name: string) => { slug: string; label: string };
+}) {
+  const t = useMatchupT();
+  if (!fieldPlan.grouped_by_lineup.length) return null;
+  // A built-in pool labels a team by its members' canonical names; they read in the page's language
+  // like every other name here. A label the reader typed has no such names and stays as typed.
+  const teamLabel = (label: string) => label.split(" / ").map((part) => mon(part.trim()).label).join(" / ");
+  return (
+    <section className="actual-field-plan">
+      <div className="actual-selection-head">
+        <h3>{t("actual.fieldPlan.title")}</h3>
+        <span className="muted num">
+          {t("actual.fieldPlan.summary")
+            .replace("{teams}", String(fieldPlan.team_count))
+            .replace("{groups}", String(fieldPlan.grouped_by_lineup.length))}
+        </span>
+      </div>
+      {fieldPlan.grouped_by_lineup.map((grp, gIdx) => (
+        <div key={gIdx} className="actual-plan-group">
+          <h4>
+            {grp.lineup_members.map((m) => mon(m).label).join(" / ")}{" "}
+            <span className="muted num">({grp.team_count} · {Math.round(grp.weight_share_sum * 1000) / 10}%)</span>
+          </h4>
+          <div className="matchup-scroll">
+            <table className="data-table actual-plan-table">
+              <colgroup><col /><col /><col /><col /><col /></colgroup>
+              <thead>
+                <tr>
+                  <th>{t("actual.fieldPlan.colTeam")}</th>
+                  <th>{t("actual.fieldPlan.colWeight")}</th>
+                  <th>{t("actual.fieldPlan.colBroadest")}</th>
+                  <th>{t("actual.fieldPlan.colZeroC0")}</th>
+                  <th>{t("actual.fieldPlan.colSwitch")}</th>
+                </tr>
+              </thead>
+              <tbody>
+                {grp.teams.map((tm) => (
+                  <tr key={tm.team_id}>
+                    <td><strong>{teamLabel(tm.label)}</strong></td>
+                    <td className="num">{Math.round(tm.weight_share * 1000) / 10}% (x{tm.weight})</td>
+                    <td>
+                      {tm.broadest_coverage ? (
+                        <>
+                          <strong>{tm.broadest_coverage.members.map((m) => mon(m).label).join(" / ")}</strong>{" "}
+                          <span className="muted num">(C2 {tm.broadest_coverage.c2} · C1 {tm.broadest_coverage.c1} · C0 {tm.broadest_coverage.c0})</span>
+                        </>
+                      ) : "—"}
+                    </td>
+                    <td>
+                      {!tm.zero_c0_floor ? "—" : !tm.zero_c0_floor.available
+                        ? <span className="muted">{t("actual.fieldPlan.noZeroC0").replace("{n}", String(tm.zero_c0_floor.min_c0_observed ?? "?"))}</span>
+                        : tm.zero_c0_floor.same_as_broadest
+                          ? <span className="muted">{t("actual.fieldPlan.sameBroadest")}</span>
+                          : <span>{tm.zero_c0_floor.members.map((m) => mon(m).label).join(" / ")}</span>}
+                    </td>
+                    <td>
+                      {!tm.counter_switch.needed
+                        ? <span className="muted">{t("actual.fieldPlan.noSwitch")}</span>
+                        : !tm.counter_switch.available
+                          ? <span className="muted">{t("actual.fieldPlan.noAlt").replace("{opp}", mon(tm.counter_switch.trigger_opponent ?? "?").label)}</span>
+                          : <>
+                              <strong>{mon(tm.counter_switch.trigger_opponent ?? "?").label}</strong>{" "}
+                              <span className="muted num">({tm.counter_switch.baseline_grade}→{tm.counter_switch.switch_grade}):</span>{" "}
+                              {(tm.counter_switch.members ?? []).map((m) => mon(m).label).join(" / ")}
+                            </>}
+                    </td>
+                  </tr>
+                ))}
+              </tbody>
+            </table>
+          </div>
+        </div>
+      ))}
+    </section>
+  );
+}
+
+/** P3a declarative selection filter & mobile-friendly bidirectional preview drill-down (neutral order). */
+function SelectionView({ selection, fieldPlan, format, sourceTeam, opponentsTeam, mon, filters, onFiltersChange }: {
+  selection: ActualSelectionDto;
+  fieldPlan?: FieldPlanDto;
+  format: FormatId;
+  sourceTeam: unknown;
+  opponentsTeam: unknown;
+  mon: (name: string) => { slug: string; label: string };
+  filters: SelectionFilters;
+  onFiltersChange: (next: SelectionFilters) => void;
+}) {
+  const t = useMatchupT();
+  const navigate = useNavigate();
+  const labels = useEntityLabels();
+  const { lang } = useLang();
+  const listSep = lang === "en" ? ", " : "、";
+  /** Builds read as their species, with a count when several builds of one species are listed;
+   * the full build of each sits in the line's tooltip. */
+  const bySpecies = (keys: string[]) => {
+    const counts = new Map<string, number>();
+    for (const key of keys) {
+      const species = variantFacts(key).species ?? key;
+      counts.set(species, (counts.get(species) ?? 0) + 1);
+    }
+    return [...counts].map(([species, n]) => (n > 1 ? `${mon(species).label} ×${n}` : mon(species).label)).join(listSep);
+  };
+  const { requireNoC0, mustCover, requireMembers, activeMega } = filters;
+  const setRequireNoC0 = (v: boolean) => onFiltersChange({ ...filters, requireNoC0: v });
+  const setMustCover = (v: string[]) => onFiltersChange({ ...filters, mustCover: v });
+  const setRequireMembers = (v: string[]) => onFiltersChange({ ...filters, requireMembers: v });
+  const setActiveMega = (v: string) => onFiltersChange({ ...filters, activeMega: v });
+  const [oppQuery, setOppQuery] = useState("");
+  const [showAllOpps, setShowAllOpps] = useState(false);
+  const [pickedLineup, setPickedLineup] = useState<number | null>(null);
+
+  const allMembers = useMemo(() => {
+    const s = new Set<string>();
+    for (const c of selection.combos) for (const m of c.members) s.add(m);
+    return [...s];
+  }, [selection]);
+
+  const allOpponents = useMemo(() => {
+    const first = selection.combos.find((c) => c.check_coverage?.by_opponent?.length);
+    return (first?.check_coverage?.by_opponent ?? []).map((r) => r.opponent);
+  }, [selection]);
+
+  const megaChoices = useMemo(() => {
+    const map = new Map<string, string>();
+    for (const c of selection.combos) {
+      for (const o of c.mega_options ?? []) map.set(o.form, o.member);
+    }
+    return [...map.entries()];
+  }, [selection]);
+
+  const evaluated = useMemo(() => selection.combos.map((combo) => ({
+    combo,
+    evalResult: evaluateCombo(combo, { requireNoC0, mustCover, requireMembers, activeMega }),
+  })), [selection, requireNoC0, mustCover, requireMembers, activeMega]);
+
+  const matched = evaluated.filter((e) => e.evalResult.passed);
+  const excluded = evaluated.filter((e) => !e.evalResult.passed);
+  const pm = selection.preview_matrix;
+  const activeLineupIdx = pickedLineup !== null && matched.some((e) => e.combo.lineup_index === pickedLineup)
+    ? pickedLineup : (matched[0]?.combo.lineup_index ?? null);
+  const activePmRow = pm?.rows.find((r) => r.lineup_index === activeLineupIdx) ?? null;
+
+  const toggle = (list: string[], val: string, set: (next: string[]) => void) => {
+    set(list.includes(val) ? list.filter((x) => x !== val) : [...list, val]);
+  };
+
+  const sendLineupToCalc = (ourMembers: string[], oppMembers: string[], memberSlots?: number[]) => {
+    const allOurs = teamToCalcMembers(sourceTeam);
+    // Index by exact slot when present so duplicate-species teams carry the exact chosen builds (audit #06).
+    const chosenOurs = memberSlots && memberSlots.length > 0
+      ? memberSlots.map((slot) => allOurs[slot]).filter((m): m is NonNullable<typeof m> => Boolean(m))
+      : (() => {
+          const ourSet = new Set(ourMembers);
+          return allOurs.filter((m) => m.species && ourSet.has(m.species));
+        })();
+    const allOpps = opponentsTeam ? teamToCalcMembers(opponentsTeam) : [];
+    const oppMap = new Map(allOpps.filter((m) => m.species).map((m) => [m.species!, m]));
+    const chosenOpps = oppMembers.map((name) => oppMap.get(name) ?? { species: name });
+    stashCalcTeams({ format, attackers: chosenOurs.length ? chosenOurs : allOurs, defenders: chosenOpps });
+    navigate("/calc?tab=damage");
+  };
+
+  const witnessText = (w: SelectionWitness) => {
+    const label = t(`actual.sel.witness.${w.kind}` as never);
+    return w.names?.length ? `${label}${lang === "en" ? ": " : "："}${w.names.map((n) => mon(n).label).join(listSep)}` : label;
+  };
+
+  return (
+    <div className="actual-selection-view">
+      {fieldPlan && <FieldPlanView fieldPlan={fieldPlan} mon={mon} />}
+      <div className="actual-selection-head">
+        <h3>{t("actual.sel.title")}</h3>
+        <span className="muted num">
+          {t("actual.sel.summary")
+            .replace("{matched}", String(matched.length))
+            .replace("{total}", String(selection.combos.length))}
+        </span>
+      </div>
+      {selection.legal_pick_complete === false && (
+        <p className="notice">{t("actual.sel.undersized").replace("{pick}", String(selection.pick_size))}</p>
+      )}
+      <div className="actual-sel-filters">
+        <label className="actual-sel-check">
+          <input type="checkbox" checked={requireNoC0} onChange={(e) => setRequireNoC0(e.target.checked)} />{" "}
+          <span>{t("actual.sel.noC0")}</span>
+        </label>
+        {megaChoices.length > 0 && (
+          <label>
+            <span>{t("actual.sel.activeMega")}</span>{" "}
+            <select value={activeMega} onChange={(e) => setActiveMega(e.target.value)}>
+              <option value="">{t("actual.sel.megaAny")}</option>
+              <option value="none">{t("actual.sel.megaNone")}</option>
+              {megaChoices.map(([form]) => <option key={form} value={form}>{mon(form).label}</option>)}
+            </select>
+          </label>
+        )}
+        {(requireNoC0 || mustCover.length > 0 || requireMembers.length > 0 || activeMega) && (
+          <button type="button" className="linkish" onClick={() => {
+            onFiltersChange(NO_SELECTION_FILTERS);
+          }}>{t("actual.sel.reset")}</button>
+        )}
+      </div>
+      {allMembers.length > 0 && (
+        <div className="actual-sel-chip-group">
+          <span className="muted">{t("actual.sel.requireMember")}:</span>
+          {allMembers.map((m) => (
+            <button type="button" key={m}
+              className={`chip-toggle${requireMembers.includes(m) ? " on" : ""}`}
+              onClick={() => toggle(requireMembers, m, setRequireMembers)}>{mon(m).label}</button>
+          ))}
+        </div>
+      )}
+      {allOpponents.length > 0 && (() => {
+        const q = oppQuery.trim().toLowerCase();
+        const filteredOpps = q
+          ? allOpponents.filter((o) => o.toLowerCase().includes(q) || mon(o).label.toLowerCase().includes(q))
+          : allOpponents;
+        const visibleOpps = (showAllOpps || q) ? filteredOpps : filteredOpps.slice(0, 12);
+        return (
+          <div className="actual-sel-chip-group">
+            <span className="muted">{t("actual.sel.mustCover")}:</span>
+            {allOpponents.length > 12 && (
+              <input type="search" className="actual-sel-search" value={oppQuery}
+                onChange={(e) => setOppQuery(e.target.value)}
+                placeholder={t("actual.sel.mustCoverSearch")} />
+            )}
+            {visibleOpps.map((o) => (
+              <button type="button" key={o}
+                className={`chip-toggle${mustCover.includes(o) ? " on" : ""}`}
+                onClick={() => toggle(mustCover, o, setMustCover)}>{mon(o).label}</button>
+            ))}
+            {!q && filteredOpps.length > 12 && (
+              <button type="button" className="linkish" onClick={() => setShowAllOpps((v) => !v)}>
+                {showAllOpps ? t("actual.sel.showLessOpps")
+                  : t("actual.sel.showMoreOpps").replace("{n}", String(filteredOpps.length))}
+              </button>
+            )}
+          </div>
+        );
+      })()}
+      {matched.length === 0 ? (
+        <p className="notice">{t("actual.sel.empty")}</p>
+      ) : (
+        <div className="actual-sel-combos">
+          {matched.map(({ combo, evalResult }) => {
+            const dist = combo.check_coverage?.grade_distribution ?? {};
+            const isPicked = pm && activeLineupIdx === combo.lineup_index;
+            return (
+              <div key={combo.lineup_id ?? combo.lineup_index}
+                className={`actual-sel-row${isPicked ? " on" : ""}`}
+                onClick={pm ? () => setPickedLineup(combo.lineup_index) : undefined}
+                role={pm ? "button" : undefined} tabIndex={pm ? 0 : undefined}
+                onKeyDown={pm ? (e) => { if (e.key === "Enter" || e.key === " ") { e.preventDefault(); setPickedLineup(combo.lineup_index); } } : undefined}>
+                <div className="actual-sel-members">
+                  <span className="muted num">#{combo.lineup_index + 1}</span>
+                  {combo.members.map((m) => {
+                    const info = mon(m);
+                    return (
+                      <span key={m} className="actual-duty-mon">
+                        <GameImage assetKey={`pokemon:${info.slug}`} role="dense" alt="" className="mini" />
+                        <span>{info.label}</span>
+                      </span>
+                    );
+                  })}
+                </div>
+                <div className="actual-sel-meta">
+                  {combo.check_coverage && (
+                    <span className="num">C2 {dist.C2 ?? 0} · C1 {dist.C1 ?? 0} · C0 {dist.C0 ?? 0}</span>
+                  )}
+                  {combo.multiple_mega_brought && (
+                    <span className="badge-note">{t("actual.sel.multiMegaWarn")}</span>
+                  )}
+                  {!combo.multiple_mega_brought && !evalResult.calcVerified && (
+                    <span className="badge-note">{t("actual.sel.unverifiedWarn")}</span>
+                  )}
+                </div>
+              </div>
+            );
+          })}
+        </div>
+      )}
+
+      {pm && activePmRow && (
+        <section className="actual-preview-drilldown">
+          <h4>{t("actual.sel.previewTitle")}: {activePmRow.members.map((m) => mon(m).label).join(" + ")}</h4>
+          {!pm.opponent_legal_pick_complete && (
+            <p className="muted">{t("actual.sel.previewPartialOpp").replace("{pick}", String(selection.pick_size))}</p>
+          )}
+          <div className="actual-preview-cards">
+            {activePmRow.cells.map((cell) => {
+              const ourDist = cell.our_grade_distribution ?? {};
+              const revDist = cell.reverse_grade_distribution ?? {};
+              const comboObj = selection.combos.find((c) => c.lineup_index === activePmRow.lineup_index);
+              const cellVerified = cell.calculation_verified ?? activePmRow.calculation_verified ?? !(comboObj?.multiple_mega_brought);
+              return (
+                <article key={cell.opponent_group_index} className="actual-preview-card">
+                  <header className="actual-preview-card-head">
+                    <strong>{cell.opponents.map((o) => mon(o).label).join(" + ")}</strong>
+                    <button type="button" className="linkish"
+                      onClick={() => sendLineupToCalc(activePmRow.members, cell.opponents, activePmRow.member_slots ?? comboObj?.member_slots)}>
+                      {t("actual.sel.sendCalc")}
+                    </button>
+                  </header>
+                  {!cellVerified && (
+                    <p className="badge-note">{t("actual.sel.multiMegaWarn")}</p>
+                  )}
+                  <div className="actual-preview-pair">
+                    <div>
+                      <span className="muted">{t("actual.sel.ourSide")}:</span>{" "}
+                      <span className={`diag-grade diag-grade-${cell.our_observed_floor ?? "unknown"}`}>
+                        {cell.our_observed_floor ?? "?"}
+                      </span>{" "}
+                      <span className="num muted">C2 {ourDist.C2 ?? 0} · C1 {ourDist.C1 ?? 0} · C0 {ourDist.C0 ?? 0}</span>
+                      {cell.witness_variant_ids.length > 0 && (
+                        <div className="muted small" title={cell.witness_variant_ids.map(labels.variant).join("\n")}>
+                          {t("actual.sel.witnessVariants")}: {bySpecies(cell.witness_variant_ids)}
+                        </div>
+                      )}
+                    </div>
+                    <div>
+                      <span className="muted">{t("actual.sel.theirSide")}:</span>{" "}
+                      <span className="num">C2 {revDist.C2 ?? 0} · C1 {revDist.C1 ?? 0} · C0 {revDist.C0 ?? 0}</span>
+                      {!cell.reverse_complete && (
+                        <span className="badge-note"> {t("actual.sel.revUnknown")}</span>
+                      )}
+                      {cell.reverse_c2_threats.length > 0 && (
+                        <div className="muted small" title={cell.reverse_c2_threats.map((th) =>
+                          `${mon(th.member).label} ← ${th.by.map((b) => (b.variant_id ? labels.variant(b.variant_id) : b.opponent ?? "?")).join(" / ")}`,
+                        ).join("\n")}>
+                          {t("actual.sel.revC2Threats")}:{" "}
+                          {cell.reverse_c2_threats.map((th) =>
+                            `${mon(th.member).label} ← ${bySpecies(th.by.map((b) => b.variant_id ?? b.opponent ?? "?"))}`,
+                          ).join("; ")}
+                        </div>
+                      )}
+                      {cell.reverse_unknown_members.length > 0 && (
+                        <div className="muted small">
+                          {t("actual.sel.revUnknownMembers")}: {cell.reverse_unknown_members.map((m) => mon(m).label).join(", ")}
+                        </div>
+                      )}
+                    </div>
+                  </div>
+                </article>
+              );
+            })}
+          </div>
+        </section>
+      )}
+
+      {excluded.length > 0 && (
+        <details className="actual-sel-excluded">
+          <summary>{t("actual.sel.excluded").replace("{n}", String(excluded.length))}</summary>
+          <ul>
+            {excluded.map(({ combo, evalResult }) => (
+              <li key={combo.lineup_id ?? combo.lineup_index}>
+                <strong>{combo.members.map((m) => mon(m).label).join(" + ")}</strong>
+                {" — "}
+                <span className="muted">{evalResult.witnesses.map(witnessText).join(" · ")}</span>
+              </li>
+            ))}
+          </ul>
+        </details>
+      )}
+    </div>
+  );
+}
 
 /** Same markup as the reference grids' DetailMon (sprite + localized name in one hover chip), so a
  * cell inspector looks the same wherever it was opened. */
@@ -86,16 +463,26 @@ function koTurns(fact: ActualDamageFactDto | null): { turns: number | null; cert
   return { turns: certain ? guaranteed : possible, certain };
 }
 
-export const ActualResult = memo(function ActualResult({ response, format, sourceTeam }: {
-  response: ActualMatchupResponseDto; format: FormatId; sourceTeam: unknown;
+export const ActualResult = memo(function ActualResult({ response, format, sourceTeam, initialView, recordId, snapshot, conditions }: {
+  response: ActualMatchupResponseDto; format: FormatId; sourceTeam: unknown; initialView?: ResultView;
+  recordId?: string; snapshot?: AssistSnapshot; conditions?: Record<string, unknown>;
 }) {
   const t = useMatchupT();
+  const sharedT = useSharedT();
   const { lang } = useLang();
   const navigate = useNavigate();
   const dex = useDexByName();
   const opp = useOppSets(format);
   const sets = opp.status === "ready" ? opp.data.sets : undefined;
-  const [view, setView] = useState<ResultView>("ko");
+  const hasSelection = !!response.selection && response.selection.combos.length > 0;
+  const [view, setView] = useState<ResultView>(() =>
+    (initialView === "selection" || Boolean(response.fieldPlan)) && hasSelection
+      ? "selection"
+      : initialView === "check" ? "check" : "ko",
+  );
+  useEffect(() => {
+    if (view === "selection" && !hasSelection) setView("ko");
+  }, [view, hasSelection]);
   // Which side is ATTACKING. Both directions are already computed per cell (`offense` = ours,
   // `incoming` = theirs), so this is a pure re-read — no second request, no second table. A second
   // table would also be the wrong shape here: sources are few and targets many, so the transpose
@@ -157,6 +544,30 @@ export const ActualResult = memo(function ActualResult({ response, format, sourc
   const selectedTarget = selected ? result.members.find((row) => row.source_id === selected.sourceId)
     ?.cells.find((cell) => cell.cell_id === selected.cellId)?.target_id : undefined;
 
+  const [selFilters, setSelFilters] = useState<SelectionFilters>(NO_SELECTION_FILTERS);
+  useEffect(() => { setSelFilters(NO_SELECTION_FILTERS); }, [response]);
+
+  const activeBringFilters = useMemo(
+    () => (response.selection ? summarizeSelectionFilters(response.selection.combos, selFilters) : undefined),
+    [response.selection, selFilters],
+  );
+
+  const effectiveFieldPlan = useMemo(
+    () => filterFieldPlanForCombos(
+      response.fieldPlan,
+      response.selection,
+      result.members,
+      activeBringFilters?.passedIndices ? new Set(activeBringFilters.passedIndices) : null,
+    ),
+    [response.fieldPlan, response.selection, result.members, activeBringFilters],
+  );
+
+  const printSheetUrl = useMemo(() => {
+    if (!recordId) return null;
+    const qs = selectionFiltersToParams(selFilters).toString();
+    return qs ? `/sheet/matchup/${recordId}?${qs}` : `/sheet/matchup/${recordId}`;
+  }, [recordId, selFilters]);
+
   const mon = (name: string) => {
     const row = dex.get(name);
     return { row, slug: row?.slug ?? slugify(name), label: row ? displayName(row, lang) : name };
@@ -164,14 +575,38 @@ export const ActualResult = memo(function ActualResult({ response, format, sourc
   return <section className="actual-results" aria-live="polite">
     <div className="actual-results-head">
       <div><span className="eyebrow">{t("actual.resultEyebrow")}</span><h2>{t("actual.resultTitle")}</h2>
-        <p>{t("actual.resultScope").replace("{sources}", String(result.source_count)).replace("{targets}", String(result.top_k))}</p></div>
+        <p>{response.fieldPlan
+          ? t("actual.resultScopeFieldPool")
+              .replace("{sources}", String(result.source_count))
+              .replace("{name}", String(response.fieldPlan.bucket_name ?? "Field Bucket"))
+              .replace("{targets}", String(result.target_count))
+          : t(response.opponents ? "actual.resultScopeRoster" : "actual.resultScope")
+              .replace("{sources}", String(result.source_count))
+              .replace("{targets}", String(result.top_k))}</p></div>
       <div className="actual-result-tools">
         <span className={`actual-complete ${result.coverage.complete ? "ok" : "warn"}`}>
           {result.coverage.complete ? "✓" : "!"} {t(result.coverage.complete ? "actual.complete" : "actual.partial")}</span>
-        <SegmentedControl kind="radio" value={view} onChange={setView} ariaLabel={t("actual.resultView")} className="seg"
-          items={[{ id: "ko", label: t("matchup.ko") }, { id: "check", label: t("matchup.check") }]} />
+        <button type="button" className="second-btn" onClick={() => {
+          const sheet = buildMatchupSheet(response, snapshot, { conditions, activeFilters: activeBringFilters });
+          saveMarkdown(renderBringSheetMarkdown(sheet, lang), `bring-sheet_matchup_${format}_${sheet.inputDigest.slice(0, 8)}.md`);
+        }}>{sharedT("sheet.download")}</button>
+        {printSheetUrl && (
+          <button type="button" className="ghost-btn" onClick={() => navigate(printSheetUrl)}>
+            {sharedT("sheet.print")}
+          </button>
+        )}
+        <SegmentedControl<ResultView> kind="radio" value={view} onChange={setView} ariaLabel={t("actual.resultView")} className="seg"
+          items={[
+            { id: "ko", label: t("matchup.ko") },
+            { id: "check", label: t("matchup.check") },
+            ...(hasSelection ? [{ id: "selection" as const, label: t("matchup.selection") }] : []),
+          ]} />
       </div>
     </div>
+    {view === "selection" && response.selection ? (
+      <SelectionView selection={response.selection} fieldPlan={effectiveFieldPlan} format={format} sourceTeam={sourceTeam}
+        opponentsTeam={response.opponents} mon={mon} filters={selFilters} onFiltersChange={setSelFilters} />
+    ) : <>
     <div className="matchup-scroll actual-grid-scroll"><table className="matchup-grid actual-grid">
       {/* A check GRADE already folds both directions in (C2 = survives the switch-in AND kills), so
         * the direction toggle belongs to the KO view only. Layout stays members-as-rows in both
@@ -243,6 +678,52 @@ export const ActualResult = memo(function ActualResult({ response, format, sourc
       : <div className="legend"><span className="muted">{t("matchup.koLegend")}:</span>{["ohkoG", "2hko", "3hko", "4hko", "slow"].map((tone, i) =>
         <span key={tone} className={`chip ko-${tone}`}>{i === 0 ? "OHKO" : i === 4 ? "5+" : `${i + 1}HKO`}</span>)}</div>}
     </InspectorToolbar>
+    {response.slotDuty && response.slotDuty.members.length > 0 && (
+      <details className="actual-duty-box">
+        <summary>
+          <strong>{t("actual.slotDuty.title")}</strong>{" "}
+          <span className="muted num">
+            {t("actual.slotDuty.denom")
+              .replace("{considered}", String(response.slotDuty.opponentsConsidered))
+              .replace("{total}", String(response.slotDuty.opponentsTotal))}
+          </span>
+        </summary>
+        <div className="actual-duty-list">
+          {response.slotDuty.members.map((dm) => {
+            const info = mon(dm.runForm ?? dm.species);
+            return (
+              <div key={`${dm.slot}-${dm.species}`} className="actual-duty-row">
+                <span className="actual-duty-mon">
+                  <GameImage assetKey={`pokemon:${info.slug}`} role="dense" alt="" className="mini" />
+                  <span>{info.label}</span>
+                </span>
+                <span>
+                  {dm.unassigned ? (
+                    <span className="muted">{t("actual.slotDuty.unassigned")}</span>
+                  ) : (
+                    <>
+                      {dm.essentialCount > 0 && (
+                        <span className="badge-ok">
+                          {t("actual.slotDuty.essential").replace("{n}", String(dm.essentialCount))}
+                        </span>
+                      )}
+                      {dm.essentialCount > 0 && dm.eligibleCount > 0 ? " " : ""}
+                      {dm.eligibleCount > 0 && (
+                        <span className="badge-note">
+                          {t("actual.slotDuty.eligible").replace("{n}", String(dm.eligibleCount))}
+                        </span>
+                      )}
+                      {dm.essentialCount === 0 && dm.eligibleCount === 0 && <span className="muted">—</span>}
+                    </>
+                  )}
+                </span>
+              </div>
+            );
+          })}
+        </div>
+        <p className="muted">{t("actual.slotDuty.note").replace("{pick}", String(response.slotDuty.pickSize))}</p>
+      </details>
+    )}
     <div className="matchup-details">{history.entries.map(({ id, value: selected }) => {
       const { view, dir } = selected;
       const selectedRow = result.members.find((row) => row.source_id === selected.sourceId);
@@ -333,5 +814,6 @@ export const ActualResult = memo(function ActualResult({ response, format, sourc
         />
       );
     })}</div>
+    </>}
   </section>;
 });

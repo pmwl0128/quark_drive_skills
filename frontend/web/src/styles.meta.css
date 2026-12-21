@@ -279,6 +279,27 @@
 .mc-ko-absent span::before { content: ""; display: inline-block; width: 7px; height: 7px; margin-right: 7px; border-radius: 50%;
   background: var(--warning); vertical-align: 1px; }
 .mc-ko-missing { padding: 18px 22px; color: var(--sub); }
+.mc-ko-insights { padding: 12px 24px 14px 26px; border-bottom: 1px solid var(--line); background: color-mix(in srgb, var(--panel) 96%, var(--ink)); display: grid; gap: 10px; }
+.mc-ko-insights-head { display: flex; flex-wrap: wrap; align-items: baseline; gap: 4px 14px; font-size: 13px; }
+.mc-ko-insights-disc { color: var(--sub); font-size: 11.5px; }
+.mc-ko-rel-grid { display: grid; gap: 7px; }
+.mc-ko-rel-row { display: grid; grid-template-columns: 112px minmax(0, 1fr); gap: 8px 12px; align-items: center; }
+.mc-ko-rel-label { color: var(--sub); font-size: 12px; font-weight: 600; }
+.mc-ko-rel-chips { display: flex; flex-wrap: wrap; gap: 6px; }
+.mc-ko-rel-chip { display: inline-flex; align-items: center; gap: 5px; padding: 3px 8px; border: 1px solid var(--line); border-radius: 999px; background: var(--panel); color: var(--ink); font-size: 12px; text-decoration: none; }
+.mc-ko-rel-chip:hover { border-color: var(--line-strong); }
+.mc-ko-rel-meta { color: var(--sub); font-size: 11px; }
+.mc-ko-rel-tag { padding: 0 4px; border-radius: 4px; background: color-mix(in srgb, var(--line) 65%, transparent); color: var(--sub); font-size: 10.5px; }
+.mc-ko-death-bar { display: grid; grid-template-columns: 112px minmax(0, 1fr); gap: 8px 12px; align-items: center; padding-top: 6px; border-top: 1px dashed var(--line); }
+.mc-ko-split-wrap { display: grid; gap: 4px; }
+.mc-ko-split-track { display: flex; height: 7px; border-radius: 999px; overflow: hidden; background: var(--line); }
+.mc-ko-split-phys { background: var(--build-a); }
+.mc-ko-split-spec { background: var(--build-b); }
+.mc-ko-split-text { color: var(--sub); font-size: 11.5px; }
+@media (max-width: 560px) {
+  .mc-ko-insights { padding: 12px 14px; }
+  .mc-ko-rel-row, .mc-ko-death-bar { grid-template-columns: minmax(0, 1fr); gap: 5px; }
+}
 
 /* ── narrower cards ───────────────────────────────────────────────────── */
 @container mc-card (max-width: 1080px) {

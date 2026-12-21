@@ -80,6 +80,11 @@ export function createDesktopApi(apiBase: string): DesktopApi {
         toggleMiniHud: () => { location.href = "quarkdrive://mini-hud"; },
         restart: () => { location.href = "quarkdrive://restart"; },
         applyUpdater: () => { location.href = "quarkdrive://apply-updater"; },
+        print: () => { location.href = "quarkdrive://print"; },
+        openInBrowser: (path: string) => {
+          const clean = path.startsWith("/") ? path : `/${path}`;
+          location.href = `quarkdrive://open-in-browser?path=${encodeURIComponent(clean)}`;
+        },
       },
     } : {}),
   };

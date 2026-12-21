@@ -24,14 +24,16 @@ import { cancelUserWrite, persistUserWrite, rememberStorageFailure, userStorage 
 export type AssistKind = "qa" | "build" | "diagnose" | "matchup";
 type AssistStatus = "running" | "done" | "failed";
 
-/** The data a result was computed against: the rule, and per format the meta panel and real-team
- * library hashes (`environment.sourceFingerprints`, which change only when that data changes). */
-interface AssistSnapshot {
+/** The 5-tuple data & engine identity a result was computed against (season, rule, asOf,
+ * sourceFingerprints, calcEngineDigest). Missing fields on legacy records are NEVER backfilled. */
+export interface AssistSnapshot {
   season: string;
   rule: string;
   asOf: string | null;
   deploymentId: string;
   data: Partial<Record<FormatId, SourceFingerprints>>;
+  /** Vendored calc-engine + wrapper digest (web identity scope); null/absent on legacy records. */
+  calcEngineDigest?: string | null;
 }
 
 export interface AssistRecord<I = unknown> {
@@ -222,6 +224,7 @@ export function snapshotOf(capabilities: Capabilities): AssistSnapshot {
   return {
     season: env.season, rule: env.rule, asOf: env.asOf ?? null, deploymentId: capabilities.deploymentId,
     data: { ...env.sourceFingerprints },
+    calcEngineDigest: env.calcEngineDigest ?? null,
   };
 }
 
@@ -355,18 +358,27 @@ export function useAssistRecords<I = unknown>(kind: AssistKind): { records: Assi
   return value;
 }
 
-/** Whether a record still describes the runtime's data. `formats` are the formats its result read
- * (a dex-only answer reads none); `rule` flags a result from another season or rule. */
+/** Whether a record still describes the runtime's data and calc engine. Missing snapshot metadata
+ * on legacy records is flagged via `incompleteIdentity` and is NEVER backfilled with live values. */
 export function freshness(record: AssistRecord, capabilities: Capabilities, formats: FormatId[]):
-  { dataChanged: boolean; ruleChanged: boolean } {
+  { dataChanged: boolean; ruleChanged: boolean; engineChanged: boolean; incompleteIdentity: boolean } {
   const env = capabilities.environment;
-  const ruleChanged = record.snapshot.rule !== env.rule || record.snapshot.season !== env.season;
+  const snap = record.snapshot;
+  const ruleChanged = snap.rule !== env.rule || snap.season !== env.season;
   const dataChanged = formats.some((format) => {
-    const then = record.snapshot.data[format];
+    const then = snap.data[format];
     const now = env.sourceFingerprints[format];
     return !then || !now || then.meta !== now.meta || then.teamLibrary !== now.teamLibrary;
   });
-  return { dataChanged, ruleChanged };
+  const engineChanged = Boolean(
+    snap.calcEngineDigest && env.calcEngineDigest && snap.calcEngineDigest !== env.calcEngineDigest,
+  );
+  const incompleteIdentity = !snap.season || snap.season === "unknown"
+    || !snap.rule || snap.rule === "unknown"
+    || !snap.asOf
+    || !snap.calcEngineDigest
+    || (formats.length > 0 && formats.some((f) => !snap.data[f]?.meta || !snap.data[f]?.teamLibrary));
+  return { dataChanged, ruleChanged, engineChanged, incompleteIdentity };
 }
 
 /** Per-tab selection: which record each surface shows, surviving navigation within the browser tab. */

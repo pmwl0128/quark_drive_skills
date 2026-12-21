@@ -2,7 +2,7 @@
   "season": "M-9",
   "rule": "M-D",
   "format": "single",
-  "generated_at": "2026-12-19T05:59:06+00:00",
+  "generated_at": "2026-12-20T22:08:27+00:00",
   "thresholds": {
     "tiers": [
       {
@@ -50,42 +50,15 @@
   },
   "baseline": {
     "kind": "git-HEAD",
-    "ranking_updated_at": "2026-12-17T02:06:26+00:00",
-    "details_updated_at": "2026-12-17T02:06:26+00:00"
-  },
-  "current": {
     "ranking_updated_at": "2026-12-19T05:59:06+00:00",
     "details_updated_at": "2026-12-19T05:59:06+00:00"
+  },
+  "current": {
+    "ranking_updated_at": "2026-12-20T22:08:27+00:00",
+    "details_updated_at": "2026-12-20T22:08:27+00:00"
   },
   "rank_moves": [],
   "new_entries": [],
   "dropped": [],
-  "config_changes": [
-    {
-      "slug": "archaludon",
-      "name": "铝钢桥龙",
-      "rank": 9,
-      "tier": "S",
-      "panel": "moves",
-      "item": "龙之波动",
-      "old_pct": 13.5,
-      "new_pct": 0.0,
-      "delta": -13.5,
-      "kind": "消失",
-      "rank_triggered": false
-    },
-    {
-      "slug": "archaludon",
-      "name": "铝钢桥龙",
-      "rank": 9,
-      "tier": "S",
-      "panel": "moves",
-      "item": "电光束",
-      "old_pct": 0.0,
-      "new_pct": 13.2,
-      "delta": 13.2,
-      "kind": "新增",
-      "rank_triggered": false
-    }
-  ]
+  "config_changes": []
 }

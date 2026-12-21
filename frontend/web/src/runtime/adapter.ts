@@ -5,7 +5,7 @@ import type {
   ActualMatchupRequestDto, ActualMatchupResponseDto, ArtifactAppendEventDto, BuilderJobDto,
   BuilderRequestDto, BuilderStartDto, Capabilities, ConsoleStatusDto,
   DamageBatchResultDto, DamageRequestDto, DamageResultDto, DiagnoseFactsDto, DiagnoseReportDto,
-  DiagnoseRequestDto, FormatId, LearnersDto, MetaDetailDto, MetaFacetsDto, MetaKoDto,
+  DiagnoseRequestDto, FieldBucketsResponseDto, FormatId, LearnersDto, MetaDetailDto, MetaFacetsDto, MetaKoDto,
   OppCheckGridDto, OppDetailsDto, OppKoGridDto, OppSetCatalogDto,
   PokemonCardDto,
   OnlineQuotaDto, QaAnswerDto, QaProgressDto, QaRequestDto, RankingDto, ResolveEntryDto, SessionDto, SessionWithLedgerDto, SessionOverviewDto,
@@ -16,8 +16,8 @@ import type {
 import { OnlineErrorDetailSchema } from "@pokemon-champions/protocol";
 import type { TeamCodeResultDto, TeamOcrResultDto } from "@pokemon-champions/protocol";
 import type {
-  BattleIntelDto, BattleIntelQuery, BattleLogEditDto, BattleLogEntryDto, BattleLogExportDto, BattleLogListDto,
-  BattleLogSettingsDto, BattleStatsDto, BattleTeamNoteDto,
+  BattleIntelDto, BattleIntelQuery, BattleLogEditDto, BattleLogEntryDto, BattleLogExportDto,
+  BattleLogFieldPoolDto, BattleLogListDto, BattleLogSettingsDto, BattleStatsDto, BattleTeamNoteDto,
 } from "@pokemon-champions/protocol";
 import type { CalibrationResponseDto, FrameDiagnosisResponseDto } from "@pokemon-champions/protocol";
 import type {
@@ -224,6 +224,8 @@ export interface BattleLogApi {
   purgeFoeNames(): Promise<number>;
   /** Personal stats (`rule` omitted = every rule; `team` = an own-team key from `teams`). */
   stats(query?: { rule?: string; team?: string; perspective?: "self" | "spectate"; minGames?: number; since?: number; format?: "single" | "double" }): Promise<BattleStatsDto>;
+  /** Weighted Field Bucket aggregated strictly from observed battle-log opponent facts (#1). */
+  fieldPool?(query?: { format?: FormatId; perspective?: "self" | "spectate" | "all"; rule?: string; maxTeams?: number }): Promise<BattleLogFieldPoolDto>;
 }
 
 /** Backward-compatible alias for pure replay inference surface + optional `localStream`. */
@@ -438,6 +440,8 @@ export interface RuntimeAdapter {
   /** Authoritative SP cliff cards from the team skill's `tune` operator. Online availability is
    * capability-gated and workload-limited; `team` is team-json and `benchmarks` are cliff targets. */
   tune(team: unknown, benchmarks: unknown[]): Promise<TuneResultDto>;
+  /** Sanitized frequency-weighted built-in field buckets for the current regulation. */
+  fieldBuckets?(format: FormatId): Promise<FieldBucketsResponseDto>;
   /** 66-SP speed-conditioned decomposable Pareto frontier scan and structured Flip Ledger. */
   tuneFrontier(req: TuneFrontierRequestDto): Promise<TuneFrontierResultDto>;
   /** UEP session store — LocalAdapter only (team.uep); absent on the online runtime. */
@@ -549,6 +553,8 @@ export interface DesktopApi {
     toggleMiniHud(): void;
     restart(): void;
     applyUpdater(): void;
+    print?(): void;
+    openInBrowser?(path: string): void;
   };
 }
 
@@ -559,6 +565,8 @@ export class HttpError extends Error {
    * `code`, never on message text (design §2.1). */
   readonly code?: string;
   readonly reason?: string;
+  /** The entries a refusal concerns (`detail.error.names`), as typed or as dex canonical names. */
+  readonly names?: readonly string[];
   constructor(readonly status: number, message: string, readonly detail?: unknown) {
     super(message);
     this.name = "HttpError";
@@ -566,6 +574,7 @@ export class HttpError extends Error {
     if (parsed.success) {
       this.code = parsed.data.error.code;
       this.reason = parsed.data.error.message;
+      this.names = parsed.data.error.names;
     }
   }
 }

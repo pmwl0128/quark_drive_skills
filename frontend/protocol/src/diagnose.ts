@@ -7,7 +7,7 @@
  * uses the shared model budget and the diagnosis allowance.
  */
 import { z } from "zod";
-import { OppCheckDtoSchema, OppOffenseDtoSchema } from "./matchup.ts";
+import { OppCheckDtoSchema, OppOffenseDtoSchema, SlotDutyCompareDtoSchema, SlotDutyDtoSchema } from "./matchup.ts";
 import { DailyQuotaDtoSchema } from "./llm.ts";
 import { TuneResultDtoSchema } from "./tune.ts";
 import { KoCaveatDtoSchema } from "./calc.ts";
@@ -153,6 +153,8 @@ export const DiagnosisChangeCardDtoSchema = z.object({
     rolesLost: z.array(z.string()), rolesLostRequired: z.array(z.string()), rolesGained: z.array(z.string()),
   })).max(2).optional(),
   hasTeamGains: z.boolean(), hasTeamLosses: z.boolean(),
+  /** Before/after inclusion-minimal static CHECK duty over comparable opponents (P2). */
+  slotDutyChanges: SlotDutyCompareDtoSchema.optional(),
   tuningCheck: z.object({
     tuningId: z.string().regex(/^t1\.[a-f0-9]{24}\.[a-f0-9]{64}$/),
     targets: z.array(DiagnosisTuningTargetDtoSchema).min(1).max(3),
@@ -329,6 +331,65 @@ export const DiagnoseReportDtoSchema = z.object({
         check: OppCheckDtoSchema.nullish(),
       })).default([]),
     })),
+    /** Inclusion-minimal static CHECK duty per team slot (P2, zero extra NCP). */
+    slotDuty: SlotDutyDtoSchema.optional(),
+    /** KO-routed appendix outside global Top-K (excluded from global Top-K counts/gates). */
+    koRouted: z.object({
+      speciesCount: z.number().int().nonnegative(),
+      byOpponent: z.array(z.object({
+        opponent: z.string(),
+        usageRank: z.number().int().nullish(),
+        observedFloor: z.string().nullish(),
+        witnessVariantIds: z.array(z.string()).default([]),
+        calculationComplete: z.boolean(),
+        triggeredBy: z.array(z.string()).default([]),
+        minKoedByPos: z.number().int().nullish(),
+        maxExposureGap: z.number().int().nullish(),
+      })),
+      note: z.string().optional(),
+    }).optional(),
+    /** Static C2 vs ladder KO pressure divergences (facts-only disclosure, never an override). */
+    koCheckDivergences: z.array(z.object({
+      opponent: z.string(),
+      usageRank: z.number().int().nullish(),
+      staticFloor: z.string(),
+      affectedMembers: z.array(z.object({
+        member: z.string(),
+        koedByPos: z.number().int().nullish(),
+        reverseTargetsPos: z.number().int().nullish(),
+        exposureGapIn: z.number().int().nullish(),
+        relationTags: z.array(z.string()).default([]),
+      })),
+      note: z.string().optional(),
+    })).optional(),
+  }).optional(),
+  /** Team-level lethal move profile aggregated from current-season `koed_by_moves` (zero NCP). */
+  observedDeathProfile: z.object({
+    season: z.string().nullish(),
+    format: z.string().nullish(),
+    membersWithData: z.number().int().nonnegative(),
+    membersTotal: z.number().int().nonnegative(),
+    physicalShare: z.number().nullish(),
+    specialShare: z.number().nullish(),
+    sharedFatalMoves: z.array(z.object({
+      name: z.string(),
+      nameZh: z.string().optional(),
+      nameJa: z.string().optional(),
+      type: z.string().nullish(),
+      category: z.string().nullish(),
+      memberCount: z.number().int().nonnegative(),
+      avgPct: z.number().nullish(),
+      exposedMembers: z.array(z.object({
+        species: z.string(),
+        percentage: z.number().nullish(),
+      })).default([]),
+    })).default([]),
+    sharedFatalTypes: z.array(z.object({
+      type: z.string().nullish(),
+      memberCount: z.number().int().nonnegative(),
+      teamAvgPct: z.number().nullish(),
+    })).default([]),
+    note: z.string().optional(),
   }).optional(),
   /** Today's diagnose allowance AFTER this call (deterministic surface count). */
   quota: DailyQuotaDtoSchema,
@@ -340,6 +401,8 @@ export const DiagnoseReportDtoSchema = z.object({
   /** Why the reading is absent when it was requested: rate_limited / budget_exhausted /
    * llm_failed / llm_unavailable. The deterministic report above is unaffected. */
   explanationError: z.string().optional(),
+  /** Optional embedded provenance watermark when supplied by an authoritative artifact. */
+  environment: z.record(z.string(), z.unknown()).optional(),
 });
 export type DiagnoseReportDto = z.infer<typeof DiagnoseReportDtoSchema>;
 

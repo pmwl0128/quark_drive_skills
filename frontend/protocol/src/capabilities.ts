@@ -57,6 +57,8 @@ export const CapabilitiesSchema = z.object({
     /** Content hashes of the data derived views (sets, matchup grids) were built from. They change
      * only when that data changes, so a saved result can be checked against them across releases. */
     sourceFingerprints: z.record(FormatIdSchema, SourceFingerprintsSchema),
+    /** SHA-256 of the vendored calc engine + JS wrappers (optional for v9 compatibility). */
+    calcEngineDigest: z.string().min(1).optional(),
   }),
   capabilities: z.array(z.string()),
 });

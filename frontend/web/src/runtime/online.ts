@@ -8,7 +8,7 @@
 import {
   ActualMatchupResponseDtoSchema, BuilderJobDtoSchema, BuilderStartDtoSchema,
   CapabilitiesSchema, DamageBatchResultDtoSchema,
-  DamageResultDtoSchema, DiagnoseReportDtoSchema, MetaDetailDtoSchema,
+  DamageResultDtoSchema, DiagnoseReportDtoSchema, FieldBucketsResponseDtoSchema, MetaDetailDtoSchema,
   OnlineQuotaDtoSchema, OppCheckGridDtoSchema, OppDetailsDtoSchema, OppKoGridDtoSchema, OppSetCatalogDtoSchema,
   QaAnswerDtoSchema, QaProgressDtoSchema, RankingDtoSchema,
   LearnersDtoSchema, MetaFacetsDtoSchema, MetaKoDtoSchema,
@@ -271,6 +271,15 @@ export class OnlineAdapter implements RuntimeAdapter {
   async topDetail(format: FormatId, slug: string) {
     return TopMetaDetailDtoSchema.parse(
       await fetchJson(this.url(`/meta/top_detail_${format}/${slug}.json`)));
+  }
+
+  async fieldBuckets(format: FormatId) {
+    try {
+      return FieldBucketsResponseDtoSchema.parse(
+        await fetchJson(this.url(`/meta/field_buckets_${format}.json`)));
+    } catch {
+      return { schemaVersion: 1, format, rule: null, buckets: [] };
+    }
   }
 
   dexIndex(): Promise<DexIndexEntry[]> {

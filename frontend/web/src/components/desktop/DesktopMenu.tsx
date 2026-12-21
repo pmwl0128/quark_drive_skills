@@ -2,7 +2,7 @@
  * layered CAS delta updates, and native shell actions (pinned mini window, folders, diagnostics). */
 import {
   IconChevronRight, IconCloudDownload, IconDeviceDesktopCog, IconFileText, IconFileZip,
-  IconFolder, IconPictureInPictureTop, IconRefresh,
+  IconFolder, IconPictureInPictureTop, IconRefresh, IconX,
 } from "@tabler/icons-react";
 import { useEffect, useRef, useState, type ReactNode } from "react";
 import type {
@@ -11,6 +11,10 @@ import type {
 import { roveFocus, useFocusOnOpen, usePopover } from "../../lib/popover.ts";
 import { useRuntime } from "../../runtime/context.tsx";
 import { useDesktopT } from "./messages.ts";
+import {
+  remindLater, shouldPromptUpdate, skipVersion, STATUS_POLL_MS, STATUS_POLL_STEADY_MS, updateActionable,
+  updateInHand, updatePromptMarks,
+} from "./updateNotice.ts";
 import "./desktop.css";
 
 type Status = { kind: "idle" } | { kind: "working" } | { kind: "done"; text: string } | { kind: "failed" };
@@ -42,6 +46,69 @@ function fmtBytes(n: number): string {
   return `${(n / (1024 * 1024)).toFixed(2)} MB`;
 }
 
+/** The one next step for an update in hand: restart, launch the updater, open the full download,
+ * or fetch the delta. The menu and the update card share it. */
+function UpdateAction({ desktop, upd, onDownload, role }: {
+  desktop: DesktopApi; upd: DesktopUpdateStatus; onDownload: () => void; role?: "menuitem";
+}) {
+  const t = useDesktopT();
+  if (upd.state === "ready_restart") {
+    return <button type="button" role={role} className="desktop-row desktop-cta"
+      onClick={() => desktop.window ? desktop.window.restart() : location.reload()}>
+      <IconRefresh aria-hidden /><b>{t("desktop.update.readyRestart")}</b>
+    </button>;
+  }
+  if (upd.state === "ready_updater") {
+    return <button type="button" role={role} className="desktop-row desktop-cta" onClick={() => desktop.window?.applyUpdater()}>
+      <IconRefresh aria-hidden /><b>{t("desktop.update.readyUpdater")}</b>
+    </button>;
+  }
+  if (upd.mode === "full_download" && upd.fullDownloadUrl) {
+    return <a role={role} className="desktop-row desktop-cta" href={upd.fullDownloadUrl} target="_blank" rel="noopener noreferrer">
+      <IconCloudDownload aria-hidden /><b>{t("desktop.update.fullDownload")}</b>
+    </a>;
+  }
+  return <button type="button" role={role} className="desktop-row desktop-cta" onClick={onDownload}>
+    <IconCloudDownload aria-hidden /><b>{t("desktop.update.download")}</b>
+  </button>;
+}
+
+/** The update card: opens by itself once per release, with the full notes and the next step. */
+function UpdateNotice({ desktop, upd, onDownload, onClose }: {
+  desktop: DesktopApi; upd: DesktopUpdateStatus; onDownload: () => void; onClose: (skip: boolean) => void;
+}) {
+  const t = useDesktopT();
+  return (
+    <section className="desktop-update-notice" role="dialog" aria-modal="false" aria-labelledby="desktop-update-notice-title">
+      <header>
+        <strong id="desktop-update-notice-title">{t("desktop.update.available").replace("{v}", upd.appVersion || "new")}</strong>
+        {upd.mandatory
+          ? <span className="desktop-update-required">{t("desktop.notice.mandatory")}</span>
+          : <button type="button" className="desktop-notice-close" aria-label={t("desktop.notice.later")}
+              title={t("desktop.notice.later")} onClick={() => onClose(false)}><IconX aria-hidden /></button>}
+      </header>
+      {upd.notes.length > 0 && (
+        <div className="desktop-update-notes">
+          <span>{t("desktop.notice.notes")}</span>
+          <ul>{upd.notes.map((note, i) => <li key={i}>{note}</li>)}</ul>
+        </div>
+      )}
+      {upd.state === "downloading" ? (
+        <div className="desktop-update-progress">
+          <div className="desktop-bar"><span style={{ width: `${Math.min(100, Math.max(4, upd.progressPct))}%` }} /></div>
+          <small className="num">{t("desktop.update.downloading").replace("{p}", String(upd.progressPct)).replace("{r}", String(upd.reusedFiles))}</small>
+        </div>
+      ) : <UpdateAction desktop={desktop} upd={upd} onDownload={onDownload} />}
+      {!upd.mandatory && (
+        <div className="desktop-notice-foot">
+          <button type="button" className="linkish" onClick={() => onClose(false)}>{t("desktop.notice.later")}</button>
+          <button type="button" className="linkish" onClick={() => onClose(true)}>{t("desktop.notice.skip")}</button>
+        </div>
+      )}
+    </section>
+  );
+}
+
 export function DesktopMenu({ desktop, children }: { desktop: DesktopApi; children?: ReactNode }) {
   const t = useDesktopT();
   const { capabilities } = useRuntime();
@@ -52,12 +119,31 @@ export function DesktopMenu({ desktop, children }: { desktop: DesktopApi; childr
   const [account, setAccount] = useState<DesktopAccount | null>(null);
   const [upd, setUpd] = useState<DesktopUpdateStatus | null>(null);
   const [status, setStatus] = useState<Status>({ kind: "idle" });
+  const [marks, setMarks] = useState(updatePromptMarks);
+  const [noticeShown, setNoticeShown] = useState(false);
+  // True while the reader's own "check for updates" request is in flight: the daemon may still
+  // answer `idle` for a moment, and only then must `idle` not undo the page's "checking".
+  const manualCheck = useRef(false);
 
-  // Once the SPA renders cleanly inside the desktop client, confirm any pending hot-update overlay
-  // and run one lightweight background update status read.
+  // Once the SPA renders cleanly inside the desktop client, confirm any pending hot-update overlay,
+  // then keep reading the daemon's update status: its own background check lands a few seconds after
+  // start, so the first reads come early and later ones every ten minutes (local, never a network call).
   useEffect(() => {
     desktop.confirmUpdates().catch(() => {});
-    desktop.updatesStatus().then(setUpd, () => {});
+    let live = true;
+    let id = 0;
+    let step = 0;
+    const read = () => {
+      desktop.updatesStatus().then((next) => {
+        // A local action (download, manual check) owns the state while it runs.
+        if (live) setUpd((current) => (current && ["downloading", "checking"].includes(current.state) ? current : next));
+      }, () => {});
+      const delay = STATUS_POLL_MS[step] ?? STATUS_POLL_STEADY_MS;
+      step += 1;
+      if (live) id = window.setTimeout(read, delay);
+    };
+    read();
+    return () => { live = false; window.clearTimeout(id); };
   }, [desktop]);
 
   useEffect(() => {
@@ -77,7 +163,9 @@ export function DesktopMenu({ desktop, children }: { desktop: DesktopApi; childr
     const poll = async () => {
       try {
         const next = await desktop.updatesStatus();
-        if (live && !(upd.state === "checking" && next.state === "idle")) {
+        // A "checking" the page merely observed is the daemon's background check; when that fails
+        // silently the daemon is `idle` again, and so is the page (it used to stay "checking").
+        if (live && !(manualCheck.current && next.state === "idle")) {
           setUpd((current) => current?.state === upd.state ? next : current);
         }
       } catch { /* The next poll retries while the updater is active. */ }
@@ -102,12 +190,15 @@ export function DesktopMenu({ desktop, children }: { desktop: DesktopApi; childr
     }
   };
   const checkUpdates = async () => {
+    manualCheck.current = true;
     setUpd((prev) => (prev ? { ...prev, state: "checking", error: "" } : null));
     try {
       setUpd(await desktop.checkUpdates());
     } catch {
       setUpd(null);
       setStatus({ kind: "failed" });
+    } finally {
+      manualCheck.current = false;
     }
   };
   const downloadUpdates = async () => {
@@ -124,9 +215,15 @@ export function DesktopMenu({ desktop, children }: { desktop: DesktopApi; childr
   const packSource = pack?.source === "bundled" ? "desktop.data.bundled"
     : pack?.source === "user_update" ? "desktop.data.updated" : null;
   const acc = account ? accountLine(t, account) : null;
-  const hasBadge = Boolean(
-    upd && (upd.state === "available" || upd.state === "ready_restart" || upd.state === "ready_updater"),
-  );
+  const hasBadge = updateInHand(upd);
+  const prompt = upd && !pop.open && (noticeShown || shouldPromptUpdate(upd, marks)) && (updateInHand(upd) || upd.state === "downloading");
+  useEffect(() => { if (prompt) setNoticeShown(true); }, [prompt]);
+  const closeNotice = (skip: boolean) => {
+    if (!upd) return;
+    (skip ? skipVersion : remindLater)(upd.latestBuildSeq);
+    setMarks(updatePromptMarks());
+    setNoticeShown(false);
+  };
 
   return (
     <div className="desktop-entry" ref={pop.wrap} onBlur={pop.onBlur}>
@@ -189,26 +286,8 @@ export function DesktopMenu({ desktop, children }: { desktop: DesktopApi; childr
               </div>
             )}
             {upd?.error && <p className="desktop-status failed">{upd.error}</p>}
-            {upd?.state === "ready_restart" ? (
-              <button type="button" role="menuitem" className="desktop-row desktop-cta"
-                onClick={() => desktop.window ? desktop.window.restart() : location.reload()}>
-                <IconRefresh aria-hidden /><b>{t("desktop.update.readyRestart")}</b>
-              </button>
-            ) : upd?.state === "ready_updater" ? (
-              <button type="button" role="menuitem" className="desktop-row desktop-cta"
-                onClick={() => desktop.window?.applyUpdater()}>
-                <IconRefresh aria-hidden /><b>{t("desktop.update.readyUpdater")}</b>
-              </button>
-            ) : upd?.state === "available" && upd.mode === "full_download" && upd.fullDownloadUrl ? (
-              <a role="menuitem" className="desktop-row desktop-cta" href={upd.fullDownloadUrl} target="_blank" rel="noopener noreferrer">
-                <IconCloudDownload aria-hidden /><b>{t("desktop.update.fullDownload")}</b>
-              </a>
-            ) : upd?.state === "available" ? (
-              <button type="button" role="menuitem" className="desktop-row desktop-cta" onClick={() => void downloadUpdates()}>
-                <IconCloudDownload aria-hidden />
-                <b>{t("desktop.update.download")}</b>
-                {upd.notes[0] && <small>{upd.notes[0]}</small>}
-              </button>
+            {upd && updateActionable(upd) ? (
+              <UpdateAction desktop={desktop} upd={upd} role="menuitem" onDownload={() => void downloadUpdates()} />
             ) : (
               <button type="button" role="menuitem" className="desktop-row"
                 disabled={upd?.state === "checking" || upd?.state === "downloading"}
@@ -245,6 +324,7 @@ export function DesktopMenu({ desktop, children }: { desktop: DesktopApi; childr
           )}
         </div>
       )}
+      {prompt && upd && <UpdateNotice desktop={desktop} upd={upd} onDownload={() => void downloadUpdates()} onClose={closeNotice} />}
     </div>
   );
 }

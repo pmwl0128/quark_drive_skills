@@ -48,7 +48,11 @@ MIN_NATIVE_SP_TEAMS = 100                 # per-format; borrow prior-rule teams 
 
 
 def has_full_sp(team: dict[str, Any]) -> bool:
-    """True when all six members carry a complete authoritative set with a non-empty SP spread."""
+    """True when all six members carry a complete authoritative set with a non-empty SP spread.
+
+    Accepts both ``observed_full_set`` and ``extracted_set`` (reader gate & ``index.sp_count``).
+    Use :func:`has_observed_full_sp` when auditing the stricter ``observed_full_set``-only count.
+    """
     members = team.get("pokemon") or []
     return (len(members) == 6
             and all(m.get("completeness") in ("observed_full_set", "extracted_set") for m in members)
@@ -56,9 +60,39 @@ def has_full_sp(team: dict[str, Any]) -> bool:
                     for m in members))
 
 
+def has_observed_full_sp(team: dict[str, Any]) -> bool:
+    """Stricter audit count: all six members are ``observed_full_set`` with a non-empty SP spread."""
+    members = team.get("pokemon") or []
+    return (len(members) == 6
+            and all(m.get("completeness") == "observed_full_set" for m in members)
+            and all(isinstance(m.get("spread"), dict) and sum(m["spread"].values()) > 0
+                    for m in members))
+
+
 def sp_team_count(teams: list[dict[str, Any]]) -> int:
     """Native teams that can feed the KO/matchup tables with six real SP spreads."""
     return sum(1 for team in teams if has_full_sp(team))
+
+
+def observed_full_sp_team_count(teams: list[dict[str, Any]]) -> int:
+    """Native teams where all six members are strictly ``observed_full_set`` with non-empty SP."""
+    return sum(1 for team in teams if has_observed_full_sp(team))
+
+
+def sp_team_counts(teams: list[dict[str, Any]]) -> dict[str, Any]:
+    """Reconciliation snapshot comparing reader SP gate vs strict ``observed_full_set`` count."""
+    reader = sp_team_count(teams)
+    observed = observed_full_sp_team_count(teams)
+    return {
+        "total_teams": len(teams),
+        "reader_sp_teams": reader,
+        "observed_full_sp_teams": observed,
+        "extracted_only_sp_teams": reader - observed,
+        "threshold": MIN_NATIVE_SP_TEAMS,
+        "fallback_active_reader": reader <= MIN_NATIVE_SP_TEAMS,
+        "fallback_active_observed_only": observed <= MIN_NATIVE_SP_TEAMS,
+        "definitions_agree": (reader <= MIN_NATIVE_SP_TEAMS) == (observed <= MIN_NATIVE_SP_TEAMS),
+    }
 
 # --------------------------------------------------------------------------- #
 # Sample-sufficiency criteria (the M5 trigger, resolved 2026-06-25).

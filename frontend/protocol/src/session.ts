@@ -7,13 +7,25 @@
  */
 import { z } from "zod";
 
-/** Artifact kinds the UEP panel knows how to label/order (design §6 gate table). The wire
- * accepts ANY kind — an agent may introduce new kinds an older panel simply renders
- * generically. `decision` is the UI-authored answer to a `checkpoint` pause. */
-export const UEP_GATE_KINDS = [
-  "intake", "context", "audit", "frame", "slate", "checkpoint", "decision", "draft", "answer-audit",
+/** Display ordering hint for known Console session artifact kinds (never a mandatory fixed
+ * pipeline — the wire accepts ANY kind and the panel renders only what the session recorded,
+ * including legacy `answer-audit` and unknown kinds). */
+export const SESSION_ARTIFACT_ORDER = [
+  "intake", "intake-answer", "context", "frame", "slate", "diagnose",
+  "review", "trial", "tune-result", "checkpoint", "decision", "draft", "delivery",
 ] as const;
-export type UepGateKind = (typeof UEP_GATE_KINDS)[number];
+
+/** Explicit session delivery artifact (`kind="delivery"`), binding completion to a revision
+ * and (optionally) the delivered artifact kind/hash. */
+export const SessionDeliveryDtoSchema = z.object({
+  status: z.enum(["delivered", "needs_changes"]),
+  sourceRevision: z.number().int().nonnegative(),
+  targetKind: z.string().min(1).optional(),
+  targetHash: z.string().min(1).optional(),
+  summary: z.string().optional(),
+  deliveredAt: z.string().min(1),
+});
+export type SessionDeliveryDto = z.infer<typeof SessionDeliveryDtoSchema>;
 
 /** One append-only ledger row (session_artifacts). */
 export const LedgerEntryDtoSchema = z.object({

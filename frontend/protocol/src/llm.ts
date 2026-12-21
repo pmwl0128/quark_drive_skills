@@ -7,6 +7,7 @@
  * the UI can show the remaining allowance without a second endpoint.
  */
 import { z } from "zod";
+import { SlotDutyDtoSchema } from "./matchup.ts";
 
 /** Hard input cap (server enforces its own copy — this is the client-side mirror). */
 export const QA_QUESTION_MAX_CHARS = 400;
@@ -39,11 +40,19 @@ export const ONLINE_ERROR_CODES = [
   "bad_input", "unresolved_names", "unparseable", "rate_limited", "busy",
   "budget_exhausted", "tester_budget_exhausted", "llm_unavailable", "invalid_access_key",
   "not_found",
+  // Actual-matchup refusals over a stated opponent roster (`/team/matchup`).
+  "partial_opponent", "illegal_opponents", "too_many_opponents", "no_form_set",
 ] as const;
 export type OnlineErrorCode = (typeof ONLINE_ERROR_CODES)[number];
 
 export const OnlineErrorDetailSchema = z.object({
-  error: z.object({ code: z.string().min(1), message: z.string() }),
+  error: z.object({
+    code: z.string().min(1),
+    message: z.string(),
+    /** The entries the refusal concerns, as the reader typed them (`unresolved_names`,
+     * `partial_opponent`, `no_form_set`). Canonical or raw input, never localized. */
+    names: z.array(z.string()).optional(),
+  }),
 });
 export type OnlineErrorDetail = z.infer<typeof OnlineErrorDetailSchema>;
 
@@ -204,6 +213,8 @@ export const MatchupThreatAssessmentDtoSchema = z.object({
   }).nullable(),
   /** Complete guaranteed-OHKO fact list, grouped by opponent and ordered by the declared rule. */
   opponents: z.array(MatchupThreatOpponentDtoSchema),
+  /** Present when the matchup battery could not run; empty opponents then means uncalculated. */
+  skipped: z.string().optional(),
 });
 export type MatchupThreatAssessmentDto = z.infer<typeof MatchupThreatAssessmentDtoSchema>;
 
@@ -221,8 +232,13 @@ export const BuilderCandidateDtoSchema = z.object({
   worstMatchup: BuilderThreatRowSchema.nullish(),
   threats: z.array(BuilderThreatRowSchema).optional(),
   matchupThreats: MatchupThreatAssessmentDtoSchema.optional(),
+  matchupSkipped: z.string().optional(),
   megaCount: z.number().int().nonnegative().optional(),
+  slotDuty: SlotDutyDtoSchema.optional(),
   rationale: z.string().optional(),
+  rationaleDegraded: z.boolean().optional(),
+  fixes: z.array(z.string()).optional(),
+  libraryOverlap: z.record(z.string(), z.unknown()).optional(),
   repaired: z.boolean(),
   /** Set on the candidate assembled around an observed answer to a goal Pokemon every earlier
    * candidate left as a hole (the earlier candidates stay as they were). */
@@ -269,13 +285,13 @@ export const BuilderResultDtoSchema = z.object({
     member: z.string().nullish(),
     move: z.string().nullish(),
   }).nullish(),
-  /** answer-audit outcome: a `done` job ALWAYS carries a passed audit (a failing audit
-   * fails the job after the single repair) — `checked` is the audit's own counters. */
+  /** Final review outcome reflecting actual completed checks (constraints, matchups, rationale). */
   audit: z.object({
     pass: z.boolean(),
     checked: z.record(z.string(), z.number()).optional(),
+    violations: z.array(z.string()).optional(),
   }),
-  /** Open checkpoint decisions recorded (never pausing — direct_final is a profile constant). */
+  /** Open checkpoint decisions recorded (online builder never pauses for interactive checkpoints). */
   checkpointDecisions: z.number().int().nonnegative(),
   /** Disclosed profile-default keys (i18n ids; unknown keys render as-is). */
   assumptions: z.array(z.string()),
@@ -283,6 +299,12 @@ export const BuilderResultDtoSchema = z.object({
   slateTopK: z.number().int().positive(),
   /** The assembler's own build rationale (user language, English-canonical entities). */
   rationale: z.string().optional(),
+  /** True when model rationale failed grounding/audit and fell back to a deterministic summary. */
+  rationaleDegraded: z.boolean().optional(),
+  /** Deterministic legality/sanitization fixes applied to the delivered roster. */
+  fixes: z.array(z.string()).optional(),
+  /** Disclosed real-team library overlap metadata when non-verbatim overlap exists. */
+  libraryOverlap: z.record(z.string(), z.unknown()).optional(),
   /** Every guaranteed-OHKO threat the battery surfaced (worstMatchup = threats[0]). */
   threats: z.array(z.object({
     opponent: z.string(),
@@ -291,8 +313,12 @@ export const BuilderResultDtoSchema = z.object({
   })).optional(),
   /** Transparent, lossless replacement for the legacy alphabetical worstMatchup/threats fields. */
   matchupThreats: MatchupThreatAssessmentDtoSchema.optional(),
+  /** Present when the static matchup battery was skipped for this candidate. */
+  matchupSkipped: z.string().optional(),
   /** Mega-stone holders registered on the team (the game registers 6, picks few). */
   megaCount: z.number().int().nonnegative().optional(),
+  /** Inclusion-minimal static CHECK duty per team slot (P2, zero extra NCP). */
+  slotDuty: SlotDutyDtoSchema.optional(),
   /** True when an LLM repair round was used to reach a delivered candidate. */
   repaired: z.boolean(),
   /** Two or more delivered candidates, in assembly order (A, B ...). Absent when one team was
@@ -323,13 +349,19 @@ export const BuilderResultDtoSchema = z.object({
       /** False when no observed top-K build answers every retained build of it (e.g. a Focus Sash
        * build keeps every team floor at C0); absent when the index could not say. */
       answerable: z.boolean().optional(),
+      /** For `intent === "include"`, whether each candidate's final roster actually contains it. */
+      onTeam: z.record(z.string(), z.boolean()).optional(),
       floors: z.record(z.string(), ObservedFloorSchema).optional(),
     })),
   }).optional(),
   /** Assembled candidates that failed their checks after a repair and were not delivered. */
   droppedCandidates: z.number().int().nonnegative().optional(),
+  /** Per-candidate drop stage and reasons when fewer than requested candidates survive. */
+  droppedReasons: z.array(z.record(z.string(), z.unknown())).optional(),
   /** Dev-key-only metric split (§9 benchmark); never present for real visitors. */
   debug: BuilderDebugDtoSchema.optional(),
+  /** Optional embedded provenance watermark when supplied by an authoritative artifact. */
+  environment: z.record(z.string(), z.unknown()).optional(),
 });
 export type BuilderResultDto = z.infer<typeof BuilderResultDtoSchema>;
 

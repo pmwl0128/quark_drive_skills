@@ -599,8 +599,6 @@ def _echo_builder_reply(messages: list[dict]) -> str | None:
     # candidates must not crowd all Megas out of the deterministic release rehearsal.
     locked_bases = {base_name(name) for name in locked}
     for option in mega_options:
-        if len([name for name in wanted if name.startswith("Mega ")]) >= 2:
-            break
         species = option.get("species")
         if isinstance(species, str) and base_name(species) not in locked_bases:
             want(species)
@@ -627,6 +625,8 @@ def _echo_builder_reply(messages: list[dict]) -> str | None:
         if len(members) >= 6 or base_name(species) in used_bases:
             continue
         mega = mega_by_name.get(species)
+        if mega is not None and sum(m["species"].startswith("Mega ") for m in members) >= 2:
+            continue
         detail = details.get(species) or details.get(base_name(species))
         detail = detail if isinstance(detail, dict) else {}
         if mega is not None:

@@ -19,8 +19,9 @@
  * Opponent and move histories come from the KO axis's own trend document, fetched the first time a
  * reader opens one of those previews. */
 import type {
-  FormatId, KoMoveEntryDto, MetaKoDto, MetaKoTrendDto,
+  FormatId, KoInsightsDto, KoMoveEntryDto, KoRelationEntryDto, MetaKoDto, MetaKoTrendDto,
 } from "@pokemon-champions/protocol";
+import { Link } from "react-router-dom";
 import { CategoryBadge, TypeBadge } from "../../components/TypeBadge.tsx";
 import type { Async } from "../../hooks.ts";
 import { displayName, useLang } from "../../i18n.ts";
@@ -115,6 +116,89 @@ function KoSide({ ko, side, trend, format, onPreviewOpen }: {
   );
 }
 
+function RelationRow({ title, items, format }: {
+  title: string;
+  items: KoRelationEntryDto[];
+  format: FormatId;
+}) {
+  const { lang } = useLang();
+  const t = useMetaT();
+  if (!items.length) return null;
+  return (
+    <div className="mc-ko-rel-row">
+      <span className="mc-ko-rel-label">{title}</span>
+      <div className="mc-ko-rel-chips">
+        {items.slice(0, 6).map((item) => {
+          const coords: string[] = [];
+          if (item.koTargetsPos != null) coords.push(`→#${item.koTargetsPos}`);
+          if (item.koedByPos != null) coords.push(`←#${item.koedByPos}`);
+          if (item.usageRank != null) coords.push(`U#${item.usageRank}`);
+          return (
+            <Link
+              key={`${item.slug}-${item.nationalDex ?? item.name}`}
+              to={`/meta/${item.slug}?format=${format}`}
+              className="mc-ko-rel-chip"
+              title={`${displayName(item, lang)} (${coords.join(" · ")}${item.reverseTargetsPos != null ? ` · rev→#${item.reverseTargetsPos}` : ""}${item.reverseKoedByPos != null ? ` · rev←#${item.reverseKoedByPos}` : ""}${item.reverseSourceForm ? ` [${item.reverseSourceForm}]` : ""})`}
+            >
+              <span>{displayName(item, lang)}</span>
+              <span className="mc-ko-rel-meta num">{coords.join(" ")}</span>
+              {item.reciprocalTop5 && <span className="mc-ko-rel-tag">{t("ko.insights.top5Mutual")}</span>}
+              {item.formCollapsed && <span className="mc-ko-rel-tag" title={t("ko.formCollapsed")} aria-label={t("ko.formCollapsed")}>形</span>}
+            </Link>
+          );
+        })}
+      </div>
+    </div>
+  );
+}
+
+function KoInsightsStrip({ insights, format }: { insights: KoInsightsDto; format: FormatId }) {
+  const t = useMetaT();
+  const dp = insights.deathProfile;
+  const hasAnyRel = insights.overrepresentedThreats.length > 0
+    || insights.asymmetricUnfavorable.length > 0
+    || insights.asymmetricFavorable.length > 0
+    || insights.mutualExchanges.length > 0
+    || insights.highExposureBaseline.length > 0;
+  if (!hasAnyRel && !dp?.available) return null;
+  const physPct = dp?.available && dp.physicalShare != null ? Math.round(dp.physicalShare * 100) : null;
+  const specPct = dp?.available && dp.specialShare != null ? Math.round(dp.specialShare * 100) : null;
+  return (
+    <div className="mc-ko-insights">
+      <div className="mc-ko-insights-head">
+        <strong>{t("ko.insights.title")}</strong>
+        <span className="mc-ko-insights-disc">{t("ko.insights.disclaimer")}</span>
+      </div>
+      {hasAnyRel && (
+        <div className="mc-ko-rel-grid">
+          <RelationRow title={t("ko.insights.overrep")} items={insights.overrepresentedThreats} format={format} />
+          <RelationRow title={t("ko.insights.asymUnfav")} items={insights.asymmetricUnfavorable} format={format} />
+          <RelationRow title={t("ko.insights.asymFav")} items={insights.asymmetricFavorable} format={format} />
+          <RelationRow title={t("ko.insights.mutual")} items={insights.mutualExchanges} format={format} />
+          <RelationRow title={t("ko.insights.highExp")} items={insights.highExposureBaseline} format={format} />
+        </div>
+      )}
+      {dp?.available && physPct != null && specPct != null && (
+        <div className="mc-ko-death-bar">
+          <span className="mc-ko-rel-label">{t("ko.insights.deathSplit")}</span>
+          <div className="mc-ko-split-wrap">
+            <div className="mc-ko-split-track" aria-hidden="true">
+              <i className="mc-ko-split-phys" style={{ width: `${physPct}%` }} />
+              <i className="mc-ko-split-spec" style={{ width: `${specPct}%` }} />
+            </div>
+            <span className="mc-ko-split-text num">
+              {t("ko.insights.physSpec")
+                .replace("{phys}", String(physPct))
+                .replace("{spec}", String(specPct))
+                .replace("{sum}", String(dp.coverageSumPct ?? 0))}
+            </span>
+          </div>
+        </div>
+      )}
+    </div>
+  );
+}
+
 export function KoCard({ ko, trend, format, onPreviewOpen }: {
   ko: Async<MetaKoDto>;
   /** The KO axis's own history. Lazy: `onPreviewOpen` is what starts the fetch. */
@@ -144,6 +228,7 @@ export function KoCard({ ko, trend, format, onPreviewOpen }: {
       {data.coverage.reusedFrom && (
         <p className="mc-ko-reused">{t("mc.ko.reusedFrom").replace("{season}", data.coverage.reusedFrom.season)}</p>
       )}
+      {data.insights && <KoInsightsStrip insights={data.insights} format={format} />}
       <div className="mc-ko-sides">
         <KoSide ko={data} side="koTargets" trend={trend} format={format} onPreviewOpen={onPreviewOpen} />
         <KoSide ko={data} side="koedBy" trend={trend} format={format} onPreviewOpen={onPreviewOpen} />

@@ -4,9 +4,9 @@ from __future__ import annotations
 from copy import deepcopy
 
 from stat_keys import canonical_spreads
+import selection_duty
 import team_i18n as i18n
 import team_views
-from matchup import project_matchup
 from replace_impact import _defense_diff, _offense_diff, _roles_diff, _speed_diff
 
 
@@ -40,26 +40,51 @@ def check_focus(focus: dict) -> None:
 
 
 def evidence(report: dict) -> list[dict]:
-    """Three semantic coordinates over a full review report."""
+    """Three semantic coordinates over a full review report (read-only views, no deep copy)."""
     match = report.get("matchup") or {}
+    opp_sets = match.get("opponent_sets") or {}
     entries = []
     for row in (match.get("check_coverage") or {}).get("by_opponent") or []:
         ref = {"scope": "team_floor", "opponent": row["opponent"]}
-        entries.append({"ref": ref, "fact": deepcopy(row)})
+        entries.append({"ref": ref, "fact": row})
         for variant in row.get("variants") or []:
-            entries.append({"ref": {**ref, "scope": "opponent_variant", "variant_id": variant["variant_id"]},
-                "fact": {"opponent": row["opponent"], "variant": deepcopy(variant),
-                         "set": deepcopy((match.get("opponent_sets") or {}).get(variant["variant_id"])),
-                         "coverage": deepcopy(row.get("coverage")),
-                         "calculation_complete": row.get("calculation_complete")}})
+            entries.append({
+                "ref": {**ref, "scope": "opponent_variant", "variant_id": variant["variant_id"]},
+                "fact": {"opponent": row["opponent"], "variant": variant,
+                         "set": opp_sets.get(variant["variant_id"]),
+                         "coverage": row.get("coverage"),
+                         "calculation_complete": row.get("calculation_complete")},
+            })
     for member in match.get("members") or []:
         for cell in member.get("cells") or []:
             if cell.get("opponent_variant"):
-                entries.append({"ref": {"scope": "member_cell", "opponent": cell["opponent"],
-                    "variant_id": cell["opponent_variant"], "member_slot": member["source_index"]},
+                entries.append({
+                    "ref": {"scope": "member_cell", "opponent": cell["opponent"],
+                            "variant_id": cell["opponent_variant"], "member_slot": member["source_index"]},
                     "fact": {"member": member["member"], "member_run_form": member.get("member_run_form"),
-                             "cell": deepcopy(cell)}})
+                             "cell": cell},
+                })
     return entries
+
+
+def _opponent_refs(match: dict) -> dict[str, list[dict]]:
+    """Index coordinate refs by opponent without duplicating full fact payloads."""
+    by_opp: dict[str, list[dict]] = {}
+    for row in (match.get("check_coverage") or {}).get("by_opponent") or []:
+        opp = row["opponent"]
+        bucket = by_opp.setdefault(opp, [])
+        ref = {"scope": "team_floor", "opponent": opp}
+        bucket.append(ref)
+        for variant in row.get("variants") or []:
+            bucket.append({**ref, "scope": "opponent_variant", "variant_id": variant["variant_id"]})
+    for member in match.get("members") or []:
+        for cell in member.get("cells") or []:
+            if cell.get("opponent_variant"):
+                by_opp.setdefault(cell["opponent"], []).append({
+                    "scope": "member_cell", "opponent": cell["opponent"],
+                    "variant_id": cell["opponent_variant"], "member_slot": member["source_index"],
+                })
+    return by_opp
 
 
 def targets(report: dict, focus: dict) -> dict:
@@ -67,7 +92,7 @@ def targets(report: dict, focus: dict) -> dict:
     members = report["team"].get("pokemon") or []
     match = report.get("matchup") or {}
     grid = {r["source_index"]: r for r in match.get("members") or []}
-    entries = evidence(report)
+    refs_by_opp = _opponent_refs(match)
     mapped = []
     for target in focus.get("members") or []:
         slots = [i for i, member in enumerate(members) if target == i or target in
@@ -75,8 +100,8 @@ def targets(report: dict, focus: dict) -> dict:
         mapped.append({"target": target, "slots": slots,
                        "status": "matched" if len(slots) == 1 else "ambiguous" if slots else "not_on_team"})
     return {"members": mapped, "opponents": [{"target": name,
-        "status": "mapped" if any(e["ref"]["opponent"] == name for e in entries) else "unavailable",
-        "refs": [e["ref"] for e in entries if e["ref"]["opponent"] == name]}
+        "status": "mapped" if refs_by_opp.get(name) else "unavailable",
+        "refs": list(refs_by_opp.get(name) or [])}
         for name in focus.get("opponents") or []]}
 
 
@@ -90,7 +115,7 @@ def review(team: dict, *, context: dict, environment: dict, validate_fn, diagnos
     diagnostic = diagnose_fn(team)
     if missing:
         # Type facts can still be useful. Set-dependent absence and numeric speed are not confirmed.
-        diagnostic = deepcopy(diagnostic)
+        diagnostic = dict(diagnostic)
         if any(set(row["missing_fields"]) & {"moves", "trusted_set"} for row in needed):
             diagnostic["offense"] = {"skipped": "moveset evidence incomplete; no confirmed coverage gaps"}
             diagnostic["roles"] = {"skipped": "moveset evidence incomplete; no confirmed absent roles"}
@@ -161,45 +186,131 @@ def compare(before: dict, after: dict, changes: list[dict]) -> dict:
         (b.get("speed") or {}).get("skipped") or (a.get("speed") or {}).get("skipped") else
         [_speed_diff(b.get("speed") or {}, a.get("speed") or {}, row["before"]["species"], row["after"]["species"])
          for row in changes])
-    left = ((before.get("matchup") or {}).get("check_coverage") or {}).get("by_opponent") or []
-    right = ((after.get("matchup") or {}).get("check_coverage") or {}).get("by_opponent") or []
+    b_match = before.get("matchup") or {}
+    a_match = after.get("matchup") or {}
+    same_conditions = (b_match.get("conditions") or {}) == (a_match.get("conditions") or {})
+    left = (b_match.get("check_coverage") or {}).get("by_opponent") or []
+    right = (a_match.get("check_coverage") or {}).get("by_opponent") or []
     lb, ra = {r["opponent"]: r for r in left}, {r["opponent"]: r for r in right}
     floors = []
     for name in dict.fromkeys([*lb, *ra]):
         old, new = lb.get(name), ra.get(name)
-        # No cross-pool comparison: identical concrete retained variants and full calculations required.
-        comparable = bool(old and new and old.get("calculation_complete") and new.get("calculation_complete")
+        # No cross-pool or cross-condition comparison: identical retained variants, same conditions, and full calculations required.
+        comparable = bool(same_conditions and old and new and old.get("calculation_complete") and new.get("calculation_complete")
             and {v["variant_id"] for v in old.get("variants") or []} == {v["variant_id"] for v in new.get("variants") or []})
-        floors.append({"opponent": name, "before": deepcopy(old), "after": deepcopy(new),
+        floors.append({"opponent": name, "before": old, "after": new,
                        "comparable": comparable,
                        "same_floor": old["observed_floor"]["grade"] == new["observed_floor"]["grade"] if comparable else None})
+    comparable_opps = [row["opponent"] for row in floors if row["comparable"]]
+    uncompared_opps = [row["opponent"] for row in floors if not row["comparable"]]
+    if b_match.get("members") and a_match.get("members"):
+        pick_size = (
+            (before.get("selection") or {}).get("pick_size")
+            or (4 if (b_match.get("format") or (before.get("team") or {}).get("format")) == "double" else 3)
+        )
+        duty_diff: dict = selection_duty.compare_slot_duty(
+            b_match.get("members"),
+            a_match.get("members"),
+            pick_size=pick_size,
+            before_coverage=b_match.get("check_coverage"),
+            after_coverage=a_match.get("check_coverage"),
+            comparable_opponents=comparable_opps,
+            uncompared_opponents=uncompared_opps,
+        )
+    else:
+        duty_diff = {"skipped": "one side lacks matchup CHECK evidence"}
     return {"structure": structural, "opponent_floors": floors,
-            "comparable_opponents": sum(row["comparable"] for row in floors),
+            "comparable_opponents": len(comparable_opps),
+            "uncompared_opponents": uncompared_opps,
+            "slot_duty": duty_diff,
             "note": "Net before/after structural differences reuse replace diagnostics. No score or winner; "
-                    "partial calculations or different variant pools are not comparable."}
+                    "partial calculations, condition changes, or different variant pools are not comparable."}
+
+
+def _project_review_matchup(matchup: dict) -> tuple[dict, int]:
+    """Review/try-specific compact matchup projection (R0-1).
+
+    Drops the per-cell `members[].cells[]` grid (which accounts for ~86-90% of review summary
+    bytes) without altering `matchup.project_matchup("summary")` used by the actual-matchup UI.
+    Preserves C2/C1/C0 grade distributions, full `by_opponent` floors & coverage denominators,
+    all C0/C1 holes, contested flags, and per-member headers.
+    """
+    members = matchup.get("members") or []
+    cells_omitted = sum(len(row.get("cells") or []) for row in members if isinstance(row, dict))
+    members_summary = [{
+        "source_index": row.get("source_index"),
+        "member": row.get("member"),
+        "member_run_form": row.get("member_run_form"),
+        "base_speed": row.get("base_speed"),
+        "speed": row.get("speed"),
+        "types": row.get("types"),
+        "cells_count": len(row.get("cells") or []),
+    } for row in members if isinstance(row, dict)]
+    out = {k: v for k, v in matchup.items() if k not in ("members", "opponent_sets")}
+    if isinstance(out.get("check_coverage"), dict):
+        out["check_coverage"] = team_views.coverage(out["check_coverage"])
+    out["members_summary"] = members_summary
+    out["view"] = "summary"
+    return out, cells_omitted
 
 
 def project(result: dict, view: str = "summary") -> dict:
+    """Structural-copy summary projection (R0-1): never mutates `result` (full artifact / $ref)."""
     if view == "full" or result.get("error"):
         return result
-    out = deepcopy(result)
+    out = dict(result)
+    omitted: list[dict | str] = []
     if out.get("kind") == "try":
         out["before"] = project(out["before"], "summary")
         out["after"] = project(out["after"], "summary")
-        for row in out["comparison"]["opponent_floors"]:
-            for side in ("before", "after"):
-                if row.get(side):
-                    row[side] = team_views.coverage({"by_opponent": [row[side]]})["by_opponent"][0]
+        comp = out.get("comparison")
+        if isinstance(comp, dict):
+            comp_copy = dict(comp)
+            floors = []
+            for row in comp.get("opponent_floors") or []:
+                row_copy = dict(row)
+                for side in ("before", "after"):
+                    if row_copy.get(side):
+                        row_copy[side] = team_views.coverage({"by_opponent": [row_copy[side]]})["by_opponent"][0]
+                floors.append(row_copy)
+            comp_copy["opponent_floors"] = floors
+            out["comparison"] = comp_copy
+        omitted = ["before/after matchup.members[].cells[]", "selection.combos", "full evidence_index facts"]
     else:
-        # References remain discoverable without repeating the full grid in compact output.
-        out["evidence_index"] = [{"ref": entry["ref"]} for entry in out.get("evidence_index") or []]
+        raw_index = out.get("evidence_index") or []
+        hole_opps = {
+            h.get("opponent")
+            for h in (((out.get("matchup") or {}).get("check_coverage") or {}).get("holes") or [])
+            if isinstance(h, dict) and h.get("opponent")
+        }
+        kept_refs = []
+        omitted_cell_refs = 0
+        for entry in raw_index:
+            ref = entry.get("ref") if isinstance(entry, dict) else None
+            if not isinstance(ref, dict):
+                continue
+            if ref.get("scope") == "member_cell" and ref.get("opponent") not in hole_opps:
+                omitted_cell_refs += 1
+                continue
+            kept_refs.append({"ref": ref})
+        out["evidence_index"] = kept_refs
         out["diagnose"] = team_views.project(out["diagnose"], "diagnose")
-        if out.get("selection"):
-            selection = out["selection"]
-            selection["combos_count"] = len(selection.pop("combos", []))
-        if out.get("matchup") and not out["matchup"].get("unavailable"):
-            out["matchup"] = project_matchup(out["matchup"], "summary")
+        if isinstance(out.get("selection"), dict):
+            selection = dict(out["selection"])
+            combos = selection.pop("combos", [])
+            selection["combos_count"] = len(combos) if isinstance(combos, list) else 0
+            out["selection"] = selection
+            omitted.append({"path": "/selection/combos", "count": selection["combos_count"]})
+        if isinstance(out.get("matchup"), dict) and not out["matchup"].get("unavailable"):
+            projected_m, cells_omitted = _project_review_matchup(out["matchup"])
+            out["matchup"] = projected_m
+            omitted.append({"path": "/matchup/members[].cells[]", "count": cells_omitted})
+        if omitted_cell_refs:
+            omitted.append({"path": "/evidence_index (C2 member_cell refs)", "count": omitted_cell_refs})
     out["view"] = "summary"
-    out["projection"] = {"display_only": True, "omitted": ["selection.combos", "detailed matchup predicates"],
-                         "note": "Full --out artifact and session references retain all evidence."}
+    out["projection"] = {
+        "display_only": True,
+        "omitted": omitted,
+        "note": "Full --out artifact and session $ref retain all matchup cells, variants, selection combos, and evidence facts.",
+    }
     return out

@@ -12,7 +12,7 @@ from concurrent.futures import ThreadPoolExecutor
 from pathlib import Path
 
 from . import __version__
-from .paths import META_DATA, SKILLS_ROOT
+from .paths import META_DATA, SKILLS_ROOT, load_quark_core
 from .worker import WorkerPool
 
 # Must track frontend/protocol WEB_PROTOCOL_VERSION — bumped 1 -> 2 for the breaking
@@ -104,18 +104,12 @@ def _files_digest(paths: list[Path]) -> str:
     return h.hexdigest()
 
 
-def calc_engine_digest() -> str:
-    """SHA-256 over the vendored calc engine sources (script_res/*.js + the two JS wrappers), basename-
-    sorted and newline-normalized, each entry `name\\0content` joined by \\0. MUST byte-match the SPA's
-    build-time __ENGINE_DIGEST__ (frontend/web/vite.config.ts calcEngineDigest), so the online runtime binds
-    the engine it embedded in its worker to the projection it serves — a projection rebuilt on a newer
-    engine than the SPA carries is then caught at the handshake, not silently mis-computed (external
-    audit 2026-07-14). Distinct from the calc FINGERPRINT (which also folds in the schema + is truncated
-    for the deployment id); this is the raw-source binding the browser can reproduce. Hashes RAW BYTES
-    (not decoded text): some data files carry non-UTF-8 bytes and JS vs Python replace them differently
-    on decode, so a text hash wouldn't agree — normalize CRLF->LF at the byte level, hash `name\\0bytes\\0`."""
-    script_res = SKILLS_ROOT / "ncp-damage-calculator/scripts/script_res"
-    entries = sorted(list(script_res.glob("*.js")) + _CALC_WRAPPERS, key=lambda p: p.name)
+def _legacy_ncp_calc_digest(scripts: Path) -> str:
+    """Byte-identical fallback for historical R3 v1 data packs whose ``quark_core`` predates
+    ``quark_core.adapters.calc_host`` (keeps runtimeCompatVersion=1 rollback working)."""
+    script_res = scripts / "script_res"
+    wrappers = [scripts / "ncp-calc-api.js", scripts / "ncp-speedline-api.js"]
+    entries = sorted(list(script_res.glob("*.js")) + wrappers, key=lambda p: p.name)
     h = hashlib.sha256()
     for p in entries:
         h.update(p.name.encode("utf-8"))
@@ -123,6 +117,24 @@ def calc_engine_digest() -> str:
         h.update(p.read_bytes().replace(b"\r\n", b"\n"))
         h.update(b"\0")
     return h.hexdigest()
+
+
+def calc_engine_digest() -> str:
+    """SHA-256 over the vendored calc engine sources (script_res/*.js + the two JS wrappers).
+
+    Delegates to ``quark_core.adapters.calc_host.ncp_calc_digest`` when present, and falls back
+    to the identical local hash for historical R3 v1 data packs that shipped minimal ``quark_core``
+    without ``adapters.calc_host``.
+    """
+    scripts = SKILLS_ROOT / "ncp-damage-calculator/scripts"
+    try:
+        calc_host = load_quark_core("adapters.calc_host", skills_root=SKILLS_ROOT)
+    except ModuleNotFoundError as exc:
+        if exc.name and (exc.name == "quark_core.adapters" or exc.name.startswith("quark_core.adapters.")
+                         or exc.name.endswith(".adapters") or ".adapters." in exc.name):
+            return _legacy_ncp_calc_digest(scripts)
+        raise
+    return calc_host.ncp_calc_digest(scripts)
 
 
 def source_fingerprints(season: str, rule: str) -> dict[str, dict[str, str]]:
@@ -207,6 +219,7 @@ def assemble(pool: WorkerPool, deployment_id: str | None = None,
     if as_of:
         env["asOf"] = as_of
     env["sourceFingerprints"] = sources
+    env["calcEngineDigest"] = calc_engine_digest()
     from . import team_ocr
     caps = list(LOCAL_CAPABILITIES)
     if team_ocr.is_available() and "team.ocr" not in caps:

@@ -8,8 +8,8 @@ export const useSessionT = defineMessages({
   awaiting: { zh: "待你决策", en: "Your decision needed", ja: "あなたの判断待ち" },
   questions: { zh: "待你回答", en: "Your answers needed", ja: "あなたの回答待ち" },
   needs_changes: { zh: "需要修改", en: "Changes needed", ja: "修正が必要" },
-  review: { zh: "草稿待复核", en: "Draft awaiting review", ja: "下書きの確認待ち" },
-  done: { zh: "复核通过", en: "Review passed", ja: "確認済み" },
+  review: { zh: "草稿待交付", en: "Draft pending delivery", ja: "下書き・納品待ち" },
+  done: { zh: "已交付", en: "Delivered", ja: "納品済み" },
 });
 
 export function sessionState(session: SessionDto) {

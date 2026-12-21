@@ -78,7 +78,12 @@ function useFact() {
         if (count(d.megaCount)) parts.push(t("asm.fact.megaCount").replace("{n}", String(count(d.megaCount))));
         return parts.join(" · ");
       }
-      case "audit": return t("asm.fact.audit");
+      case "audit": {
+        const rawViol = (gate.raw && typeof gate.raw === "object" && Array.isArray((gate.raw as { violations?: unknown[] }).violations))
+          ? (gate.raw as { violations: unknown[] }).violations.length : 0;
+        const n = Math.max(count(d.violations), rawViol);
+        return n > 0 ? t("asm.fact.auditWarn").replace("{n}", String(n)) : t("asm.fact.audit");
+      }
       default: return null;
     }
   };
@@ -108,7 +113,12 @@ export function BuildAssembly({ job, startedAt, finishedAt, brief, preview = fal
   const pool = [...new Set([...list(detail("frame").coreSpecies), ...list(detail("ground").detailSpecies)])].slice(0, POOL_MAX);
   const team = list(detail("generate").team).slice(0, TEAM_SIZE);
   const legal = statusOf("evaluate") === "done" && detail("evaluate").legality === "valid";
-  const reviewed = statusOf("audit") === "done";
+  const auditGate = gates.get("audit");
+  const auditRawViol = (auditGate?.raw && typeof auditGate.raw === "object"
+    && Array.isArray((auditGate.raw as { violations?: unknown[] }).violations))
+    ? (auditGate.raw as { violations: unknown[] }).violations.length : 0;
+  const auditViolations = Math.max(count(detail("audit").violations), auditRawViol);
+  const reviewed = statusOf("audit") === "done" && auditViolations === 0 && job?.result?.audit?.pass !== false;
   const queued = live && (!job || job.status === "queued");
   const progress = (doneCount + (runningAt >= 0 && statusOf(steps[runningAt]!.id) === "running" ? 0.5 : 0)) / steps.length;
 

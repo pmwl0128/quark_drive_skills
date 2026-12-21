@@ -147,12 +147,13 @@ export type { ExtraExport } from "../ExportMenu.tsx";
  * page's own next steps (diagnose, calculator, simulation) on the right. The wizard and the
  * diagnose tab both sit a legality badge directly above the party, and one shared row keeps that,
  * the export and the hand-offs from costing a row each. */
-export function TeamCard({ team, badges, actions, extraExport, keepOrigin = "manual", saveSource, memberCorner,
+export function TeamCard({ team, badges, actions, extraExport, extraExports, keepOrigin = "manual", saveSource, memberCorner,
   onReorder, addSlot }: {
   team: unknown;
   badges?: ReactNode;
   actions?: ReactNode;
   extraExport?: ExtraExport;
+  extraExports?: ExtraExport[];
   /** What a member kept from this card (its corner "+") is recorded as coming from. */
   keepOrigin?: LibraryOrigin;
   /** The page's registered team source: a 保存队伍 button before the export opens the dock's save
@@ -191,7 +192,7 @@ export function TeamCard({ team, badges, actions, extraExport, keepOrigin = "man
               <IconDeviceFloppy size={16} aria-hidden />{t("team.save")}
             </button>
           )}
-          <ExportMenu text={plainText} textHint={t("team.export.textHint")} shot={shot} extra={extraExport}
+          <ExportMenu text={plainText} textHint={t("team.export.textHint")} shot={shot} extra={extraExport} extras={extraExports}
             fileName={(scale) => `team_${format}_${new Date().toISOString().slice(0, 10)}_${scale}x.png`} />
         </div>
         {actions && <div className="party-row-actions">{actions}</div>}

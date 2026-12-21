@@ -7,13 +7,16 @@ import { TuningCards, TuningCheck } from "./TuningCards.tsx";
 
 type Assistance = NonNullable<DiagnoseFactsDto["assistance"]>;
 
-export function ChangeCards({ assistance, format, onAdopt }: {
-  assistance: Assistance; format: "single" | "double"; onAdopt?: (card: DiagnosisChangeCardDto) => void;
+export function ChangeCards({ assistance, format, onAdopt, onSaveCandidate }: {
+  assistance: Assistance; format: "single" | "double";
+  onAdopt?: (card: DiagnosisChangeCardDto) => void;
+  onSaveCandidate?: (card: DiagnosisChangeCardDto) => void;
 }) {
   const t = useAssistT();
   return <>
     <TuningCards tunings={assistance.tunings ?? []} />
-    {assistance.actions.map((card) => <ChangeCard key={card.verificationId} card={card} format={format} onAdopt={onAdopt} />)}
+    {assistance.actions.map((card) => <ChangeCard key={card.verificationId} card={card} format={format}
+      onAdopt={onAdopt} onSaveCandidate={onSaveCandidate} />)}
     {assistance.toolTrace.length > 0 && <details className="panel builder-result diag-section diag-tool-trace wide">
       <summary>{t("diag.tools.title").replace("{n}", String(assistance.toolTrace.length))}</summary>
       <ol>{assistance.toolTrace.map((entry, i) => <li key={i}>
@@ -26,8 +29,10 @@ export function ChangeCards({ assistance, format, onAdopt }: {
   </>;
 }
 
-function ChangeCard({ card, format, onAdopt }: {
-  card: DiagnosisChangeCardDto; format: "single" | "double"; onAdopt?: (card: DiagnosisChangeCardDto) => void;
+function ChangeCard({ card, format, onAdopt, onSaveCandidate }: {
+  card: DiagnosisChangeCardDto; format: "single" | "double";
+  onAdopt?: (card: DiagnosisChangeCardDto) => void;
+  onSaveCandidate?: (card: DiagnosisChangeCardDto) => void;
 }) {
   const t = useAssistT();
   const prose = useProseRenderer();
@@ -82,6 +87,45 @@ function ChangeCard({ card, format, onAdopt }: {
         </tr>)}</tbody>
       </table></div> : <p>{t("diag.changeCard.noTeamChange").replace("{n}", String(card.coverage.comparableOpponents))}</p>}
       {card.coverage.uncomparedOpponents.length > 0 && <p className="notice">{t("diag.changeCard.partial")}{" "}{prose(card.coverage.uncomparedOpponents.join(" / "))}</p>}
+      {card.slotDutyChanges && card.slotDutyChanges.slotDeltas.some((d) =>
+        d.beforeSpecies !== d.afterSpecies || d.essentialGained.length > 0 || d.essentialLost.length > 0
+        || d.eligibleGained.length > 0 || d.eligibleLost.length > 0
+        || d.weakEssentialGained.length > 0 || d.weakEligibleGained.length > 0
+      ) && (() => {
+        const sd = card.slotDutyChanges!;
+        const moved = sd.slotDeltas.filter((d) =>
+          d.beforeSpecies !== d.afterSpecies || d.essentialGained.length > 0 || d.essentialLost.length > 0
+          || d.eligibleGained.length > 0 || d.eligibleLost.length > 0
+          || d.weakEssentialGained.length > 0 || d.weakEligibleGained.length > 0
+        );
+        return (
+          <>
+            <h3>{t("diag.changeCard.slotDuty")}</h3>
+            <div className="diag-change-table-wrap"><table className="data-table diag-change-table">
+              <thead><tr>
+                <th>{t("diag.changeCard.member")}</th>
+                <th>{t("diag.slotDuty.essential").replace(" {n}", "")}</th>
+                <th>{t("diag.slotDuty.eligible").replace(" {n}", "")}</th>
+                <th>{t("diag.changeCard.weakCovered")}</th>
+              </tr></thead>
+              <tbody>{moved.map((d) => {
+                const weakGained = [...d.weakEssentialGained, ...d.weakEligibleGained];
+                return <tr key={d.slot}>
+                  <td>{d.beforeSpecies && d.afterSpecies && d.beforeSpecies !== d.afterSpecies
+                    ? <>{prose(d.beforeSpecies)} → {prose(d.afterSpecies)}</>
+                    : prose(d.afterSpecies ?? d.beforeSpecies ?? "—")}</td>
+                  <td className="num">{d.essentialBefore} → {d.essentialAfter}
+                    {d.essentialGained.length > 0 && <small className="muted"> (+{prose(d.essentialGained.slice(0, 3).join(" / "))})</small>}
+                    {d.essentialLost.length > 0 && <small className="muted"> (−{prose(d.essentialLost.slice(0, 3).join(" / "))})</small>}
+                  </td>
+                  <td className="num">{d.eligibleBefore} → {d.eligibleAfter}</td>
+                  <td>{weakGained.length > 0 ? prose(weakGained.join(" / ")) : "—"}</td>
+                </tr>;
+              })}</tbody>
+            </table></div>
+          </>
+        );
+      })()}
       <h3>{t("diag.changeCard.memberCells")}</h3>
       <p className="muted diag-note">{t("diag.changeCard.levelNote")}</p>
       {cells.length ? <div className="diag-change-table-wrap"><table className="data-table diag-change-table">
@@ -100,7 +144,14 @@ function ChangeCard({ card, format, onAdopt }: {
         {t(allCells ? "diag.changeCard.less" : "diag.changeCard.more").replace("{n}", String(card.memberCellChanges.length))}
       </button>}
       <p className="muted diag-note">{t("diag.changeCard.scope").replace("{k}", String(card.coverage.topK))}</p>
-      {onAdopt && <button type="button" className="second-btn" onClick={() => onAdopt(card)}>{t("diag.changeCard.draft")}</button>}
+      {(onAdopt || (onSaveCandidate && card.legality.status === "valid")) && (
+        <div className="ar-card-actions">
+          {onAdopt && <button type="button" className="second-btn" onClick={() => onAdopt(card)}>{t("diag.changeCard.draft")}</button>}
+          {onSaveCandidate && card.legality.status === "valid" && (
+            <button type="button" className="second-btn" onClick={() => onSaveCandidate(card)}>{t("diag.changeCard.saveAs")}</button>
+          )}
+        </div>
+      )}
     </>}
   </section>;
 }

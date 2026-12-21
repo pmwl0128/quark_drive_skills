@@ -149,7 +149,7 @@ export function RankingPage() {
             const assetKey = row.key ?? `pokemon:${row.slug}`;
             return (
             <Link key={row.slug} to={`/meta/${row.slug}?format=${format}${linkView}`}
-              className="panel dex-card ranked">
+              className="panel dex-card ranked" data-rank={String(row.rank).padStart(2, "0")}>
               <RankBadge rank={row.rank} />
               {row.delta && (
                 <RankDeltaChip delta={row.delta.value} minor={row.delta.minor} title={row.delta.title} />

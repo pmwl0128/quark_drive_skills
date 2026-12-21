@@ -198,7 +198,8 @@
 }
 
 /* ---- actual-set matchup workspace ---------------------------------------------- */
-.actual-workspace { display: grid; gap: 16px; }
+.actual-workspace { display: grid; grid-template-columns: minmax(0, 1fr); gap: 16px; }
+.actual-workspace > * { min-width: 0; }
 .actual-results-head h2 { margin: 5px 0 7px; font-size: clamp(20px, 2.5vw, 28px); letter-spacing: -.025em; }
 .actual-results-head p { margin: 0; max-width: 780px; color: var(--sub); font-size: 13px; line-height: 1.65; }
 .actual-input-panel { padding: 0; }
@@ -252,14 +253,37 @@
 .actual-add-member:hover { border-color: var(--brand); color: var(--ink); background: color-mix(in srgb, var(--brand) 5%, var(--panel)); }
 .actual-add-member span { color: var(--brand-strong); font-size: 25px; font-weight: 300; }.actual-add-member b { font-size: 13px; }.actual-add-member small { font-size: 10.5px; }
 .actual-text-import label { min-width: 0; display: grid; gap: 4px; color: var(--sub); font-size: 10.5px; }
-.actual-text-import textarea, .actual-topk input { width: 100%; min-width: 0; border: 1px solid var(--line);
+.actual-text-import textarea, .actual-topk-presets input { width: 100%; min-width: 0; border: 1px solid var(--line);
   border-radius: 8px; background: var(--panel); color: var(--ink); font: inherit; outline: none; }
-.actual-text-import textarea:focus, .actual-topk input:focus {
+.actual-text-import textarea:focus, .actual-topk-presets input:focus {
   border-color: var(--brand); box-shadow: 0 0 0 3px color-mix(in srgb, var(--brand) 10%, transparent); }
 .actual-text-import { display: grid; gap: 8px; padding: 16px; }.actual-text-import textarea { resize: vertical; min-height: 210px; padding: 13px 14px;
   font: 12px/1.65 var(--font-mono); }.actual-text-import p { margin: 0; color: var(--sub); font-size: 11.5px; }
-.actual-runbar { display: flex; justify-content: space-between; align-items: center; gap: 24px; padding: 14px 16px; }
-.actual-topk { display: flex; align-items: center; gap: 18px; }.actual-topk > div:first-child { display: grid; gap: 2px; }.actual-topk b { font-size: 13px; }.actual-topk span { color: var(--sub); font-size: 10.5px; }
+.actual-runbar { display: flex; flex-wrap: wrap; justify-content: space-between; align-items: center; gap: 16px 24px; padding: 14px 16px; }
+.actual-topk { display: flex; flex-wrap: wrap; align-items: center; gap: 12px 18px; min-width: 0; max-width: 100%; }.actual-topk > div:first-child { display: grid; gap: 4px; min-width: 0; max-width: 100%; }.actual-topk .seg { max-width: 100%; overflow-x: auto; }.actual-topk b { font-size: 13px; }.actual-topk span { color: var(--sub); font-size: 10.5px; }
+.actual-opponents-box { display: grid; gap: 8px; min-width: 0; max-width: 100%; }
+.actual-opponents-tools { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; min-width: 0; max-width: 100%; }
+.actual-opponents-tools label { display: flex; flex-wrap: wrap; align-items: center; gap: 6px; max-width: 100%; font-size: 12.5px; }
+.actual-opponents-tools select { max-width: 100%; min-width: 0; }
+.actual-conditions-row { display: flex; flex-wrap: wrap; align-items: center; gap: 8px 12px; min-width: 0; max-width: 100%; }
+/* Stated opponents or a pool: the scope and the conditions share the first row and the input takes
+   the full width under them, with the import tools beside the text instead of above it. */
+.actual-topk.scoped { display: grid; grid-template-columns: auto minmax(0, 1fr); align-items: end; width: 100%; }
+.actual-topk.scoped > .actual-conditions-row { grid-column: 2; grid-row: 1; justify-content: flex-end; }
+.actual-topk.scoped > .actual-opponents-box { grid-column: 1 / -1; grid-row: 2; }
+.actual-opponents-box.roster { grid-template-columns: minmax(0, 1fr) minmax(0, 460px); align-items: start; gap: 8px 16px; }
+.actual-opponents-box.roster > .actual-opponents-tools { grid-column: 2; grid-row: 1 / span 3; flex-direction: column; align-items: stretch; }
+.actual-opponents-box.roster > :not(.actual-opponents-tools) { grid-column: 1; }
+.actual-opponents-box .actual-text-import { padding: 0; }
+.actual-opponents-box .actual-text-import textarea { min-height: 132px; }
+.actual-opponents-box > p { margin: 0; font-size: 11.5px; }
+.actual-opponents-loaded { display: flex; flex-wrap: wrap; align-items: center; gap: 8px 12px; color: var(--sub); font-size: 12.5px; }
+.actual-conditions-row select, .actual-opponents-tools select, .actual-opponents-tools input[type="text"] {
+  height: 28px; padding: 0 8px; border: 1px solid var(--line); border-radius: 7px; background: var(--panel);
+  color: var(--ink); font: inherit; font-size: 12.5px; }
+.actual-opponents-tools input[type="text"] { flex: 1 1 200px; min-width: 0; max-width: 320px; }
+.actual-selection-view, .actual-field-plan, .actual-plan-group { min-width: 0; max-width: 100%; }
+.actual-sel-filters, .actual-sel-chip-group { display: flex; flex-wrap: wrap; align-items: center; gap: 6px 10px; max-width: 100%; }
 .actual-topk-presets { display: flex; align-items: center; gap: 5px; }.actual-topk-presets > button { width: 37px; height: 31px; border: 1px solid var(--line); border-radius: 8px;
   background: var(--panel); color: var(--sub); font: 11.5px var(--font-mono); cursor: pointer; }.actual-topk-presets > button.on { border-color: var(--brand); background: var(--brand-soft); color: var(--brand-strong); font-weight: 700; }
 .actual-topk-presets label { display: flex; align-items: center; gap: 6px; margin-left: 4px; }.actual-topk-presets input { width: 50px; height: 31px; padding: 4px; text-align: center; }
@@ -270,26 +294,88 @@
 .actual-progress > div { flex: 1; }.actual-progress p { margin: 3px 0 0; color: var(--sub); font-size: 11.5px; }.actual-progress > .num { color: var(--sub); font-size: 11px; }
 .actual-progress-orbit { width: 27px; height: 27px; border: 1px solid color-mix(in srgb, var(--brand) 30%, var(--line)); border-radius: 50%;
   border-top-color: var(--brand); animation: actual-spin 1s linear infinite; }@keyframes actual-spin { to { transform: rotate(360deg); } }
-.actual-error { display: flex; align-items: center; gap: 12px; }.actual-results { display: grid; gap: 11px; padding-top: 4px; scroll-margin-top: 70px; }
+.actual-error { display: flex; align-items: center; gap: 12px; }
+/* A refusal names what to fix: it reads as text to act on, not as a muted aside. */
+.notice.actual-error { border-color: color-mix(in srgb, var(--danger) 42%, var(--line)); color: var(--ink); }.actual-results { display: grid; gap: 11px; padding-top: 4px; scroll-margin-top: 70px; }
 .actual-results-head { display: flex; justify-content: space-between; align-items: end; gap: 20px; padding: 17px 2px 2px; }
 .actual-result-tools { display: flex; align-items: center; gap: 11px; }.actual-complete { padding: 5px 9px; border-radius: 999px; font-size: 10.5px; white-space: nowrap; }
 .actual-complete.ok { color: var(--success); background: color-mix(in srgb, var(--success) 9%, var(--panel)); }.actual-complete.warn { color: var(--warning); background: color-mix(in srgb, var(--warning) 9%, var(--panel)); }
 .actual-grid-scroll { max-height: 68vh; }.actual-grid th.row-head { min-width: 142px; max-width: 142px; }.actual-grid td { width: 34px; min-width: 34px; height: 34px; }
 .matchup-detail .builder-actions { margin-top: 10px; }
+.actual-conditions-row label { display: inline-flex; align-items: center; gap: 6px; font-size: 12.5px; white-space: nowrap; }
+.actual-conditions-row input[type="checkbox"] { margin: 0; }
+/* 选出 (P3a): declarative filters over the legal lineups, the lineups, then the preview drill-down. */
+.actual-selection-view { display: grid; gap: 12px; }
+.actual-selection-view .small { font-size: 11.5px; line-height: 1.5; }
+.actual-selection-head { display: flex; flex-wrap: wrap; align-items: baseline; gap: 4px 12px; }
+.actual-selection-head h3, .actual-plan-group h4, .actual-preview-drilldown h4 { margin: 0; font-size: 14px; }
+.actual-selection-head .muted { font-size: 12px; }
+.actual-sel-filters label { display: inline-flex; align-items: center; gap: 6px; font-size: 12.5px; }
+.actual-sel-filters input[type="checkbox"] { margin: 0; }
+.actual-sel-filters select { height: 28px; padding: 0 8px; border: 1px solid var(--line); border-radius: 7px; background: var(--panel); color: var(--ink); font: inherit; font-size: 12.5px; }
+.actual-sel-chip-group > .muted { font-size: 12px; }
+.chip-toggle { display: inline-flex; align-items: center; min-height: 26px; padding: 2px 10px; border: 1px solid var(--line); border-radius: 999px;
+  background: var(--panel); color: var(--sub); font: inherit; font-size: 12px; cursor: pointer; }
+.chip-toggle:hover { border-color: var(--line-strong); color: var(--ink); }
+.chip-toggle.on { border-color: var(--brand); background: var(--brand-soft); color: var(--brand-strong); font-weight: 650; }
+.actual-sel-search { width: 160px; height: 28px; padding: 0 9px; border: 1px solid var(--line); border-radius: 7px; background: var(--panel); color: var(--ink); font: inherit; font-size: 12px; }
+.actual-sel-combos { display: grid; grid-template-columns: repeat(auto-fill, minmax(min(100%, 340px), 1fr)); gap: 8px; }
+.actual-sel-row { display: grid; gap: 6px; min-width: 0; padding: 9px 11px; border: 1px solid var(--line); border-radius: 10px; background: var(--panel); }
+.actual-sel-row[role="button"] { cursor: pointer; }
+.actual-sel-row[role="button"]:hover { border-color: var(--line-strong); }
+.actual-sel-row.on { border-color: var(--brand); background: color-mix(in srgb, var(--brand) 6%, var(--panel)); }
+.actual-sel-members { display: flex; flex-wrap: wrap; align-items: center; gap: 4px 10px; min-width: 0; }
+.actual-sel-members > .num { min-width: 26px; font-size: 11px; }
+.actual-duty-mon { display: inline-flex; align-items: center; gap: 4px; min-width: 0; font-size: 12.5px; font-weight: 600; }
+.actual-duty-mon img.mini { flex: none; width: 26px; height: 26px; object-fit: contain; }
+.actual-sel-meta { display: flex; flex-wrap: wrap; align-items: center; gap: 4px 10px; color: var(--sub); font-size: 11.5px; }
+.actual-preview-drilldown { display: grid; gap: 9px; padding: 12px 14px; border: 1px solid var(--line); border-radius: 12px;
+  background: color-mix(in srgb, var(--panel-2) 55%, var(--panel)); }
+.actual-preview-drilldown > p { margin: 0; font-size: 12px; }
+.actual-preview-cards { display: grid; grid-template-columns: repeat(auto-fill, minmax(min(100%, 320px), 1fr)); gap: 8px; }
+.actual-preview-card { display: grid; gap: 7px; min-width: 0; padding: 9px 11px; border: 1px solid var(--line); border-radius: 10px; background: var(--panel); font-size: 12.5px; }
+.actual-preview-card > .badge-note { justify-self: start; margin: 0; }
+.actual-preview-card-head { display: flex; align-items: baseline; justify-content: space-between; gap: 8px; }
+.actual-preview-card-head .linkish { flex: none; white-space: nowrap; }
+/* Our side over theirs: the cards are narrow, and each side carries a list of builds. */
+.actual-preview-pair { display: grid; grid-template-columns: minmax(0, 1fr); gap: 8px; }
+.actual-preview-pair .num { white-space: nowrap; }
+.actual-preview-pair > div { min-width: 0; overflow-wrap: anywhere; }
+.actual-sel-excluded { font-size: 12.5px; }
+.actual-sel-excluded summary { color: var(--sub); cursor: pointer; }
+.actual-sel-excluded ul { display: grid; gap: 4px; margin: 8px 0 0; padding-left: 18px; }
+.actual-field-plan { display: grid; gap: 10px; }
+/* One table per lineup group: fixed columns keep them aligned from group to group. */
+.actual-plan-table { table-layout: fixed; width: 100%; min-width: 760px; }
+.actual-plan-table col:nth-child(1) { width: 23%; }.actual-plan-table col:nth-child(2) { width: 10%; }
+.actual-plan-table col:nth-child(3) { width: 30%; }.actual-plan-table col:nth-child(4) { width: 15%; }
+.actual-plan-table td { overflow-wrap: anywhere; }
+.actual-plan-group { display: grid; gap: 6px; }
+/* 静态 CHECK 承担 under the KO / check grids: one row per member. */
+.actual-duty-box { padding: 10px 14px; border: 1px solid var(--line); border-radius: 12px; background: var(--panel); }
+.actual-duty-box summary { cursor: pointer; font-size: 13px; }
+.actual-duty-list { display: grid; margin-top: 8px; }
+.actual-duty-row { display: grid; grid-template-columns: minmax(140px, 200px) minmax(0, 1fr); align-items: center; gap: 4px 12px;
+  padding: 6px 0; border-top: 1px solid var(--line); font-size: 12.5px; }
+.actual-duty-box > p { margin: 8px 0 0; font-size: 11.5px; }
 
 @media (max-width: 820px) {
   .actual-members { grid-template-columns: 1fr; }.actual-runbar { align-items: stretch; flex-direction: column; }
-  .actual-topk { align-items: flex-start; flex-direction: column; gap: 9px; }.actual-topk-presets { width: 100%; flex-wrap: wrap; }
+  .actual-topk { width: 100%; align-items: stretch; flex-direction: column; gap: 9px; }.actual-topk-presets { width: 100%; flex-wrap: wrap; }
+  .actual-topk.scoped { display: flex; }.actual-topk.scoped > .actual-conditions-row { justify-content: flex-start; }
+  .actual-opponents-box.roster { grid-template-columns: minmax(0, 1fr); }
+  .actual-opponents-box.roster > .actual-opponents-tools { grid-column: 1; grid-row: auto; order: 1; }
   .actual-run-action { width: 100%; min-width: 0; justify-content: space-between; }.actual-results-head { align-items: flex-start; flex-direction: column; }
   .actual-result-tools { width: 100%; justify-content: space-between; }
 }
 @media (max-width: 520px) {
   .actual-input-head { flex-wrap: wrap; padding: 12px 14px; }.actual-input-title { flex: 1 1 100%; }
-  .actual-input-tools { position: relative; }.actual-input-tools .team-import { position: static; }
-  .actual-input-head .seg { flex: 1; overflow-x: auto; }.team-import-pop { right: auto; left: 0; }
+  .actual-input-tools { position: relative; flex-wrap: wrap; max-width: 100%; }.actual-input-tools .team-import { position: static; }
+  .actual-input-head .seg { flex: 1 1 100%; min-width: 0; max-width: 100%; overflow-x: auto; }.team-import-pop { right: auto; left: 0; }
   .actual-members { padding: 12px; }.actual-member-body { padding: 4px 10px 12px; }
   .actual-run-action { align-items: stretch; flex-direction: column; }
   .actual-budget { flex: 0 1 auto; width: 100%; max-width: none; }.actual-run-action .primary-btn { width: 100%; }
   .actual-topk-presets > button { flex: 1; }.actual-topk-presets label { width: 100%; margin: 4px 0 0; justify-content: space-between; }
   .actual-results-head .actual-result-tools { align-items: stretch; flex-direction: column; }.actual-grid th.row-head { min-width: 112px; max-width: 112px; }
+  .actual-duty-row { grid-template-columns: minmax(0, 1fr); }
 }

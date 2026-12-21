@@ -138,13 +138,25 @@ export function teamToCalcMembers(team: unknown): CalcMember[] {
   }));
 }
 
-/** A team handed to the matchup page (a teams page or result card's "配置模拟"): read once, there. */
+/** A team handed to the matchup page (a teams page, calc roster, or result card's "配置模拟"): read once, there. */
+export interface MatchupConditionsFill {
+  weather?: string;
+  terrain?: string;
+  trick_room?: boolean;
+}
+
 interface MatchupTeamSource {
   id: string;
-  source: "builder" | "diagnose" | "session" | "other";
+  source: "builder" | "diagnose" | "session" | "calc" | "other";
   label: string;
   format: "single" | "double";
   team: unknown;
+  /** Optional explicit 1..6 opponent roster (e.g. from /calc side B). */
+  opponents?: unknown;
+  /** Optional battle field conditions carried across from /calc. */
+  conditions?: MatchupConditionsFill;
+  /** Optional initial result tab when opening /matchup?mode=actual. */
+  initialView?: "ko" | "check" | "selection";
   savedAt: number;
 }
 

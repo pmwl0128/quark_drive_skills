@@ -81,11 +81,15 @@ import contracts  # noqa: E402
 import environment  # noqa: E402
 import worker  # noqa: E402
 import team_i18n as i18n  # noqa: E402
-from stat_keys import canonical_spreads  # noqa: E402
+import field_pool  # noqa: E402
+from stat_keys import canonical_spreads, load_core  # noqa: E402
 from team_output import emit_json, output_options, output_path, protect_inputs, OutputError  # noqa: E402
 
+_core_flags = load_core("flags")
+_core_errors = load_core("errors")
+
 FILE_FIELDS = frozenset({
-    "file", "context", "frame_output", "seen_teams", "set", "conditions", "changes", "focus", "opponents", "image2",
+    "file", "context", "frame_output", "seen_teams", "set", "conditions", "changes", "focus", "opponents", "field_pool", "image2", "team", "notes",
 })
 
 
@@ -141,13 +145,6 @@ def _dex_resolve(names: list[str]) -> dict:
     2026-07-03)."""
     try:
         return resolve_names(names, "pokemon", fuzzy=True)
-    except DexUnavailable:
-        return {}
-
-
-def _dex_items(names: list[str]) -> dict:
-    try:
-        return lookup_items(names)
     except DexUnavailable:
         return {}
 
@@ -403,6 +400,43 @@ def _canonicalize_context(context):
     return context
 
 
+_WATERMARK_CACHE: dict[tuple[str, str, str], dict[str, Any]] = {}
+
+
+def _watermark_extras(season: str, rule: str, fmt: str | None) -> dict[str, Any]:
+    """Best-effort cached source_fingerprints + oppcache calc_engine_digest for CLI 5-tuple provenance."""
+    key = (season, rule, fmt or "all")
+    cached = _WATERMARK_CACHE.get(key)
+    if cached is not None:
+        return dict(cached)
+    out: dict[str, Any] = {}
+    try:
+        import hashlib
+        import oppcache
+        fmts = [fmt] if fmt in ("single", "double") else ["single", "double"]
+        fps = {}
+        for f in fmts:
+            try:
+                fps[f] = oppcache.source_fingerprints(f, rule, season)
+            except Exception:
+                pass
+        if fps:
+            out["source_fingerprints"] = fps
+        try:
+            auth = oppcache.calculation_authority()
+            digest = hashlib.sha256(
+                json.dumps(auth, sort_keys=True, separators=(",", ":")).encode("utf-8")
+            ).hexdigest()[:16]
+            out["calc_engine_digest"] = digest
+            out["calc_engine_digest_scope"] = "oppcache"
+        except Exception:
+            pass
+    except Exception:
+        pass
+    _WATERMARK_CACHE[key] = out
+    return dict(out)
+
+
 def _stamp(context, team=None) -> tuple[dict, list[str]]:
     """Environment stamp (+ mismatch warnings) for the current base; attached to every output.
 
@@ -416,6 +450,8 @@ def _stamp(context, team=None) -> tuple[dict, list[str]]:
     team_season = getattr(team, "season", None) if team else None
     team_rule = getattr(team, "rule", None) if team else None
     stamp, warnings = environment.resolve(ctx_season or team_season, ctx_rule or team_rule)
+    fmt = (getattr(context, "format", None) if context else None) or (getattr(team, "format", None) if team else None)
+    stamp.update(_watermark_extras(stamp["season"], stamp["rule"], fmt))
     if ctx_season and team_season and ctx_season != team_season:
         warnings.append(i18n.Msg('team_season_mismatch', team_season=repr(team_season),
                                ctx_season=repr(ctx_season)))
@@ -584,12 +620,13 @@ def _raw_json(source: Any, *, json_only: bool = False) -> tuple[Any, list]:
     if not isinstance(source, str):
         return None, [contracts.ContractError(
             contracts.Code.TYPE, "", f"unsupported input type: {type(source).__name__}")]
-    stripped = source.lstrip()
-    if "\n" in source or (stripped.startswith(("{", "[")) and not Path(source).exists()):
+    cleaned = source.lstrip("\ufeff")
+    stripped = cleaned.lstrip()
+    if "\n" in cleaned or (stripped.startswith(("{", "[")) and not Path(source).exists()):
         text = stripped
     else:
         try:
-            text = Path(source).read_text(encoding="utf-8").lstrip()
+            text = Path(source).read_text(encoding="utf-8-sig").lstrip()
         except OSError as e:
             return None, [contracts.ContractError(
                 contracts.Code.TYPE, "", i18n.Msg('ct_input_unreadable', path=source, e=e))]
@@ -675,29 +712,60 @@ def cmd_validate(path: Any, fmt: str, context_path: Any) -> int:
     return 0 if result.valid else 1
 
 
-def _opponent_rows(opponents: dict, fmt: str) -> list[dict]:
+class OpponentInputError(ValueError):
+    def __init__(self, code: str, species: str, message: str):
+        super().__init__(message)
+        self.code, self.species = code, species
+
+
+def _opponent_rows(opponents: dict, fmt: str, *, rule: str | None = None) -> list[dict]:
     import team_review
     errors = contracts.check_team(opponents)
     if contracts.fatal(errors) or not 1 <= len(opponents.get("pokemon") or []) <= 6:
         raise ValueError("opponents must be team-json with 1..6 members")
     if opponents.get("format") and opponents["format"] != fmt:
         raise ValueError("opponent format differs from the requested battle format")
-    result = validate(team_from_dict(opponents))
+    facts = lookup_pokemon([m["species"] for m in opponents["pokemon"]])
+    registrations = []
+    bare_forms = {}
+    set_fields = {"item", "ability", "nature", "moves", "spread"}
+    for member in opponents["pokemon"]:
+        name = member["species"]
+        fact = facts.get(name) or {}
+        if set_fields.intersection(member):
+            missing = team_review.requirements({"pokemon": [member]})[0]["missing_fields"]
+            if missing:
+                raise OpponentInputError("partial_opponent", name,
+                    f"partial opponent set for {name}: provide {', '.join(missing)} or species only")
+        elif fact.get("is_mega") and fact.get("required_item"):
+            # A bare battle form constrains observed sets. Supply its required stone only
+            # to the registration validator, keeping the user's input species-only.
+            bare_forms[name] = fact.get("base_species") or name
+            member = {**member, "item": fact["required_item"]}
+        registrations.append(member)
+    result = validate(team_from_dict({**opponents, "pokemon": registrations}))
     errors = [i18n.Msg(k, **kw).en() for k, kw in result._errors if k != "val_team_size"]
     if errors or result._skipped:
-        raise ValueError("opponents are not verified legal: " + "; ".join(errors + result.skipped))
-    facts = lookup_pokemon([m["species"] for m in opponents["pokemon"]])
+        raise OpponentInputError("illegal_opponents", "", "opponents are not verified legal: " + "; ".join(errors + result.skipped))
     items = lookup_items(sorted({m["item"] for m in opponents["pokemon"] if m.get("item")}))
-    forms = sorted({form for item in items.values() for form in item.get("required_by") or []})
+    forms = sorted({form for item in items.values() for form in item.get("required_by") or []}
+                   | set(bare_forms.values()))
     if forms:
         facts.update(lookup_pokemon(forms))
+    variants = _make_variants_fn(rule=rule)
     rows = []
     for member in opponents["pokemon"]:
         row = {"pokemon_en": member["species"], "rank": None}
-        if any(k in member for k in ("item", "ability", "nature", "moves", "spread")):
-            missing = team_review.requirements({"pokemon": [member]})[0]["missing_fields"]
-            if missing:
-                raise ValueError(f"partial opponent set for {member['species']}: provide {', '.join(missing)} or species only")
+        name = member["species"]
+        if name in bare_forms:
+            base = bare_forms[name]
+            host = (facts.get(base) or {}).get("name") or base
+            candidates = variants(host, fmt)
+            builds = [v for v in candidates if v.get("run_form") == name]
+            if not builds:
+                raise OpponentInputError("no_form_set", name, f"no observed opponent set for {name}")
+            row["form_sets"] = [{**v, "is_modal": i == 0} for i, v in enumerate(builds)]
+        elif set_fields.intersection(member):
             effective = effective_member(member, facts, items)
             actor = member_actor(effective)
             digest = hashlib.sha256(json.dumps(effective, sort_keys=True, separators=(",", ":")).encode("utf-8")).hexdigest()[:24]
@@ -710,8 +778,101 @@ def _opponent_rows(opponents: dict, fmt: str) -> list[dict]:
     return rows
 
 
-def _load_battle_scope(opponents_path, conditions_path):
+def _make_meta_spread_fn(fmt_battle: str, rule_scope: str | None):
+    """Fallback SP lookup for OTS field-bucket sets (moves/item/ability/nature known, SP missing).
+
+    Prefers a real-team build matching the stated nature (`meta_nature_fallback`), then falls back
+    to the modal observed build's spread (`meta_modal_fallback`). Never pretends to be stated SP.
+    """
+    sps_to_spread = {v: k for k, v in metalink.SPREAD_TO_SPS.items()}
+    variants_fn = _make_variants_fn(rule=rule_scope)
+    cache: dict[tuple[str, str | None], tuple[dict[str, int] | None, str | None]] = {}
+
+    def _sps_dict_to_spread(sps: Any) -> dict[str, int] | None:
+        if not isinstance(sps, dict):
+            return None
+        out = {sps_to_spread[k]: int(v or 0) for k, v in sps.items() if k in sps_to_spread}
+        if any(v > 0 for v in out.values()):
+            return out
+        return None
+
+    def _species_probes(sp: str) -> list[str]:
+        probes = [sp]
+        if sp.startswith("Mega "):
+            base = sp[5:]
+            for suf in (" X", " Y", " Z"):
+                if base.endswith(suf):
+                    base = base[:-len(suf)]
+            if base and base not in probes:
+                probes.append(base)
+        return probes
+
+    def lookup(species: str, nature: str | None) -> tuple[dict[str, int] | None, str | None]:
+        key = (species, nature)
+        if key in cache:
+            return cache[key]
+        for probe in _species_probes(species):
+            try:
+                builds = variants_fn(probe, fmt_battle) or []
+            except Exception:
+                builds = []
+            if nature:
+                for b in builds:
+                    if str(b.get("nature") or "").casefold() == str(nature).casefold():
+                        sp = _sps_dict_to_spread(b.get("sps"))
+                        if sp:
+                            cache[key] = (sp, "meta_nature_fallback")
+                            return cache[key]
+            for b in builds:
+                sp = _sps_dict_to_spread(b.get("sps"))
+                if sp:
+                    cache[key] = (sp, "meta_modal_fallback")
+                    return cache[key]
+            try:
+                modal = metalink.canonical_attacker_set(probe, fmt_battle)
+                sp = _sps_dict_to_spread((modal or {}).get("sps"))
+                if sp:
+                    cache[key] = (sp, "meta_modal_fallback")
+                    return cache[key]
+            except Exception:
+                pass
+        cache[key] = (None, None)
+        return cache[key]
+
+    return lookup
+
+
+def _load_field_pool(source: Any, fmt_battle: str) -> dict[str, Any]:
+    """Read, normalize, and dex-canonicalize a FieldBucket from dict, inline JSON/text, or path."""
+    raw_in: Any = source
+    if isinstance(source, str):
+        stripped = source.lstrip("\ufeff").strip()
+        if "\n" not in source and not stripped.startswith("{") and Path(source).is_file():
+            raw_in = Path(source).read_text(encoding="utf-8-sig")
+    bucket = field_pool.normalize_bucket(raw_in, fmt_battle)
+    canon_teams: list[dict[str, Any]] = []
+    for tm in bucket["teams"]:
+        raw_mons = tm["pokemon"]
+        bare_flags = [m.get("spread_source") == "species_only" for m in raw_mons]
+        src_tags = [m.get("spread_source") for m in raw_mons]
+        team_obj = {"format": fmt_battle, "pokemon": deepcopy(raw_mons)}
+        canon_dict, _ = _canon_team_json(team_obj)
+        clean_mons: list[dict[str, Any]] = []
+        for idx, cm in enumerate(canon_dict.get("pokemon") or []):
+            if idx < len(bare_flags) and bare_flags[idx]:
+                clean_mons.append({"species": cm["species"], "spread_source": "species_only"})
+            else:
+                if idx < len(src_tags) and src_tags[idx]:
+                    cm["spread_source"] = src_tags[idx]
+                clean_mons.append(cm)
+        canon_teams.append({**tm, "pokemon": clean_mons})
+    return {**bucket, "teams": canon_teams}
+
+
+def _load_battle_scope(opponents_path, conditions_path, field_pool_source=None, fmt_battle: str | None = None):
     import battle_scope
+    if opponents_path and field_pool_source is not None:
+        raise ValueError("cannot specify both opponents and field_pool; choose one opponent scope")
     opponents = None
     if opponents_path:
         raw, errors = _raw_json(opponents_path, json_only=True)
@@ -724,13 +885,29 @@ def _load_battle_scope(opponents_path, conditions_path):
             for key in ("item", "ability", "nature", "moves", "spread"):
                 if key not in supplied:
                     member.pop(key, None)
+    fp_bucket = _load_field_pool(field_pool_source, fmt_battle) if (field_pool_source is not None and fmt_battle) else None
     field, _ = _raw_json(conditions_path, json_only=True) if conditions_path else ({}, [])
     if conditions_path and field is None:
         raise ValueError("conditions requires a JSON object")
-    return {"opponents": opponents, "conditions": battle_scope.conditions(field)}
+    return {"opponents": opponents, "field_pool": fp_bucket, "conditions": battle_scope.conditions(field)}
 
 
-def _run_check_battery(team: Team, context, top_k: int, scope: dict | None = None) -> tuple[dict[str, Any], str]:
+def _ko_insights_mod():
+    """Lazy import of sibling `pokemon-champions-meta/scripts/ko_insights.py` (graceful None if absent)."""
+    meta_scripts = Path(__file__).resolve().parents[2] / "pokemon-champions-meta" / "scripts"
+    if not (meta_scripts / "ko_insights.py").is_file():
+        return None
+    if str(meta_scripts) not in sys.path:
+        sys.path.insert(0, str(meta_scripts))
+    try:
+        import ko_insights as _ki
+        return _ki
+    except Exception:
+        return None
+
+
+def _run_check_battery(team: Team, context, top_k: int, scope: dict | None = None, *,
+                       include_ko_routing: bool = False) -> tuple[dict[str, Any], str]:
     """The ONE matchup battery both --with-check consumers (diagnose, select) need: a single ~top-K
     opponent ncp run + its check_coverage / members grid. Extracted so the two share ONE setup path (they
     were byte-for-byte twins). Raises the sibling-unavailable errors for each caller to disclose as a note.
@@ -740,12 +917,50 @@ def _run_check_battery(team: Team, context, top_k: int, scope: dict | None = Non
     stamp, _ = _stamp(context, team)
     rule = stamp.get("rule")
     scope = scope or {}
-    rows = _opponent_rows(scope["opponents"], fmt_battle) if scope.get("opponents") else usage_top_k(fmt_battle, top_k)
+    fp_team_refs = None
+    ko_doc = None
+    ko_ranks: dict[str, int] = {}
+    ko_mod = _ko_insights_mod() if include_ko_routing else None
+    if scope.get("field_pool"):
+        rows, fp_team_refs = field_pool.expand_bucket_to_opponent_rows(
+            scope["field_pool"],
+            meta_spread_fn=_make_meta_spread_fn(fmt_battle, rule),
+            dex_fn=lookup_pokemon,
+            item_fn=lookup_items,
+        )
+        opp_scope = "field_pool"
+    elif scope.get("opponents"):
+        rows = _opponent_rows(scope["opponents"], fmt_battle, rule=rule)
+        opp_scope = "stated_roster"
+    else:
+        rows = usage_top_k(fmt_battle, top_k)
+        opp_scope = "usage_top_k"
+        if include_ko_routing and ko_mod is not None:
+            try:
+                ko_doc, ko_ranks = ko_mod.load_current_ko_and_ranks(fmt_battle, season=stamp.get("season"))
+                if ko_doc:
+                    team_sp = [m.species for m in team.pokemon if m.species]
+                    already = {str(r.get("pokemon_en") or r.get("pokemon") or "") for r in rows}
+                    extra = ko_mod.ko_routed_candidates(team_sp, ko_doc, ko_ranks, already, max_extra=6)
+                    if extra:
+                        rows = list(rows) + extra
+            except Exception:
+                ko_doc = None
     mres = run_matchup(team.to_dict(), rows, fmt=fmt_battle, dex_fn=lookup_pokemon,
                        sets_fn=_make_sets_fn(rule=rule), damage_fn=damage_batch, move_fn=lookup_moves,
                        variants_fn=_make_variants_fn(rule=rule), item_fn=lookup_items,
                        conditions=scope.get("conditions"))
-    mres["opponent_scope"] = "stated_roster" if scope.get("opponents") else "usage_top_k"
+    mres["opponent_scope"] = opp_scope
+    if include_ko_routing and ko_mod is not None and ko_doc and isinstance(mres.get("check_coverage"), dict):
+        try:
+            team_sp = [m.species for m in team.pokemon if m.species]
+            divs = ko_mod.ko_check_divergences(mres["check_coverage"], team_sp, ko_doc, ko_ranks)
+            if divs:
+                mres["check_coverage"]["ko_check_divergences"] = divs
+        except Exception:
+            pass
+    if fp_team_refs is not None:
+        mres["_field_pool_team_refs"] = fp_team_refs
     return mres, fmt_battle
 
 
@@ -755,7 +970,7 @@ def _diagnose_check_coverage(team: Team, context, top_k: int = 8) -> dict[str, o
     check_coverage roll-up (wrapped for rendering). A note — never a crash — when a sibling is down;
     the type-layer defense facts stand on their own."""
     try:
-        mres, fmt_battle = _run_check_battery(team, context, top_k)
+        mres, fmt_battle = _run_check_battery(team, context, top_k, include_ko_routing=True)
         cov = mres.get("check_coverage")
         if not cov:
             return {"unavailable": i18n.Msg('chk_cov_none')}
@@ -785,7 +1000,9 @@ def _select_check_grid(team: Team, context, top_k: int = 8, scope: dict | None =
         return grid, {"format": fmt_battle, "top_k": mres.get("top_k"),
                       "conditions": (scope or {}).get("conditions"), "opponent_scope": mres.get("opponent_scope"),
                       "confidence": mres.get("confidence"),
-                      "confidence_reason": mres.get("confidence_reason")}
+                      "confidence_reason": mres.get("confidence_reason"),
+                      **({"_field_pool_team_refs": mres["_field_pool_team_refs"]}
+                         if "_field_pool_team_refs" in mres else {})}
     except (NcpUnavailable, MetaUnavailable, DexUnavailable) as e:
         return None, {"unavailable": i18n.Msg('chk_cov_lineup_skipped', kind=type(e).__name__, e=e)}
 
@@ -837,6 +1054,18 @@ def cmd_diagnose(path: str, fmt: str, aspect: str, context_path: str | None = No
     if with_check and aspect in ("defense", "all"):
         out["check_coverage"] = _diagnose_check_coverage(team, context, top_k)
     stamp, env_warn = _stamp(None, team)
+    if aspect in ("defense", "all"):
+        ko_mod = _ko_insights_mod()
+        fmt_battle = (context.format if context and context.format else None) or team.format
+        if ko_mod is not None and fmt_battle in ("single", "double"):
+            try:
+                ko_doc, _ = ko_mod.load_current_ko_and_ranks(fmt_battle, season=stamp.get("season"))
+                if ko_doc:
+                    dp = ko_mod.team_death_profile([m.species for m in team.pokemon if m.species], ko_doc)
+                    if dp and dp.get("available"):
+                        out["observed_death_profile"] = dp
+            except Exception:
+                pass
     out["environment"] = stamp
     if env_warn:
         out["warnings"] = env_warn
@@ -872,8 +1101,8 @@ def cmd_speed_ladder(species, game_format, config, conditions, limit, opponent_r
         if not isinstance(value, str):
             raise speed_ladder.InputError(path, "expected a JSON object or its file path")
         try:
-            raw = sys.stdin.read() if value == "-" else (
-                value if value.lstrip().startswith("{") else Path(value).read_text(encoding="utf-8"))
+            raw = sys.stdin.read().lstrip("\ufeff") if value == "-" else (
+                value.lstrip("\ufeff") if value.lstrip("\ufeff").lstrip().startswith("{") else Path(value).read_text(encoding="utf-8-sig"))
             result = json.loads(raw)
         except (OSError, ValueError) as exc:
             raise speed_ladder.InputError(path, str(exc)) from exc
@@ -986,7 +1215,7 @@ def _review_evaluator(context_raw: dict, context, stamp: dict, fmt: str, top_k: 
         try:
             if rows is None:
                 goals = [{"kind": "answer", "species": name} for name in focus.get("opponents") or []]
-                base = _opponent_rows(scope["opponents"], fmt) if scope.get("opponents") else usage_top_k(fmt, top_k)
+                base = _opponent_rows(scope["opponents"], fmt, rule=stamp.get("rule")) if scope.get("opponents") else usage_top_k(fmt, top_k)
                 rows = target_rows(base, goals)
             result = run_matchup(value, rows, fmt=fmt, dex_fn=lookup_pokemon, move_fn=lookup_moves,
                                  sets_fn=sets_fn, variants_fn=variants_fn, item_fn=lookup_items,
@@ -1032,7 +1261,8 @@ def cmd_tune_frontier(path: Any, fmt: str = "json", *,
                       context_path: Any = None,
                       top_k: int | None = None,
                       opponents_path: Any = None,
-                      conditions_path: Any = None) -> int:
+                      conditions_path: Any = None,
+                      field_pool_source: Any = None) -> int:
     import spread_frontier
     import speedlink
 
@@ -1049,7 +1279,7 @@ def cmd_tune_frontier(path: Any, fmt: str = "json", *,
             "team", "format", "member", "opponents", "top_k", "ko_tier",
             "survive_hits", "probability", "conditions", "speed_anchor",
             "scenarios", "include_multi_scenarios", "include_nature_branches",
-            "locked", "all_opponent_moves",
+            "locked", "all_opponent_moves", "preset", "field_pool",
         }
         unknown_spec = sorted(set(spec) - allowed_spec_keys)
         if unknown_spec:
@@ -1108,8 +1338,13 @@ def cmd_tune_frontier(path: Any, fmt: str = "json", *,
                    "error": {"code": "bad_input", "message": str(exc)}})
         return 2
 
-    # Opponents: explicit spec.opponents / --opponents, or Top-K retained builds from opponent_cache
+    # Opponents: explicit spec.opponents / --opponents, field_pool bucket, or Top-K retained builds
     raw_opps = spec.get("opponents")
+    raw_field_pool = field_pool_source if field_pool_source is not None else spec.get("field_pool")
+    if (opponents_path is not None or raw_opps is not None) and raw_field_pool is not None:
+        emit_json({"ok": False, "query": "tune.frontier",
+                   "error": {"code": "bad_input", "message": "cannot specify both opponents and field_pool"}})
+        return 2
     if opponents_path is not None:
         opp_doc, _ = _raw_json(opponents_path, json_only=True)
         if isinstance(opp_doc, dict) and isinstance(opp_doc.get("pokemon"), list):
@@ -1119,6 +1354,31 @@ def cmd_tune_frontier(path: Any, fmt: str = "json", *,
         else:
             emit_json({"ok": False, "query": "tune.frontier.opponents",
                        "error": {"code": "bad_input", "message": "opponents must be a team-json object or member list"}})
+            return 2
+
+    fp_meta: dict[str, Any] | None = None
+    if raw_field_pool is not None:
+        try:
+            fp_bucket = _load_field_pool(raw_field_pool, fmt_battle)
+            fp_trunc: dict[str, Any] = {}
+            raw_opps = field_pool.bucket_to_frontier_opponents(
+                fp_bucket,
+                meta_spread_fn=_make_meta_spread_fn(fmt_battle, rule_scope),
+                max_opps=field_pool.FRONTIER_MAX_OPPS,
+                meta_out=fp_trunc,
+            )
+            fp_meta = {
+                "name": fp_bucket.get("name"),
+                "source": fp_bucket.get("source"),
+                "team_count": len(fp_bucket.get("teams") or []),
+                "total_unique_opponents": fp_trunc.get("total_unique_opponents"),
+                "truncated_from": fp_trunc.get("truncated_from"),
+                "degraded_to_species_only": fp_trunc.get("degraded_to_species_only"),
+                "meta_backfilled_count": fp_trunc.get("meta_backfilled_count"),
+            }
+        except (ValueError, TypeError) as exc:
+            emit_json({"ok": False, "query": "tune.frontier.field_pool",
+                       "error": {"code": "bad_input", "message": str(exc)}})
             return 2
 
     try:
@@ -1143,6 +1403,7 @@ def cmd_tune_frontier(path: Any, fmt: str = "json", *,
                 raise ValueError("every opponent must be a JSON object")
             opp_team = team_from_dict({"format": fmt_battle, "pokemon": deepcopy(raw_opps)})
             canonicalize_species(opp_team)
+            canonicalize_fields(opp_team)
             canon_opps = opp_team.to_dict()["pokemon"]
             # Preserve omitted fields so species-only vs partial sets stay distinct (same as _load_battle_scope).
             for supplied, member in zip(raw_opps, canon_opps):
@@ -1164,7 +1425,18 @@ def cmd_tune_frontier(path: Any, fmt: str = "json", *,
             opp_cache = oppcache.load_cache(fmt_battle, rule_scope) if needs_cache else None
             pool, pool_summary = spread_frontier.pool_from_explicit_opponents(
                 canon_opps, dex_fn=lookup_pokemon, item_fn=lookup_items, cache=opp_cache,
+                skip_uncached_species=fp_meta is not None,
             )
+            if fp_meta is not None:
+                pool_summary["source"] = "field_pool"
+                pool_summary["bucket_name"] = fp_meta["name"]
+                pool_summary["bucket_team_count"] = fp_meta["team_count"]
+                if fp_meta.get("truncated_from"):
+                    pool_summary["truncated_from"] = fp_meta["truncated_from"]
+                if fp_meta.get("degraded_to_species_only"):
+                    pool_summary["degraded_to_species_only"] = fp_meta["degraded_to_species_only"]
+                if fp_meta.get("meta_backfilled_count"):
+                    pool_summary["meta_backfilled_count"] = fp_meta["meta_backfilled_count"]
         else:
             req_top_k = top_k if top_k is not None else spec.get("top_k", 15)
             eff_top_k = normalize_top_k(req_top_k)
@@ -1208,6 +1480,7 @@ def cmd_tune_frontier(path: Any, fmt: str = "json", *,
             damage_batch_fn=damage_batch,
             speed_batch_fn=speedlink.speed_batch,
             all_opponent_moves=bool(spec.get("all_opponent_moves", False)),
+            preset=spec.get("preset"),
         )
     except counters.QueryError as exc:
         emit_json({"ok": False, "query": exc.query, "error": {"code": exc.code, "message": str(exc)}})
@@ -1264,7 +1537,7 @@ def cmd_review(path: Any, context_path: Any = None, *, top_k: int = 8,
     try:
         scope = _load_battle_scope(opponents_path, conditions_path)
         if scope.get("opponents"):
-            _opponent_rows(scope["opponents"], fmt)
+            _opponent_rows(scope["opponents"], fmt, rule=stamp.get("rule"))
     except (ValueError, TypeError, DexUnavailable) as exc:
         return bad(exc)
     focus, _ = _raw_json(focus_path, json_only=True) if focus_path else ({}, [])
@@ -1304,8 +1577,8 @@ def cmd_review(path: Any, context_path: Any = None, *, top_k: int = 8,
         if trial:
             after = evaluate(candidate)
             result = {"kind": "try", "status": after["status"], "changes": changes,
-                      "candidate_team": candidate, "before": team_review.finalize(before),
-                      "after": team_review.finalize(after), "comparison": team_review.compare(before, after, changes),
+                      "candidate_team": candidate, "before": before,
+                      "after": after, "comparison": team_review.compare(before, after, changes),
                       "note": "Explicit copy edits only; original inputs remain untouched."}
         else:
             result = before
@@ -1320,9 +1593,65 @@ def cmd_review(path: Any, context_path: Any = None, *, top_k: int = 8,
     return 1 if fail_on_verdict and result["status"] != "ready" else 0
 
 
+def _parse_selection_filters(
+    *,
+    filters: dict[str, Any] | None = None,
+    require_no_c0: bool = False,
+    must_cover: list[str] | None = None,
+    require_member: list[Any] | None = None,
+    active_mega: str | None = None,
+) -> dict[str, Any] | None:
+    """Assemble and dex-canonicalize declarative P3a selection filters."""
+    raw: dict[str, Any] = dict(filters) if isinstance(filters, dict) else {}
+    if filters is not None and not isinstance(filters, dict):
+        raise ValueError("filters must be a JSON object")
+    if require_no_c0:
+        raw["require_no_c0"] = True
+    if must_cover:
+        raw["must_cover"] = list(raw.get("must_cover") or []) + list(must_cover)
+    if require_member:
+        parsed_req: list[int | str] = list(raw.get("require_member") or [])
+        for item in require_member:
+            if isinstance(item, str) and item.isdigit():
+                parsed_req.append(int(item))
+            else:
+                parsed_req.append(item)
+        raw["require_member"] = parsed_req
+    if active_mega is not None:
+        raw["active_mega"] = active_mega
+    if not raw:
+        return None
+    # Canonicalize Pokemon names via dex when available (preserves slot ints and 'none').
+    names_to_resolve: list[str] = []
+    for key in ("must_cover", "require_member"):
+        for v in (raw.get(key) or []):
+            if isinstance(v, str) and v.strip():
+                names_to_resolve.append(v.strip())
+    am = raw.get("active_mega")
+    if isinstance(am, str) and am.strip() and am.strip().casefold() != "none":
+        names_to_resolve.append(am.strip())
+    if names_to_resolve:
+        try:
+            resolved = resolve_names(list(dict.fromkeys(names_to_resolve)), "pokemon", fuzzy=True)
+            canon = {q: r["canonical"] for q, r in resolved.items() if r.get("ok") and r.get("canonical")}
+        except DexUnavailable:
+            canon = {}
+        if raw.get("must_cover"):
+            raw["must_cover"] = [canon.get(v, v) if isinstance(v, str) else v for v in raw["must_cover"]]
+        if raw.get("require_member"):
+            raw["require_member"] = [canon.get(v, v) if isinstance(v, str) else v for v in raw["require_member"]]
+        if isinstance(am, str) and am.strip().casefold() != "none":
+            raw["active_mega"] = canon.get(am.strip(), am.strip())
+    return raw
+
+
 def cmd_select(path: str, fmt: str, context_path: str | None,
                with_check: bool = False, top_k: int = 8, opponents_path: str | None = None,
-               conditions_path: str | None = None) -> int:
+               conditions_path: str | None = None,
+               filters: dict[str, Any] | None = None,
+               require_no_c0: bool = False, must_cover: list[str] | None = None,
+               require_member: list[Any] | None = None, active_mega: str | None = None,
+               field_pool_source: Any = None) -> int:
     contract_errs = _check_contracts(path, context_path)
     _emit_contract_errs(contract_errs, fmt)
     if contracts.fatal(contract_errs):
@@ -1331,13 +1660,20 @@ def cmd_select(path: str, fmt: str, context_path: str | None,
     team, name_flags = _load_team(path)
     _emit_name_flags(name_flags)
     context = _load_context(context_path) if context_path else None
+    fmt_battle = (context.format if context and context.format else None) or team.format
     check_context = None
     try:
-        scope = _load_battle_scope(opponents_path, conditions_path)
+        scope = _load_battle_scope(opponents_path, conditions_path, field_pool_source, fmt_battle)
+        sel_filters = _parse_selection_filters(
+            filters=filters, require_no_c0=require_no_c0, must_cover=must_cover,
+            require_member=require_member, active_mega=active_mega,
+        )
     except (ValueError, TypeError, DexUnavailable) as exc:
         emit_json({"ok": False, "error": {"code": "bad_input", "message": str(exc)}})
         return 2
-    with_check = with_check or bool(opponents_path or conditions_path)
+    needs_cov = bool(sel_filters and (sel_filters.get("require_no_c0") or sel_filters.get("must_cover")))
+    with_check = with_check or bool(opponents_path or conditions_path or field_pool_source is not None or needs_cov)
+    fp_team_refs = None
     try:
         # Selection enumerates picks of the REGISTERED team; it must not present them as "legal"
         # without a legality check. Validate first and attach the verdict so an invalid/unknown
@@ -1348,11 +1684,18 @@ def cmd_select(path: str, fmt: str, context_path: str | None,
         check_grid = None
         if with_check:
             check_grid, check_context = _select_check_grid(team, context, top_k, scope)
+            if isinstance(check_context, dict):
+                fp_team_refs = check_context.pop("_field_pool_team_refs", None)
         out = run_select(team.to_dict(), fmt=(context.format if context else None),
                          dex_fn=lookup_pokemon, item_fn=lookup_items,
                           legality_status=legality.status,
                           keep_mega=(context.keep_mega if context else None),
-                          check_grid=check_grid, check_context=check_context)
+                          check_grid=check_grid, check_context=check_context,
+                          filters=sel_filters)
+        if scope.get("field_pool") and fp_team_refs and check_grid:
+            out["field_plan"] = field_pool.summarize_field_selection(
+                scope["field_pool"], fp_team_refs, out, check_grid,
+            )
     except (DexUnavailable, ValueError) as e:
         print(i18n.t('team_sibling_dex_unavailable', e=e), file=sys.stderr)
         return 2
@@ -1380,7 +1723,9 @@ def cmd_select(path: str, fmt: str, context_path: str | None,
 
 def cmd_matchup(path: str, fmt: str, context_path: str | None, top_k: int,
                 as_checks: bool = False, view: str = "full", opponents_path: str | None = None,
-                conditions_path: str | None = None) -> int:
+                conditions_path: str | None = None, with_selection: bool = False,
+                selection_filters: dict[str, Any] | None = None,
+                field_pool_source: Any = None) -> int:
     top_k = normalize_top_k(top_k)
     contract_errs = _check_contracts(path, context_path)
     _emit_contract_errs(contract_errs, fmt)
@@ -1393,9 +1738,27 @@ def cmd_matchup(path: str, fmt: str, context_path: str | None, top_k: int,
     fmt_battle = (context.format if context and context.format else None) or team.format
     stamp, env_warn = _stamp(context, team)
     rule_scope = stamp.get("rule")
+    fp_team_refs = None
     try:
-        scope = _load_battle_scope(opponents_path, conditions_path)
-        rows = _opponent_rows(scope["opponents"], fmt_battle) if scope.get("opponents") else usage_top_k(fmt_battle, top_k)
+        scope = _load_battle_scope(opponents_path, conditions_path, field_pool_source, fmt_battle)
+        if scope.get("field_pool"):
+            rows, fp_team_refs = field_pool.expand_bucket_to_opponent_rows(
+                scope["field_pool"],
+                meta_spread_fn=_make_meta_spread_fn(fmt_battle, rule_scope),
+                dex_fn=lookup_pokemon,
+                item_fn=lookup_items,
+            )
+            opp_scope = "field_pool"
+        elif scope.get("opponents"):
+            rows = _opponent_rows(scope["opponents"], fmt_battle, rule=rule_scope)
+            opp_scope = "stated_roster"
+        else:
+            rows = usage_top_k(fmt_battle, top_k)
+            opp_scope = "usage_top_k"
+        sel_filters = _parse_selection_filters(filters=selection_filters) if selection_filters else None
+    except OpponentInputError as exc:
+        emit_json({"ok": False, "error": {"code": exc.code, "message": str(exc), "species": exc.species}})
+        return 2
     except (ValueError, TypeError) as exc:
         emit_json({"ok": False, "error": {"code": "bad_input", "message": str(exc)}})
         return 2
@@ -1425,7 +1788,47 @@ def cmd_matchup(path: str, fmt: str, context_path: str | None, top_k: int,
         print(i18n.t('team_sibling_dex_unavailable', e=e), file=sys.stderr)
         return 2
     out["environment"] = stamp                          # stamp/env_warn computed above (before resolving)
-    out["opponent_scope"] = "stated_roster" if scope.get("opponents") else "usage_top_k"
+    out["opponent_scope"] = opp_scope
+    if scope.get("field_pool"):
+        out["field_pool"] = {
+            "name": scope["field_pool"].get("name"),
+            "source": scope["field_pool"].get("source"),
+            "format": scope["field_pool"].get("format"),
+            "team_count": len(scope["field_pool"].get("teams") or []),
+            "teams": [
+                {
+                    "id": t["id"],
+                    "label": t["label"],
+                    "weight": t["weight"],
+                    "species": [m["species"] for m in t.get("pokemon") or []],
+                }
+                for t in (scope["field_pool"].get("teams") or [])
+            ],
+        }
+    if with_selection and isinstance(out.get("members"), list):
+        try:
+            legality = validate(team, context)
+            sel_ctx = {
+                "format": fmt_battle, "top_k": out.get("top_k"),
+                "conditions": scope.get("conditions"),
+                "opponent_scope": out.get("opponent_scope"),
+                "confidence": out.get("confidence"),
+                "confidence_reason": out.get("confidence_reason"),
+            }
+            out["selection"] = run_select(
+                team.to_dict(), fmt=fmt_battle, dex_fn=lookup_pokemon, item_fn=lookup_items,
+                legality_status=legality.status,
+                keep_mega=(context.keep_mega if context else None),
+                check_grid=out["members"] if out.get("check_coverage") is not None else None,
+                check_context=sel_ctx, filters=sel_filters,
+            )
+            if scope.get("field_pool") and fp_team_refs and out.get("check_coverage") is not None:
+                out["field_plan"] = field_pool.summarize_field_selection(
+                    scope["field_pool"], fp_team_refs, out["selection"], out["members"],
+                )
+        except (DexUnavailable, ValueError) as exc:
+            emit_json({"ok": False, "error": {"code": "bad_input", "message": str(exc)}})
+            return 2
     if env_warn:
         out["warnings"] = (out.get("warnings") or []) + env_warn
     if fmt == "json":
@@ -1436,9 +1839,10 @@ def cmd_matchup(path: str, fmt: str, context_path: str | None, top_k: int,
     return 0
 
 
-def cmd_replace(path: str, fmt: str, context_path: str | None) -> int:
+def cmd_replace(path: str, fmt: str, context_path: str | None,
+                with_check: bool = False, top_k: int = MATCHUP_TOP_K_DEFAULT) -> int:
     """L3 replace-impact (M3): objective before/after diff of swapping one member for a candidate.
-    No 'better/worse' verdict."""
+    No 'better/worse' verdict. Default stays ncp-free; opt-in --with-check shares one damage_fn memo."""
     contract_errs = _check_contracts(path, context_path)
     _emit_contract_errs(contract_errs, fmt)
     if contracts.fatal(contract_errs):
@@ -1463,10 +1867,56 @@ def cmd_replace(path: str, fmt: str, context_path: str | None) -> int:
         r = validate(team_from_dict(after_dict), context)
         return {"status": r.status, "errors": r.errors_msg(), "warnings": r.warnings_msg()}
 
+    check_compare_fn = None
+    if with_check:
+        import selection_duty
+        eff_top_k = normalize_top_k(top_k)
+        fmt_battle = (context.format if context and context.format else None) or team.format
+        rule_scope = stamp.get("rule")
+
+        def _compare_checks(before_dict: dict, after_dict: dict) -> dict:
+            try:
+                rows = usage_top_k(fmt_battle, eff_top_k)
+                sets_fn = _make_sets_fn(rule=rule_scope)
+                variants_fn = _make_variants_fn(rule=rule_scope)
+                # Shared memo across before/after teams: unchanged 5 slots hit cache (0 extra NCP).
+                damage_fn = _make_damage_fn()
+                before_m = run_matchup(
+                    before_dict, rows, fmt=fmt_battle, dex_fn=lookup_pokemon,
+                    sets_fn=sets_fn, damage_fn=damage_fn, move_fn=lookup_moves,
+                    variants_fn=variants_fn, item_fn=lookup_items,
+                )
+                after_m = run_matchup(
+                    after_dict, rows, fmt=fmt_battle, dex_fn=lookup_pokemon,
+                    sets_fn=sets_fn, damage_fn=damage_fn, move_fn=lookup_moves,
+                    variants_fn=variants_fn, item_fn=lookup_items,
+                )
+                duty_diff = selection_duty.compare_slot_duty(
+                    before_m.get("members"),
+                    after_m.get("members"),
+                    pick_size=4 if fmt_battle == "double" else 3,
+                    before_coverage=before_m.get("check_coverage"),
+                    after_coverage=after_m.get("check_coverage"),
+                )
+                return {
+                    "slot_duty": duty_diff,
+                    "check_context": {
+                        "format": fmt_battle,
+                        "top_k": eff_top_k,
+                        "confidence": after_m.get("confidence"),
+                        "before_calculation": before_m.get("calculation"),
+                        "after_calculation": after_m.get("calculation"),
+                    },
+                }
+            except (NcpUnavailable, MetaUnavailable, DexUnavailable) as e:
+                return {"unavailable": str(e)}
+
+        check_compare_fn = _compare_checks
+
     try:
         out = run_replace(team.to_dict(), spec["member"], spec["with"],
                           dex_fn=lookup_pokemon, move_fn=lookup_moves, item_fn=lookup_items,
-                          validate_fn=_validate_after)
+                          validate_fn=_validate_after, check_compare_fn=check_compare_fn)
     except DexUnavailable as e:
         print(i18n.t('team_sibling_dex_unavailable', e=e), file=sys.stderr)
         return 2
@@ -2175,23 +2625,30 @@ def _dispatch_session_op(cmd: dict) -> int:
     allowed = (COMMAND_OPTIONS[op] - {"matchup_view", "slate_view"}) | {"op"}
     file_ops = {
         "review", "try", "parse", "validate", "diagnose", "tune", "scenario", "threshold",
-        "select", "matchup", "fill", "replace", "slate-evaluate", "code", "image-ocr",
+        "select", "matchup", "fill", "replace", "slate-evaluate", "code", "image-ocr", "bring-sheet",
     }
     allowed |= {"file"} if op in file_ops else set()
     allowed |= {"images"} if op == "image-ocr" else set()
     allowed |= {"format"} if "game_format" in COMMAND_OPTIONS[op] else set()
     allowed |= {"species"} if op in {"repset", "speed-ladder", "counters", "ko-scan"} else set()
     allowed |= {"view"} if op in {"matchup", "slate-evaluate"} else set()
+    allowed |= {"filters"} if op == "select" else set()
+    allowed |= {"with_selection", "selection_filters"} if op == "matchup" else set()
     allowed |= {"max_cores"} if op == "landscape" else set()
     allowed |= {"team_id", "id"} if op == "show" else set()
     bad = sorted(set(cmd) - allowed)
     if bad:
         raise ValueError(f"{op} does not consume session fields: {', '.join(bad)}; see team.py schema")
-    for field in ("fail_on_verdict", "no_cache", "opponent_ranges", "from_cell", "frontier", "cache_only"):
+    for field in ("fail_on_verdict", "no_cache", "opponent_ranges", "from_cell", "frontier", "cache_only", "with_selection", "require_no_c0"):
         if field in cmd and not isinstance(cmd[field], bool):
             raise ValueError(f"{field} must be a boolean")
-    if op in {"diagnose", "select"} and "top_k" in cmd and not any(cmd.get(k) for k in ("with_check", "focus", "opponents", "conditions")):
-        raise ValueError("top_k needs with_check:true for diagnose/select")
+    _sel_filters = cmd.get("filters") if isinstance(cmd.get("filters"), dict) else {}
+    _has_cov_filter = bool(cmd.get("require_no_c0") or cmd.get("must_cover")
+                           or _sel_filters.get("require_no_c0") or _sel_filters.get("must_cover"))
+    if op in {"diagnose", "select", "replace"} and "top_k" in cmd and not (
+        any(cmd.get(k) for k in ("with_check", "focus", "opponents", "field_pool", "conditions")) or _has_cov_filter
+    ):
+        raise ValueError("top_k needs with_check:true for diagnose/select/replace")
     f = cmd.get("file")
     ctx = cmd.get("context")
     strict = cmd.get("fail_on_verdict") is True
@@ -2239,9 +2696,10 @@ def _dispatch_session_op(cmd: dict) -> int:
             tk = normalize_top_k(cmd.get("top_k")) if "top_k" in cmd and cmd.get("top_k") is not None else None
             return cmd_tune_frontier(f, "json", context_path=ctx, top_k=tk,
                                      opponents_path=cmd.get("opponents"),
-                                     conditions_path=cmd.get("conditions"))
-        if any(k in cmd for k in ("top_k", "opponents", "conditions")):
-            raise ValueError("top_k/opponents/conditions on tune require frontier:true")
+                                     conditions_path=cmd.get("conditions"),
+                                     field_pool_source=cmd.get("field_pool"))
+        if any(k in cmd for k in ("top_k", "opponents", "conditions", "field_pool")):
+            raise ValueError("top_k/opponents/conditions/field_pool on tune require frontier:true")
         return cmd_tune(f, "json", ctx)
     if op == "type-matchup":
         return cmd_type_matchup(cmd.get("attack_type"), cmd.get("pokemon"),
@@ -2264,15 +2722,29 @@ def _dispatch_session_op(cmd: dict) -> int:
     if op == "select":
         return cmd_select(f, "json", ctx, with_check=bool(cmd.get("with_check")),
                           top_k=normalize_top_k(cmd.get("top_k")), opponents_path=cmd.get("opponents"),
-                          conditions_path=cmd.get("conditions"))
+                          conditions_path=cmd.get("conditions"),
+                          filters=cmd.get("filters"),
+                          require_no_c0=bool(cmd.get("require_no_c0")),
+                          must_cover=_as_list(cmd.get("must_cover")),
+                          require_member=_as_list(cmd.get("require_member")),
+                          active_mega=cmd.get("active_mega"),
+                          field_pool_source=cmd.get("field_pool"))
     if op == "matchup":
         return cmd_matchup(f, "json", ctx, normalize_top_k(cmd.get("top_k")),
                            view=cmd.get("view", "full"), as_checks=bool(cmd.get("as_checks")),
-                           opponents_path=cmd.get("opponents"), conditions_path=cmd.get("conditions"))
+                           opponents_path=cmd.get("opponents"), conditions_path=cmd.get("conditions"),
+                           with_selection=bool(cmd.get("with_selection")),
+                           selection_filters=cmd.get("selection_filters"),
+                           field_pool_source=cmd.get("field_pool"))
+    if op == "field-buckets":
+        lim = cmd.get("limit")
+        return cmd_field_buckets(cmd.get("game_format") or cmd.get("format"),
+                                 cmd.get("season"), int(lim) if lim is not None else 10, "json")
     if op == "fill":
         return cmd_fill(f, "json", ctx, cmd.get("slot"))
     if op == "replace":
-        return cmd_replace(f, "json", ctx)
+        return cmd_replace(f, "json", ctx, with_check=bool(cmd.get("with_check")),
+                           top_k=normalize_top_k(cmd.get("top_k")))
     if op == "repset":
         return cmd_repset(cmd.get("species"), cmd.get("game_format") or cmd.get("format"),
                           cmd.get("season"), int(cmd.get("max_clusters", 3)), "json")
@@ -2303,6 +2775,8 @@ def _dispatch_session_op(cmd: dict) -> int:
         except team_codes.TeamCodeError as exc:
             emit_json(exc.result())
             return 0 if exc.code == "not_found" else 1
+    if op == "bring-sheet":
+        return cmd_bring_sheet(f, "json", candidate=cmd.get("candidate"), notes_arg=cmd.get("notes"), team_path=cmd.get("team"))
     if op == "image-ocr":
         imgs = cmd.get("images")
         if isinstance(imgs, list) and len(imgs) == 2:
@@ -2317,11 +2791,11 @@ def cmd_session(spec_path: str | None, spec_json: str | None = None, fail_on_ver
     from contextlib import redirect_stdout
     try:
         if spec_json is not None:
-            text = sys.stdin.read() if spec_json == "-" else spec_json
-        elif spec_path and spec_path.lstrip().startswith(("[", "{")):
-            text = spec_path
+            text = sys.stdin.read().lstrip("\ufeff") if spec_json == "-" else spec_json.lstrip("\ufeff")
+        elif spec_path and spec_path.lstrip("\ufeff").lstrip().startswith(("[", "{")):
+            text = spec_path.lstrip("\ufeff")
         elif spec_path:
-            text = Path(spec_path).read_text(encoding="utf-8")
+            text = Path(spec_path).read_text(encoding="utf-8-sig")
         else:
             raise ValueError("session requires a spec.json file or --spec '<JSON array>' (use --spec - for stdin)")
         spec = json.loads(text)
@@ -2363,7 +2837,12 @@ def cmd_session(spec_path: str | None, spec_json: str | None = None, fail_on_ver
                         raise ValueError("session output paths must be distinct, including the aggregate --out")
                     destinations.add(destination)
                 protect_inputs(out, all_inputs + [resolved[f] for f in FILE_FIELDS if _is_disk_path(resolved.get(f))])
-                command = str(op).replace("_", "-")
+                raw_op = str(op).strip()
+                if raw_op in _SESSION_GROUP_OP_ALIAS:
+                    resolved = {**resolved, "op": _SESSION_GROUP_OP_ALIAS[raw_op]}
+                    command = _SESSION_GROUP_OP_ALIAS[raw_op]
+                else:
+                    command = raw_op.replace("_", "-")
                 if command == "team-code":
                     command = "code"
                 view = resolved.pop("view", None) if command in team_views.COMMANDS else resolved.get("view")
@@ -2548,8 +3027,8 @@ def cmd_ko_scan(species, game_format, top_n, direction, fmt):
 def cmd_scenario(path):
     try:
         spec = path if isinstance(path, dict) else json.loads(
-            path if (isinstance(path, str) and path.lstrip().startswith("{") and not Path(path).exists())
-            else Path(path).read_text(encoding="utf-8")
+            path.lstrip("\ufeff") if (isinstance(path, str) and path.lstrip("\ufeff").lstrip().startswith("{") and not Path(path).exists())
+            else Path(path).read_text(encoding="utf-8-sig")
         )
         if not isinstance(spec, dict):
             raise counters.QueryError("scenario input must be a JSON object", query="scenario")
@@ -2583,8 +3062,8 @@ def cmd_scenario(path):
 def cmd_threshold(path):
     try:
         spec = path if isinstance(path, dict) else json.loads(
-            path if (isinstance(path, str) and path.lstrip().startswith("{") and not Path(path).exists())
-            else Path(path).read_text(encoding="utf-8")
+            path.lstrip("\ufeff") if (isinstance(path, str) and path.lstrip("\ufeff").lstrip().startswith("{") and not Path(path).exists())
+            else Path(path).read_text(encoding="utf-8-sig")
         )
         if not isinstance(spec, dict):
             raise counters.QueryError("threshold input must be a JSON object", query="threshold")
@@ -2881,7 +3360,7 @@ def cmd_search(query_arg, species, has_move, has_item, has_ability, fmt, season,
     resolved_rule = None if (cross_season or resolved_season) else environment.CURRENT_RULE
     try:
         if where is not None:
-            ast = json.loads(sys.stdin.read()) if where == "-" else json.loads(where)
+            ast = json.loads(sys.stdin.read().lstrip("\ufeff")) if where == "-" else json.loads(where.lstrip("\ufeff"))
             out = libsearch.search_where(ast, game_format=fmt, season=resolved_season, rule=resolved_rule,
                                          limit=limit, collapse=collapse)
         else:
@@ -2960,6 +3439,101 @@ def cmd_show(team_id: str, fmt: str | None, season: str | None, out_fmt: str) ->
     return 0
 
 
+def cmd_field_buckets(game_format: str | None, season: str | None, max_teams: int, out_fmt: str) -> int:
+    """Emit sanitized frequency-weighted built-in field buckets from the observed real-team library."""
+    if game_format not in ("single", "double"):
+        emit_json({"ok": False, "query": "field-buckets",
+                   "error": {"code": "bad_input", "message": "field-buckets requires --game-format single|double"}})
+        return 2
+    if max_teams < 1 or max_teams > field_pool.BUCKET_MAX_TEAMS:
+        emit_json({"ok": False, "query": "field-buckets",
+                   "error": {"code": "bad_input",
+                             "message": f"limit must be in 1..{field_pool.BUCKET_MAX_TEAMS}"}})
+        return 2
+    scope = _library_scope(game_format, season, None)
+    scoped_teams = _scope_teams(game_format, scope)
+    stamp, env_warn = _scope_stamp(scope, scoped_teams, None)
+    rule_scope = scope.get("rule") or stamp.get("rule")
+    exact_season = scope.get("season") if scope.get("kind") == "season" else None
+    bucket = field_pool.build_builtin_bucket(
+        game_format,
+        rule=rule_scope,
+        season=exact_season,
+        teams_override=scoped_teams,
+        max_teams=max_teams,
+    )
+    payload = {
+        "kind": "field_buckets",
+        "format": game_format,
+        "environment": stamp,
+        "buckets": [bucket],
+        **({"warnings": env_warn} if env_warn else {}),
+    }
+    if out_fmt == "json":
+        emit_json(canonical_spreads(payload))
+    else:
+        print(_env_header(stamp, env_warn) + "\n")
+        print(f"# {bucket['name']} ({len(bucket['teams'])} teams, scanned {bucket['total_teams_scanned']})\n")
+        for idx, tm in enumerate(bucket["teams"], 1):
+            print(f"- **{idx}. {tm['label']}** (x{int(tm['weight'])}) — {', '.join(m['species'] for m in tm['pokemon'])}")
+    return 0
+
+
+def cmd_bring_sheet(path: Any, out_fmt: str, candidate: int | None = None,
+                    notes_arg: str | None = None, team_path: Any = None) -> int:
+    """Render a deterministic pre-match Bring Sheet (P3b) with 5-tuple watermark from any team artifact."""
+    import bring_sheet
+    raw, errs = _raw_json(path, json_only=True)
+    if raw is None or not isinstance(raw, dict):
+        if out_fmt == "json":
+            emit_json({"ok": False, "query": "bring-sheet",
+                       "error": {"code": "bad_input", "message": "bring-sheet expects a JSON artifact or team-json"}})
+        else:
+            _emit_contract_errs(errs, out_fmt)
+        return 2
+    team_override = None
+    if team_path is not None:
+        team_raw, team_errs = _raw_json(team_path, json_only=True)
+        if (
+            team_raw is None
+            or not isinstance(team_raw, dict)
+            or not isinstance(team_raw.get("pokemon"), list)
+            or not team_raw["pokemon"]
+        ):
+            if out_fmt == "json":
+                emit_json({"ok": False, "query": "bring-sheet",
+                           "error": {"code": "bad_input",
+                                     "message": "bring-sheet --team expects a team-json object with a non-empty pokemon list"}})
+            else:
+                if team_errs:
+                    _emit_contract_errs(team_errs, out_fmt)
+                else:
+                    print("error: bring-sheet --team expects a team-json object with a non-empty pokemon list", file=sys.stderr)
+            return 2
+        team_override = team_raw
+    user_notes = None
+    if notes_arg:
+        p = Path(notes_arg)
+        user_notes = p.read_text(encoding="utf-8") if p.is_file() else notes_arg
+    lang = i18n.lang()
+    try:
+        res = bring_sheet.build_bring_sheet(
+            raw, candidate_index=candidate, user_notes=user_notes, team_override=team_override, lang=lang
+        )
+    except ValueError as exc:
+        if out_fmt == "json":
+            emit_json({"ok": False, "query": "bring-sheet",
+                       "error": {"code": "bad_input", "message": str(exc)}})
+        else:
+            print(f"error: {exc}", file=sys.stderr)
+        return 2
+    if out_fmt == "json":
+        emit_json(res)
+    else:
+        print(res["markdown"], end="")
+    return 0
+
+
 def cmd_image_ocr(img1: str | None, img2: str | None, game_format: str | None = None) -> int:
     """Solve a 6-member Champions team from a pair of official summary screenshots (Ability + Stats)."""
     import team_image_ocr
@@ -3010,13 +3584,22 @@ TEAM_SCHEMA = {
         "item_clause": rs.item_clause,
         "moves_per_pokemon": rs.moves_per_pokemon,
     })(get_ruleset()),
+    "operation_groups": {
+        "parse": "parse <file> [--format single|double] [--output json|md]",
+        "import": "import code|code-status|image-ocr [...] [--format single|double] [--output json]",
+        "ground": "ground frame|repset|observed|landscape|counters|ko-scan|oppmatrix [...] [--format single|double] [--output json|md]",
+        "inspect": "inspect validate|diagnose|review|try|slate-evaluate|fill|replace|type-matchup|rules-facts|bring-sheet [...] [--output json|md]",
+        "sim": "sim matchup|select|scenario|threshold|lead-probe [...] [--output json|md]",
+        "tune": "tune <file> [...] [--output json|md] | tune speed-ladder <species> [--format single|double] [--output json|md]",
+        "library": "library search|show|topmeta|field-buckets [...] [--format single|double] [--output json|md]",
+    },
     "commands": {
         "parse": "<file> [--game-format single|double] -> canonical team-json",
         "validate": "<file> [--context ctx.json] -> legality verdict (valid|invalid|unknown)",
         "diagnose": "<file> [--aspect defense|offense|speed|roles|all] [--context ctx.json] [--with-check [--top-k N]]",
-        "matchup": "<file> [--context ctx.json] [--top-k 1..60] [--opponents roster.json --conditions field.json] [--as-checks] [--view full|summary]",
-        "select": "<file> [--context ctx.json] [--with-check [--top-k N]] [--opponents roster.json --conditions field.json]",
-        "tune": "<file> --context benchmarks.json | <cell-spec.json> --from-cell | <frontier-spec.json|team.json> --frontier [--top-k N] [--opponents roster.json] [--conditions field.json]",
+        "matchup": "<file> [--context ctx.json] [--top-k 1..60] [--opponents roster.json | --field-pool bucket] [--conditions field.json] [--as-checks] [--view full|summary]",
+        "select": "<file> [--context ctx.json] [--with-check [--top-k N]] [--opponents roster.json | --field-pool bucket] [--conditions field.json] [--require-no-c0] [--must-cover SP...] [--require-member SLOT|SP...] [--active-mega SP|none]",
+        "tune": "<file> --context benchmarks.json | <cell-spec.json> --from-cell | <frontier-spec.json|team.json> --frontier [--top-k N] [--opponents roster.json | --field-pool bucket] [--conditions field.json]",
         "threshold": "<threshold.json> -> legal SP cliffs across nature/item lanes",
         "scenario": "<scenario.json> -> single interaction calc over cached builds + overrides",
         "speed-ladder": "<species> --game-format single|double [--set JSON] [--conditions JSON] [--limit N] [--opponent-ranges]",
@@ -3032,7 +3615,7 @@ TEAM_SCHEMA = {
         "show": "<team-id> [--game-format single|double] [--season M-x]",
         "observed": "--game-format single|double [--context ctx.json] [--species A B] [--order overlap|tier|recent|diversity] [--limit N]",
         "fill": "<file> --context need.json [--slot N]",
-        "replace": "<file> --context replace.json",
+        "replace": "<file> --context replace.json [--with-check [--top-k N]]",
         "review": "<team.json> [--context ctx.json] [--focus targets.json] [--top-k N] [--opponents roster.json --conditions field.json] [--view summary|full]",
         "try": "<team.json> --changes changes.json [review options]",
         "frame": "--game-format single|double [--context ctx.json] [--species A B] [--season M-x] [--draw N --seed INT --seen-teams teams.json]",
@@ -3041,6 +3624,8 @@ TEAM_SCHEMA = {
         "team-code": "<public-code> [--cache-only] (alias of code)",
         "code-status": "-> team-code lookup configuration status",
         "image-ocr": "<ability-img> <stats-img> [--game-format single|double] -> team-ocr.v1 JSON",
+        "bring-sheet": "<artifact.json> [--team team.json] [--candidate N] [--notes TEXT|FILE] [--format md|json] -> deterministic pre-match Bring Sheet with 5-tuple watermark",
+        "field-buckets": "--game-format single|double [--season M-x] [--limit 1..12] -> sanitized frequency-weighted built-in field buckets",
         "session": "<spec.json> | --spec <JSON-array|-> -> in-memory batch execution with {$ref} support",
         "vocab": "-> enumerated roles and build-context vocabularies",
         "schema": "-> this contract",
@@ -3103,11 +3688,12 @@ COMMAND_OPTIONS = {
     "parse": {"game_format"},
     "validate": {"context"},
     "diagnose": {"context", "aspect", "with_check", "top_k", "focus"},
-    "tune": {"context", "from_cell", "frontier", "top_k", "opponents", "conditions"},
-    "select": {"context", "with_check", "top_k", "opponents", "conditions"},
-    "matchup": {"context", "top_k", "as_checks", "matchup_view", "opponents", "conditions"},
+    "tune": {"context", "from_cell", "frontier", "top_k", "opponents", "conditions", "field_pool"},
+    "select": {"context", "with_check", "top_k", "opponents", "conditions", "field_pool",
+               "require_no_c0", "must_cover", "require_member", "active_mega"},
+    "matchup": {"context", "top_k", "as_checks", "matchup_view", "opponents", "conditions", "field_pool"},
     "fill": {"context", "slot"},
-    "replace": {"context"},
+    "replace": {"context", "with_check", "top_k"},
     "frame": {"context", "game_format", "season", "species", "draw", "seed", "seen_teams"},
     "slate-evaluate": {"top_k", "frame_output", "slate_view", "fail_on_verdict"},
     "landscape": {"context", "game_format", "season", "species", "limit", "aspects", "no_cache", "scope"},
@@ -3125,6 +3711,8 @@ COMMAND_OPTIONS = {
     "team-code": {"cache_only"},
     "code-status": set(),
     "image-ocr": {"image2", "game_format"},
+    "bring-sheet": {"candidate", "notes", "team"},
+    "field-buckets": {"game_format", "season", "limit"},
 }
 VIEW_COMMANDS = team_views.COMMANDS | {"matchup", "slate-evaluate", "review", "try"}
 for _command in VIEW_COMMANDS:
@@ -3133,7 +3721,405 @@ for _command in team_views.LIMITED_COMMANDS:
     COMMAND_OPTIONS[_command].add("summary_limit")
 
 
-def main() -> int:
+_GROUP_SUBCOMMANDS: dict[str, dict[str, str]] = {
+    "import": {
+        "code": "code",
+        "code-status": "code-status",
+        "image-ocr": "image-ocr",
+    },
+    "ground": {
+        "frame": "frame",
+        "repset": "repset",
+        "observed": "observed",
+        "landscape": "landscape",
+        "counters": "counters",
+        "ko-scan": "ko-scan",
+        "oppmatrix": "oppmatrix",
+    },
+    "inspect": {
+        "validate": "validate",
+        "diagnose": "diagnose",
+        "review": "review",
+        "try": "try",
+        "slate-evaluate": "slate-evaluate",
+        "fill": "fill",
+        "replace": "replace",
+        "type-matchup": "type-matchup",
+        "rules-facts": "rules-facts",
+        "bring-sheet": "bring-sheet",
+    },
+    "sim": {
+        "matchup": "matchup",
+        "select": "select",
+        "scenario": "scenario",
+        "threshold": "threshold",
+        "lead-probe": "lead-probe",
+    },
+    "tune": {
+        "speed-ladder": "speed-ladder",
+    },
+    "library": {
+        "search": "search",
+        "show": "show",
+        "topmeta": "topmeta",
+        "field-buckets": "field-buckets",
+    },
+}
+
+_SESSION_GROUP_OP_ALIAS: dict[str, str] = {
+    f"{grp} {sub}": legacy
+    for grp, mapping in _GROUP_SUBCOMMANDS.items()
+    for sub, legacy in mapping.items()
+    if legacy not in ("lead-probe", "code-status")
+}
+
+_JSON_ONLY_COMMANDS = frozenset({
+    "review", "try", "type-matchup", "rules-facts", "scenario", "threshold", "topmeta",
+    "observed", "slate-evaluate", "session", "schema", "code", "team-code", "code-status", "image-ocr",
+})
+
+_BATTLE_FORMAT_COMMANDS = frozenset({
+    "parse", "image-ocr", "frame", "repset", "observed", "landscape", "counters",
+    "ko-scan", "oppmatrix", "speed-ladder", "search", "show", "topmeta", "field-buckets",
+})
+
+_SHARED_NEW_FLAG_COMMANDS = frozenset({"parse", "tune", "vocab", "schema", "session"})
+
+# Single-value options whose following token is an option argument, never a standalone flag.
+_VALUE_TAKING_FLAGS = frozenset({
+    "--lang", "--format", "--output", "--game-format", "--out", "--context", "--focus",
+    "--opponents", "--field-pool", "--conditions", "--changes", "--frame-output", "--seen-teams", "--set",
+    "--query", "--where", "--spec", "--season", "--aspect", "--direction", "--scope",
+    "--order", "--view", "--matchup-view", "--slate-view", "--summary-limit", "--vs",
+    "--slot", "--top-k", "--top-n", "--limit", "--max-clusters", "--draw", "--seed",
+    "--candidate", "--notes", "--team", "--attack-type", "--pokemon", "--ability",
+    "--active-mega", "--image2",
+})
+
+
+def _extract_flag_value(tokens: list[str], flag_name: str) -> tuple[str | None, list[str]]:
+    """Pop ``--flag VALUE`` or ``--flag=VALUE`` from ``tokens`` before POSIX ``--``.
+
+    Respects value-taking sibling options (so e.g. ``--notes --output=md`` keeps ``--output=md``
+    as the value of ``--notes``), stops at ``--``, and fails closed (exit 2) on conflicting
+    repeated occurrences of ``flag_name``.
+    """
+    values: list[str] = []
+    kept: list[str] = []
+    i = 0
+    prefix = flag_name + "="
+    while i < len(tokens):
+        tok = tokens[i]
+        if tok == "--":
+            kept.extend(tokens[i:])
+            break
+        if tok == flag_name:
+            if i + 1 >= len(tokens):
+                raise _core_flags.FlagError("missing_flag_value", f"{flag_name} requires a value")
+            values.append(tokens[i + 1])
+            i += 2
+            continue
+        if tok.startswith(prefix):
+            values.append(tok[len(prefix):])
+            i += 1
+            continue
+        if tok in _VALUE_TAKING_FLAGS:
+            kept.append(tok)
+            if i + 1 < len(tokens):
+                kept.append(tokens[i + 1])
+                i += 2
+            else:
+                i += 1
+            continue
+        kept.append(tok)
+        i += 1
+    if not values:
+        return None, kept
+    distinct = list(dict.fromkeys(v.strip().lower() for v in values))
+    if len(distinct) > 1:
+        raise _core_flags.FlagError(
+            "conflicting_flags",
+            f"conflicting repeated {flag_name} values: {', '.join(values)}",
+        )
+    return values[0], kept
+
+
+def _insert_before_double_dash(tokens: list[str], extra: list[str]) -> list[str]:
+    """Append synthesized option flags BEFORE POSIX ``--`` so positional arguments stay intact."""
+    if not extra:
+        return list(tokens)
+    try:
+        sep = tokens.index("--")
+    except ValueError:
+        return [*tokens, *extra]
+    return [*tokens[:sep], *extra, *tokens[sep:]]
+
+
+def _cmd_lead_probe_cli(rest_tokens: list[str]) -> int:
+    """Handle gated ``sim lead-probe`` without importing or bundling replay in public skills.
+
+    Authorization is strictly host-controlled (`PCUI_ENABLE_REPLAY_API=1`); CLI callers cannot
+    self-authorize via command-line flags.
+    """
+    import os as _os
+
+    lp = argparse.ArgumentParser(prog="team.py sim lead-probe", allow_abbrev=False)
+    lp.add_argument("file", nargs="?", help="lead-probe JSON spec file")
+    lp.add_argument("--spec", help="inline JSON spec or - for stdin")
+    lp.add_argument("--output", choices=["json", "md"], default="json")
+    lp.add_argument("--out", help="save full canonical JSON output to file")
+    lp.add_argument("--lang", choices=list(i18n.LANGS))
+    try:
+        raw_out, cleaned_tokens = _extract_flag_value(rest_tokens, "--output")
+    except _core_flags.FlagError as exc:
+        print(f"error: {exc.message}", file=sys.stderr)
+        return exc.exit_code
+    parse_tokens = _insert_before_double_dash(cleaned_tokens, ["--output", raw_out]) if raw_out is not None else cleaned_tokens
+    lns = lp.parse_args(parse_tokens)
+    i18n.set_lang(lns.lang)
+    if lns.output != "json":
+        lp.error("sim lead-probe only supports --output json")
+    if lns.file and lns.spec is not None:
+        lp.error("sim lead-probe accepts a spec file OR --spec, not both")
+    if not lns.file and lns.spec is None:
+        lp.error("sim lead-probe requires a spec file or --spec <JSON|->")
+
+    authorized = _os.environ.get("PCUI_ENABLE_REPLAY_API", "").strip() == "1"
+    if not authorized:
+        emit_json(_core_errors.error_payload(
+            "replay_host_unauthorized",
+            "sim lead-probe requires an authorized replay Showdown host (host must set PCUI_ENABLE_REPLAY_API=1)",
+            query="sim lead-probe",
+        ))
+        return _core_errors.EXIT_ERROR
+
+    try:
+        from pcui.replay.lead_probe import run_lead_probe  # type: ignore[import-not-found]
+        from pcui.replay.state import ReplayInputError  # type: ignore[import-not-found]
+    except ImportError:  # public skill installs intentionally exclude pcui.replay
+        emit_json(_core_errors.error_payload(
+            "replay_host_unavailable",
+            "sim lead-probe requires the private R3'-verified Showdown replay host (not bundled in public skill packages)",
+            query="sim lead-probe",
+        ))
+        return _core_errors.EXIT_ERROR
+    except Exception as exc:  # noqa: BLE001 — surface genuine host errors instead of mislabeling
+        emit_json(_core_errors.error_payload(
+            "replay_host_error",
+            f"failed to initialize replay host: {exc}",
+            query="sim lead-probe",
+        ))
+        return _core_errors.EXIT_ERROR
+
+    try:
+        if lns.spec is not None:
+            raw_text = sys.stdin.read().lstrip("\ufeff") if lns.spec == "-" else lns.spec.lstrip("\ufeff")
+        else:
+            raw_text = Path(lns.file).read_text(encoding="utf-8-sig")
+        spec_obj = json.loads(raw_text)
+    except (OSError, ValueError) as exc:
+        emit_json(_core_errors.error_payload("bad_input", f"cannot read lead-probe spec: {exc}", query="sim lead-probe"))
+        return _core_errors.EXIT_USAGE
+
+    try:
+        inputs = [lns.file] if lns.file else []
+        protect_inputs(lns.out, inputs)
+    except (ValueError, OSError) as exc:
+        lp.error(str(exc))
+
+    try:
+        result = run_lead_probe(spec_obj)
+    except ReplayInputError as exc:
+        emit_json(_core_errors.error_payload(exc.code, str(exc), query="sim lead-probe"))
+        return _core_errors.EXIT_USAGE
+    except Exception as exc:  # noqa: BLE001
+        emit_json(_core_errors.error_payload("lead_probe_failed", str(exc), query="sim lead-probe"))
+        return _core_errors.EXIT_ERROR
+
+    try:
+        with output_options(lns.out, command="lead-probe"):
+            emit_json(result)
+    except (OutputError, OSError) as exc:
+        emit_json(_core_errors.error_payload("bad_input", str(exc), query="out"))
+        return _core_errors.EXIT_ERROR
+    return _core_errors.EXIT_OK
+
+
+def _has_help_flag(tokens: list[str]) -> bool:
+    i = 0
+    while i < len(tokens):
+        tok = tokens[i]
+        if tok == "--":
+            return False
+        if tok in ("-h", "--help"):
+            return True
+        if tok in _VALUE_TAKING_FLAGS:
+            i += 2
+            continue
+        i += 1
+    return False
+
+
+def _rewrite_cli_argv(raw_argv: list[str]) -> tuple[list[str], int | None]:
+    """Pure translator from six-group invocations and unified ``--format``/``--output`` flags
+    to legacy argv (zero I/O or execution side effects).
+
+    Returns ``(effective_argv, early_exit_code)``. For ``sim lead-probe``, returns a sentinel
+    argv ``["__lead_probe__", ...]`` executed by ``main()``.
+    """
+    prefix_tokens: list[str] = []
+    idx = 0
+    while idx < len(raw_argv):
+        tok = raw_argv[idx]
+        if tok == "--lang" and idx + 1 < len(raw_argv):
+            prefix_tokens.extend([tok, raw_argv[idx + 1]])
+            idx += 2
+            continue
+        if tok.startswith("--lang="):
+            prefix_tokens.append(tok)
+            idx += 1
+            continue
+        break
+
+    if idx >= len(raw_argv):
+        return raw_argv, None
+
+    head = raw_argv[idx]
+    tail = raw_argv[idx + 1:]
+
+    # 1. Six operation groups (`import`, `ground`, `inspect`, `sim`, `library`, and `tune speed-ladder`)
+    is_group_dispatch = False
+    target_cmd: str | None = None
+    rest: list[str] = []
+
+    if head in ("import", "ground", "inspect", "sim", "library"):
+        is_group_dispatch = True
+        if tail and tail[0] in ("-h", "--help"):
+            allowed = ", ".join(sorted(_GROUP_SUBCOMMANDS[head]))
+            print(
+                f"usage: team.py {head} <subcommand> [options]\n"
+                f"subcommands: {allowed}\n"
+                f"unified flags: --format single|double (battle format where supported), --output json|md"
+            )
+            return raw_argv, 0
+        if not tail or tail[0].startswith("-"):
+            allowed = ", ".join(sorted(_GROUP_SUBCOMMANDS[head]))
+            print(f"error: operation group '{head}' requires a subcommand: {allowed}", file=sys.stderr)
+            return raw_argv, _core_errors.EXIT_USAGE
+        sub = tail[0]
+        if sub not in _GROUP_SUBCOMMANDS[head]:
+            allowed = ", ".join(sorted(_GROUP_SUBCOMMANDS[head]))
+            print(f"error: unknown subcommand '{head} {sub}'; expected one of: {allowed}", file=sys.stderr)
+            return raw_argv, _core_errors.EXIT_USAGE
+        target_cmd = _GROUP_SUBCOMMANDS[head][sub]
+        rest = tail[1:]
+    elif head == "tune" and tail and tail[0] == "speed-ladder":
+        is_group_dispatch = True
+        target_cmd = "speed-ladder"
+        rest = tail[1:]
+
+    if is_group_dispatch and target_cmd is not None:
+        if target_cmd == "lead-probe":
+            return ["__lead_probe__", *prefix_tokens, *rest], None
+        if _has_help_flag(rest):
+            return [*prefix_tokens, target_cmd, *rest], None
+        try:
+            raw_fmt, rest = _extract_flag_value(rest, "--format")
+            raw_out, rest = _extract_flag_value(rest, "--output")
+            raw_gf, rest = _extract_flag_value(rest, "--game-format")
+            if raw_fmt is not None and target_cmd not in _BATTLE_FORMAT_COMMANDS:
+                raise _core_flags.FlagError(
+                    "unsupported_battle_format_flag",
+                    f"{head} {target_cmd} does not accept --format; use --output json|md for output format",
+                )
+            supported = ("json",) if target_cmd in _JSON_ONLY_COMMANDS else ("json", "md")
+            resolved = _core_flags.resolve_new_entry_flags(
+                raw_format=raw_fmt,
+                raw_output=raw_out,
+                raw_game_format=raw_gf,
+                supported_outputs=supported,
+                default_output="json",
+            )
+        except _core_flags.FlagError as exc:
+            print(f"error: {exc.message}", file=sys.stderr)
+            return raw_argv, exc.exit_code
+
+        extra: list[str] = []
+        if resolved.battle_format is not None:
+            extra.extend(["--game-format", resolved.battle_format])
+        if target_cmd not in _JSON_ONLY_COMMANDS:
+            extra.extend(["--format", resolved.output_format])
+        return [*prefix_tokens, target_cmd, *_insert_before_double_dash(rest, extra)], None
+
+    # 2. Shared top-level commands (`parse`, `tune`, `vocab`, `schema`, `session`) supporting unified flags
+    if head in _SHARED_NEW_FLAG_COMMANDS and not _has_help_flag(tail):
+        has_new_hint = False
+        i_t = 0
+        while i_t < len(tail):
+            t = tail[i_t]
+            if t == "--":
+                break
+            if t == "--output" or t.startswith("--output="):
+                has_new_hint = True
+                break
+            if t.startswith("--format="):
+                if t[len("--format="):].strip().lower() in _core_flags.BATTLE_FORMATS:
+                    has_new_hint = True
+                    break
+                i_t += 1
+                continue
+            if t == "--format":
+                if i_t + 1 < len(tail) and tail[i_t + 1].strip().lower() in _core_flags.BATTLE_FORMATS:
+                    has_new_hint = True
+                    break
+                i_t += 2
+                continue
+            if t in _VALUE_TAKING_FLAGS:
+                i_t += 2
+                continue
+            i_t += 1
+        if has_new_hint:
+            try:
+                raw_fmt, rest_tail = _extract_flag_value(tail, "--format")
+                raw_out, rest_tail = _extract_flag_value(rest_tail, "--output")
+                raw_gf, rest_tail = _extract_flag_value(rest_tail, "--game-format")
+                if head != "parse" and raw_fmt is not None and raw_fmt.strip().lower() in _core_flags.BATTLE_FORMATS:
+                    raise _core_flags.FlagError(
+                        "unsupported_battle_format_flag",
+                        f"{head} does not accept --format {raw_fmt!r}; use --output json|md",
+                    )
+                is_json_only = head in _JSON_ONLY_COMMANDS or (head == "tune" and "--from-cell" in rest_tail)
+                supported = ("json",) if is_json_only else ("json", "md")
+                resolved = _core_flags.dispatch_shared_entry_flags(
+                    raw_format=raw_fmt,
+                    raw_output=raw_out,
+                    raw_game_format=raw_gf,
+                    supported_outputs=supported,
+                    legacy_default_output="json" if is_json_only else "md",
+                    new_default_output="json",
+                )
+            except _core_flags.FlagError as exc:
+                print(f"error: {exc.message}", file=sys.stderr)
+                return raw_argv, exc.exit_code
+
+            extra = []
+            if resolved.battle_format is not None:
+                extra.extend(["--game-format", resolved.battle_format])
+            if not is_json_only:
+                extra.extend(["--format", resolved.output_format])
+            return [*prefix_tokens, head, *_insert_before_double_dash(rest_tail, extra)], None
+
+    return raw_argv, None
+
+
+def main(argv: list[str] | None = None) -> int:
+    raw_argv = list(sys.argv[1:] if argv is None else argv)
+    effective_argv, early_rc = _rewrite_cli_argv(raw_argv)
+    if early_rc is not None:
+        return early_rc
+    if effective_argv and effective_argv[0] == "__lead_probe__":
+        return _cmd_lead_probe_cli(effective_argv[1:])
+
     p = argparse.ArgumentParser(description=i18n.t('team_cli_description'), allow_abbrev=False)
     p.add_argument("--lang", choices=list(i18n.LANGS),
                    help="output language for md labels/errors (default: env POKEMON_CHAMPIONS_LANG or en)")
@@ -3153,12 +4139,16 @@ def main() -> int:
                         "team id for show; public code for code/team-code; first screenshot for image-ocr")
     p.add_argument("extra_files", nargs="*", help=argparse.SUPPRESS)
     p.add_argument("--image2", help="image-ocr: second screenshot when not passed positionally")
+    p.add_argument("--candidate", type=int, help="bring-sheet: zero-based candidate index for slate-evaluate artifacts")
+    p.add_argument("--notes", help="bring-sheet: optional user handwritten notes text or file path (separated from deterministic facts)")
+    p.add_argument("--team", help="bring-sheet: optional original team-json path when source artifact omits embedded team sets")
     p.add_argument("--format", choices=["md", "json"], default="md")
     p.add_argument("--context", help="build-context JSON file (intent/constraints)")
     p.add_argument("--changes", help="try: JSON list of {slot,set}")
     p.add_argument("--focus", help="review/try/diagnose: JSON {opponents:[species],members:[species|zero-based slot]}")
     p.add_argument("--slot", type=int, help="fill: zero-based replacement slot")
     p.add_argument("--opponents", help="matchup/select/review/try: team-json roster of 1..6 opponents")
+    p.add_argument("--field-pool", dest="field_pool", help="matchup/select/tune --frontier: weighted field bucket JSON/text or file")
     p.add_argument("--from-cell", action="store_true", help="tune: derive threshold lanes and trial changes from a review cell")
     p.add_argument("--frontier", action="store_true", help="tune: 66-SP speed-conditioned decomposable Pareto frontier scan and flip ledger")
     p.add_argument("--attack-type", help="type-matchup: attacking type")
@@ -3178,6 +4168,14 @@ def main() -> int:
     p.add_argument("--slate-view", dest="slate_view", choices=["full", "summary"], default="full")
     p.add_argument("--as-checks", dest="as_checks", action="store_true")
     p.add_argument("--with-check", dest="with_check", action="store_true")
+    p.add_argument("--require-no-c0", dest="require_no_c0", action="store_true",
+                   help="select: keep only lineups with no C0 opponent floor (requires verified complete CHECK evidence)")
+    p.add_argument("--must-cover", dest="must_cover", nargs="*",
+                   help="select: opponent species that must reach C1/C2 floor in the lineup")
+    p.add_argument("--require-member", dest="require_member", nargs="*",
+                   help="select: zero-based slot indices or species/Mega forms that must be in the lineup")
+    p.add_argument("--active-mega", dest="active_mega",
+                   help="select: required active Mega form/species, or 'none' (un-Mega'd stone holders stay unverified)")
     p.add_argument("--game-format", choices=["single", "double"])
     p.add_argument("--vs", help="oppmatrix: defender species")
     p.add_argument("--scope", choices=list(topmeta.SCOPES))
@@ -3196,22 +4194,23 @@ def main() -> int:
     p.add_argument("--limit", type=int)
     p.add_argument("--order", choices=list(observed.ORDERS))
     p.add_argument("--collapse", action="store_true")
-    ns = p.parse_args()
+    ns = p.parse_args(effective_argv)
     i18n.set_lang(getattr(ns, "lang", None))
     if ns.extra_files:
         if ns.command == "image-ocr" and len(ns.extra_files) == 1 and not ns.image2:
             ns.image2 = ns.extra_files[0]
         else:
             p.error(f"unrecognized extra positional arguments: {' '.join(ns.extra_files)}")
+    opt_tokens = effective_argv[:effective_argv.index("--")] if "--" in effective_argv else effective_argv
     supplied = {p._option_string_actions[token.split("=", 1)[0]].dest
-                for token in sys.argv[1:] if token.split("=", 1)[0] in p._option_string_actions}
+                for token in opt_tokens if token.split("=", 1)[0] in p._option_string_actions}
     ns._supplied = supplied
     unused = supplied - COMMAND_OPTIONS[ns.command] - {"lang", "format", "out"}
     if unused:
         p.error(f"{ns.command} does not consume: " + ", ".join("--" + k.replace("_", "-") for k in sorted(unused))
                 + "; see team.py schema for supported options")
-    if ns.command == "tune" and not ns.frontier and (supplied & {"top_k", "opponents", "conditions"}):
-        p.error("--top-k/--opponents/--conditions on tune require --frontier")
+    if ns.command == "tune" and not ns.frontier and (supplied & {"top_k", "opponents", "conditions", "field_pool"}):
+        p.error("--top-k/--opponents/--conditions/--field-pool on tune require --frontier")
     json_only = {"review", "try", "type-matchup", "rules-facts", "scenario", "threshold", "topmeta",
                  "observed", "slate-evaluate", "session", "schema", "code", "team-code", "code-status", "image-ocr"}
     if ns.command == "tune" and ns.from_cell:
@@ -3220,30 +4219,31 @@ def main() -> int:
                                    or (ns.command == "topmeta" and "lang" in supplied)):
         print(f"{ns.command} emits canonical JSON only; --lang does not translate JSON and --format md "
               "cannot select Markdown. Use --format json.", file=sys.stderr)
-    no_file = {"type-matchup", "rules-facts", "topmeta", "frame", "landscape", "observed", "schema", "vocab", "code-status", "search"}
+    no_file = {"type-matchup", "rules-facts", "topmeta", "frame", "landscape", "observed", "schema", "vocab", "code-status", "search", "field-buckets"}
     if ns.file and ns.command in no_file:
         p.error(f"{ns.command} does not take a positional file/species; see team.py schema")
     if ns.command == "oppmatrix" and ns.species is not None:
         if ns.file or len(ns.species) != 1:
             p.error("oppmatrix accepts one attacker: use oppmatrix Garchomp or --species Garchomp")
         ns.file = ns.species[0]
-    if ns.command in {"diagnose", "select"} and "top_k" in supplied and not any((ns.with_check, ns.focus, ns.opponents, ns.conditions)):
-        p.error("--top-k needs --with-check for diagnose/select; otherwise no matchup battery runs")
+    if ns.command in {"diagnose", "select", "replace"} and "top_k" in supplied and not any((ns.with_check, ns.focus, ns.opponents, ns.field_pool, ns.conditions, ns.require_no_c0, ns.must_cover)):
+        p.error("--top-k needs --with-check for diagnose/select/replace; otherwise no matchup battery runs")
     if ns.command == "session" and ns.file and ns.spec is not None:
         p.error("session accepts a spec file OR --spec, not both")
     if ns.out is not None and not ns.out:
         p.error("--out must be a nonempty file path")
     if ns.out and ns.format != "json" and ns.command not in json_only:
-        p.error("--out saves a JSON artifact; add --format json")
+        p.error("--out saves a JSON artifact; add --format json (or --output json)")
     if ns.view and ns.format != "json" and ns.command not in json_only:
-        p.error("--view selects a JSON projection; add --format json")
+        p.error("--view selects a JSON projection; add --format json (or --output json)")
     legacy_view = "matchup_view" if ns.command == "matchup" else "slate_view"
     if ns.view and legacy_view in supplied and ns.view != getattr(ns, legacy_view):
         p.error("conflicting --view and legacy view flags; use one projection")
     if "summary_limit" in supplied and ns.view != "summary":
         p.error("--summary-limit requires --view summary")
     inputs = [getattr(ns, field) for field in FILE_FIELDS - {"file"} if getattr(ns, field, None)
-              and not (field in {"set", "conditions"} and getattr(ns, field).lstrip().startswith("{"))]
+              and not (field in {"set", "conditions", "field_pool"} and getattr(ns, field).lstrip().startswith("{"))
+              and not (field in {"notes", "field_pool"} and "\n" in str(getattr(ns, field)))]
     if (ns.file and ns.command not in {"repset", "speed-ladder", "counters", "ko-scan", "oppmatrix", "show", "code", "team-code"}
             and not (ns.command == "session" and ns.file.lstrip().startswith(("[", "{")))):
         inputs.append(ns.file)
@@ -3271,6 +4271,8 @@ def _dispatch_cli(ns, p) -> int:
             return 0 if exc.code == "not_found" else 1
         emit_json(result)
         return 0
+    if ns.command == "bring-sheet":
+        return cmd_bring_sheet(ns.file, ns.format, candidate=ns.candidate, notes_arg=ns.notes, team_path=ns.team)
     if ns.command == "image-ocr":
         return cmd_image_ocr(ns.file, ns.image2, ns.game_format)
     if ns.command == "schema":
@@ -3278,7 +4280,7 @@ def _dispatch_cli(ns, p) -> int:
         return 0
     if ns.command == "vocab":
         return cmd_vocab(ns.format)
-    if not ns.file and ns.command not in ("type-matchup", "rules-facts", "oppmatrix", "topmeta", "search", "frame", "landscape", "observed", "vocab", "session"):
+    if not ns.file and ns.command not in ("type-matchup", "rules-facts", "oppmatrix", "topmeta", "search", "frame", "landscape", "observed", "vocab", "session", "field-buckets"):
         target = {"repset": "species (for command 'repset')",
                   "show": "team id (for command 'show')",
                   "fill": "team file (for command 'fill'; pass a partial or full team-json, plus --context containing need)",
@@ -3303,7 +4305,8 @@ def _dispatch_cli(ns, p) -> int:
         if ns.frontier:
             tk = ns.top_k if "top_k" in getattr(ns, "_supplied", set()) else None
             return cmd_tune_frontier(ns.file, ns.format, context_path=ns.context, top_k=tk,
-                                     opponents_path=ns.opponents, conditions_path=ns.conditions)
+                                     opponents_path=ns.opponents, conditions_path=ns.conditions,
+                                     field_pool_source=ns.field_pool)
         return cmd_tune(ns.file, ns.format, ns.context)
     if ns.command == "type-matchup":
         return cmd_type_matchup(ns.attack_type, ns.pokemon, ns.types, ns.ability)
@@ -3325,10 +4328,16 @@ def _dispatch_cli(ns, p) -> int:
                           focus_path=ns.focus, opponents_path=ns.opponents, conditions_path=ns.conditions)
     if ns.command == "select":
         return cmd_select(ns.file, ns.format, ns.context, with_check=ns.with_check, top_k=ns.top_k,
-                          opponents_path=ns.opponents, conditions_path=ns.conditions)
+                          opponents_path=ns.opponents, conditions_path=ns.conditions,
+                          require_no_c0=ns.require_no_c0, must_cover=ns.must_cover,
+                          require_member=ns.require_member, active_mega=ns.active_mega,
+                          field_pool_source=ns.field_pool)
     if ns.command == "matchup":
         return cmd_matchup(ns.file, ns.format, ns.context, ns.top_k, as_checks=ns.as_checks,
-                           view=ns.matchup_view, opponents_path=ns.opponents, conditions_path=ns.conditions)
+                           view=ns.matchup_view, opponents_path=ns.opponents, conditions_path=ns.conditions,
+                           field_pool_source=ns.field_pool)
+    if ns.command == "field-buckets":
+        return cmd_field_buckets(ns.game_format, ns.season, ns.limit if ns.limit is not None else 10, ns.format)
     if ns.command == "fill":
         return cmd_fill(ns.file, ns.format, ns.context, ns.slot)
     if ns.command == "frame":
@@ -3344,7 +4353,7 @@ def _dispatch_cli(ns, p) -> int:
         return cmd_observed(ns.format, ns.game_format, ns.season, ns.context, ns.species, ns.order, ns.limit,
                             ns.seed, ns.seen_teams)
     if ns.command == "replace":
-        return cmd_replace(ns.file, ns.format, ns.context)
+        return cmd_replace(ns.file, ns.format, ns.context, with_check=ns.with_check, top_k=ns.top_k)
     if ns.command == "repset":
         return cmd_repset(ns.file, ns.game_format, ns.season, ns.max_clusters, ns.format)
     if ns.command == "oppmatrix":

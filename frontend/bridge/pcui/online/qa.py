@@ -1184,12 +1184,9 @@ def _range_relation(r: list | None, mine: list | None) -> str:
 
 
 def _team_session(pool: Any, ops: list[dict], timeout: float) -> list:
-    """Run team ops in ONE team.py process: the library load and sibling skills are paid once."""
-    with tempfile.TemporaryDirectory(prefix="pcweb-qa-") as tmp:
-        spec = os.path.join(tmp, "session.json")
-        with open(spec, "w", encoding="utf-8") as f:
-            json.dump(ops, f, ensure_ascii=False)
-        out = pool.request_json("team", ["session", spec], None, timeout)
+    """Run team ops in ONE team.py process via inline stdin (hits resident pool when enabled)."""
+    spec_json = json.dumps(ops, ensure_ascii=False, separators=(",", ":"))
+    out = pool.request_json("team", ["session", "--spec", "-"], spec_json, timeout)
     return out if isinstance(out, list) else []
 
 
@@ -2484,6 +2481,30 @@ _FIELD_TERMS: dict[str, dict[str, str]] = {
     "teamFloors": {"zh": "整队观测下限", "ja": "チーム全体の観測下限", "en": "the team floors"},
     "teamFloorChanges": {"zh": "整队观测下限变化", "ja": "チーム下限の変化", "en": "the team-floor changes"},
     "memberCellChanges": {"zh": "成员格变化", "ja": "メンバー評価の変化", "en": "the member-cell changes"},
+    "slotDuty": {"zh": "静态 CHECK 承担", "ja": "静的CHECK担当", "en": "static CHECK duty"},
+    "slot_duty": {"zh": "静态 CHECK 承担", "ja": "静的CHECK担当", "en": "static CHECK duty"},
+    "slotDutyChanges": {"zh": "静态 CHECK 承担变化", "ja": "静的CHECK担当の変化", "en": "static CHECK duty changes"},
+    "essentialOpponents": {"zh": "必需见证对手", "ja": "必須対応相手", "en": "essential witness opponents"},
+    "essential_opponents": {"zh": "必需见证对手", "ja": "必須対応相手", "en": "essential witness opponents"},
+    "eligibleOpponents": {"zh": "可替见证对手", "ja": "代替可能相手", "en": "replaceable witness opponents"},
+    "eligible_opponents": {"zh": "可替见证对手", "ja": "代替可能相手", "en": "replaceable witness opponents"},
+    "essentialCount": {"zh": "必需承担数", "ja": "必須担当数", "en": "essential witness count"},
+    "essential_count": {"zh": "必需承担数", "ja": "必須担当数", "en": "essential witness count"},
+    "eligibleCount": {"zh": "可替承担数", "ja": "代替可能担当数", "en": "replaceable witness count"},
+    "eligible_count": {"zh": "可替承担数", "ja": "代替可能担当数", "en": "replaceable witness count"},
+    "opponentsConsidered": {"zh": "可判定对手数", "ja": "判定対象相手数", "en": "assessable opponents"},
+    "opponents_considered": {"zh": "可判定对手数", "ja": "判定対象相手数", "en": "assessable opponents"},
+    "weakOpponentsDuty": {"zh": "弱势对位静态承担", "ja": "不利対面での静的担当", "en": "weak-matchup static CHECK duty"},
+    "weak_opponents_duty": {"zh": "弱势对位静态承担", "ja": "不利対面での静的担当", "en": "weak-matchup static CHECK duty"},
+    "weakOpponentsAnchor": {"zh": "改前弱势对位", "ja": "変更前の不利対面", "en": "pre-change weak matchups"},
+    "megaConflict": {"zh": "Mega 互斥", "ja": "メガ枠競合", "en": "Mega conflict"},
+    "mega_conflict": {"zh": "Mega 互斥", "ja": "メガ枠競合", "en": "Mega conflict"},
+    "pickSizeInsufficient": {"zh": "选出人数不足", "ja": "選出数不足", "en": "insufficient pick size"},
+    "pick_size_insufficient": {"zh": "选出人数不足", "ja": "選出数不足", "en": "insufficient pick size"},
+    "allC0": {"zh": "全 C0 无正应对", "ja": "全C0", "en": "all-C0 matchups"},
+    "all_c0": {"zh": "全 C0 无正应对", "ja": "全C0", "en": "all-C0 matchups"},
+    "unassigned": {"zh": "静态 CHECK 无承担", "ja": "静的CHECK担当なし"},
+    "unassessed": {"zh": "未纳入判定范围", "ja": "判定対象外"},
 }
 # Section paths. The bare one-word sections are CJK-only entries: `defense` or `checks` alone is
 # an ordinary English word that an English answer may legitimately use, while in zh/ja prose it
@@ -2601,10 +2622,27 @@ def _diagnose_explain_projection(report: dict, lang: str = "en") -> dict:
                           "floorBy", "representativeGrade", "representedCoverage",
                           "calculationComplete")}
             rows.append(projected)
+        slot_duty = checks.get("slotDuty")
+        projected_duty = None
+        if isinstance(slot_duty, dict):
+            projected_duty = {
+                "opponentsConsidered": slot_duty.get("opponentsConsidered"),
+                "opponentsTotal": slot_duty.get("opponentsTotal"),
+                "unassessed": slot_duty.get("unassessed"),
+                "members": [{
+                    "species": m.get("species"),
+                    "essentialCount": m.get("essentialCount"),
+                    "essentialOpponents": m.get("essentialOpponents"),
+                    "eligibleCount": m.get("eligibleCount"),
+                    "eligibleOpponents": m.get("eligibleOpponents"),
+                    "unassigned": m.get("unassigned"),
+                } for m in (slot_duty.get("members") or []) if isinstance(m, dict)],
+            }
         trimmed["checks"] = {
             "topK": checks.get("topK"),
             "confidence": checks.get("confidence"),
             "byOpponent": rows,
+            **({"slotDuty": projected_duty} if projected_duty else {}),
         }
     return trimmed
 
@@ -2734,7 +2772,8 @@ def answer(pool: Any, provider: LlmProvider, question: str, lang: str,
     trace: list[dict] = []
     tokens = 0
     metrics = {"promptTokens": 0, "completionTokens": 0, "cacheHitTokens": 0,
-               "llmCalls": 0, "toolBytes": 0}
+               "llmCalls": 0, "toolBytes": 0, "usageKnown": True,
+               "model": str(getattr(provider, "model", "") or "")}
     deadline = time.monotonic() + QA_DEADLINE_SECONDS
     answered: set[str] = set()      # name + canonical arguments of every executed call
     final_turn = corrected = False
@@ -2769,12 +2808,17 @@ def answer(pool: Any, provider: LlmProvider, question: str, lang: str,
                 timeout=min(QA_LLM_TIMEOUT, rem))
         except LlmUnavailable as e:
             e.tokens = tokens        # earlier rounds already cost money — settle them truthfully
+            e.usage_known = bool(metrics["usageKnown"])
             raise
         tokens += result.prompt_tokens + result.completion_tokens
         metrics["promptTokens"] += result.prompt_tokens
         metrics["completionTokens"] += result.completion_tokens
         metrics["cacheHitTokens"] += result.cache_hit_tokens
         metrics["llmCalls"] += 1
+        if not getattr(result, "usage_known", True):
+            metrics["usageKnown"] = False
+        if getattr(result, "model", None):
+            metrics["model"] = str(result.model)
         msg = result.message
         calls = [] if final else msg.get("tool_calls") or []
         if not calls:

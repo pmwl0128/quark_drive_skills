@@ -13,6 +13,7 @@ import json
 from pathlib import Path
 import re
 import secrets
+import sys
 import time
 import unicodedata
 from typing import Callable
@@ -173,11 +174,215 @@ def goal_targets(report: dict, texts: list[str]) -> dict:
     return {"opponents": (opponents or mirrors)[:3], "members": members[:3]}
 
 
+def _selection_mod():
+    scripts = str(SKILLS_ROOT / "pokemon-champions-team/scripts")
+    if scripts not in sys.path:
+        sys.path.insert(0, scripts)
+    import selection
+    return selection
+
+
+_SELECTION_MODEL_BYTE_BUDGET = 22_000
+
+
+def _compact_slot_duty(duty: dict | None) -> dict | None:
+    if not isinstance(duty, dict):
+        return None
+    members = []
+    for m in duty.get("members") or []:
+        if not isinstance(m, dict):
+            continue
+        members.append({
+            "slot": m.get("slot"),
+            "species": m.get("species"),
+            "essential_count": m.get("essential_count", 0),
+            "essential_opponents": list((m.get("essential_opponents") or [])[:8]),
+            "eligible_count": m.get("eligible_count", 0),
+            "eligible_opponents": list((m.get("eligible_opponents") or [])[:8]),
+            "unassigned": bool(m.get("unassigned")),
+        })
+    return {
+        "pick_size": duty.get("pick_size"),
+        "opponents_total": duty.get("opponents_total", 0),
+        "opponents_considered": duty.get("opponents_considered", 0),
+        "unassessed": duty.get("unassessed") or {},
+        "members": members,
+    }
+
+
+def _enrich_selection_from_report(result: dict, report: dict, filters: dict | None) -> dict:
+    """Attach bounded, model-safe per-combo CHECK summaries, declarative filter results, and slot_duty
+    from the in-memory report (ZERO extra NCP; strictly bounded under the online tool payload cap)."""
+    sel_mod = _selection_mod()
+    clean_filters = sel_mod._normalize_filters(filters) if filters else None
+    grid, mega_slots = _grid_from_report(report)
+    has_grid = bool(grid and any(r.get("cells") for r in grid))
+    legality_status = (report.get("legality") or {}).get("status")
+    pick = int(result.get("pick_size") or (report.get("analysis") or {}).get("pickSize") or 3)
+    raw_combos = result.get("combos") if isinstance(result.get("combos"), list) else []
+    team_slots = {m["species"]: i for i, m in enumerate((report.get("team") or {}).get("pokemon") or []) if m.get("species")}
+
+    compact_combos: list[dict] = []
+    for idx, combo in enumerate(raw_combos):
+        if not isinstance(combo, dict):
+            continue
+        lineup_index = combo.get("lineup_index", idx)
+        members = list(combo.get("members") or [])
+        slots = tuple(combo.get("member_slots") or [team_slots[s] for s in members if s in team_slots])
+        lineup_id = combo.get("lineup_id") or "|".join(f"{s}:{m}" for s, m in zip(slots, members))
+        mega_options = list(combo.get("mega_options") or [])
+        eval_combo = {
+            **combo,
+            "lineup_index": lineup_index,
+            "lineup_id": lineup_id,
+            "member_slots": list(slots),
+            "members": members,
+            "mega_options": mega_options,
+        }
+        cc = None
+        if has_grid:
+            cc = sel_mod._combo_check_coverage(members, grid, slot_indices=slots or None)
+            if cc is not None:
+                verified, reasons, _ = sel_mod._mega_verification(
+                    mega_options,
+                    clean_filters.get("active_mega") if clean_filters else None,
+                )
+                cc["calculation_verified"] = verified
+                if reasons:
+                    cc["unverified_reasons"] = reasons
+                eval_combo["check_coverage"] = cc
+        filter_res = None
+        if clean_filters is not None:
+            filter_res = sel_mod._evaluate_combo_filters(
+                eval_combo, clean_filters, has_grid=has_grid,
+                pick_size=pick, legality_status=legality_status,
+            )
+
+        compact_entry: dict = {
+            "lineup_index": lineup_index,
+            "lineup_id": lineup_id,
+            "member_slots": list(slots),
+            "members": members,
+            "legal_pick_complete": bool(combo.get("legal_pick_complete", len(members) == pick)),
+            "mega_options": [{"member": o["member"], "form": o["form"]} for o in mega_options if isinstance(o, dict)],
+            "multiple_mega_brought": bool(combo.get("multiple_mega_brought")),
+        }
+        if cc is not None:
+            holes = [
+                {"opponent": h["opponent"], "floor": (h.get("observed_floor") or {}).get("grade")}
+                for h in (cc.get("holes") or [])
+                if isinstance(h, dict) and h.get("opponent")
+            ]
+            compact_entry["check_summary"] = {
+                "grade_distribution": cc.get("grade_distribution") or {},
+                "c0_opponents": [h["opponent"] for h in holes if h["floor"] == "C0"],
+                "c1_opponents": [h["opponent"] for h in holes if h["floor"] == "C1"],
+                "calculation_verified": cc.get("calculation_verified", True),
+                **({"unverified_reasons": cc["unverified_reasons"]} if cc.get("unverified_reasons") else {}),
+            }
+        if filter_res is not None:
+            compact_entry["filter_result"] = filter_res
+        compact_combos.append(compact_entry)
+
+    out: dict = {
+        "kind": "selection",
+        "format": result.get("format") or (report.get("analysis") or {}).get("format"),
+        "pick_size": pick,
+        "bring_size": result.get("bring_size", len((report.get("team") or {}).get("pokemon") or [])),
+        "legal_pick_complete": bool(result.get("legal_pick_complete", any(c["legal_pick_complete"] for c in compact_combos))),
+        "legal_combos_count": sum(1 for c in compact_combos if c["legal_pick_complete"]),
+        "mega_routes": result.get("mega_routes") or [],
+        "combos": compact_combos,
+        "evidence_ref": {
+            "analysis_id": (report.get("analysis") or {}).get("id"),
+            "top_k": (report.get("checks") or {}).get("topK") or 0,
+            "note": "Compact per-lineup CHECK summary; inspect opponent variants via team_evidence(ref).",
+        },
+        "rankingProduced": False,
+    }
+    if clean_filters is not None:
+        matched = [c for c in compact_combos if (c.get("filter_result") or {}).get("passed")]
+        out["filter_summary"] = {
+            "filters_applied": clean_filters,
+            "total_combos": len(compact_combos),
+            "matched_combos": len(matched),
+            "matched_lineup_indices": [c["lineup_index"] for c in matched],
+            "matched_lineup_ids": [c["lineup_id"] for c in matched],
+            "empty": len(matched) == 0,
+        }
+    if has_grid:
+        duty = _selection_duty().slot_check_duty(grid, pick_size=pick, mega_slots=mega_slots)
+        out["slot_duty"] = _compact_slot_duty(duty)
+
+    # Hard payload ceiling guard for the online tool channel (28 KB cap in online/diagnosis.py).
+    if len(json.dumps(out, ensure_ascii=False, separators=(",", ":")).encode("utf-8")) > _SELECTION_MODEL_BYTE_BUDGET:
+        for c in out["combos"]:
+            cs = c.get("check_summary")
+            if isinstance(cs, dict):
+                cs["c1_count"] = len(cs.pop("c1_opponents", []))
+                if len(cs.get("c0_opponents") or []) > 8:
+                    cs["c0_total"] = len(cs["c0_opponents"])
+                    cs["c0_opponents"] = cs["c0_opponents"][:8]
+        out["payload_compacted"] = True
+    return out
+
+
+def _selection_duty():
+    scripts = str(SKILLS_ROOT / "pokemon-champions-team/scripts")
+    if scripts not in sys.path:
+        sys.path.insert(0, scripts)
+    import selection_duty
+    return selection_duty
+
+
+def _grid_from_report(report: dict) -> tuple[list[dict], list[int] | None]:
+    """Reconstruct a lightweight matchup member grid from a mapped DiagnoseReportDto (zero NCP)."""
+    pokemon = (report.get("team") or {}).get("pokemon") or []
+    slot_duty = (report.get("checks") or {}).get("slotDuty") or {}
+    run_forms = {
+        int(m["slot"]): m.get("runForm")
+        for m in (slot_duty.get("members") or [])
+        if isinstance(m, dict) and isinstance(m.get("slot"), int)
+    }
+    mega_slots = (slot_duty.get("megaBoundary") or {}).get("megaSlots")
+    rows_by_slot: dict[int, dict] = {
+        i: {
+            "source_index": i,
+            "member": m.get("species") or "",
+            "member_run_form": run_forms.get(i),
+            "cells": [],
+        }
+        for i, m in enumerate(pokemon)
+        if isinstance(m, dict) and m.get("species")
+    }
+    slot_by_species = {m["member"]: idx for idx, m in rows_by_slot.items()}
+    for opp_row in (report.get("checks") or {}).get("byOpponent") or []:
+        opp = opp_row.get("opponent")
+        if not opp:
+            continue
+        ur = opp_row.get("usageRank")
+        for cell in opp_row.get("cells") or []:
+            slot = (cell.get("ref") or {}).get("memberSlot")
+            if not isinstance(slot, int):
+                slot = slot_by_species.get(cell.get("member") or "")
+            if slot is None or slot not in rows_by_slot:
+                continue
+            chk = cell.get("check")
+            grade = chk.get("grade") if isinstance(chk, dict) else None
+            rows_by_slot[slot]["cells"].append({
+                "opponent": opp,
+                "opponent_variant": cell.get("variantId") or opp,
+                "usage_rank": ur,
+                "check": {"grade": grade} if grade in ("C0", "C1", "C2") else None,
+            })
+    return [rows_by_slot[i] for i in sorted(rows_by_slot)], mega_slots
+
+
 def compare_reports(before: dict, after: dict) -> dict:
     """Compare the skill's grades at their original level; never create a new grade."""
     old_rows = {r["opponent"]: r for r in (before.get("checks") or {}).get("byOpponent") or []}
     new_rows = {r["opponent"]: r for r in (after.get("checks") or {}).get("byOpponent") or []}
-    floors, cells, unpaired = [], [], []
+    floors, cells, unpaired, comparable_opps = [], [], [], []
     comparable = unchanged = 0
     old_slots = {m["species"]: i for i, m in enumerate(before["team"]["pokemon"])}
     new_slots = {m["species"]: i for i, m in enumerate(after["team"]["pokemon"])}
@@ -192,6 +397,7 @@ def compare_reports(before: dict, after: dict) -> dict:
             unpaired.append(opponent)
         else:
             comparable += 1
+            comparable_opps.append(opponent)
             if old["observedFloor"] != new["observedFloor"]:
                 floors.append({"opponent": opponent, "before": old["observedFloor"],
                                "after": new["observedFloor"], "beforeRef": old["ref"],
@@ -215,12 +421,31 @@ def compare_reports(before: dict, after: dict) -> dict:
                                         if _grade(a) != _grade(b) else "qualification"),
                           "beforeContested": ((a or {}).get("check") or {}).get("resolvability") == "contested",
                           "afterContested": ((b or {}).get("check") or {}).get("resolvability") == "contested"})
+    slot_duty_changes = None
+    if old_rows and new_rows:
+        b_grid, b_megas = _grid_from_report(before)
+        a_grid, a_megas = _grid_from_report(after)
+        pick_size = (
+            (before.get("analysis") or {}).get("pickSize")
+            or (4 if (before.get("team") or {}).get("format") == "double" else 3)
+        )
+        before_weak = [opp for opp, row in old_rows.items() if row.get("observedFloor") in ("C0", "C1")]
+        raw_duty_cmp = _selection_duty().compare_slot_duty(
+            b_grid, a_grid, pick_size=pick_size,
+            comparable_opponents=comparable_opps,
+            uncompared_opponents=unpaired,
+            before_mega_slots=b_megas,
+            after_mega_slots=a_megas,
+            before_weak_opponents=before_weak,
+        )
+        slot_duty_changes = mappers.map_slot_duty_compare(raw_duty_cmp)
     return {"teamFloorChanges": floors, "memberCellChanges": cells,
             "coverage": {"topK": (before.get("checks") or {}).get("topK") or 0,
                          "comparableOpponents": comparable, "unchangedTeamFloors": unchanged,
                          "uncomparedOpponents": unpaired},
             "hasTeamGains": any(r["direction"] == "gain" for r in floors),
-            "hasTeamLosses": any(r["direction"] == "loss" for r in floors)}
+            "hasTeamLosses": any(r["direction"] == "loss" for r in floors),
+            **({"slotDutyChanges": slot_duty_changes} if slot_duty_changes else {})}
 
 
 class TeamAssist:
@@ -324,15 +549,23 @@ class TeamAssist:
                 raise AssistToolError("bad_tool_input")
             return self.member_options(args["pokemon"])
         if name == "selection_options":
-            if args:
+            allowed_keys = {"require_no_c0", "must_cover", "require_member", "active_mega"}
+            if set(args) - allowed_keys:
                 raise AssistToolError("bad_tool_input")
             if self.report["legality"]["status"] != "valid":
                 raise AssistToolError("team_not_valid")
+            sel_filters = None
+            if args:
+                try:
+                    sel_filters = _selection_mod()._normalize_filters(args)
+                except ValueError:
+                    raise AssistToolError("bad_tool_input") from None
             result = _op_result(_team_session(self.pool, [{"op": "select", "file": self.team}],
                                              self.deadline)[0])
             if "error" in result:
                 raise AssistToolError("tool_failed")
-            return strip_provenance(result)
+            enriched = _enrich_selection_from_report(strip_provenance(result), self.report, sel_filters)
+            return enriched
         if name == "test_change":
             return self.test_change(args)
         if name == "tune_member":
@@ -711,7 +944,7 @@ class TeamAssist:
     def card_for_model(card: dict) -> dict:
         result = {**{k: deepcopy(card[k]) for k in ("verificationId", "analysisId", "status", "changes",
                     "legality", "teamFloorChanges", "coverage", "hasTeamGains", "hasTeamLosses", "limits",
-                    "structureChanges") if k in card},
+                    "structureChanges", "slotDutyChanges") if k in card},
                 "memberCellChanges": deepcopy(card["memberCellChanges"][:12]),
                 "memberCellChangesTotal": len(card["memberCellChanges"])}
         if card.get("tuningCheck"):
@@ -777,9 +1010,29 @@ class TeamAssist:
                                  "witnesses": witnesses, "mechanics": result.get("mechanics"),
                                  "totalWitnesses": result.get("totalWitnesses")})
             elif name == "selection_options":
-                readings.append({"kind": "selection_enumeration", "facts": {
-                    key: result[key] for key in ("format", "pick_size", "registered_mega_options", "mega_routes", "notes")
-                    if key in result}, "rankingProduced": False})
+                combo_briefs = []
+                for c in (result.get("combos") or []):
+                    if not isinstance(c, dict):
+                        continue
+                    fr = c.get("filter_result")
+                    cs = c.get("check_summary") or {}
+                    combo_briefs.append({
+                        "lineup_id": c.get("lineup_id"),
+                        "members": c.get("members"),
+                        **({"passed": fr.get("passed"), "exclusion_witnesses": fr.get("exclusion_witnesses")}
+                           if isinstance(fr, dict) else {}),
+                        **({"c0_opponents": cs.get("c0_opponents"), "grade_distribution": cs.get("grade_distribution")}
+                           if cs else {}),
+                    })
+                facts = {
+                    key: result[key] for key in ("format", "pick_size", "registered_mega_options",
+                                                 "mega_routes", "filter_summary", "slot_duty",
+                                                 "evidence_ref", "notes")
+                    if key in result
+                }
+                if combo_briefs:
+                    facts["combos"] = combo_briefs
+                readings.append({"kind": "selection_enumeration", "facts": facts, "rankingProduced": False})
             elif name == "tune_member":
                 readings.append({"kind": "tuning_thresholds", **assist_tuning.for_model(result)})
             elif name == "opponent_builds":
@@ -792,11 +1045,31 @@ class TeamAssist:
                 readings.append({"kind": "member_calculation", **{k: result[k] for k in
                                  ("mode", "member", "opponent", "move", "damage", "conditions", "faster", "notes")
                                  if k in result}})
+            elif name == "member_options":
+                dex_doc = result.get("dex") if isinstance(result.get("dex"), dict) else {}
+                rep_doc = result.get("representativeSets") if isinstance(result.get("representativeSets"), dict) else {}
+                raw_moves = dex_doc.get("moves")
+                legal_moves = list(raw_moves) if isinstance(raw_moves, list) else list(result.get("legalMoves") or [])
+                raw_sets = rep_doc.get("archetypes")
+                if not isinstance(raw_sets, list):
+                    raw_sets = rep_doc.get("clusters") if isinstance(rep_doc.get("clusters"), list) else result.get("jointSets")
+                joint_sets = list(raw_sets) if isinstance(raw_sets, list) else []
+                readings.append({
+                    "kind": "member_options",
+                    "pokemon": result.get("pokemon"),
+                    "abilities": list(dex_doc.get("abilities") or []),
+                    "requiredItem": dex_doc.get("required_item"),
+                    "legalMoves": legal_moves,
+                    "legalMovesCount": len(legal_moves),
+                    "jointSets": joint_sets,
+                    "jointSetsCount": len(joint_sets),
+                    "representativeSource": rep_doc.get("source"),
+                })
             elif name == "replacement_candidates":
                 readings.append({"kind": "replacement_candidates", "replaces": result["replaces"],
                                  "need": result["need"], "candidates": [
                                      {k: c[k] for k in ("species", "usageRank", "set", "structure") if k in c}
                                      for c in result["candidates"]], "rankingProduced": False})
-        # Keep the closing model context bounded while the host retains the whole cache.
-        # Cache hits update recency, so a follow-up can explicitly reread an older fact.
-        return readings[-4:]
+        # Keep all within-turn reads visible (initial prefetch + up to MAX_TOOL_CALLS tools)
+        # while staying bounded for long follow-up histories.
+        return readings[-8:]

@@ -48,7 +48,8 @@ python scripts/team.py try team.json --changes '[{"slot":1,"set":{"item":"Sitrus
 
 ```bash
 python scripts/team.py diagnose team.json --with-check --top-k 20 --format json --view summary --out diagnosis-full.json
-python scripts/team.py select team.json --with-check --format json --view summary --out selection-full.json
+python scripts/team.py select team.json --with-check --require-no-c0 --must-cover Flutter Mane --format json --view summary --out selection-full.json
+python scripts/team.py bring-sheet matchup-full.json --team team.json --lang zh --format md
 python scripts/team.py topmeta --game-format double --scope high --view summary --summary-limit 10 --out high-full.json
 python scripts/team.py counters Garchomp --game-format single --top-n 30 --format json --view summary --out counters-full.json
 ```

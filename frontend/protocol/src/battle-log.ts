@@ -201,3 +201,49 @@ export const BattleStatsDtoSchema = z.object({
   easiest: z.array(BattleStatsFoeRowSchema),
 });
 export type BattleStatsDto = z.infer<typeof BattleStatsDtoSchema>;
+
+export const BattleLogFieldPoolMemberDtoSchema = z.object({
+  species: z.string(),
+  item: z.string().nullable().optional(),
+  ability: z.string().nullable().optional(),
+  nature: z.string().nullable().optional(),
+  moves: z.array(z.string()).optional(),
+  spread: z.record(z.string(), z.number()).optional(),
+  spread_source: z.string(),
+});
+export type BattleLogFieldPoolMemberDto = z.infer<typeof BattleLogFieldPoolMemberDtoSchema>;
+
+export const BattleLogFieldPoolTeamDtoSchema = z.object({
+  id: z.string(),
+  teamKey: z.string(),
+  label: z.string(),
+  weight: z.number().positive(),
+  games: z.number().int().positive(),
+  record: z.object({
+    mine: z.number().int(),
+    foe: z.number().int(),
+    tie: z.number().int(),
+    unknown: z.number().int(),
+  }),
+  topLeads: z.array(SpeciesSetCountSchema),
+  topPicks: z.array(SpeciesSetCountSchema),
+  teamNote: z.string(),
+  pokemon: z.array(BattleLogFieldPoolMemberDtoSchema),
+});
+export type BattleLogFieldPoolTeamDto = z.infer<typeof BattleLogFieldPoolTeamDtoSchema>;
+
+/** Weighted Field Bucket aggregated from observed local battle-log opponents (#1 / #4). */
+export const BattleLogFieldPoolDtoSchema = z.object({
+  schemaVersion: z.literal(1),
+  name: z.string(),
+  format: z.enum(["single", "double"]),
+  perspective: z.enum(["self", "spectate", "all"]),
+  rule: z.string().nullable(),
+  source: z.literal("battle_log"),
+  battlesScanned: z.number().int().nonnegative(),
+  uniqueTeams: z.number().int().nonnegative(),
+  truncatedFrom: z.number().int().nullable(),
+  teams: z.array(BattleLogFieldPoolTeamDtoSchema),
+  text: z.string(),
+});
+export type BattleLogFieldPoolDto = z.infer<typeof BattleLogFieldPoolDtoSchema>;

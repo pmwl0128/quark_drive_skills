@@ -8,32 +8,26 @@ import { useDexByName, useOppSets } from "../../../hooks.ts";
 import { displayName, useLang } from "../../../i18n.ts";
 import { optionalAssistKey, useAssistT } from "../messages.ts";
 import { useProseRenderer } from "../../../lib/prose.tsx";
-import { readTeamMembers, stashCalcTeams, stashDamageFill, stashMatchupFill, teamToCalcMembers } from "../../../lib/team.ts";
-import { stashDiagnoseFill } from "../../../lib/diagnoseHandoff.ts";
+import { readTeamMembers, stashCalcTeams, stashDamageFill, stashMatchupFill, stashTuneFill, teamToCalcMembers } from "../../../lib/team.ts";
+import { deriveAnchorLockedSlots, stashDiagnoseStructured } from "../../../lib/diagnoseHandoff.ts";
 import { type DexIndexEntry } from "../../../runtime/adapter.ts";
 import { useRuntime } from "../../../runtime/context.tsx";
 import { MemberHover, slugify, useMemberProse, useMemberSets } from "../../../components/team/MonChip.tsx";
-import { TeamCard } from "../../../components/team/TeamCard.tsx";
+import { TeamCard, type ExtraExport } from "../../../components/team/TeamCard.tsx";
+import { buildBuilderSheet, renderBringSheetMarkdown } from "../../../lib/bringSheet.ts";
+import { saveMarkdown } from "../../../lib/download.ts";
 import { HintButton } from "../../../components/HintButton.tsx";
 import { SegmentedControl } from "../../../components/SegmentedControl.tsx";
 import { toTeamDoc } from "../../../lib/teamDoc.ts";
+import { variantFacts } from "../../../lib/entityLabels.ts";
 import { type AssistRecord } from "../../../lib/runRecords.ts";
 import { FreshnessNote } from "../Workspace.tsx";
 import type { BuildInput } from "./model.ts";
+import { useSharedT } from "../../../components/messages.ts";
 
 type ThreatRoute = MatchupThreatAssessmentDto["opponents"][number]["routes"][number];
 /** Threats listed before the rest fold away (the worst first, as the assessment orders them). */
 const THREATS_SHOWN = 3;
-
-function variantFacts(key: string | null | undefined): { item?: string; ability?: string } {
-  if (!key?.startsWith("variant:")) return {};
-  const fields = Object.fromEntries(key.split("|").slice(1).flatMap((part) => {
-    const at = part.indexOf("=");
-    return at > 0 ? [[part.slice(0, at), decodeURIComponent(part.slice(at + 1))]] : [];
-  }));
-  return { ...(fields.item ? { item: fields.item } : {}),
-    ...(fields.ability ? { ability: fields.ability } : {}) };
-}
 
 function ThreatAssessmentPanel({ assessment, team, format, dexByName }: {
   assessment: MatchupThreatAssessmentDto;
@@ -96,6 +90,13 @@ function ThreatAssessmentPanel({ assessment, team, format, dexByName }: {
   }, [oppSetsState.status, pendingCalc]);
 
   const worst = assessment.worst;
+  if (assessment.skipped) {
+    return (
+      <div className="builder-threat-assessment">
+        <p className="notice">{t("builder.threatSkipped")}</p>
+      </div>
+    );
+  }
   // Routes land on OUR members, whose generated builds are known; opponents keep the dex hover.
   const memberOf = useMemberSets(team);
   // Like the diagnosis's answers table: the first few threats, the rest one click away.
@@ -291,8 +292,21 @@ function GoalCard({ result, local, labels, topK }: {
                   {row.intent && <span className="muted"> · {t(`builder.intent.${row.intent}`)}</span>}
                 </td>
                 {row.inBattery && row.floors
-                  ? labels.map((label) => <td key={label}><FloorBadge grade={row.floors![label] as Floor} /></td>)
-                  : <td colSpan={labels.length} className="muted">{prose(t("builder.goal.outside").replace("{k}", String(topK)))}</td>}
+                  ? labels.map((label) => (
+                      <td key={label}>
+                        <FloorBadge grade={row.floors![label] as Floor} />
+                        {row.onTeam && label in row.onTeam && (
+                          <span className="muted"> · {t(row.onTeam[label] ? "builder.goal.onTeamYes" : "builder.goal.onTeamNo")}</span>
+                        )}
+                      </td>
+                    ))
+                  : row.onTeam
+                    ? labels.map((label) => (
+                        <td key={label} className="muted">
+                          {label in row.onTeam! ? t(row.onTeam![label] ? "builder.goal.onTeamYes" : "builder.goal.onTeamNo") : "—"}
+                        </td>
+                      ))
+                    : <td colSpan={labels.length} className="muted">{prose(t("builder.goal.outside").replace("{k}", String(topK)))}</td>}
               </tr>
             ))}
             {goal.floors.filter((row) => row.intent === "beat" && row.answerable === false).map((row) => (
@@ -310,6 +324,43 @@ function GoalCard({ result, local, labels, topK }: {
   );
 }
 
+export interface BuildResultBadgeState {
+  legalityStatus: string;
+  legalityOk: boolean;
+  auditPass: boolean | null;
+  candDegraded: boolean;
+  candMatchupSkipped: boolean;
+  partialDelivery: boolean;
+  showAuditPassedBadge: boolean;
+  showAuditFailedBadge: boolean;
+  showAuditUnknownBadge: boolean;
+}
+
+/** Pure derivation of result header badges — never fakes green audit/legality checks on
+ * degraded, skipped-matchup, failing, or legacy records lacking `audit.pass`. */
+export function deriveBuildResultBadges(
+  full: Pick<BuilderResultDto, "audit" | "droppedCandidates">,
+  result: Pick<BuilderResultDto, "legality" | "rationaleDegraded" | "matchupSkipped" | "matchupThreats">,
+): BuildResultBadgeState {
+  const legalityStatus = typeof result.legality?.status === "string" ? result.legality.status : "";
+  const legalityOk = legalityStatus === "valid";
+  const auditPass = typeof full.audit?.pass === "boolean" ? full.audit.pass : null;
+  const candDegraded = Boolean(result.rationaleDegraded);
+  const candMatchupSkipped = Boolean(result.matchupSkipped || result.matchupThreats?.skipped);
+  const partialDelivery = (full.droppedCandidates ?? 0) > 0;
+  return {
+    legalityStatus,
+    legalityOk,
+    auditPass,
+    candDegraded,
+    candMatchupSkipped,
+    partialDelivery,
+    showAuditPassedBadge: auditPass === true && !candDegraded && !candMatchupSkipped,
+    showAuditFailedBadge: auditPass === false && !candDegraded && !candMatchupSkipped,
+    showAuditUnknownBadge: auditPass === null,
+  };
+}
+
 /** A finished build: the team with its checks, the reasoning, the threats it faces, the run's scope
  * and assumptions — each its own card. With compared candidates a switcher picks the one shown and the
  * comparison follows it. The run itself follows, folded (`BuildRun`). */
@@ -321,6 +372,7 @@ export function BuildResult({ record, job, onRerun, candidate = "A", onCandidate
 }) {
   const t = useAssistT();
   const { lang } = useLang();
+  const sharedT = useSharedT();
   const { adapter, can } = useRuntime();
   const navigate = useNavigate();
   const prose = useProseRenderer();
@@ -335,6 +387,7 @@ export function BuildResult({ record, job, onRerun, candidate = "A", onCandidate
   // Diagnose is its own entry on the assist page (roadmap §1.2: a deterministic report must not
   // sit behind an "AI" label); the result hands its team over through a navigation.
   const canDiagnose = can("team.validate") && !!adapter.diagnose;
+  const canTune = can("team.tune");
   // Current results load the build catalog only when a visitor asks for calculator hand-off.
   // Legacy results still need it here because their old threat DTO has no self-describing variant id.
   const needsLegacyOppSets = !result.matchupThreats
@@ -371,6 +424,16 @@ export function BuildResult({ record, job, onRerun, candidate = "A", onCandidate
     const entry = dexByName.get(name);
     return entry ? displayName(entry, lang) : name;
   };
+  const {
+    legalityStatus, legalityOk, candDegraded, candMatchupSkipped, partialDelivery,
+    showAuditPassedBadge, showAuditFailedBadge, showAuditUnknownBadge,
+  } = deriveBuildResultBadges(full, result);
+  const fixes = Array.isArray(result.fixes) ? result.fixes : [];
+  const overlap = result.libraryOverlap && typeof result.libraryOverlap === "object"
+    ? (result.libraryOverlap as Record<string, unknown>) : null;
+  const overlapComp = typeof overlap?.same_composition === "number" ? overlap.same_composition : 0;
+  const overlapMax = typeof overlap?.max_shared_species === "number" ? overlap.max_shared_species : 0;
+  const droppedReasons = Array.isArray(full.droppedReasons) ? full.droppedReasons : [];
   return (
     <>
       <article className="ar-card build-card">
@@ -379,8 +442,23 @@ export function BuildResult({ record, job, onRerun, candidate = "A", onCandidate
           <h2>{t("builder.result.title")}</h2>
           <span className="ar-card-tags">
             <span className="badge-note">{t(`format.${resultFormat}`)}</span>
-            <span className="badge-ok">✓ {t("builder.badge.valid")}</span>
-            <span className="badge-ok">✓ {t("builder.badge.audit")}</span>
+            {legalityOk ? (
+              <span className="badge-ok">✓ {t("builder.badge.valid")}</span>
+            ) : (
+              <span className="badge-note">{t("builder.badge.legalityUnknown").replace("{status}", legalityStatus || "unknown")}</span>
+            )}
+            {showAuditPassedBadge && (
+              <span className="badge-ok">✓ {t("builder.badge.audit")}</span>
+            )}
+            {showAuditUnknownBadge && (
+              <span className="badge-note">{t("builder.badge.auditUnknown")}</span>
+            )}
+            {showAuditFailedBadge && (
+              <span className="badge-note">{t("builder.badge.auditFailed")}</span>
+            )}
+            {candDegraded && <span className="badge-note">{t("builder.badge.rationaleDegraded")}</span>}
+            {candMatchupSkipped && <span className="badge-note">{t("builder.badge.matchupSkipped")}</span>}
+            {partialDelivery && <span className="badge-note">{t("builder.badge.partial")}</span>}
             {result.repaired && <span className="badge-note">{t("builder.badge.repaired")}</span>}
           </span>
         </header>
@@ -396,13 +474,52 @@ export function BuildResult({ record, job, onRerun, candidate = "A", onCandidate
             <span className="muted">{t("builder.candidatesNote")}</span>
           </div>
         )}
-        <TeamCard team={team} keepOrigin="builder" saveSource="builder-keep" actions={
+        <TeamCard team={team} keepOrigin="builder" saveSource="builder-keep" extraExports={(() => {
+          const candLabel = chosen?.label ?? "A";
+          const items: ExtraExport[] = [
+            {
+              label: sharedT("sheet.download"),
+              hint: lang === "zh" ? "含五元组水印、OHKO 暴露与静态 CHECK 承担" : lang === "ja" ? "5要素・確定一発・静的CHECK担当付き" : "Includes 5-tuple watermark, OHKO & static CHECK duty",
+              run: () => {
+                const sheet = buildBuilderSheet(full, record.snapshot, { format: resultFormat, candidateLabel: candLabel });
+                if (!sheet) return;
+                saveMarkdown(renderBringSheetMarkdown(sheet, lang), `bring-sheet_build_${resultFormat}_${candLabel}_${sheet.inputDigest.slice(0, 8)}.md`);
+              },
+            },
+            {
+              label: sharedT("sheet.print"),
+              hint: sharedT("sheet.printHint"),
+              run: () => navigate(`/sheet/build/${record.id}?candidate=${encodeURIComponent(candLabel)}`),
+            },
+          ];
+          return items;
+        })()} actions={
           <>
             {canDiagnose && (
               <button type="button" className="second-btn"
-                onClick={() => { stashDiagnoseFill(toTeamDoc(team, resultFormat) ?? team); navigate("/assist?tab=diagnose"); }}>
+                onClick={() => {
+                  const doc = toTeamDoc(team, resultFormat) ?? team;
+                  const goal = record.input.goal?.trim();
+                  stashDiagnoseStructured({
+                    team: doc,
+                    format: resultFormat,
+                    ...(goal ? { goal } : {}),
+                    lockedSlots: deriveAnchorLockedSlots(doc, record.input.anchor, dexByName),
+                    ...(chosen?.label ? { sourceLabel: chosen.label } : {}),
+                  });
+                  navigate("/assist?tab=diagnose");
+                }}>
                 {t("builder.sendDiagnose")}
               </button>
+            )}
+            {canTune && (
+              <HintButton hint={t("team.sendTuneHint")} onClick={() => {
+                stashTuneFill({
+                  team: toTeamDoc(team, resultFormat) ?? team,
+                  label: record.input.goal?.trim() || t("builder.result.title"),
+                });
+                navigate("/calc?tab=tune");
+              }}>{t("team.sendTune")}</HintButton>
             )}
             <HintButton hint={t("team.sendCalcHint")}
               onClick={() => {
@@ -428,6 +545,63 @@ export function BuildResult({ record, job, onRerun, candidate = "A", onCandidate
       {full.comparison && <ComparisonCard result={full} local={local} />}
       {full.goal && <GoalCard result={full} local={local} topK={full.slateTopK}
         labels={candidates.length > 1 ? candidates.map((c) => c.label) : ["A"]} />}
+
+      {result.slotDuty && (
+        <article className="ar-card">
+          <header className="ar-card-head">
+            <span className="ar-card-icon notes" aria-hidden="true" />
+            <h2>{t("diag.slotDuty.title")}</h2>
+            <span className="muted num">
+              {t("diag.slotDuty.denom")
+                .replace("{considered}", String(result.slotDuty.opponentsConsidered))
+                .replace("{total}", String(result.slotDuty.opponentsTotal))}
+            </span>
+          </header>
+          <table className="builder-compare">
+            <thead>
+              <tr>
+                <th>{t("diag.slotDuty.member")}</th>
+                <th>{t("diag.slotDuty.duty")}</th>
+              </tr>
+            </thead>
+            <tbody>
+              {result.slotDuty.members.map((dm) => (
+                <tr key={`${dm.slot}-${dm.species}`}>
+                  <td>
+                    <EntityHover kind="pokemon" name={dm.species}>
+                      <span className="gate-chip">{local(dm.species)}</span>
+                    </EntityHover>
+                  </td>
+                  <td>
+                    {dm.unassigned ? (
+                      <span className="muted">{t("diag.slotDuty.unassigned")}</span>
+                    ) : dm.essentialCount === 0 && dm.eligibleCount === 0 ? (
+                      <span className="muted">{t("diag.slotDuty.none")}</span>
+                    ) : (
+                      <span>
+                        {dm.essentialCount > 0 && (
+                          <span className="badge-ok">
+                            {t("diag.slotDuty.essential").replace("{n}", String(dm.essentialCount))}
+                          </span>
+                        )}
+                        {dm.essentialCount > 0 && dm.eligibleCount > 0 ? " " : ""}
+                        {dm.eligibleCount > 0 && (
+                          <span className="badge-note">
+                            {t("diag.slotDuty.eligible").replace("{n}", String(dm.eligibleCount))}
+                          </span>
+                        )}
+                      </span>
+                    )}
+                  </td>
+                </tr>
+              ))}
+            </tbody>
+          </table>
+          <p className="muted builder-threat-method">
+            {t("diag.slotDuty.note").replace("{pick}", String(result.slotDuty.pickSize))}
+          </p>
+        </article>
+      )}
 
       {(result.matchupThreats || result.worstMatchup || (result.threats?.length ?? 0) > 1) && (
         <article className="ar-card">
@@ -492,7 +666,37 @@ export function BuildResult({ record, job, onRerun, candidate = "A", onCandidate
             const key = optionalAssistKey(`assumption.${k}`);
             return <li key={k}>{key ? t(key) : k}</li>;
           })}
+          {(overlapComp > 0 || overlapMax >= 4) && (
+            <li>
+              {t("builder.libraryOverlap")
+                .replace("{comp}", String(overlapComp))
+                .replace("{max}", String(overlapMax))}
+            </li>
+          )}
         </ul>
+        {fixes.length > 0 && (
+          <details className="gate-raw">
+            <summary>{t("builder.fixesTitle").replace("{n}", String(fixes.length))}</summary>
+            <ul className="ar-list">
+              {fixes.map((fix, i) => <li key={i}>{prose(fix)}</li>)}
+            </ul>
+          </details>
+        )}
+        {droppedReasons.length > 0 && (
+          <details className="gate-raw">
+            <summary>{t("builder.droppedTitle")}</summary>
+            <ul className="ar-list">
+              {droppedReasons.map((entry, i) => {
+                const lbl = typeof entry.label === "string" ? entry.label : `#${i + 1}`;
+                const stage = typeof entry.stage === "string" ? entry.stage : "";
+                const reasons = Array.isArray(entry.reasons)
+                  ? entry.reasons.map(String).join("; ")
+                  : typeof entry.reason === "string" ? entry.reason : "";
+                return <li key={i}>{lbl}{stage ? ` (${stage})` : ""}{reasons ? `: ${reasons}` : ""}</li>;
+              })}
+            </ul>
+          </details>
+        )}
       </article>
     </>
   );

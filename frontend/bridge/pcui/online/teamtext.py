@@ -407,11 +407,20 @@ def _species_queries(text: str) -> list[str]:
     return queries[:80]
 
 
-def resolve_species(pool, queries: list[str], timeout: float = 30.0) -> list[str]:
+def resolve_species(
+    pool,
+    queries: list[str],
+    timeout: float = 30.0,
+    *,
+    suppress_substrings: bool = False,
+) -> list[str]:
     """Resolve already-separated species names without tokenizing them again.
 
     Parsed team members have already crossed a structural boundary, so feeding their
     canonical names back through the free-text tokenizer is both unnecessary and lossy.
+    Substring suppression is opt-in (``suppress_substrings=True``) for free-text
+    ``extract_species`` only, so independent member slots where both a Mega form
+    (e.g. ``Mega Garchomp``) and its base species (``Garchomp``) coexist are preserved.
     """
     if not queries:
         return []
@@ -433,7 +442,7 @@ def resolve_species(pool, queries: list[str], timeout: float = 30.0) -> list[str
                 name = str(e["canonical"])
                 # A successful complete form query is emitted before its word fallbacks.
                 # Do not let a later "Charizard" token add a phantom base-form member.
-                if any(name != prior and name in prior for prior in species):
+                if suppress_substrings and any(name != prior and name in prior for prior in species):
                     continue
                 if name not in species:
                     species.append(name)
@@ -444,4 +453,4 @@ def extract_species(pool, text: str, timeout: float = 30.0) -> list[str]:
     """Best-effort species list from ANY text via the dex resolver (trilingual). Exact and
     high-confidence fuzzy matches only — a wrong member in the diagnosed team misleads more
     than a missing one, and the report's TeamCard discloses what was recognized."""
-    return resolve_species(pool, _species_queries(text), timeout)
+    return resolve_species(pool, _species_queries(text), timeout, suppress_substrings=True)

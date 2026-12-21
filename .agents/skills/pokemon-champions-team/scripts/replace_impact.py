@@ -108,7 +108,8 @@ def replace_impact(team_dict: dict[str, Any], out_species: str, candidate: dict[
                    dex_fn: Callable[[list[str]], dict[str, dict]],
                    move_fn: Callable[[list[str]], dict[str, dict]],
                    item_fn: Callable | None = None,
-                   validate_fn: Callable[[dict], dict] | None = None) -> dict[str, Any]:
+                   validate_fn: Callable[[dict], dict] | None = None,
+                   check_compare_fn: Callable[[dict[str, Any], dict[str, Any]], dict[str, Any] | None] | None = None) -> dict[str, Any]:
     members = team_dict.get("pokemon", [])
     if not candidate or not candidate.get("species"):
         return {"kind": "replace_impact", "result": "skipped",
@@ -187,10 +188,10 @@ def replace_impact(team_dict: dict[str, Any], out_species: str, candidate: dict[
     if not has_moves:
         notes.append("⚠️ candidate moveset not given — only defense/speed (type/stat based) are diffed.")
 
-    return {
+    out = {
         "kind": "replace_impact", "out": out_species, "in": cand_species,
         "identity_basis": "dex_battle_form", "identity_gaps": identities.gaps,
-        "registration": {"out": dict(members[index]), "in": dict(candidate)},
+        "registration": {"slot": index, "out": dict(members[index]), "in": dict(candidate)},
         "legality": legality,
         "defense": defense, "offense": offense, "speed": speed, "roles": roles,
         "notes": notes,
@@ -204,6 +205,36 @@ def replace_impact(team_dict: dict[str, Any], out_species: str, candidate: dict[
             "legality_checked": legality is not None,
         },
     }
+    if check_compare_fn is not None:
+        missing_cand = [
+            f for f in ("moves", "ability", "nature")
+            if (not candidate.get(f))
+        ]
+        missing_team_moves = [
+            str(m.get("species") or f"slot#{i}")
+            for i, m in enumerate(members)
+            if i != index and not m.get("moves")
+        ]
+        if missing_cand or missing_team_moves:
+            out["slot_duty"] = {
+                "unavailable": "incomplete_set",
+                "candidate_missing_fields": missing_cand,
+                "team_missing_moves": missing_team_moves,
+                "note": (
+                    "Skipped static CHECK slot_duty comparison because battle set fields required for "
+                    "damage checks are missing; structural defense/speed diff above remains valid."
+                ),
+            }
+        else:
+            check_res = check_compare_fn(team_dict, after_dict)
+            if isinstance(check_res, dict):
+                if "slot_duty" in check_res:
+                    out["slot_duty"] = check_res["slot_duty"]
+                if "check_context" in check_res:
+                    out["check_context"] = check_res["check_context"]
+                if "unavailable" in check_res:
+                    out["slot_duty"] = {"unavailable": check_res["unavailable"]}
+    return out
 
 
 def format_replace_impact_md(d: dict[str, Any]) -> str:

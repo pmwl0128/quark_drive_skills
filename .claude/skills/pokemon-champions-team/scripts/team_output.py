@@ -54,7 +54,7 @@ def write_json(path: str, value: Any) -> None:
                                          dir=target.parent, prefix=f".{target.name}.",
                                          suffix=".tmp", delete=False) as handle:
             temporary = Path(handle.name)
-            json.dump(value, handle, ensure_ascii=False, indent=2)
+            json.dump(value, handle, ensure_ascii=False, separators=(",", ":"))
             handle.write("\n")
         temporary.replace(target)
     finally:
@@ -88,4 +88,4 @@ def emit_json(value: Any, *, view: str = "full",
         display = project(value, state.command, state.limit)
     else:
         display = value
-    print(json.dumps(display, ensure_ascii=False, indent=2))
+    print(json.dumps(display, ensure_ascii=False, separators=(",", ":")))

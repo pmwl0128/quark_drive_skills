@@ -199,11 +199,11 @@
 }
 .lib-box-send { flex: 1 1 100%; display: flex; flex-wrap: wrap; align-items: center; gap: 6px; max-height: 112px; overflow-y: auto; }
 .lib-box-send-chip {
-  padding: 3px 10px; border: 1px solid color-mix(in srgb, var(--box-tint) 45%, var(--line)); border-radius: 999px;
-  background: color-mix(in srgb, var(--box-tint) 12%, var(--panel)); color: var(--ink);
+  padding: 3px 10px; border: 1px solid color-mix(in srgb, var(--box-tint, var(--brand)) 45%, var(--line)); border-radius: 999px;
+  background: color-mix(in srgb, var(--box-tint, var(--brand)) 12%, var(--panel)); color: var(--ink);
   font: inherit; font-size: 12px; font-weight: 650; cursor: pointer;
 }
-.lib-box-send-chip:hover { background: color-mix(in srgb, var(--box-tint) 24%, var(--panel)); }
+.lib-box-send-chip:hover { background: color-mix(in srgb, var(--box-tint, var(--brand)) 24%, var(--panel)); }
 .lib-box-moving span { flex: 1 1 200px; }
 .lib-box-moving .second-btn { padding: 4px 10px; font-size: 12.5px; }
 

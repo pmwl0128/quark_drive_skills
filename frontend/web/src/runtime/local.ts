@@ -4,7 +4,7 @@
 import {
   ActualMatchupResponseDtoSchema, ArtifactAppendEventDtoSchema, CapabilitiesSchema,
   ConsoleStatusDtoSchema, DamageBatchResultDtoSchema, DiagnoseFactsDtoSchema,
-  DamageResultDtoSchema, MetaDetailDtoSchema,
+  DamageResultDtoSchema, FieldBucketsResponseDtoSchema, MetaDetailDtoSchema,
   OppCheckGridDtoSchema, OppDetailsDtoSchema, OppKoGridDtoSchema, OppSetCatalogDtoSchema,
   PokemonCardDtoSchema,
   RankingDtoSchema, ResolveEntryDtoSchema, SessionDtoSchema, SessionWithLedgerDtoSchema, SessionOverviewDtoSchema,
@@ -18,8 +18,9 @@ import {
 } from "@pokemon-champions/protocol";
 import { z } from "zod";
 import {
-  BattleIntelDtoSchema, BattleLogEntryDtoSchema, BattleLogExportDtoSchema, BattleLogListDtoSchema,
-  BattleLogSettingsDtoSchema, BattleStatsDtoSchema, BattleTeamNoteDtoSchema, CalibrationResponseDtoSchema,
+  BattleIntelDtoSchema, BattleLogEntryDtoSchema, BattleLogExportDtoSchema, BattleLogFieldPoolDtoSchema,
+  BattleLogListDtoSchema, BattleLogSettingsDtoSchema, BattleStatsDtoSchema, BattleTeamNoteDtoSchema,
+  CalibrationResponseDtoSchema,
   FrameDiagnosisResponseDtoSchema,
   ReplayEndResponseDtoSchema, ReplayImportResponseDtoSchema, ReplayPortableSnapshotDtoSchema,
   ReplayResponseDtoSchema, ReplaySimulateResponseDtoSchema,
@@ -157,6 +158,15 @@ export class LocalAdapter implements RuntimeAdapter {
   async topDetail(format: FormatId, slug: string) {
     return TopMetaDetailDtoSchema.parse(
       await this.get(`/meta/top-detail?format=${format}&pokemon=${encodeURIComponent(slug)}`));
+  }
+
+  async fieldBuckets(format: FormatId) {
+    try {
+      return FieldBucketsResponseDtoSchema.parse(
+        await this.get(`/meta/field-buckets?format=${format}`));
+    } catch {
+      return { schemaVersion: 1, format, rule: null, buckets: [] };
+    }
   }
 
   /** The browse index is projection data on BOTH runtimes (same static layer). */
@@ -401,6 +411,14 @@ export class LocalAdapter implements RuntimeAdapter {
       }
       const suffix = qs.toString() ? `?${qs}` : "";
       return BattleStatsDtoSchema.parse(await this.get(`/local/battles/v1/stats${suffix}`));
+    },
+    fieldPool: async (query = {}) => {
+      const qs = new URLSearchParams();
+      for (const [key, value] of Object.entries(query)) {
+        if (value !== undefined && value !== null && value !== "") qs.set(key, String(value));
+      }
+      const suffix = qs.toString() ? `?${qs}` : "";
+      return BattleLogFieldPoolDtoSchema.parse(await this.get(`/local/battles/v1/field-pool${suffix}`));
     },
     purgeFoeNames: async () =>
       z.object({ cleared: z.number().int() }).parse(await this.post("/local/battles/v1/foe-names/purge", {})).cleared,

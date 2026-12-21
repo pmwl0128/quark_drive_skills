@@ -183,6 +183,7 @@ export const TuneFrontierRequestDtoSchema = z.object({
   format: z.enum(["single", "double"]).optional(),
   topK: z.number().int().min(1).max(30).optional(),
   opponents: z.array(z.record(z.string(), z.unknown())).min(1).max(12).optional(),
+  fieldPool: z.unknown().optional(),
   conditions: TuneFrontierConditionsDtoSchema.optional(),
   koTier: z.enum(["ohko", "2hko"]).optional(),
   surviveHits: z.union([z.literal(1), z.literal(2)]).optional(),
@@ -195,6 +196,7 @@ export const TuneFrontierRequestDtoSchema = z.object({
   includeMultiScenarios: z.boolean().optional(),
   includeNatureBranches: z.boolean().optional(),
   scenarios: z.array(TuneFrontierScenarioSpecDtoSchema).max(4).optional(),
+  preset: z.enum(["all", "improve"]).optional(),
 });
 export type TuneFrontierRequestDto = z.infer<typeof TuneFrontierRequestDtoSchema>;
 
@@ -336,8 +338,25 @@ export const FrontierScenarioResultDtoSchema = z.object({
 }).passthrough();
 export type FrontierScenarioResultDto = z.infer<typeof FrontierScenarioResultDtoSchema>;
 
+export const FrontierActionCoupledDtoSchema = z.object({
+  first_strike_ko_count: z.number().int().nonnegative(),
+  first_strike_ko_total: z.number().int().nonnegative(),
+  slower_survive_count: z.number().int().nonnegative(),
+  slower_exposure_count: z.number().int().nonnegative(),
+  slower_total: z.number().int().nonnegative(),
+  trick_room: z.boolean().optional(),
+});
+export type FrontierActionCoupledDto = z.infer<typeof FrontierActionCoupledDtoSchema>;
+
+export const FrontierActionCoupledDeltasDtoSchema = z.object({
+  first_strike_ko: z.number().int(),
+  slower_exposure: z.number().int(),
+  slower_survive: z.number().int(),
+});
+
 export const FrontierRepresentativeDtoSchema = z.object({
   labels: z.array(z.string()),
+  strict_dominating_baseline: z.boolean().optional(),
   spread: SpreadMapSchema,
   total_sp: z.number().int().nonnegative(),
   nature: z.string(),
@@ -356,6 +375,8 @@ export const FrontierRepresentativeDtoSchema = z.object({
   }),
   species_summary: FrontierSpeciesSummaryDtoSchema.optional(),
   species_deltas: FrontierSpeciesDeltasDtoSchema.optional(),
+  action_coupled: FrontierActionCoupledDtoSchema.optional(),
+  action_coupled_deltas: FrontierActionCoupledDeltasDtoSchema.optional(),
   flip_ledger: FlipLedgerDtoSchema,
   scenario_results: z.array(FrontierScenarioResultDtoSchema).optional(),
 }).passthrough();
@@ -414,6 +435,8 @@ export const TuneFrontierResultDtoSchema = z.object({
   pool_summary: z.object({
     source: z.string(),
     top_k: z.number().int().nonnegative().optional(),
+    requested_opponents: z.number().int().nonnegative().optional(),
+    evaluated_opponents: z.number().int().nonnegative().optional(),
     variants_evaluated: z.number().int().nonnegative(),
     skipped_variants: z.number().int().nonnegative(),
     species_count: z.number().int().nonnegative(),
@@ -421,6 +444,12 @@ export const TuneFrontierResultDtoSchema = z.object({
     variants_per_species_max: z.number().int().nonnegative().optional(),
     explicit_complete_count: z.number().int().nonnegative().optional(),
     species_only_fallback_count: z.number().int().nonnegative().optional(),
+    skipped_uncached_species: z.array(z.string()).optional(),
+    bucket_name: z.string().nullable().optional(),
+    bucket_team_count: z.number().int().nonnegative().optional(),
+    truncated_from: z.number().int().nonnegative().optional(),
+    degraded_to_species_only: z.array(z.string()).optional(),
+    meta_backfilled_count: z.number().int().nonnegative().optional(),
   }).passthrough(),
   pruning_stats: z.object({
     defense_checks_total: z.number().int().nonnegative(),
@@ -448,6 +477,8 @@ export const TuneFrontierResultDtoSchema = z.object({
     outspeed_count: z.number().int().nonnegative(),
     outspeed_total: z.number().int().nonnegative(),
     species_summary: FrontierSpeciesSummaryDtoSchema.optional(),
+    action_coupled: FrontierActionCoupledDtoSchema.optional(),
+    strict_improvement_count: z.number().int().nonnegative().optional(),
   }).passthrough(),
   representatives: z.array(FrontierRepresentativeDtoSchema),
   frontier_points: z.array(FrontierPointSummaryDtoSchema).optional(),

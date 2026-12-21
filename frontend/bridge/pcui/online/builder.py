@@ -11,21 +11,135 @@ Pipeline:
 """
 from __future__ import annotations
 
+import hashlib
 import json
+import os
 import random
 import re
 import secrets
 import sys
-import tempfile
 import time
 from dataclasses import dataclass, field
 from pathlib import Path
 from typing import Any, Callable
 
 from .. import mappers
+from ..paths import META_DATA, SKILLS_ROOT
 from . import prose_gate
 from .provider import ChatResult, LlmProvider, LlmUnavailable
 from .qa import _drop_name_glosses, _scrub_internal_tokens, prune, spread_from_sps
+
+_TRUTHY = frozenset({"1", "true", "yes", "on"})
+_FALSY = frozenset({"0", "false", "no", "off"})
+# Only the unified `legacy` orchestration is currently implemented (with R0-3/R0-4 fixes already
+# built in); fetch deduplication is controlled independently via `PCUI_BUILDER_DEDUP_FETCH`.
+BUILDER_PIPELINES = ("legacy",)
+
+
+def resolve_builder_pipeline(
+    pipeline: str | None = None,
+    dedup_fetch: bool | None = None,
+) -> dict[str, Any]:
+    """Pin builder feature switches once at job acceptance.
+
+    Defaults preserve the baseline control path (`mode="legacy"`, `dedupFetch=False`).
+    `PCUI_BUILDER_DEDUP_FETCH=1` enables single-fetch `meta ranking` reuse independently without
+    pretending to be a separate multi-round LLM orchestration (`v2` is intentionally not
+    fabricated prior to R2 four-tier live receipts).
+    """
+    raw_mode = (pipeline if pipeline is not None else os.environ.get("PCUI_BUILDER_PIPELINE", "legacy")).strip().lower()
+    mode = raw_mode if raw_mode in BUILDER_PIPELINES else "legacy"
+    if dedup_fetch is not None:
+        dedup = bool(dedup_fetch)
+    else:
+        raw_dedup = os.environ.get("PCUI_BUILDER_DEDUP_FETCH", "").strip().lower()
+        if raw_dedup in _TRUTHY:
+            dedup = True
+        elif raw_dedup in _FALSY:
+            dedup = False
+        else:
+            dedup = False
+    return {"mode": mode, "dedupFetch": dedup}
+
+
+def _builder_data_generation() -> str | None:
+    """Fast stat-only digest across mutable skill data & engine files used during a build
+    (covers meta, dex, team partitions/caches/top_meta + env overrides, and vendored NCP JS)."""
+    team_data = SKILLS_ROOT / "pokemon-champions-team" / "data"
+    teams_dir = Path(os.environ["CHAMP_TEAM_DATA"]) if os.environ.get("CHAMP_TEAM_DATA") else (team_data / "teams")
+    oppcache_dir = Path(os.environ["CHAMP_OPPCACHE"]) if os.environ.get("CHAMP_OPPCACHE") else (team_data / "opponent_cache")
+    topmeta_dir = Path(os.environ["CHAMP_TOPMETA"]) if os.environ.get("CHAMP_TOPMETA") else (team_data / "top_meta")
+    ncp_scripts = SKILLS_ROOT / "ncp-damage-calculator" / "scripts"
+    scan_specs = (
+        ("meta", META_DATA, (".json",)),
+        ("dex", SKILLS_ROOT / "pokemon-champions-dex" / "data", (".sqlite", ".json")),
+        ("teams", teams_dir, (".json", ".jsonl")),
+        ("oppcache", oppcache_dir, (".json",)),
+        ("topmeta", topmeta_dir, (".json",)),
+        ("ncp", ncp_scripts, (".js",)),
+        ("ncp_res", ncp_scripts / "script_res", (".js",)),
+    )
+    parts: list[str] = []
+    for label, d, suffixes in scan_specs:
+        if not d.is_dir():
+            continue
+        try:
+            for p in sorted(d.iterdir(), key=lambda x: x.name):
+                if not p.is_file() or p.name.endswith(("-wal", "-shm", "-journal")):
+                    continue
+                if p.suffix not in suffixes:
+                    continue
+                st = p.stat()
+                parts.append(f"{label}/{p.name}:{st.st_mtime_ns}:{st.st_size}")
+        except OSError:
+            continue
+    if not parts:
+        return None
+    return hashlib.sha256("|".join(parts).encode("utf-8")).hexdigest()[:16]
+
+
+def pinned_snapshot_identity() -> dict[str, Any]:
+    """Read-only snapshot pin (season/rule/asOf/dataGeneration) captured once when a build job starts."""
+    try:
+        current = json.loads((META_DATA / "current.json").read_text(encoding="utf-8"))
+        cur = current.get("current") if isinstance(current, dict) else {}
+        season = cur.get("season") if isinstance(cur, dict) else None
+        rule = cur.get("rule") if isinstance(cur, dict) else None
+        as_of = ((current.get("seasons") or {}).get(season, {}).get("updated_at") or "")[:10] if season else None
+        gen = _builder_data_generation()
+        return {
+            "season": season,
+            "rule": rule,
+            **({"asOf": as_of} if as_of else {}),
+            **({"dataGeneration": gen} if gen else {}),
+        }
+    except Exception:
+        return {"season": None, "rule": None}
+
+
+def _snapshot_is_valid(pinned: Any) -> bool:
+    return (
+        isinstance(pinned, dict)
+        and bool(pinned.get("season"))
+        and bool(pinned.get("rule"))
+        and bool(pinned.get("dataGeneration"))
+    )
+
+
+def _assert_snapshot_unchanged(pinned: dict[str, Any] | None) -> None:
+    """Fail closed if the underlying skill data snapshot was unavailable at acceptance OR drifted /
+    became unreadable mid-build so candidates are never assembled and delivered without a verified
+    single snapshot."""
+    if not _snapshot_is_valid(pinned):
+        raise BuilderFailed("snapshot_unavailable")
+    assert isinstance(pinned, dict)
+    live = pinned_snapshot_identity()
+    if live.get("season") != pinned.get("season"):
+        raise BuilderFailed("snapshot_changed")
+    if live.get("rule") != pinned.get("rule"):
+        raise BuilderFailed("snapshot_changed")
+    if live.get("dataGeneration") != pinned.get("dataGeneration"):
+        raise BuilderFailed("snapshot_changed")
 
 BUILDER_DEADLINE_SECONDS = 420.0
 BUILDER_LLM_TIMEOUT = 90.0
@@ -77,6 +191,18 @@ _DEFENSIVE_FILLERS = ["Rocky Helmet", "Sitrus Berry", "Leftovers", "Lum Berry", 
                       "Choice Scarf", "Life Orb"]
 _OFFENSIVE_FLAVOR = {"Life Orb", "Choice Scarf"}
 _DEFENSIVE_FLAVOR = {"Leftovers", "Sitrus Berry", "Rocky Helmet"}
+_CHOICE_ITEMS = {"Choice Scarf", "Choice Band", "Choice Specs"}
+_NEGATIVE_SPEED_NATURES = {"Brave", "Relaxed", "Quiet", "Sassy"}
+_CHOICE_UNSAFE_MOVES_FALLBACK = {
+    "Protect", "Detect", "Spiky Shield", "King's Shield", "Baneful Bunker", "Silk Trap",
+    "Burning Bulwark", "Obstruct", "Endure", "Substitute", "Trick Room", "Tailwind",
+    "Fake Out", "Follow Me", "Rage Powder", "Wide Guard", "Quick Guard", "Helping Hand",
+    "Will-O-Wisp", "Thunder Wave", "Spore", "Sleep Powder", "Swords Dance", "Nasty Plot",
+    "Calm Mind", "Bulk Up", "Dragon Dance", "Quiver Dance", "Shell Smash", "Recover",
+    "Roost", "Soft-Boiled", "Moonlight", "Synthesis", "Morning Sun", "Parting Shot",
+    "Taunt", "Encore", "Disable", "Perish Song", "Stealth Rock", "Spikes", "Toxic Spikes",
+    "Defog", "Wish", "Yawn",
+}
 
 
 class BuilderFailed(RuntimeError):
@@ -218,24 +344,15 @@ def make_context(form: BuilderForm) -> tuple[dict, list[str]]:
 
 
 def _team_session(pool: Any, ops: list[dict], deadline: float) -> list[dict]:
+    """Invoke `team.py session --spec -` with inline JSON over stdin (zero temp files, R0-2)."""
     rem = deadline - time.monotonic()
     if rem <= 5:
         raise BuilderFailed("deadline")
-    with tempfile.TemporaryDirectory(prefix="pcweb-builder-") as tmp:
-        tmp_dir = Path(tmp)
-        spec_ops = []
-        for i, op in enumerate(ops):
-            out = dict(op)
-            for f in _FILE_FIELDS:
-                if f in out and isinstance(out[f], (dict, list)):
-                    p = tmp_dir / f"op{i}-{f}.json"
-                    p.write_text(json.dumps(out[f], ensure_ascii=False), encoding="utf-8")
-                    out[f] = str(p)
-            spec_ops.append(out)
-        spec = tmp_dir / "session.json"
-        spec.write_text(json.dumps(spec_ops, ensure_ascii=False), encoding="utf-8")
-        doc = pool.request_json("team", ["session", str(spec)], None,
-                                timeout=min(BUILDER_TEAM_TIMEOUT, rem))
+    doc = pool.request_json(
+        "team", ["session", "--spec", "-"],
+        json.dumps(ops, ensure_ascii=False, separators=(",", ":")),
+        timeout=min(BUILDER_TEAM_TIMEOUT, rem),
+    )
     if not isinstance(doc, list) or len(doc) != len(ops):
         raise BuilderFailed("internal")
     return doc
@@ -314,7 +431,8 @@ def _mega_options(pool: Any, form: BuilderForm, bases: list[str], deadline: floa
     return options
 
 
-def _ground(pool: Any, form: BuilderForm, skeletons: list[dict], deadline: float) -> dict:
+def _ground(pool: Any, form: BuilderForm, skeletons: list[dict], deadline: float,
+            *, dedup_fetch: bool = False) -> dict:
     rem = lambda: max(1.0, deadline - time.monotonic())  # noqa: E731
     species: list[str] = []
     try:
@@ -332,10 +450,21 @@ def _ground(pool: Any, form: BuilderForm, skeletons: list[dict], deadline: float
         for cand in (sk.get("core_candidates") or []):
             add(cand.get("species"))
     detail_names = [n for n in species if not n.startswith("Mega ")]
+    rank_limit = max(20, BUILDER_TOP_K) if dedup_fetch else 20
+    cached_ranking_rows: list[dict[str, Any]] | None = None
     try:
-        rank = pool.request_json("meta", ["ranking", "--format", form.format, "--limit", "20", "--output", "json"],
+        rank = pool.request_json("meta", ["ranking", "--format", form.format, "--limit", str(rank_limit), "--output", "json"],
                                  timeout=min(30.0, rem()))
-        top = [r["name"] for r in mappers.map_ranking(rank).get("rows", []) if isinstance(r, dict) and r.get("name")]
+        if dedup_fetch and isinstance(rank, dict) and isinstance(rank.get("rows"), list):
+            cached_ranking_rows = [r for r in rank["rows"] if isinstance(r, dict)]
+        # Slice to top-20 BEFORE calling `map_ranking` so rank 21..30 rows neither incur extra
+        # dex lookups nor trigger a `MappingError` that would clear top-20 grounding (P1-6).
+        rank_top20 = (
+            {**rank, "rows": list(rank["rows"])[:20]}
+            if isinstance(rank, dict) and isinstance(rank.get("rows"), list)
+            else rank
+        )
+        top = [r["name"] for r in mappers.map_ranking(rank_top20).get("rows", [])[:20] if isinstance(r, dict) and r.get("name")]
     except Exception:
         top = []
     for name in top:
@@ -354,15 +483,26 @@ def _ground(pool: Any, form: BuilderForm, skeletons: list[dict], deadline: float
         if base not in detail_names and base not in form.avoid:
             detail_names.append(base)
             add(name)
+    batch_names = list(dict.fromkeys(detail_names[:MAX_DETAIL_SPECIES]))
     details: dict[str, Any] = {}
-    for name in detail_names[:MAX_DETAIL_SPECIES]:
+    if batch_names:
         try:
-            doc = pool.request_json("meta", ["detail", "--format", form.format, "--pokemon", name, "--output", "json"],
-                                    timeout=min(30.0, rem()))
-            if isinstance(doc, dict) and not doc.get("error"):
-                details[name] = prune(_detail_for_model(mappers.map_detail(doc)), **PRUNE_DETAIL)
+            raw_batch = pool.request_json(
+                "meta", ["detail", "--format", form.format, "--pokemon", *batch_names, "--output", "json"],
+                timeout=min(30.0, rem()),
+            )
         except Exception:
-            continue
+            raw_batch = []
+        entries = [raw_batch] if isinstance(raw_batch, dict) else (raw_batch if isinstance(raw_batch, list) else [])
+        for req_name, doc in zip(batch_names, entries):
+            if not isinstance(doc, dict) or doc.get("error") or doc.get("ok") is False:
+                continue
+            try:
+                mapped = mappers.map_detail(doc)
+                key = str(mapped.get("name") or req_name)
+                details[key] = prune(_detail_for_model(mapped), **PRUNE_DETAIL)
+            except Exception:
+                continue
     mega_options = _mega_options(pool, form, species, deadline)
     anchor_facts = None
     if form.anchor and form.anchor not in details and form.anchor not in {o.get("species") for o in mega_options}:
@@ -374,7 +514,12 @@ def _ground(pool: Any, form: BuilderForm, skeletons: list[dict], deadline: float
                                 **({"required_item": doc["required_item"]} if doc.get("required_item") else {})}
         except Exception:
             anchor_facts = None
-    return {"usage_details": details, "mega_options": mega_options, "anchor_dex_facts": anchor_facts}
+    return {
+        "usage_details": details,
+        "mega_options": mega_options,
+        "anchor_dex_facts": anchor_facts,
+        "_ranking_rows": cached_ranking_rows,
+    }
 
 
 def _registration_guidance(ctx: dict, skeletons: list[dict]) -> dict:
@@ -403,7 +548,7 @@ Receive ONE JSON document (constraints, grounded frame skeletons, usage details)
 Each member: {"species": "...", "item": "...", "ability": "...", "nature": "...", "moves": ["...", up to 4], "spread": {"hp":0,"atk":0,"def":0,"spa":0,"spd":0,"spe":0}}
 Rules:
 - Use ONLY species, moves, items, abilities and natures from the input (skeletons, usage_details, mega_options, locked/anchor_dex_facts). SP per stat 0-32, total <= 66. Item Clause applies.
-- Honor locked (exact form), avoid, exclude_tactics, owned/owned_only, wants, mega_registration and already_shown.
+- Honor hard constraints: locked (exact form), avoid, exclude_tactics, owned/owned_only, explicit mega_posture (none/single/multi), wants, and already_shown. `frame_id` MUST match one of the input skeleton ids; under `mega_posture: "environment"`, `mega_registration` distributions and repset clusters are observed reference, not legality rules.
 - For Mega forms copy mega_options (if moves are empty, use base species usage_details moves/nature/spread).
 - On repair, fix every listed problem and return that candidate only in the same strict JSON shape.
 """
@@ -507,28 +652,91 @@ def _item_suits(item: str, member: dict) -> bool:
     return True
 
 
+def _move_categories(moves: list[str]) -> dict[str, str]:
+    clean = sorted({m for m in moves if isinstance(m, str) and m})
+    if not clean:
+        return {}
+    try:
+        conn = mappers._conn()
+        rows = conn.execute(
+            f"select canonical, category from moves where canonical in ({','.join('?' * len(clean))})",
+            tuple(clean),
+        ).fetchall()
+        return {str(r[0]): str(r[1]) for r in rows if r[0] and r[1]}
+    except Exception:
+        return {}
+
+
+def _filler_allowed(item: str, member: dict, ctx: dict | None, move_cats: dict[str, str]) -> bool:
+    """Reject automatic filler items that clash with moves, speed intent, or avoided items (R0-3)."""
+    avoid_items = set((ctx or {}).get("avoid_items") or [])
+    if item in avoid_items:
+        return False
+    moves = [m for m in (member.get("moves") or []) if isinstance(m, str) and m]
+    has_status = any(
+        move_cats.get(mv) == "Status" or (mv not in move_cats and mv in _CHOICE_UNSAFE_MOVES_FALLBACK)
+        for mv in moves
+    )
+    if item in _CHOICE_ITEMS:
+        if has_status or "Fake Out" in moves:
+            return False
+        if item == "Choice Scarf":
+            wants = set((ctx or {}).get("wants") or [])
+            if "trickroom" in wants or "Trick Room" in moves:
+                return False
+            if member.get("nature") in _NEGATIVE_SPEED_NATURES:
+                return False
+    if item == "Assault Vest" and has_status:
+        return False
+    return True
+
+
+def _pick_safe_filler(fillers: list[str], taken: set[str], member: dict,
+                      ctx: dict | None, move_cats: dict[str, str]) -> str | None:
+    return next((it for it in fillers if it not in taken and _filler_allowed(it, member, ctx, move_cats)), None)
+
+
 def _meet_mega_posture(members: list[dict], ctx: dict, mega_options: list[dict]) -> list[str]:
     if ctx.get("mega_posture") != "single":
         return []
     stones = {o.get("item") for o in mega_options if o.get("item")}
     if any(m.get("item") in stones or str(m.get("species") or "").startswith("Mega ") for m in members):
         return []
+    locked = set(ctx.get("locked") or [])
+    avoid_items = set(ctx.get("avoid_items") or [])
+    held = {m.get("item") for m in members if m.get("item")}
     for opt in mega_options:
+        stone = opt.get("item")
+        if not stone or stone in held or stone in avoid_items:
+            continue
         base = _base_of(str(opt.get("species") or ""))
+        if base in locked and not base.startswith("Mega "):
+            continue  # never turn an explicitly locked ordinary form into a Mega
         member = next((m for m in members if m.get("species") == base), None)
-        if member is not None and opt.get("item"):
-            fix = f"{member['species']}: item {member.get('item')} -> {opt['item']} (the owned pool's one Mega is registered)"
-            member["item"] = opt["item"]
+        if member is not None:
+            fix = f"{member['species']}: item {member.get('item')} -> {stone} (the owned pool's one Mega is registered)"
+            member["item"] = stone
             return [fix]
     return []
 
 
-def sanitize_members(pool: Any, members: list[dict], deadline: float) -> list[str]:
+def sanitize_members(pool: Any, members: list[dict], deadline: float,
+                     ctx: dict | None = None) -> list[str]:
     fixes: list[str] = []
-    species = sorted({m["species"] for m in members if m.get("species")})
+    # Fetch both registered species and resolved battle forms (e.g. Salamence + Salamencite ->
+    # Mega Salamence) so base+stone Mega abilities stay legal, matching validate_team.py (R0 audit #09).
+    species_query: set[str] = set()
+    for m in members:
+        sp = m.get("species")
+        if sp:
+            species_query.add(sp)
+            fm = _form_of(m)
+            if fm and fm != sp:
+                species_query.add(fm)
+    species = sorted(species_query)
     facts: dict[str, dict] = {}
     try:
-        doc = pool.request_json("dex", ["batch", "pokemon", *species[:12], "--format", "json"],
+        doc = pool.request_json("dex", ["batch", "pokemon", *species[:24], "--format", "json"],
                                 timeout=min(30.0, max(1.0, deadline - time.monotonic())))
         facts = {str(e["name"]): e for e in (doc if isinstance(doc, list) else []) if isinstance(e, dict) and e.get("name")}
     except Exception:
@@ -543,15 +751,29 @@ def sanitize_members(pool: Any, members: list[dict], deadline: float) -> list[st
                            if isinstance(e, dict) and e.get("ok") and e.get("canonical")}
         except Exception:
             legal_items = set(items)
+    move_cats = _move_categories([mv for m in members for mv in (m.get("moves") or [])])
     held = {m["item"] for m in members if m.get("item")}
     for m in members:
         f = facts.get(m.get("species") or "")
         if not f:
             continue
         legal_ab = [a for a in (f.get("abilities") or []) if a]
+        battle_form = _form_of(m)
+        if battle_form and battle_form != m.get("species"):
+            mf = facts.get(battle_form) or {}
+            for a in mf.get("abilities") or []:
+                if a and a not in legal_ab:
+                    legal_ab.append(a)
         if legal_ab and m.get("ability") not in legal_ab:
             fixes.append(f"{m['species']}: ability {m.get('ability')} -> {legal_ab[0]} (not a legal ability)")
             m["ability"] = legal_ab[0]
+        learnset = set(f.get("moves") or [])
+        if learnset and m.get("moves"):
+            legal_mv = [mv for mv in m["moves"] if mv in learnset]
+            if legal_mv and len(legal_mv) < len(m["moves"]):
+                dropped = [mv for mv in m["moves"] if mv not in learnset]
+                fixes.append(f"{m['species']}: moves {', '.join(dropped)} dropped (not in its Champions learnset)")
+                m["moves"] = legal_mv
         req = f.get("required_item")
         fillers = _OFFENSIVE_FILLERS if _is_offensive(m) else _DEFENSIVE_FILLERS
         if req and m.get("item") != req:
@@ -561,21 +783,24 @@ def sanitize_members(pool: Any, members: list[dict], deadline: float) -> list[st
             held.add(req)
         elif m.get("item") and m["item"] not in legal_items:
             bad = m["item"]
-            pick = next((it for it in fillers if it not in held), None)
+            pick = _pick_safe_filler(fillers, held, m, ctx, move_cats)
             if pick:
                 fixes.append(f"{m['species']}: item {bad} -> {pick} (not in the Champions item pool)")
                 held.discard(bad)
                 m["item"] = pick
                 held.add(pick)
-        learnset = set(f.get("moves") or [])
-        if learnset and m.get("moves"):
-            legal_mv = [mv for mv in m["moves"] if mv in learnset]
-            if legal_mv and len(legal_mv) < len(m["moves"]):
-                dropped = [mv for mv in m["moves"] if mv not in learnset]
-                fixes.append(f"{m['species']}: moves {', '.join(dropped)} dropped (not in its Champions learnset)")
-                m["moves"] = legal_mv
     req_stones = {f.get("required_item") for f in facts.values() if f.get("required_item")}
-    own_stone = lambda m: own if (own := (facts.get(m.get("species") or "") or {}).get("required_item")) and m.get("item") == own else None  # noqa: E731
+
+    def own_stone(m: dict) -> str | None:
+        own = (facts.get(m.get("species") or "") or {}).get("required_item")
+        if own and m.get("item") == own:
+            return str(own)
+        bf = _form_of(m)
+        if bf and bf != m.get("species"):
+            mega_own = (facts.get(bf) or {}).get("required_item")
+            if mega_own and m.get("item") == mega_own:
+                return str(mega_own)
+        return None
     holders: dict[str, list[int]] = {}
     for i, m in enumerate(members):
         if m.get("item") and not own_stone(m) and m["item"] not in req_stones:
@@ -587,7 +812,7 @@ def sanitize_members(pool: Any, members: list[dict], deadline: float) -> list[st
         if not it or own_stone(m) or (it not in req_stones and keeper.get(it) == i):
             continue
         fillers = _OFFENSIVE_FILLERS if _is_offensive(m) else _DEFENSIVE_FILLERS
-        pick = next((x for x in fillers if x not in taken), None)
+        pick = _pick_safe_filler(fillers, taken, m, ctx, move_cats)
         if pick:
             why = "Mega stone of another species" if it in req_stones else "Item Clause duplicate"
             fixes.append(f"{m['species']}: item {it} -> {pick} ({why})")
@@ -624,7 +849,8 @@ class _Assembler:
         prompt = BUILDER_THINKING_SYSTEM_PROMPT if self.thinking else SYSTEM_PROMPT
         self.messages: list[dict] = [{"role": "system", "content": prompt}]
         self.tokens = 0
-        self.metrics = {"promptTokens": 0, "completionTokens": 0, "cacheHitTokens": 0, "llmCalls": 0}
+        self.metrics = {"promptTokens": 0, "completionTokens": 0, "cacheHitTokens": 0,
+                        "llmCalls": 0, "usageKnown": True, "model": str(getattr(provider, "model", "") or "")}
 
     def ask(self, payload: dict) -> tuple[list[dict], str | None, str]:
         self.messages.append({"role": "user", "content": json.dumps(payload, ensure_ascii=False)})
@@ -646,6 +872,10 @@ class _Assembler:
             self.metrics["completionTokens"] += res.completion_tokens
             self.metrics["cacheHitTokens"] += res.cache_hit_tokens
             self.metrics["llmCalls"] += 1
+            if not getattr(res, "usage_known", True):
+                self.metrics["usageKnown"] = False
+            if getattr(res, "model", None):
+                self.metrics["model"] = str(res.model)
             content = str(res.message.get("content") or "")
             self.messages.append({"role": "assistant", "content": content})
             doc = _extract_json(content)
@@ -665,7 +895,14 @@ THREAT_ORDERING = ["affected_member_count_desc", "usage_rank_asc", "route_count_
 
 
 def grade_matchup_threats(mr: dict, team_size: int = 6) -> dict:
-    top_k = int(mr.get("top_k") or BUILDER_TOP_K)
+    skipped = str(mr.get("skipped") or "").strip() if isinstance(mr, dict) else ""
+    top_k = int(mr.get("top_k") or BUILDER_TOP_K) if isinstance(mr, dict) else BUILDER_TOP_K
+    if skipped:
+        return {
+            "method": THREAT_GRADING_METHOD, "ordering": THREAT_ORDERING,
+            "scope": {"topK": top_k, "teamSize": team_size, "variantBasis": "retained_observed_variants"},
+            "worst": None, "opponents": [], "skipped": skipped,
+        }
     raw = mr.get("opponents_with_guaranteed_ohko_on_us") or {}
     rows = []
     if isinstance(raw, dict):
@@ -770,13 +1007,25 @@ class _Candidate:
     fixes: list[str]
     repairs: int = 0
     goal_for: str | None = None
+    original_members: list[dict] = field(default_factory=list)
 
     def team_json(self, fmt: str) -> dict:
         return {"schema_version": 1, "format": fmt, "season": None, "rule": None,
                 "pokemon": self.members, "provenance": None}
 
     def content(self) -> str:
-        return json.dumps(sorted(json.dumps(m, sort_keys=True) for m in self.members))
+        """Order- and move-order-insensitive canonical fingerprint of the six member sets."""
+        canonical = []
+        for m in self.members:
+            canonical.append(json.dumps({
+                "species": _form_of(m),
+                "item": m.get("item"),
+                "ability": m.get("ability"),
+                "nature": m.get("nature"),
+                "moves": sorted(mv for mv in (m.get("moves") or []) if isinstance(mv, str)),
+                "spread": {k: int((m.get("spread") or {}).get(k) or 0) for k in _SP_KEYS},
+            }, sort_keys=True, ensure_ascii=False))
+        return json.dumps(sorted(canonical), ensure_ascii=False)
 
 
 _BEAT_CUE = re.compile(r"针对|对付|应对|克制|打败|击败|打过|打赢|赢过|制衡|防住|counter|beat|against|handle|answer|"
@@ -830,15 +1079,48 @@ def _holes(cand: dict) -> dict[str, dict]:
             for h in cov.get("holes") or [] if isinstance(h, dict) and h.get("opponent")}
 
 
+def _opponent_floors(cand: dict) -> tuple[dict[str, dict], bool]:
+    """Read full per-opponent floors from `by_opponent` when present (preserving C2 vs uncalculated),
+    falling back to `holes` only for legacy stubs that omit `by_opponent`."""
+    cov = ((cand.get("matchup_risk") or {}).get("check_coverage") or {}) if isinstance(cand, dict) else {}
+    by_opp = cov.get("by_opponent")
+    if isinstance(by_opp, list) and by_opp:
+        out: dict[str, dict] = {}
+        for row in by_opp:
+            if not isinstance(row, dict) or not row.get("opponent"):
+                continue
+            opp = str(row["opponent"])
+            complete = row.get("calculation_complete", True)
+            grade = (row.get("observed_floor") or {}).get("grade") if complete else None
+            out[opp] = {
+                "grade": grade,
+                "complete": bool(complete),
+                "usageRank": row.get("usage_rank"),
+            }
+        return out, True
+    return _holes(cand), False
+
+
 def _comparison(slate_out: dict, delivered: list[tuple[int, _Candidate]]) -> dict:
     slated = slate_out.get("candidates") or []
     holes = {cand.label: _holes(slated[i] if i < len(slated) else {}) for i, cand in delivered}
+    full_map = {cand.label: _opponent_floors(slated[i] if i < len(slated) else {}) for i, cand in delivered}
+    has_full = any(has for _m, has in full_map.values())
     rows = []
-    for opp in sorted({o for h in holes.values() for o in h}):
-        floors = {lbl: (h.get(opp) or {}).get("grade") for lbl, h in holes.items()}
-        if len(set(floors.values())) > 1:
-            rank = next((h[opp]["usageRank"] for h in holes.values() if opp in h), None)
-            rows.append({"opponent": opp, "usageRank": rank, "floors": floors})
+    if has_full:
+        all_opps = sorted({o for m, _has in full_map.values() for o in m})
+        for opp in all_opps:
+            floors = {lbl: (m.get(opp) or {}).get("grade") for lbl, (m, _has) in full_map.items()}
+            if len(set(floors.values())) > 1:
+                rank = next((m[opp]["usageRank"] for m, _has in full_map.values()
+                             if opp in m and m[opp].get("usageRank") is not None), None)
+                rows.append({"opponent": opp, "usageRank": rank, "floors": floors})
+    else:
+        for opp in sorted({o for h in holes.values() for o in h}):
+            floors = {lbl: (h.get(opp) or {}).get("grade") for lbl, h in holes.items()}
+            if len(set(floors.values())) > 1:
+                rank = next((h[opp]["usageRank"] for h in holes.values() if opp in h), None)
+                rows.append({"opponent": opp, "usageRank": rank, "floors": floors})
     rows.sort(key=lambda r: (r["usageRank"] if isinstance(r["usageRank"], int) else 10 ** 6, r["opponent"]))
     return {"labels": [c.label for _i, c in delivered], "teamFloorDifferences": rows,
             "holeCounts": {lbl: len(h) for lbl, h in holes.items()}, "topK": BUILDER_TOP_K}
@@ -846,21 +1128,210 @@ def _comparison(slate_out: dict, delivered: list[tuple[int, _Candidate]]) -> dic
 
 def _goal_floors(mentions: list[dict], slate_out: dict, delivered: list[tuple[int, _Candidate]], battery: set[str]) -> list[dict]:
     slated = slate_out.get("candidates") or []
+    full_map = {c.label: _opponent_floors(slated[i] if i < len(slated) else {}) for i, c in delivered}
     out = []
     for m in mentions:
         opp = next((n for n in (m["pokemon"], m["identity"]) if n in battery), None)
         entry: dict[str, Any] = {"pokemon": m["pokemon"], "inBattery": opp is not None, "intent": m.get("intent")}
         if "_answers" in m:
             entry["answerable"] = bool(m["_answers"])
+        if m.get("intent") == "include":
+            targets = {m["pokemon"], m["identity"]}
+            entry["onTeam"] = {
+                c.label: any(
+                    (_form_of(mon) in targets or str(mon.get("species") or "") in targets)
+                    for mon in c.members
+                )
+                for _i, c in delivered
+            }
         if opp:
-            entry["floors"] = {c.label: (_holes(slated[i] if i < len(slated) else {}).get(opp) or {}).get("grade")
-                               for i, c in delivered}
+            entry["floors"] = {c.label: (full_map[c.label][0].get(opp) or {}).get("grade")
+                               for _i, c in delivered}
         out.append(entry)
     return out
 
 
+def _verify_candidate_constraints(cand: _Candidate, sc: dict, ctx: dict, form: BuilderForm) -> list[str]:
+    """Independent post-slate hard-constraint & member-completeness verification (R0-3)."""
+    errors: list[str] = []
+    if len(cand.members) != 6 or any(not str(m.get("species") or "").strip() for m in cand.members):
+        errors.append("team must contain exactly 6 resolved members")
+        return errors
+    for m in cand.members:
+        sp = str(m.get("species") or "")
+        moves = [mv for mv in (m.get("moves") or []) if isinstance(mv, str) and mv.strip()]
+        if not moves:
+            errors.append(f"member missing moves: {sp}")
+        if not str(m.get("ability") or "").strip():
+            errors.append(f"member missing ability: {sp}")
+        if not str(m.get("nature") or "").strip():
+            errors.append(f"member missing nature: {sp}")
+        spread = m.get("spread") if isinstance(m.get("spread"), dict) else {}
+        if sum(int(spread.get(k) or 0) for k in _SP_KEYS) <= 0:
+            errors.append(f"member missing SP spread: {sp}")
+    actual_forms = {_form_of(m) for m in cand.members}
+    raw_species = {str(m.get("species") or "") for m in cand.members}
+    base_species = {_species_key(s) for s in raw_species}
+    held_items = {str(m.get("item") or "") for m in cand.members if m.get("item")}
+
+    for locked in ctx.get("locked") or []:
+        if locked not in actual_forms:
+            errors.append(f"locked member missing from final team: {locked}")
+    for avoided in ctx.get("avoid") or []:
+        if avoided in actual_forms or avoided in raw_species or (not avoided.startswith("Mega ") and avoided in base_species):
+            errors.append(f"avoided species present on final team: {avoided}")
+    for avoided_item in ctx.get("avoid_items") or []:
+        if avoided_item in held_items:
+            errors.append(f"avoided item held on final team: {avoided_item}")
+    if ctx.get("owned_only") and form.owned:
+        allowed_owned = set(form.owned) | set(_mega_forms(list(form.owned), form))
+        allowed_bases = {_species_key(s) for s in form.owned}
+        for m in cand.members:
+            sp = str(m.get("species") or "")
+            fm = _form_of(m)
+            if sp not in allowed_owned and fm not in allowed_owned and _species_key(sp) not in allowed_bases:
+                errors.append(f"member outside owned pool: {sp}")
+    posture = ctx.get("mega_posture") or "environment"
+    if posture != "environment" and isinstance(sc.get("mega_plan"), dict):
+        mc = int(sc["mega_plan"].get("registered_mega_count") or 0)
+        ok = (posture == "none" and mc == 0) or (posture == "single" and mc == 1) or (posture == "multi" and mc >= 2)
+        if not ok:
+            errors.append(f"registered Mega count {mc} violates explicit mega_posture={posture!r}")
+    return errors
+
+
+_FIX_REPLACE = re.compile(r"^[^:]+:\s*(?:item|ability)\s+(.+?)\s+->\s+(.+?)(?:\s+\(|$)")
+
+
+def _stale_fix_hits(cleaned: str, fixes: list[str]) -> list[str]:
+    """Detect when pre-sanitize prose still cites a replaced item/ability without the final value."""
+    hits: list[str] = []
+    for fix in fixes:
+        m = _FIX_REPLACE.match(str(fix or "").strip())
+        if not m:
+            continue
+        old_val, new_val = m.group(1).strip(), m.group(2).strip()
+        if not old_val or old_val == "None" or old_val == new_val:
+            continue
+        if re.search(rf"(?<![A-Za-z0-9]){re.escape(old_val)}(?![A-Za-z0-9])", cleaned) \
+                and not re.search(rf"(?<![A-Za-z0-9]){re.escape(new_val)}(?![A-Za-z0-9])", cleaned):
+            hits.append(f"rationale cites pre-fix value {old_val} replaced by {new_val}")
+    return hits
+
+
+def _rationale_authority(cand: _Candidate, sc: dict, assessment: dict,
+                         goal_floors: list[dict]) -> str:
+    """Serialize ONLY the final candidate team + same-run evaluated battery facts the rationale may cite.
+
+    Raw free-text user goals are deliberately excluded so unmet soft wishes (e.g. an unbuilt
+    'Build around Snorlax') never authorize the rationale to claim that species is on the team.
+    """
+    members_auth = [{
+        "species": m.get("species"),
+        "battle_form": _form_of(m),
+        "item": m.get("item"),
+        "ability": m.get("ability"),
+        "nature": m.get("nature"),
+        "moves": m.get("moves") or [],
+        "spread": m.get("spread") or {},
+    } for m in cand.members]
+    mr = sc.get("matchup_risk") if isinstance(sc.get("matchup_risk"), dict) else {}
+    cc = mr.get("check_coverage") if isinstance(mr.get("check_coverage"), dict) else {}
+    return json.dumps({
+        "team": members_auth,
+        "mega_plan": sc.get("mega_plan"),
+        "flags": sc.get("flags"),
+        "threats": assessment,
+        "holes": cc.get("holes") or [],
+        "by_opponent": cc.get("by_opponent") or [],
+        "contested": cc.get("contested") or [],
+        "goal_floors": [g for g in goal_floors if g.get("inBattery")],
+    }, ensure_ascii=False)
+
+
+def _deterministic_rationale(cand: _Candidate, sc: dict, assessment: dict, lang: str) -> str:
+    """Facts-only deterministic summary when model rationale is empty, ungrounded, or matchup was skipped."""
+    forms = [_form_of(m) for m in cand.members if m.get("species")]
+    names = ", ".join(forms)
+    mega_count = int((sc.get("mega_plan") or {}).get("registered_mega_count") or 0)
+    skipped = str(assessment.get("skipped") or "") if isinstance(assessment, dict) else ""
+    holes = _holes(sc)
+    worst = assessment.get("worst") if isinstance(assessment, dict) else None
+    worst_opp = worst.get("opponent") if isinstance(worst, dict) else None
+    if lang == "zh":
+        parts = [f"终稿阵容由 {names} 组成（登记 Mega 槽位 {mega_count} 个，已通过确定性合法性与约束校验）。"]
+        if skipped:
+            parts.append("本次静态对位电池未完成计算，对位风险暂为未知。")
+        elif holes:
+            parts.append(f"静态 Top-{BUILDER_TOP_K} 对位中存在 {len(holes)} 个 C0/C1 缺口。")
+        if worst_opp:
+            parts.append(f"确定性确一暴露最广的对手为 {worst_opp}。")
+        if cand.fixes:
+            parts.append(f"构建期间已应用 {len(cand.fixes)} 项确定性合法性修正。")
+        return "".join(parts)
+    if lang == "ja":
+        parts = [f"最終構築は {names} の6体で構成されています（登録メガ枠 {mega_count}、ルール・制約検証済み）。"]
+        if skipped:
+            parts.append("今回の静的対面チェックは未計算のため、対面リスクは不明です。")
+        elif holes:
+            parts.append(f"静的 Top-{BUILDER_TOP_K} 対面では C0/C1 の穴が {len(holes)} 件あります。")
+        if worst_opp:
+            parts.append(f"確定一発の露出が最も広い相手は {worst_opp} です。")
+        if cand.fixes:
+            parts.append(f"生成時に {len(cand.fixes)} 件の確定的修正を適用済みです。")
+        return "".join(parts)
+    parts = [f"Final validated roster: {names} ({mega_count} registered Mega slot(s))."]
+    if skipped:
+        parts.append("Static matchup battery was skipped; matchup risk is uncalculated.")
+    elif holes:
+        parts.append(f"Static Top-{BUILDER_TOP_K} checks show {len(holes)} C0/C1 hole(s).")
+    if worst_opp:
+        parts.append(f"Broadest guaranteed-OHKO exposure is against {worst_opp}.")
+    if cand.fixes:
+        parts.append(f"{len(cand.fixes)} deterministic legality fix(es) were applied.")
+    return " ".join(parts)
+
+
+def _audit_rationale(cand: _Candidate, sc: dict, assessment: dict, lang: str, known_ids: set,
+                     goal_floors: list[dict]) -> dict[str, Any]:
+    """Verify rationale strictly against final team + same-run battery; salvage or degrade."""
+    from . import qa
+
+    skipped = bool(isinstance(assessment, dict) and assessment.get("skipped"))
+    raw = cand.rationale or ""
+    if skipped:
+        fallback = _deterministic_rationale(cand, sc, assessment, lang)
+        return {"text": fallback, "passed": False, "degraded": True, "salvaged": False,
+                "gateCodes": ["matchup_skipped"], "gateDetail": [str(assessment.get("skipped"))]}
+    if not raw.strip():
+        fallback = _deterministic_rationale(cand, sc, assessment, lang)
+        return {"text": fallback, "passed": True, "degraded": False, "salvaged": False,
+                "gateCodes": [], "gateDetail": []}
+    cleaned = _clean_rationale(prose_gate.untranslate(raw), lang, known_ids)
+    authority = _rationale_authority(cand, sc, assessment, goal_floors)
+    found = prose_gate.problems(cleaned, lang, authority)
+    if qa._TOOL_MARKUP.search(cleaned):
+        found.append(("markup", "remove tool markup"))
+    for stale_msg in _stale_fix_hits(cleaned, cand.fixes):
+        found.append(("stale_fix", stale_msg))
+    if not found:
+        return {"text": cleaned, "passed": True, "degraded": False, "salvaged": False,
+                "gateCodes": [], "gateDetail": []}
+    codes = [c for c, _m in found]
+    details = [m for _c, m in found]
+    if set(codes) <= prose_gate.SALVAGEABLE:
+        salvaged, kept = prose_gate.salvage(cleaned, authority)
+        if kept > 0 and salvaged and not prose_gate.problems(salvaged, lang, authority) \
+                and not qa._TOOL_MARKUP.search(salvaged):
+            return {"text": salvaged, "passed": True, "degraded": False, "salvaged": True,
+                    "gateCodes": codes, "gateDetail": details}
+    fallback = _deterministic_rationale(cand, sc, assessment, lang)
+    return {"text": fallback, "passed": False, "degraded": True, "salvaged": False,
+            "gateCodes": codes, "gateDetail": details}
+
+
 def _prepare(pool: Any, form: BuilderForm, progress: Callable[..., None], deadline: float,
-             rng: random.Random | None = None) -> tuple[dict, list[str], dict, list[dict], dict]:
+             rng: random.Random | None = None, *, dedup_fetch: bool = False) -> tuple[dict, list[str], dict, list[dict], dict]:
     ctx, assumptions = make_context(form)
     progress("context", "running", None)
     progress("context", "done", {"safeDefaults": len(assumptions), "conflicts": 0})
@@ -877,7 +1348,7 @@ def _prepare(pool: Any, form: BuilderForm, progress: Callable[..., None], deadli
     progress("frame", "done", {"skeletons": len(skeletons), "coreSpecies": core_names[:8]},
              {"skeletons": [strip_provenance(prune(sk, **PRUNE_SKELETON)) for sk in skeletons[:6]]})
     progress("ground", "running", None)
-    grounding = _ground(pool, form, skeletons, deadline)
+    grounding = _ground(pool, form, skeletons, deadline, dedup_fetch=dedup_fetch)
     progress("ground", "done", {
         "detailSpecies": list(grounding["usage_details"].keys()),
         "megaOptions": [str(o.get("species")) for o in grounding["mega_options"]],
@@ -888,9 +1359,18 @@ def _prepare(pool: Any, form: BuilderForm, progress: Callable[..., None], deadli
     return ctx, assumptions, frame_out, skeletons, grounding
 
 
-def preview(pool: Any, form: BuilderForm, progress: Callable[..., None]) -> dict:
+def preview(pool: Any, form: BuilderForm, progress: Callable[..., None],
+            *, pipeline: str | None = None, dedup_fetch: bool | None = None,
+            snapshot_identity: dict[str, Any] | None = None) -> dict:
     deadline = time.monotonic() + BUILDER_DEADLINE_SECONDS
-    _ctx, _assumptions, _frame_out, skeletons, grounding = _prepare(pool, form, progress, deadline)
+    pipeline_cfg = resolve_builder_pipeline(pipeline=pipeline, dedup_fetch=dedup_fetch)
+    pinned_snapshot = dict(snapshot_identity) if isinstance(snapshot_identity, dict) else pinned_snapshot_identity()
+    if not _snapshot_is_valid(pinned_snapshot):
+        raise BuilderFailed("snapshot_unavailable")
+    _ctx, _assumptions, _frame_out, skeletons, grounding = _prepare(
+        pool, form, progress, deadline, dedup_fetch=pipeline_cfg["dedupFetch"],
+    )
+    _assert_snapshot_unchanged(pinned_snapshot)
     tier = {"anchor": "anchor", "core-partner": "core", "recurring-partner": "partner"}
     out = []
     for sk in skeletons[:3]:
@@ -906,10 +1386,20 @@ def preview(pool: Any, form: BuilderForm, progress: Callable[..., None]) -> dict
 
 
 def build(pool: Any, provider: LlmProvider, form: BuilderForm, progress: Callable[..., None],
-          projection_dir: Path | None = None, explain_provider: LlmProvider | None = None) -> dict:
+          projection_dir: Path | None = None, explain_provider: LlmProvider | None = None,
+          *, pipeline: str | None = None, dedup_fetch: bool | None = None,
+          snapshot_identity: dict[str, Any] | None = None) -> dict:
     deadline = time.monotonic() + BUILDER_DEADLINE_SECONDS
+    pipeline_cfg = resolve_builder_pipeline(pipeline=pipeline, dedup_fetch=dedup_fetch)
+    pinned_snapshot = dict(snapshot_identity) if isinstance(snapshot_identity, dict) else pinned_snapshot_identity()
+    if not _snapshot_is_valid(pinned_snapshot):
+        raise BuilderFailed("snapshot_unavailable")
     seed = form.seed if form.seed is not None else secrets.randbits(32)
-    ctx, assumptions, frame_out, skeletons, grounding = _prepare(pool, form, progress, deadline, random.Random(seed))
+    ctx, assumptions, frame_out, skeletons, grounding = _prepare(
+        pool, form, progress, deadline, random.Random(seed),
+        dedup_fetch=pipeline_cfg["dedupFetch"],
+    )
+    _assert_snapshot_unchanged(pinned_snapshot)
     assumptions = list(assumptions)
     goal_doc, mentions = _goal_facts(form, projection_dir)
     offered = skeletons[:OFFERED_FRAMES]
@@ -921,11 +1411,44 @@ def build(pool: Any, provider: LlmProvider, form: BuilderForm, progress: Callabl
         assumptions.append("drawn_frames")
     if seen:
         assumptions.append("varied_from_seen")
-    reasks = 0
-    on_frame = lambda lbl: f" Build on frame_id {frame_for[lbl]} unless hard constraints rule it out." if lbl in frame_for else ""  # noqa: E731
 
     progress("generate", "running", None)
     assembler = _Assembler(explain_provider or provider, deadline, thinking=explain_provider is not None)
+    try:
+        return _build_with_assembler(
+            pool, assembler, form, progress, deadline, seed, ctx, assumptions,
+            frame_out, skeletons, grounding, goal_doc, mentions, offered, frame_for, seen, room,
+            pipeline_cfg=pipeline_cfg, pinned_snapshot=pinned_snapshot,
+        )
+    except BuilderFailed as exc:
+        if assembler.tokens and not exc.tokens:
+            exc.tokens = assembler.tokens
+        exc.usage_known = bool(assembler.metrics.get("usageKnown", True))
+        raise
+    except Exception as exc:
+        if assembler.tokens and not getattr(exc, "tokens", 0):
+            try:
+                exc.tokens = assembler.tokens
+            except Exception:
+                pass
+        try:
+            exc.usage_known = bool(assembler.metrics.get("usageKnown", True))
+        except Exception:
+            pass
+        raise
+
+
+def _build_with_assembler(
+    pool: Any, assembler: _Assembler, form: BuilderForm, progress: Callable[..., None],
+    deadline: float, seed: int, ctx: dict, assumptions: list[str], frame_out: dict,
+    skeletons: list[dict], grounding: dict, goal_doc: dict | None, mentions: list[dict],
+    offered: list[dict], frame_for: dict[str, Any], seen: list[list[str]], room: bool,
+    *, pipeline_cfg: dict[str, Any] | None = None, pinned_snapshot: dict[str, Any] | None = None,
+) -> dict:
+    active_pipeline = pipeline_cfg or {"mode": "legacy", "dedupFetch": False}
+    dedup_meta_ranking_saved = False
+    reasks = 0
+    on_frame = lambda lbl: f" Build on frame_id {frame_for[lbl]} unless hard constraints rule it out." if lbl in frame_for else ""  # noqa: E731
     known_ids = {s.get("frame_id") for s in skeletons}
     model_sk = lambda s: {k: v for k, v in s.items() if k not in ("fallback", "confidence_reason")} if s.get("fallback") else s  # noqa: E731
     payload: dict[str, Any] = {
@@ -942,10 +1465,17 @@ def build(pool: Any, provider: LlmProvider, form: BuilderForm, progress: Callabl
         payload["goal"] = goal_doc
 
     cands: list[_Candidate] = []
+    requested_candidates = max(1, min(form.candidates, len(CANDIDATE_LABELS)))
+    dropped_reasons: list[dict[str, Any]] = []
 
     def settle(c: _Candidate) -> None:
         canonicalize_members(pool, c.members, deadline)
-        c.fixes = sanitize_members(pool, c.members, deadline) + _meet_mega_posture(c.members, ctx, grounding["mega_options"])
+        c.original_members = json.loads(json.dumps(c.members, ensure_ascii=False))
+        try:
+            san_fixes = sanitize_members(pool, c.members, deadline, ctx=ctx)
+        except TypeError:
+            san_fixes = sanitize_members(pool, c.members, deadline)
+        c.fixes = san_fixes + _meet_mega_posture(c.members, ctx, grounding["mega_options"])
 
     def vary(c: _Candidate) -> _Candidate:
         nonlocal reasks
@@ -968,18 +1498,22 @@ def build(pool: Any, provider: LlmProvider, form: BuilderForm, progress: Callabl
     cands.append(_Candidate("A", members, fid, rat, []))
     settle(cands[0])
     cands[0] = vary(cands[0])
-    for lbl in CANDIDATE_LABELS[1:max(1, min(form.candidates, len(CANDIDATE_LABELS)))]:
+    for lbl in CANDIDATE_LABELS[1:requested_candidates]:
         try:
             members, fid, rat = assembler.ask({"instruction": (
                 f"Assemble candidate {lbl}: a DIFFERENT team with at least two members differing from earlier candidates."
                 + on_frame(lbl) + " Same strict JSON shape.")})
         except BuilderFailed:
+            dropped_reasons.append({"label": lbl, "stage": "generate", "reason": "generation_failed"})
             break
         cand = _Candidate(lbl, members, fid, rat, [])
         settle(cand)
         cand = vary(cand)
-        if all(cand.content() != o.content() for o in cands):
+        dup = next((o.label for o in cands if cand.content() == o.content()), None)
+        if dup is None:
             cands.append(cand)
+        else:
+            dropped_reasons.append({"label": lbl, "stage": "generate", "reason": f"duplicate_of:{dup}"})
 
     def report_generate() -> None:
         fixes = [f"{c.label}: {f}" for c in cands for f in c.fixes]
@@ -990,58 +1524,99 @@ def build(pool: Any, provider: LlmProvider, form: BuilderForm, progress: Callabl
     report_generate()
     battery: set[str] = set()
     if mentions:
-        try:
-            rk = pool.request_json("meta", ["ranking", "--format", form.format, "--limit", str(BUILDER_TOP_K), "--output", "json"],
-                                   timeout=min(30.0, max(1.0, deadline - time.monotonic())))
-            battery = {str(r.get("pokemon_en") or r.get("name")) for r in (rk or {}).get("rows") or []
-                       if isinstance(r, dict) and (r.get("pokemon_en") or r.get("name"))}
-        except Exception:
-            battery = set()
+        cached_rows = grounding.get("_ranking_rows") if active_pipeline.get("dedupFetch") else None
+        if isinstance(cached_rows, list):
+            dedup_meta_ranking_saved = True
+            battery = {
+                str(r.get("pokemon_en") or r.get("name"))
+                for r in cached_rows[:BUILDER_TOP_K]
+                if isinstance(r, dict) and (r.get("pokemon_en") or r.get("name"))
+            }
+        else:
+            try:
+                rk = pool.request_json("meta", ["ranking", "--format", form.format, "--limit", str(BUILDER_TOP_K), "--output", "json"],
+                                       timeout=min(30.0, max(1.0, deadline - time.monotonic())))
+                battery = {str(r.get("pokemon_en") or r.get("name")) for r in (rk or {}).get("rows") or []
+                           if isinstance(r, dict) and (r.get("pokemon_en") or r.get("name"))}
+            except Exception:
+                battery = set()
 
+    enforce_no_verbatim = not form.owned or len(form.owned) > 6
     while True:
+        _assert_snapshot_unchanged(pinned_snapshot)
         bindings = []
         for c in cands:
-            if c.frame_id not in known_ids:
-                c.frame_id = skeletons[0].get("frame_id")
-            core_sp = {cc.get("species") for s in skeletons if s.get("frame_id") == c.frame_id for cc in (s.get("core_candidates") or [])}
+            core_sp = ({cc.get("species") for s in skeletons if s.get("frame_id") == c.frame_id
+                        for cc in (s.get("core_candidates") or [])}
+                       if c.frame_id in known_ids else set())
             bindings.append({"frame_id": c.frame_id, "off_meta": [], "off_meta_build": False,
                              "deviations": [{"species": m["species"], "reason": "usage fill"} for m in c.members if m["species"] not in core_sp]})
         slate_doc = {"context": ctx, "teams": [c.team_json(form.format) for c in cands], "frame_bindings": bindings}
         progress("evaluate", "running", None)
         slate_out = _op_result(_team_session(pool, [{"op": "slate-evaluate", "file": slate_doc, "top_k": BUILDER_TOP_K, "frame_output": frame_out}], deadline)[0])
+        _assert_snapshot_unchanged(pinned_snapshot)
         slated_list = slate_out.get("candidates") or []
         survivors_set = set(slate_out.get("survivors") or [])
         failing: dict[int, dict] = {}
         for i, c in enumerate(cands):
             sc = slated_list[i] if i < len(slated_list) and isinstance(slated_list[i], dict) else {}
             leg = sc.get("legality") or {}
-            if i not in survivors_set or leg.get("status") != "valid":
+            hard_errors = _verify_candidate_constraints(c, sc, ctx, form)
+            overlap = sc.get("library_overlap") if isinstance(sc.get("library_overlap"), dict) else None
+            verbatim_ids = list((overlap or {}).get("verbatim_ids") or [])
+            verbatim_fail = bool(enforce_no_verbatim and verbatim_ids)
+            if i not in survivors_set or leg.get("status") != "valid" or hard_errors or verbatim_fail:
                 elim = sc.get("eliminated") if isinstance(sc.get("eliminated"), dict) else {}
+                funnel_reasons = [str(r) for r in (elim.get("reasons") or []) if r]
+                funnel_reasons.extend(hard_errors)
+                if verbatim_fail:
+                    funnel_reasons.append(f"verbatim library copy ({', '.join(str(v) for v in verbatim_ids[:3])}) — vary the sets or members")
                 failing[i] = {"legality_errors": leg.get("errors") or [], "legality_status": leg.get("status"),
-                              "funnel_reasons": [str(r) for r in (elim.get("reasons") or []) if r],
+                              "funnel_reasons": funnel_reasons,
                               "constraint_satisfaction": sc.get("constraint_satisfaction"),
-                              "mega_registration": sc.get("mega_registration_assessment")}
-        mega_slate = slate_out.get("mega_registration_slate") or {}
-        if mega_slate.get("status") == "missing_modal_lane":
-            lane = next((i for i in (mega_slate.get("assessed_survivors") or list(survivors_set))
-                         if isinstance(i, int) and i < len(cands) and cands[i].repairs == 0), None)
-            if lane is not None:
-                failing[lane] = {**(failing.get(lane) or {}),
-                                 "mega_registration": (slated_list[lane] if lane < len(slated_list) else {}).get("mega_registration_assessment"),
-                                 "mega_registration_slate": mega_slate}
+                              "mega_registration": sc.get("mega_registration_assessment"),
+                              **({"library_overlap": overlap} if verbatim_fail else {})}
         repairable = [i for i in failing if cands[i].repairs == 0]
         if repairable:
+            repaired_any = False
             for i in repairable:
                 c = cands[i]
                 c.repairs += 1
-                c.members, c.frame_id, c.rationale = assembler.ask({
-                    "candidate": c.label, "problems": prune(failing[i], **PRUNE_PROBLEMS),
-                    "instruction": f"Candidate {c.label} FAILED deterministic validation. Fix every listed problem and return candidate {c.label} in strict JSON."})
+                try:
+                    c.members, c.frame_id, c.rationale = assembler.ask({
+                        "candidate": c.label, "problems": prune(failing[i], **PRUNE_PROBLEMS),
+                        "instruction": f"Candidate {c.label} FAILED deterministic validation. Fix every listed problem and return candidate {c.label} in strict JSON."})
+                except BuilderFailed as exc:
+                    failing[i].setdefault("funnel_reasons", []).append(f"repair_failed:{exc.code}")
+                    if exc.code == "deadline":
+                        break
+                    continue
                 settle(c)
-            report_generate()
-            continue
-        survivors = [i for i in range(len(cands)) if i not in failing]
-        if not survivors or mega_slate.get("status") == "missing_modal_lane":
+                repaired_any = True
+            if repaired_any:
+                report_generate()
+                continue
+        raw_survivors = [i for i in range(len(cands)) if i not in failing]
+        for i in range(len(cands)):
+            if i in failing:
+                dropped_reasons.append({
+                    "label": cands[i].label, "stage": "evaluate",
+                    "reasons": failing[i].get("funnel_reasons") or [str(failing[i].get("legality_status") or "invalid")],
+                })
+        # Post-repair deduplication: a repaired candidate that collapsed onto an earlier survivor is dropped.
+        survivors: list[int] = []
+        seen_contents: dict[str, str] = {}
+        for i in raw_survivors:
+            fp = cands[i].content()
+            if fp in seen_contents:
+                dropped_reasons.append({
+                    "label": cands[i].label, "stage": "dedup",
+                    "reason": f"duplicate_of:{seen_contents[fp]}",
+                })
+                continue
+            seen_contents[fp] = cands[i].label
+            survivors.append(i)
+        if not survivors:
             raise BuilderFailed("generation_failed", assembler.tokens)
         break
 
@@ -1050,49 +1625,104 @@ def build(pool: Any, provider: LlmProvider, form: BuilderForm, progress: Callabl
         "megaCount": int(((slated_list[survivors[0]] if survivors[0] < len(slated_list) else {}).get("mega_plan") or {}).get("registered_mega_count") or 0),
     })
     progress("audit", "running", None)
-    progress("audit", "done", None, {"checked": {"candidates": len(survivors)}, "violations": []})
 
     delivered = [(i, cands[i]) for i in survivors]
     candidate_assumptions = assumptions + ["compared_candidates" if len(delivered) > 1 else "single_candidate"]
     goal_floors = _goal_floors(mentions, slate_out, delivered, battery) if mentions else []
     comparison = _comparison(slate_out, delivered) if len(delivered) > 1 else None
     results = []
+    rationale_gates: list[list[str]] = []
+    rationale_gate_details: list[list[str]] = []
+    rationale_salvaged: list[str] = []
+    audit_violations: list[str] = []
+    any_rationale_degraded = False
     for idx, cand in delivered:
         sc = slated_list[idx] if idx < len(slated_list) and isinstance(slated_list[idx], dict) else {}
         leg = sc.get("legality") or {}
         mr = sc.get("matchup_risk") if isinstance(sc.get("matchup_risk"), dict) else {}
         assessment = grade_matchup_threats(mr, team_size=len([m for m in cand.members if m.get("species")]))
+        matchup_skipped = str(assessment.get("skipped") or "")
         threat_rows = [{"opponent": row["opponent"], "member": r["member"], "move": r["move"]}
                        for row in assessment["opponents"] for r in row["routes"]]
         worst = ({"opponent": assessment["opponents"][0]["opponent"],
                   "member": assessment["opponents"][0]["routes"][0]["member"],
                   "move": assessment["opponents"][0]["routes"][0]["move"]} if assessment["worst"] else None)
-        cleaned = _clean_rationale(prose_gate.untranslate(cand.rationale), form.lang, known_ids) if cand.rationale else ""
+        rat_audit = _audit_rationale(cand, sc, assessment, form.lang, known_ids, goal_floors)
+        if rat_audit["gateCodes"]:
+            rationale_gates.append(rat_audit["gateCodes"])
+            rationale_gate_details.append(rat_audit["gateDetail"])
+        if rat_audit["salvaged"]:
+            rationale_salvaged.append(cand.label)
+        if matchup_skipped:
+            audit_violations.append(f"{cand.label}:matchup_skipped")
+        if rat_audit["degraded"]:
+            any_rationale_degraded = True
+            non_skip_codes = [code for code in rat_audit["gateCodes"] if code != "matchup_skipped"]
+            if non_skip_codes:
+                audit_violations.append(f"{cand.label}:rationale_degraded:{','.join(non_skip_codes)}")
+        overlap = sc.get("library_overlap") if isinstance(sc.get("library_overlap"), dict) else None
+        from .. import mappers as _mappers
+        cand_slot_duty = _mappers.map_slot_duty((sc.get("selection") or {}).get("slot_duty"))
         results.append({
             "label": cand.label, "team": cand.team_json(form.format),
             "legality": {"status": str(leg.get("status") or "valid"), "confidence": leg.get("confidence")},
             "worstMatchup": worst, "threats": threat_rows[:5], "matchupThreats": assessment,
+            **({"matchupSkipped": matchup_skipped} if matchup_skipped else {}),
             "megaCount": int((sc.get("mega_plan") or {}).get("registered_mega_count") or 0),
+            **({"slotDuty": cand_slot_duty} if cand_slot_duty else {}),
             "repaired": cand.repairs > 0,
-            **({"rationale": cleaned} if cleaned else {}),
+            **({"rationale": rat_audit["text"]} if rat_audit["text"] else {}),
+            **({"rationaleDegraded": True} if rat_audit["degraded"] else {}),
+            **({"fixes": list(cand.fixes)} if cand.fixes else {}),
+            **({"libraryOverlap": overlap} if overlap else {}),
             **({"goalFor": cand.goal_for} if cand.goal_for else {}),
         })
+
+    checked_counts = {
+        "candidates": len(results),
+        "constraintsVerified": len(results),
+        "matchupEvaluated": sum(1 for r in results if not r.get("matchupSkipped")),
+        "rationaleChecked": sum(1 for _i, c in delivered if (c.rationale or "").strip()),
+        "rationaleDegraded": sum(1 for r in results if r.get("rationaleDegraded")),
+    }
+    audit_pass = len(audit_violations) == 0
+    progress("audit", "done", {"violations": len(audit_violations)},
+             {"checked": checked_counts, "violations": audit_violations})
+
     first = results[0]
     goal_out = {"text": goal_doc["text"], "floors": goal_floors} if goal_doc else None
     return {
         **{k: first[k] for k in ("team", "legality", "worstMatchup", "threats", "matchupThreats", "megaCount")},
+        **({"slotDuty": first["slotDuty"]} if first.get("slotDuty") else {}),
+        **({"matchupSkipped": first["matchupSkipped"]} if first.get("matchupSkipped") else {}),
         **({"rationale": first["rationale"]} if first.get("rationale") else {}),
+        **({"rationaleDegraded": True} if any_rationale_degraded else {}),
+        **({"fixes": first["fixes"]} if first.get("fixes") else {}),
+        **({"libraryOverlap": first["libraryOverlap"]} if first.get("libraryOverlap") else {}),
         **({"candidates": results} if len(results) > 1 else {}),
         **({"comparison": comparison} if comparison else {}),
         **({"goal": goal_out} if goal_out else {}),
-        "droppedCandidates": len(cands) - len(results),
-        "audit": {"pass": True, "checked": {"candidates": len(results)}},
+        "droppedCandidates": max(0, requested_candidates - len(results)),
+        **({"droppedReasons": dropped_reasons} if dropped_reasons else {}),
+        "audit": {"pass": audit_pass, "checked": checked_counts,
+                  **({"violations": audit_violations} if audit_violations else {})},
         "checkpointDecisions": 0,
         "assumptions": candidate_assumptions,
         "slateTopK": BUILDER_TOP_K,
         "repaired": any(c.repairs for _i, c in delivered),
         "tokens": assembler.tokens,
+        "requestedCandidates": requested_candidates,
+        "deliveredCandidates": len(results),
+        **({"rationaleGate": rationale_gates} if rationale_gates else {}),
+        **({"rationaleGateDetail": rationale_gate_details} if rationale_gate_details else {}),
+        **({"rationaleSalvaged": rationale_salvaged} if rationale_salvaged else {}),
         **assembler.metrics,
         "variation": {"seed": seed, "frames": {c.label: c.frame_id for _i, c in delivered},
                       "drawn": [s.get("frame_id") for s in offered], "reasks": reasks},
+        "pipeline": {
+            "mode": active_pipeline["mode"],
+            "dedupFetch": bool(active_pipeline.get("dedupFetch")),
+            "dedupMetaRankingSaved": dedup_meta_ranking_saved,
+            "snapshot": pinned_snapshot or {"season": None, "rule": None},
+        },
     }

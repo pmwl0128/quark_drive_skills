@@ -34,6 +34,7 @@ from rules import get_ruleset
 from battle_effects import ko_hits_from_pct
 from mega import effective_member_from_maps
 import checks
+import selection_duty
 import team_i18n as i18n
 import battle_scope
 
@@ -345,23 +346,26 @@ def matchup(team: dict[str, Any], top_k: list[dict[str, Any]], *, fmt: str | Non
     # display/ranking identity, so several rows can share one Pokemon.
     opponents: list[dict[str, Any]] = []
     preset_sets: dict[str, dict[str, Any]] = {}
+    _ROW_META_KEYS = ("row_source", "bucket_weight", "bucket_teams", "spread_source", "ko_route_reason")
     for row in top_k:
         name = row.get("pokemon_en") or row.get("pokemon") or row.get("slug")
         if not name:
             continue
-        builds = [row["stated_set"]] if row.get("stated_set") else []
+        row_meta = {k: row[k] for k in _ROW_META_KEYS if row.get(k) is not None}
+        builds = [row["stated_set"]] if row.get("stated_set") else row.get("form_sets", [])
         if not builds and variants_fn is not None:
             try:
                 builds = variants_fn(name, fmt) or []
             except Exception:
                 builds = []
+        row_rank = row.get("usage_rank") if row.get("usage_rank") is not None else row.get("rank")
         if not builds:
-            opponents.append({"rank": row.get("rank"), "name": name, "species": name})
+            opponents.append({"rank": row_rank, "name": name, "species": name, **row_meta})
             continue
         for v in builds:
             vid = v.get("variant_id") or name
-            opponents.append({"rank": row.get("rank"), "name": vid, "species": name,
-                              "is_modal": bool(v.get("is_modal"))})
+            opponents.append({"rank": row_rank, "name": vid, "species": name,
+                              "is_modal": bool(v.get("is_modal")), **row_meta})
             preset_sets[vid] = v
 
     # Two independent fetches: the dex facts (types + base Speed for members + opponents) and the
@@ -539,10 +543,13 @@ def matchup(team: dict[str, Any], top_k: list[dict[str, Any]], *, fmt: str | Non
     # --- assemble per (member, opponent) ---------------------------------------------------------
     any_modal = False
     grid: list[dict[str, Any]] = []
+    mega_slots: set[int] = set()
     for mi, m in enumerate(members):
         sp = m["species"]
         calc_member = effective_members[mi]
         calc_sp = calc_member["species"]
+        if calc_sp != sp or bool((facts.get(calc_sp) or {}).get("is_mega")) or calc_sp.startswith("Mega "):
+            mega_slots.add(mi)
         source_id = _stable_id("source", m, mi)
         my_types = types_of(calc_sp)
         my_base = base_spe(calc_sp)
@@ -580,7 +587,8 @@ def matchup(team: dict[str, Any], top_k: list[dict[str, Any]], *, fmt: str | Non
                 "opponent_coverage": (s or {}).get("coverage"),
                 "opponent_cluster": (s or {}).get("cluster"),
                 **({"opponent_source": s.get("source"), "opponent_coverage_basis": s.get("coverage_basis")}
-                   if s and s.get("source") == "stated" else {}),
+                   if s and s.get("source") and (s.get("source") == "stated" or str(s.get("source")).startswith("field_pool")) else {}),
+                **{k: o[k] for k in _ROW_META_KEYS if o.get(k) is not None},
                 "opponent_run_form": (runform(on)
                                       if runform(on) not in (on, o.get("species")) else None),
                 "set_confidence": (s or {}).get("confidence") if s else None,
@@ -640,10 +648,14 @@ def matchup(team: dict[str, Any], top_k: list[dict[str, Any]], *, fmt: str | Non
             cells.append(cell)
         # Coverage counts ONLY opponents whose speed comes from a real meta set; a no-set opponent's
         # speed is unknown and its neutral-0-SP stand-in must not count as 'outspept' (audit 2026-06-24).
+        # Exclude KO-routed appendix cells from the primary Top-K speed coverage denominator.
+        has_primary_cells = any(c.get("row_source") != "ko_routed" for c in cells)
         opp_lines = [{"species": c["opponent"], "speed": c["speed"]["opponent"],
                       "coverage": c.get("opponent_coverage"),
                       "is_modal": c.get("opponent_is_modal", True)}
-                     for c in cells if c["speed"]["opponent_speed_basis"] == "modal"]
+                     for c in cells
+                     if c["speed"]["opponent_speed_basis"] == "modal"
+                     and (not has_primary_cells or c.get("row_source") != "ko_routed")]
         total_sp = sum(int(v or 0) for v in (m.get("spread") or {}).values())
         coverage = _speed_coverage(my_speed, my_base, my_spe_sp, calc_member.get("nature"),
                                    calc_member.get("item"),
@@ -656,7 +668,9 @@ def matchup(team: dict[str, Any], top_k: list[dict[str, Any]], *, fmt: str | Non
                      "base_speed": my_base, "speed": my_speed, "types": my_types,
                      "speed_coverage": coverage, "cells": cells})
 
-    ranked_species = len({o.get("species") or o["name"] for o in opponents})
+    primary_opps = [o for o in opponents if o.get("row_source") != "ko_routed"]
+    ko_routed_opps = [o for o in opponents if o.get("row_source") == "ko_routed"]
+    ranked_species = len({o.get("species") or o["name"] for o in (primary_opps or opponents)})
     notes = [
         f"{fmt}: each member vs {len(opponents)} retained builds across the top {ranked_species} "
         "most-used Pokemon (meta usage ranking). "
@@ -728,12 +742,48 @@ def matchup(team: dict[str, Any], top_k: list[dict[str, Any]], *, fmt: str | Non
     # `top_k` stays the requested opponent SPECIES count — the scope the caller asked for. With
     # builds expanded there are more columns than species, and reporting that as top_k would make
     # the response contradict the request.
+    # Roadmap §7.4 A: KO-routed appendix rows are summarized separately and NEVER alter global
+    # Top-K grade counts, holes, or pass/fail thresholds.
+    if damage_fn is not None and ko_routed_opps and primary_opps:
+        primary_grid = [{**row, "cells": [c for c in row.get("cells", []) if c.get("row_source") != "ko_routed"]} for row in grid]
+        routed_grid = [{**row, "cells": [c for c in row.get("cells", []) if c.get("row_source") == "ko_routed"]} for row in grid]
+        check_cov = checks.coverage_summary(primary_grid)
+        routed_cov = checks.coverage_summary(routed_grid)
+        routed_meta: dict[str, dict[str, Any]] = {}
+        for o in ko_routed_opps:
+            sp_key = str(o.get("species") or o["name"])
+            if sp_key not in routed_meta and o.get("ko_route_reason"):
+                routed_meta[sp_key] = o["ko_route_reason"]
+        for r in routed_cov.get("by_opponent") or []:
+            if r.get("opponent") in routed_meta:
+                r["ko_route_reason"] = routed_meta[r["opponent"]]
+        check_cov["ko_routed"] = {
+            "species_count": len(routed_cov.get("by_opponent") or []),
+            "by_opponent": routed_cov.get("by_opponent") or [],
+            "holes": routed_cov.get("holes") or [],
+            "grade_distribution": routed_cov.get("grade_distribution") or {"C2": 0, "C1": 0, "C0": 0},
+            "note": "KO-routed appendix outside global Top-K; excluded from global Top-K counts and gate thresholds.",
+        }
+    else:
+        check_cov = checks.coverage_summary(grid) if damage_fn is not None else None
+    if check_cov is not None:
+        duty_grid = (
+            [{**row, "cells": [c for c in row.get("cells", []) if c.get("row_source") != "ko_routed"]} for row in grid]
+            if (ko_routed_opps and primary_opps)
+            else grid
+        )
+        check_cov["slot_duty"] = selection_duty.slot_check_duty(
+            duty_grid,
+            pick_size=4 if fmt == "double" else 3,
+            check_coverage=check_cov,
+            mega_slots=mega_slots,
+        )
     return {"kind": "matchup", "format": fmt, "top_k": ranked_species,
             "source_count": len(members), "target_count": len(opponents), "view": "full",
             **({"conditions": field} if field else {}),
             "members": grid,
             "opponent_sets": opp_sets,
-            "check_coverage": checks.coverage_summary(grid) if damage_fn is not None else None,
+            "check_coverage": check_cov,
             "calculation": {"requested": len(requests), "returned": returned_calcs,
                             "failed": failed_calcs},
             "coverage": {"cells_total": cells_total, "cells_with_offense": cells_with_offense,
@@ -805,7 +855,7 @@ def project_matchup(result: dict[str, Any], view: str = "full") -> dict[str, Any
                 "opponent_run_form": cell.get("opponent_run_form"),
                 "opponent_coverage": cell.get("opponent_coverage"),
                 "opponent_cluster": cell.get("opponent_cluster"),
-                **{k: cell[k] for k in ("opponent_source", "opponent_coverage_basis") if k in cell},
+                **{k: cell[k] for k in ("opponent_source", "opponent_coverage_basis", "row_source", "bucket_weight", "bucket_teams", "spread_source", "ko_route_reason") if k in cell},
                 "set_confidence": cell.get("set_confidence"),
                 "speed": cell.get("speed"),
                 "defense_type": {

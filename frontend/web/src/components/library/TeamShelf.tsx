@@ -24,7 +24,7 @@ import {
   type LibraryState,
 } from "../../lib/library/repo.ts";
 import { useLibraryWorkspace } from "../../lib/library/workspace.tsx";
-import { stashCalcTeams, stashMatchupFill, teamToCalcMembers } from "../../lib/team.ts";
+import { stashCalcTeams, stashMatchupFill, stashTuneFill, teamToCalcMembers } from "../../lib/team.ts";
 import { useRuntime } from "../../runtime/context.tsx";
 import { TeamCard } from "../team/TeamCard.tsx";
 import { BoxRecordEditDialog } from "./BoxRecordEditDialog.tsx";
@@ -290,6 +290,14 @@ export function TeamShelf({ state, maxSlots, onDiagnose }: {
                         <button type="button" className="second-btn" onClick={() => onDiagnose(doc)}>
                           {t("builder.sendDiagnose")}
                         </button>
+                      )}
+                      {can("team.tune") && (
+                        <HintButton hint={t("team.sendTuneHint")} onClick={() => {
+                          stashTuneFill({ team: doc, label: label.text });
+                          navigate("/calc?tab=tune");
+                        }}>
+                          {t("team.sendTune")}
+                        </HintButton>
                       )}
                       {can("calc.damage") && (
                         <HintButton hint={t("team.sendCalcHint")} onClick={() => {

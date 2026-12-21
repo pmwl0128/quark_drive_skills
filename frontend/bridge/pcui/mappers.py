@@ -27,6 +27,25 @@ import champdex as _dex  # noqa: E402
 # so the team scripts dir joins the path the same way the dex one does. Imported lazily (only the
 # matchup endpoint needs it) so an unrelated skill layout change never breaks bridge startup.
 _TEAM_SCRIPTS = SKILLS_ROOT / "pokemon-champions-team/scripts"
+_META_SCRIPTS = SKILLS_ROOT / "pokemon-champions-meta/scripts"
+
+
+def _ko_insights_mod():
+    if str(_META_SCRIPTS) not in sys.path:
+        sys.path.insert(0, str(_META_SCRIPTS))
+    try:
+        import ko_insights
+    except ModuleNotFoundError:
+        return None
+    return ko_insights
+
+
+def build_ko_index(doc: dict, usage_rank: dict[str, int] | None = None) -> dict | None:
+    """Pre-index a full KO store once per format for O(1) bidirectional insight mapping."""
+    mod = _ko_insights_mod()
+    if mod is None:
+        return None
+    return mod.build_ko_index(doc, usage_rank)
 
 
 class MappingError(RuntimeError):
@@ -326,7 +345,109 @@ def _ko_move_panel(entries: list | None) -> list | None:
     return out
 
 
-def map_ko(doc: dict, row: dict, usage_rank: dict[str, int]) -> dict:
+def _safe_move_named(name_zh_or_en: str | None, name_ja: str | None) -> dict:
+    """Resolve a KO move entry to canonical English + trilingual names without failing on edge gaps."""
+    for probe in (name_ja, name_zh_or_en):
+        if not probe:
+            continue
+        canon = _dex.resolve(_conn(), "move", probe)
+        if canon:
+            row = _dex_row("moves", canon)
+            if row:
+                return named(canon, row["display_name"], row["display_name_ja"])
+            return named(canon, name_zh_or_en, name_ja)
+    fallback = str(name_zh_or_en or name_ja or "")
+    return named(fallback, name_zh_or_en, name_ja)
+
+
+def _map_ko_relation(rel: dict, ko_index: dict | None = None) -> dict:
+    sp_en = str(rel.get("species") or rel.get("name_en") or "")
+    dex_row = _dex_row("pokemon", sp_en) if sp_en else None
+    slug = str(rel.get("slug") or "").strip()
+    if not slug and ko_index is not None and sp_en:
+        hit = (ko_index.get("by_en") or {}).get(sp_en.casefold())
+        if isinstance(hit, dict) and hit.get("slug"):
+            slug = str(hit["slug"])
+    if not slug and sp_en:
+        slug = slugify(sp_en)
+    out = {
+        **named(sp_en, rel.get("name_zh") or (dex_row["display_name"] if dex_row else None),
+                rel.get("name_ja") or (dex_row["display_name_ja"] if dex_row else None)),
+        "slug": slug,
+        "key": f"pokemon:{slug}" if slug else None,
+        "nationalDex": rel.get("national_dex"),
+        "usageRank": rel.get("usage_rank"),
+        "koTargetsPos": rel.get("ko_targets_pos"),
+        "koedByPos": rel.get("koed_by_pos"),
+        "reverseTargetsPos": rel.get("reverse_targets_pos"),
+        "reverseKoedByPos": rel.get("reverse_koed_by_pos"),
+        "reverseSourceForm": rel.get("reverse_source_form"),
+        "exposureGapOut": rel.get("exposure_gap_out"),
+        "exposureGapIn": rel.get("exposure_gap_in"),
+        "reciprocalTop5": bool(rel.get("reciprocal_top5")),
+        "formCollapsed": bool(rel.get("form_collapsed")),
+        "relationTags": list(rel.get("relation_tags") or []),
+    }
+    return {k: v for k, v in out.items() if v is not None or k in (
+        "usageRank", "koTargetsPos", "koedByPos", "reverseTargetsPos", "reverseKoedByPos",
+        "exposureGapOut", "exposureGapIn",
+    )}
+
+
+def _map_death_profile(dp: dict | None) -> dict | None:
+    if not isinstance(dp, dict):
+        return None
+    if not dp.get("available"):
+        return {
+            "available": False,
+            "reason": dp.get("reason"),
+            "note": dp.get("note"),
+        }
+    return {
+        "available": True,
+        "physicalPctRaw": dp.get("physical_pct_raw"),
+        "specialPctRaw": dp.get("special_pct_raw"),
+        "otherPctRaw": dp.get("other_pct_raw"),
+        "coverageSumPct": dp.get("coverage_sum_pct"),
+        "physicalShare": dp.get("physical_share"),
+        "specialShare": dp.get("special_share"),
+        "topTypes": [
+            {"type": type_name(tp.get("type")), "pctSum": tp.get("pct_sum"), "moveCount": tp.get("move_count")}
+            for tp in (dp.get("top_types") or [])
+        ],
+        "topMoves": [
+            {
+                **_safe_move_named(mv.get("name_zh") or mv.get("name"), mv.get("name_ja")),
+                "percentage": mv.get("percentage"),
+                "type": type_name(mv.get("type")),
+                "category": type_name(mv.get("category")),
+            }
+            for mv in (dp.get("top_moves") or [])
+        ],
+        "note": dp.get("note"),
+    }
+
+
+def map_ko_insights(doc: dict, row: dict, usage_rank: dict[str, int], *, ko_index: dict | None = None) -> dict | None:
+    mod = _ko_insights_mod()
+    if mod is None:
+        return None
+    idx = ko_index if ko_index is not None else mod.build_ko_index(doc, usage_rank)
+    raw = mod.analyze_species_ko(doc, row, usage_rank, ko_index=idx)
+    return {
+        "schemaVersion": raw["schema_version"],
+        "opponentDepth": raw["opponent_depth"],
+        "overrepresentedThreats": [_map_ko_relation(r, idx) for r in raw["overrepresented_threats"]],
+        "asymmetricUnfavorable": [_map_ko_relation(r, idx) for r in raw["asymmetric_unfavorable"]],
+        "asymmetricFavorable": [_map_ko_relation(r, idx) for r in raw["asymmetric_favorable"]],
+        "mutualExchanges": [_map_ko_relation(r, idx) for r in raw["mutual_exchanges"]],
+        "highExposureBaseline": [_map_ko_relation(r, idx) for r in raw["high_exposure_baseline"]],
+        "deathProfile": _map_death_profile(raw.get("death_profile")),
+        "boundaryNote": raw["boundary_note"],
+    }
+
+
+def map_ko(doc: dict, row: dict, usage_rank: dict[str, int], *, ko_index: dict | None = None) -> dict:
     """One shipped KO row -> MetaKoDto. `doc` is the file (season/rule/format/coverage/updated_at),
     `row` the pokemon's entry, `usage_rank` an English-canonical -> rank map for the SAME format."""
     cov = doc.get("coverage") or {}
@@ -384,6 +505,10 @@ def map_ko(doc: dict, row: dict, usage_rank: dict[str, int]) -> dict:
     snapshot = (doc.get("snapshot") or {}).get("id")
     if snapshot is not None:
         out["snapshotId"] = int(snapshot)
+    if doc.get("rows"):
+        ins = map_ko_insights(doc, row, usage_rank, ko_index=ko_index)
+        if ins is not None:
+            out["insights"] = ins
     return out
 
 
@@ -976,6 +1101,80 @@ def _incomplete_members(rows) -> list:
             for r in (rows or []) if isinstance(r, dict) and r.get("species")]
 
 
+def map_slot_duty(raw: dict | None) -> dict | None:
+    """Map skill `slot_duty` (snake_case) into the camelCase SlotDutyDto shared across surfaces."""
+    if not isinstance(raw, dict) or not isinstance(raw.get("members"), list):
+        return None
+    un = raw.get("unassessed") if isinstance(raw.get("unassessed"), dict) else {}
+    mb = raw.get("mega_boundary") if isinstance(raw.get("mega_boundary"), dict) else None
+    members = []
+    for m in raw.get("members") or []:
+        if not isinstance(m, dict):
+            continue
+        members.append({
+            "slot": int(m.get("slot") or 0),
+            "species": str(m.get("species") or ""),
+            "runForm": m.get("run_form"),
+            "opponentsConsidered": int(m.get("opponents_considered") or 0),
+            "essentialCount": int(m.get("essential_count") or 0),
+            "essentialOpponents": _str_list(m.get("essential_opponents")),
+            "eligibleCount": int(m.get("eligible_count") or 0),
+            "eligibleOpponents": _str_list(m.get("eligible_opponents")),
+            "unassigned": bool(m.get("unassigned")),
+        })
+    out: dict = {
+        "pickSize": int(raw.get("pick_size") or 0),
+        "opponentsTotal": int(raw.get("opponents_total") or 0),
+        "opponentsConsidered": int(raw.get("opponents_considered") or 0),
+        "members": members,
+        "unassessed": {
+            "allC0": _str_list(un.get("all_c0")),
+            "incomplete": _str_list(un.get("incomplete")),
+            "megaConflict": _str_list(un.get("mega_conflict")),
+            "pickSizeInsufficient": _str_list(un.get("pick_size_insufficient")),
+        },
+    }
+    if mb is not None:
+        out["megaBoundary"] = {
+            "maxActiveMegas": int(mb.get("max_active_megas") or 1),
+            "megaSlots": [int(s) for s in (mb.get("mega_slots") or []) if isinstance(s, int)],
+        }
+    return out
+
+
+def map_slot_duty_compare(raw: dict | None) -> dict | None:
+    """Map skill `compare_slot_duty` output into SlotDutyCompareDto."""
+    if not isinstance(raw, dict) or not isinstance(raw.get("slot_deltas"), list):
+        return None
+    deltas = []
+    for d in raw.get("slot_deltas") or []:
+        if not isinstance(d, dict):
+            continue
+        deltas.append({
+            "slot": int(d.get("slot") or 0),
+            "beforeSpecies": d.get("before_species"),
+            "afterSpecies": d.get("after_species"),
+            "essentialBefore": int(d.get("essential_before") or 0),
+            "essentialAfter": int(d.get("essential_after") or 0),
+            "essentialGained": _str_list(d.get("essential_gained")),
+            "essentialLost": _str_list(d.get("essential_lost")),
+            "eligibleBefore": int(d.get("eligible_before") or 0),
+            "eligibleAfter": int(d.get("eligible_after") or 0),
+            "eligibleGained": _str_list(d.get("eligible_gained")),
+            "eligibleLost": _str_list(d.get("eligible_lost")),
+            "unassignedBefore": bool(d.get("unassigned_before")),
+            "unassignedAfter": bool(d.get("unassigned_after")),
+            "weakEssentialGained": _str_list(d.get("weak_essential_gained")),
+            "weakEligibleGained": _str_list(d.get("weak_eligible_gained")),
+        })
+    return {
+        "comparableOpponents": int(raw.get("comparable_opponents") or 0),
+        "uncomparedOpponents": _str_list(raw.get("uncompared_opponents")),
+        "weakOpponentsAnchor": _str_list(raw.get("weak_opponents_anchor")),
+        "slotDeltas": deltas,
+    }
+
+
 def map_diagnose_report(team: dict, validate_raw: dict, diagnose_raw: dict) -> dict:
     """validate + diagnose(all) -> DiagnoseReportDto: the disclosure-safe per-aspect facts
     the diagnose page renders. Species names stay English canonical (the SPA localizes)."""
@@ -1080,9 +1279,96 @@ def map_diagnose_report(team: dict, validate_raw: dict, diagnose_raw: dict) -> d
             "calculationComplete": bool(o.get("calculation_complete")),
             "cells": cells_by_opp.get(o.get("opponent"), []),
         })
+    slot_duty = map_slot_duty((cc_raw.get("check_coverage") or {}).get("slot_duty"))
+    cc_inner = cc_raw.get("check_coverage") or {}
+    ko_routed_raw = cc_inner.get("ko_routed")
+    ko_routed = None
+    if isinstance(ko_routed_raw, dict) and ko_routed_raw.get("by_opponent"):
+        routed_rows = []
+        for o in ko_routed_raw.get("by_opponent") or []:
+            if not isinstance(o, dict) or not o.get("opponent"):
+                continue
+            rr = o.get("ko_route_reason") if isinstance(o.get("ko_route_reason"), dict) else {}
+            witnesses = [str(s) for s in ((o.get("observed_floor") or {}).get("witness_variant_ids") or [])]
+            routed_rows.append({
+                "opponent": str(o["opponent"]),
+                "usageRank": o.get("usage_rank"),
+                "observedFloor": (o.get("observed_floor") or {}).get("grade"),
+                "witnessVariantIds": witnesses,
+                "calculationComplete": bool(o.get("calculation_complete")),
+                "triggeredBy": [str(x) for x in (rr.get("triggered_by") or [])],
+                "minKoedByPos": rr.get("min_koed_by_pos"),
+                "maxExposureGap": rr.get("max_exposure_gap"),
+            })
+        if routed_rows:
+            ko_routed = {
+                "speciesCount": len(routed_rows),
+                "byOpponent": routed_rows,
+                "note": str(ko_routed_raw.get("note") or ""),
+            }
+    ko_divs_raw = cc_inner.get("ko_check_divergences")
+    ko_divs = None
+    if isinstance(ko_divs_raw, list) and ko_divs_raw:
+        ko_divs = [
+            {
+                "opponent": str(d.get("opponent") or ""),
+                "usageRank": d.get("usage_rank"),
+                "staticFloor": str(d.get("static_floor") or "C2"),
+                "affectedMembers": [
+                    {
+                        "member": str(am.get("member") or ""),
+                        "koedByPos": am.get("koed_by_pos"),
+                        "reverseTargetsPos": am.get("reverse_targets_pos"),
+                        "exposureGapIn": am.get("exposure_gap_in"),
+                        "relationTags": [str(tg) for tg in (am.get("relation_tags") or [])],
+                    }
+                    for am in (d.get("affected_members") or []) if isinstance(am, dict)
+                ],
+                "note": str(d.get("note") or ""),
+            }
+            for d in ko_divs_raw if isinstance(d, dict) and d.get("opponent")
+        ]
     checks = {"topK": int(cc_raw.get("top_k") or 0) or len(by_opp),
               "confidence": str(cc_raw.get("confidence") or ""),
-              "byOpponent": by_opp} if by_opp else None
+              "byOpponent": by_opp,
+              **({"slotDuty": slot_duty} if slot_duty else {}),
+              **({"koRouted": ko_routed} if ko_routed else {}),
+              **({"koCheckDivergences": ko_divs} if ko_divs else {})} if by_opp else None
+
+    dp_raw = diagnose_raw.get("observed_death_profile")
+    observed_death_profile = None
+    if isinstance(dp_raw, dict) and dp_raw.get("available"):
+        observed_death_profile = {
+            "season": dp_raw.get("season"),
+            "format": dp_raw.get("format"),
+            "membersWithData": int(dp_raw.get("members_with_data") or 0),
+            "membersTotal": int(dp_raw.get("members_total") or 0),
+            "physicalShare": dp_raw.get("physical_share"),
+            "specialShare": dp_raw.get("special_share"),
+            "sharedFatalMoves": [
+                {
+                    **_safe_move_named(m.get("name_zh") or m.get("move"), m.get("name_ja")),
+                    "type": type_name(m.get("type")),
+                    "category": type_name(m.get("category")),
+                    "memberCount": int(m.get("member_count") or 0),
+                    "avgPct": m.get("avg_pct"),
+                    "exposedMembers": [
+                        {"species": str(em.get("species") or ""), "percentage": em.get("percentage")}
+                        for em in (m.get("exposed_members") or []) if isinstance(em, dict)
+                    ],
+                }
+                for m in (dp_raw.get("shared_fatal_moves") or []) if isinstance(m, dict)
+            ],
+            "sharedFatalTypes": [
+                {
+                    "type": type_name(tp.get("type")),
+                    "memberCount": int(tp.get("member_count") or 0),
+                    "teamAvgPct": tp.get("team_avg_pct"),
+                }
+                for tp in (dp_raw.get("shared_fatal_types") or []) if isinstance(tp, dict)
+            ],
+            "note": str(dp_raw.get("note") or ""),
+        }
     issues = []
     for msg in validate_raw.get("messages") or []:
         if not isinstance(msg, dict) or not isinstance(msg.get("code"), str):
@@ -1126,6 +1412,7 @@ def map_diagnose_report(team: dict, validate_raw: dict, diagnose_raw: dict) -> d
                   "incompleteMembers": _incomplete_members(roles.get("incomplete_members")),
                   **({"attentionCalibration": calibration} if calibration else {})},
         **({"checks": checks} if checks else {}),
+        **({"observedDeathProfile": observed_death_profile} if observed_death_profile else {}),
     }
 
 
@@ -1345,3 +1632,20 @@ def top_meta_docs(fmt: str, meta_data, season: str, rule: str) -> dict | None:
     names = sorted(set(season_doc["species"]) | set(rule_doc["species"]))
     return {"season": season_doc, "rule": rule_doc, "high": high_doc, "slug_of": slug_of,
             "by_slug": {slug_of(n): n for n in names}}
+
+
+def build_field_buckets_dto(fmt: str, rule: str | None = None, *, max_teams: int = 10) -> dict:
+    """Build sanitized, frequency-weighted built-in field buckets for static projection & local bridge."""
+    if str(_TEAM_SCRIPTS) not in sys.path:
+        sys.path.insert(0, str(_TEAM_SCRIPTS))
+    try:
+        import field_pool as _field_pool
+    except ModuleNotFoundError:
+        return {"schemaVersion": 1, "format": fmt, "rule": rule, "buckets": []}
+    bucket = _field_pool.build_builtin_bucket(fmt, rule=rule, max_teams=max_teams)
+    return {
+        "schemaVersion": 1,
+        "format": fmt,
+        "rule": rule,
+        "buckets": [bucket],
+    }

@@ -8,7 +8,7 @@ import "../styles.assist.css";
 import "../components/library/styles.team-import.css";
 import type { DiagnoseReportDto, DiagnosisChangeCardDto, FormatId } from "@pokemon-champions/protocol";
 import { DEFAULT_DIAGNOSIS_CHANGES, DIAGNOSIS_CHANGE_FIELDS, DIAGNOSE_GOAL_MAX_CHARS, DIAGNOSE_TEXT_MAX_CHARS, DiagnoseReportDtoSchema } from "@pokemon-champions/protocol";
-import { lazy, useEffect, useMemo, useState, type CSSProperties } from "react";
+import { lazy, useEffect, useMemo, useRef, useState, type CSSProperties } from "react";
 import { IconCheck, IconChevronUp, IconFileText, IconPencil, IconRefresh, IconShieldCheck, IconSparkles, IconSwords } from "@tabler/icons-react";
 import { FormatTabs } from "../components/FormatTabs.tsx";
 import { TeamImageImport } from "../components/library/TeamImageImport.tsx";
@@ -20,9 +20,9 @@ import { formatTeamPlainText, readTeamMembers } from "../lib/team.ts";
 import { HttpError } from "../runtime/adapter.ts";
 import { useRuntime } from "../runtime/context.tsx";
 import { useTransferT } from "../lib/library/transferMessages.ts";
-import { useLibraryDrop, useLibraryReceiver, useLibrarySource } from "../lib/library/workspace.tsx";
+import { useLibraryDrop, useLibraryReceiver, useLibrarySource, useLibraryWorkspace } from "../lib/library/workspace.tsx";
 import { toTeamDoc } from "../lib/teamDoc.ts";
-import { isDiagnoseTextFill } from "../lib/diagnoseHandoff.ts";
+import { isDiagnoseStructuredFill, isDiagnoseTextFill } from "../lib/diagnoseHandoff.ts";
 import { deleteRecord, finishRecord, isCutOff, readResult, readSelected, resumeRecord, saveSelected, snapshotOf, startRecord, updateRecord, useAssistRecords, type AssistRecord } from "../lib/runRecords.ts";
 import { clearFollowupDraft, Followups } from "./assist/diagnose/Followups.tsx";
 import { Elapsed, FreshnessNote, RecordStrip, ResultBoundary } from "./assist/Workspace.tsx";
@@ -296,12 +296,28 @@ export function DiagnoseTab({ active, fill, onConsumeFill }: {
   // A hand-off only fills the editable form. The visitor may change sets, format,
   // AI-reading mode, or thinking mode before consciously spending a diagnosis allowance.
   const takeTeam = (team: unknown) => {
-    setGoal("");
-    setLockedSlots([]);
-    if (isDiagnoseTextFill(team)) {
+    if (isDiagnoseStructuredFill(team)) {
+      const targetFormat = team.format === "double" || team.format === "single"
+        ? team.format
+        : (team.team as { format?: string } | null)?.format === "double" ? "double" : "single";
+      const memberCount = readTeamMembers(team.team).length;
+      const maxSlot = Math.min(6, memberCount || 6);
+      const validLocks = Array.from(new Set(
+        (team.lockedSlots ?? []).filter((slot) => Number.isInteger(slot) && slot >= 0 && slot < maxSlot),
+      )).sort((a, b) => a - b);
+      setFormat(targetFormat);
+      setText(JSON.stringify(team.team, null, 1));
+      setGoal((team.goal ?? "").slice(0, DIAGNOSE_GOAL_MAX_CHARS));
+      setLockedSlots(validLocks);
+      setAllowedChanges(team.allowedChanges?.length ? [...team.allowedChanges] : [...DEFAULT_DIAGNOSIS_CHANGES]);
+    } else if (isDiagnoseTextFill(team)) {
+      setGoal("");
+      setLockedSlots([]);
       setText(team.text);
       if (team.format === "single" || team.format === "double") setFormat(team.format);
     } else {
+      setGoal("");
+      setLockedSlots([]);
       setFormat((team as { format?: string }).format === "double" ? "double" : "single");
       setText(JSON.stringify(team, null, 1));
     }
@@ -317,12 +333,47 @@ export function DiagnoseTab({ active, fill, onConsumeFill }: {
   }, [fill]);
 
   // The library workspace (design §2.4), while this tab is the one on screen: a saved team goes
-  // into the form, and the team a report was made for can be kept.
+  // into the form, and either the diagnosed team or a verified change-card proposal for the
+  // CURRENT report/analysis can be saved as a new team (scoped to prevent stale-candidate leakage).
   const bt = useTransferT();
+  const { requestSave } = useLibraryWorkspace("requestSave");
+  const pendingCandidateRef = useRef<{
+    recordId: string;
+    analysisId: string;
+    verificationId: string;
+    doc: NonNullable<ReturnType<typeof toTeamDoc>>;
+  } | null>(null);
+  const [pendingCandidateMeta, setPendingCandidateMeta] = useState<{
+    recordId: string; analysisId: string; verificationId: string;
+  } | null>(null);
+  const currentAnalysisId = report?.analysis?.id ?? null;
+  useEffect(() => {
+    pendingCandidateRef.current = null;
+    setPendingCandidateMeta(null);
+  }, [current?.id, currentAnalysisId]);
   useLibraryReceiver(active ? { id: "diagnose-team", kind: "team", label: bt("transfer.diagnose.team"),
     receive: ({ doc }) => { takeTeam(doc); return { ok: true }; } } : null);
   useLibrarySource(active && report && current ? { id: "diagnose-keep", origin: "diagnose", kind: "team",
     label: bt("transfer.diagnose.save"), read: () => toTeamDoc(report.team, current.input.format) } : null);
+  const candidateSourceValid = Boolean(
+    active && current && currentAnalysisId && pendingCandidateMeta
+    && pendingCandidateMeta.recordId === current.id
+    && pendingCandidateMeta.analysisId === currentAnalysisId,
+  );
+  useLibrarySource(candidateSourceValid ? {
+    id: "diagnose-candidate-keep",
+    origin: "diagnose",
+    kind: "team",
+    label: `${bt("transfer.diagnose.save")} (${t("diag.changeCard.saveAs")})`,
+    read: () => {
+      const pending = pendingCandidateRef.current;
+      if (!pending || !current || !currentAnalysisId
+        || pending.recordId !== current.id || pending.analysisId !== currentAnalysisId) {
+        return null;
+      }
+      return pending.doc;
+    },
+  } : null);
   const drop = useLibraryDrop(["diagnose-team"]);
 
   const edit = (record: AssistRecord<DiagnoseInput>) => {
@@ -349,6 +400,26 @@ export function DiagnoseTab({ active, fill, onConsumeFill }: {
     setHandoffReady(true);
     setComposing(true);
     requestAnimationFrame(() => document.getElementById("diag-text")?.focus());
+  };
+
+  const saveCandidate = (card: DiagnosisChangeCardDto) => {
+    const analysisId = report?.analysis?.id;
+    if (!current || !analysisId || card.status !== "tested" || card.legality.status !== "valid"
+      || card.analysisId !== analysisId) return;
+    const doc = toTeamDoc(card.candidateTeam, current.input.format);
+    if (!doc) return;
+    pendingCandidateRef.current = {
+      recordId: current.id,
+      analysisId,
+      verificationId: card.verificationId,
+      doc,
+    };
+    setPendingCandidateMeta({
+      recordId: current.id,
+      analysisId,
+      verificationId: card.verificationId,
+    });
+    requestSave("diagnose-candidate-keep");
   };
 
   const followup = async (question: string, useThinking: boolean, testChange: boolean) => {
@@ -422,9 +493,12 @@ export function DiagnoseTab({ active, fill, onConsumeFill }: {
       <>
         <FreshnessNote record={current} formats={[current.input.format]} action={
           <button type="button" className="aw-fresh-act" onClick={() => void run(current.input)}>{t("diag.rerun")}</button>} />
-        <ResultBoundary><Report report={report} onAdopt={running ? undefined : adopt} /></ResultBoundary>
+        <ResultBoundary><Report report={report} onAdopt={running ? undefined : adopt}
+          onSaveCandidate={saveCandidate}
+          recordId={current.id} snapshot={current.snapshot} saveSource="diagnose-keep" /></ResultBoundary>
         <ResultBoundary><Followups key={current.id} recordId={current.id} report={report} busy={running} canAsk={canExplain && report.analysis?.status === "ready"}
-          quota={quota} thinkingUnavailable={thinkingUnavailable} onAsk={followup} onAdopt={running ? undefined : adopt} /></ResultBoundary>
+          quota={quota} thinkingUnavailable={thinkingUnavailable} onAsk={followup} onAdopt={running ? undefined : adopt}
+          onSaveCandidate={saveCandidate} /></ResultBoundary>
       </>
     );
   })();
@@ -475,7 +549,7 @@ export function DiagnoseTab({ active, fill, onConsumeFill }: {
           <TeamImageImport
             format={format}
             replaceCurrent={Boolean(text.trim())}
-            onPick={(doc) => takeTeam({ text: formatTeamPlainText(doc), format })}
+            onPick={(doc) => takeTeam({ handoff: "text", text: formatTeamPlainText(doc), format })}
           />
           <div className="builder-field" {...drop}>
             <label htmlFor="diag-text">{t(canTeamCode ? "diag.text" : "diag.textNoCode")}</label>
