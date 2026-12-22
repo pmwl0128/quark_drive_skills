@@ -9,7 +9,7 @@ import type { FormatId, TeamDoc } from "@pokemon-champions/protocol";
 import { useState } from "react";
 import { GameImage } from "../GameImage.tsx";
 import { Modal } from "../Modal.tsx";
-import { SegmentedControl } from "../SegmentedControl.tsx";
+import { SegmentedControl, segmentedPanelId, segmentedTabId } from "../SegmentedControl.tsx";
 import { useToast } from "../Toast.tsx";
 import { useDexByName, useDexIndex, useItems, useNatures } from "../../hooks.ts";
 import { displayName, useLang } from "../../i18n.ts";
@@ -25,6 +25,7 @@ import { parsePokepaste } from "../../lib/pokepaste.ts";
 import { teamCodeFromText } from "../../lib/teamCode.ts";
 import { toTeamDoc, toTeamMember } from "../../lib/teamDoc.ts";
 import { useRuntime } from "../../runtime/context.tsx";
+import { useTeamCodeLookup } from "../../lib/teamCodeLookup.ts";
 import { fill, useLibraryT } from "./messages.ts";
 import { useTeamLabel } from "./shared.tsx";
 import { TeamImageImport } from "./TeamImageImport.tsx";
@@ -53,7 +54,7 @@ export function PasteDialog({ state, target, onSaved, onClose }: {
   const t = useLibraryT();
   const { lang } = useLang();
   const { adapter, can } = useRuntime();
-  const canTeamCode = can("team.code");
+  const canTeamCode = useTeamCodeLookup();
   const toast = useToast();
   const names = useNameMaps();
   const snapshot = useLibrarySnapshot();
@@ -63,6 +64,8 @@ export function PasteDialog({ state, target, onSaved, onClose }: {
   const dexByName = useDexByName();
   const teamLabel = useTeamLabel(dexByName, lang);
   const teamMode = target.mode === "team";
+  const canOcr = teamMode && can("team.ocr");
+  const [source, setSource] = useState<"text" | "image">("text");
   const [text, setText] = useState("");
   const [format, setFormat] = useState<FormatId>(teamMode ? target.format : "single");
   const [slot, setSlot] = useState<number | null>(teamMode ? target.slot ?? null : null);
@@ -169,18 +172,21 @@ export function PasteDialog({ state, target, onSaved, onClose }: {
     }
   };
 
+  const activeSource: "text" | "image" = canOcr ? source : "text";
   const footer = !reading ? (
     <>
       <button type="button" className="second-btn" onClick={onClose}>{t("lib.cancel")}</button>
-      <button type="button" className="primary-btn" disabled={busy || !vocabReady || !text.trim()}
-              onClick={() => void read()}>
-        {busy ? t("lib.paste.reading") : t("lib.paste.read")}
-      </button>
+      {activeSource === "text" && (
+        <button type="button" className="primary-btn" disabled={busy || !vocabReady || !text.trim()}
+                onClick={() => void read()}>
+          {busy ? t("lib.paste.reading") : t("lib.paste.read")}
+        </button>
+      )}
     </>
   ) : (
     <>
       <button type="button" className="second-btn" onClick={() => setReading(null)}>
-        {t("lib.paste.edit")}
+        {t(activeSource === "image" ? "lib.paste.reimport" : "lib.paste.edit")}
       </button>
       {found > 0 && !teamMode && (
         <button type="button" className="primary-btn" disabled={busy || free === 0} onClick={() => void saveToBox()}>
@@ -201,33 +207,51 @@ export function PasteDialog({ state, target, onSaved, onClose }: {
            className="lib-dialog" footer={footer}>
       {!reading ? (
         <div className="lib-form">
-          <p className="muted lib-dialog-hint">
-            {t("lib.paste.hint")}{!teamMode && <> {t("lib.box.fromTextHint")}</>}
-          </p>
-          {teamMode && (
+          {teamMode ? (
             <>
-              <div className="lib-form-row">
-                <label>
-                  <span>{t("lib.formatPick")}</span>
-                  <SegmentedControl kind="radio" value={format} className="seg" ariaLabel={t("lib.formatPick")}
-                    onChange={(next) => { setFormat(next); setSlot(null); }}
-                    items={(["single", "double"] as const).map((id) => ({ id, label: t(`format.${id}`), disabled: busy }))} />
-                </label>
-                <label className="grow">
-                  <span>{t("lib.field.name")}</span>
-                  <input value={name} maxLength={80} placeholder={t("lib.field.namePlaceholder")}
-                         onChange={(event) => setName(event.target.value)} />
-                </label>
+              <div className="lib-paste-head">
+                {canOcr && (
+                  <SegmentedControl kind="tabs" idBase="lib-paste-source" value={activeSource}
+                    onChange={(next) => { if (!busy) setSource(next); }}
+                    ariaLabel={t("lib.paste.source")} className="seg lib-paste-source" items={[
+                      { id: "text", label: t("lib.paste.source.text") },
+                      { id: "image", label: t("lib.paste.source.image") },
+                    ]} />
+                )}
+                <SegmentedControl kind="radio" value={format} className="seg lib-paste-format" ariaLabel={t("lib.formatPick")}
+                  onChange={(next) => { setFormat(next); setSlot(null); }}
+                  items={(["single", "double"] as const).map((id) => ({ id, label: t(`format.${id}`), disabled: busy }))} />
               </div>
-              <TeamImageImport format={format} onPick={loadOcrTeam} />
+              <label className="lib-field-inline">
+                <span>{t("lib.field.name")}</span>
+                <input value={name} maxLength={80} placeholder={t("lib.field.namePlaceholder")}
+                       onChange={(event) => setName(event.target.value)} />
+              </label>
+              <div className="lib-paste-body"
+                   role={canOcr ? "tabpanel" : undefined}
+                   id={canOcr ? segmentedPanelId("lib-paste-source", activeSource) : undefined}
+                   aria-labelledby={canOcr ? segmentedTabId("lib-paste-source", activeSource) : undefined}>
+                {activeSource === "text" ? (
+                  <textarea className="lib-paste-text" rows={9} value={text} autoFocus spellCheck={false} disabled={busy}
+                            aria-label={t("lib.paste.text")}
+                            onChange={(event) => setText(event.target.value)}
+                            placeholder={t("lib.paste.textHint")} />
+                ) : (
+                  <TeamImageImport format={format} onPick={loadOcrTeam} />
+                )}
+              </div>
+            </>
+          ) : (
+            <>
+              <p className="muted lib-dialog-hint">
+                {t("lib.paste.textHint")} {t("lib.box.fromTextHint")}
+              </p>
+              <textarea className="lib-paste-text" rows={10} value={text} autoFocus spellCheck={false} disabled={busy}
+                        aria-label={t("lib.paste.text")}
+                        onChange={(event) => setText(event.target.value)}
+                        placeholder={t("lib.paste.textHint")} />
             </>
           )}
-          <label>
-            <span>{t("lib.paste.text")}</span>
-            <textarea className="lib-paste-text" rows={12} value={text} autoFocus spellCheck={false} disabled={busy}
-                      onChange={(event) => setText(event.target.value)}
-                      placeholder={t("lib.paste.hint")} />
-          </label>
         </div>
       ) : (
         <div className="lib-reading">
@@ -266,12 +290,12 @@ export function PasteDialog({ state, target, onSaved, onClose }: {
             <>
               <div className="lib-form">
                 <div className="lib-form-row">
-                  <label>
+                  <div className="lib-field">
                     <span>{t("lib.formatPick")}</span>
                     <SegmentedControl kind="radio" value={format} className="seg" ariaLabel={t("lib.formatPick")}
                       onChange={(next) => { setFormat(next); setSlot(null); }}
                       items={(["single", "double"] as const).map((id) => ({ id, label: t(`format.${id}`), disabled: busy }))} />
-                  </label>
+                  </div>
                   <label className="grow">
                     <span>{t("lib.field.name")}</span>
                     <input value={name} maxLength={80} placeholder={t("lib.field.namePlaceholder")}

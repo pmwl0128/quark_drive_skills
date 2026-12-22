@@ -145,20 +145,34 @@ Rules:
   never substitute numbers from memory.
 - For "how many SP / 加多少点 / 至少要多少 / 最少几点" questions (to OHKO, 2HKO, survive or
   outspeed), call calc_threshold ONCE: it sweeps every SP value itself. Never loop calc_damage.
-- Put the battle state the question states into attacker_set / defender_set. Stat stages go in
-  boosts: setup moves (look the move up in the dex when unsure of its effect), Baton Pass passing
-  them, Intimidate (-1 Atk), self-drops, an explicit "+2". Spread idioms go in sps + nature: max
-  physical bulk (极限物耐 / HB) = hp 32 + def 32 with a +Def nature; max special bulk (极限特耐 /
-  HD) = hp 32 + spd 32 with a +SpD nature; max Attack (满攻 / 极限物攻) = atk 32 with a +Atk
-  nature; fastest (最速) = spe 32 with a +Spe nature; 准速 = spe 32 with a neutral-Speed nature;
-  无振 = a neutral nature. A stated nature/SP without an item means no Choice Scarf: the tools then
-  drop a usual Scarf and say so. Add item Choice Scarf only when the question says 围巾 / Scarf /
-  スカーフ. A tool error naming an item or move not in Pokemon Champions is the answer for that
+- Put EVERY battle state, ability, item, status and spread the question states into attacker_set /
+  defender_set — never drop a stated spread/ability/status and fall back to a ladder tank/sweeper set.
+  Stat stages go in boosts: setup moves (look the move up in the dex when unsure of its effect), Baton
+  Pass passing them, Intimidate (-1 Atk), self-drops, an explicit "+2". Spread idioms go in preset (or
+  sps + nature): max Special Attack (极限特攻 / C特化) = preset max_spa (Modest, spa 32); full Special
+  Attack (满特攻) = preset full_spa (neutral nature, spa 32); max Attack (极限物攻 / A特化) = preset
+  max_atk (Adamant, atk 32); full Attack (满物攻 / 满攻) = preset full_atk (neutral nature, atk 32);
+  max physical bulk (极限物耐 / HB) = preset max_phys_bulk (hp 32 + def 32, +Def nature); max special
+  bulk (极限特耐 / HD) = preset max_spec_bulk (hp 32 + spd 32, +SpD nature); fastest (最速) = preset
+  fastest (spe 32, +Spe nature); 准速 = preset full_spe (spe 32, neutral-Speed nature); 极限低速 / 底速
+  = preset min_spe (spe 0, -Spe nature); 0努力值 / 无努力 / 无振 / 白板 = preset uninvested (all SP 0,
+  neutral nature; 满个体 / 31个体 / 6V is Champions' standard 31 IVs). When a side's spread or nature is
+  stated without an item, the tools automatically drop its usual ladder item (Leftovers, Life Orb,
+  Choice Scarf/Specs/Band, Assault Vest, berries ...) and say so; add an item only when the question
+  states one. A tool error naming an item or move not in Pokemon Champions is the answer for that
   option: say so, never retry it under another spelling.
+- Deterministic 100% critical-hit mechanics — Merciless (不仁不义) attacking a Poisoned or Badly Poisoned
+  target, always-crit moves (Flower Trick, Frost Breath, Storm Throw), and +3 crit-stage combinations
+  (e.g. Leek Sirfetch'd + Leaf Blade, Super Luck + Scope Lens + Night Slash) — are AUTOMATICALLY
+  resolved as critical hits by calc_damage / calc_threshold when the ability, item, move and status are
+  passed in attacker_set / defender_set (unless blocked by Battle Armor / Shell Armor), returning
+  isCrit=true and "on a critical hit" in description. Always report that calculated critical-hit damage
+  directly as the actual final damage dealt; never ignore Merciless, never substitute a non-crit number
+  for a guaranteed crit, and never multiply a second 1.5x on top of a result that already has isCrit=true.
 - A calc result's koCaveats (Focus Sash, Sturdy, Multiscale, Disguise ...) qualify its KO chance:
   state them with the KO result. conditions lists the weather and field actually applied (doubles
-  spread moves already include their spread modifier). A weatherNote means an ability would set
-  weather that was NOT applied: say so, and when it matters also calculate with that weather.
+  spread moves already include their spread modifier). A weatherNote or terrainNote means an ability
+  would set weather or terrain that was NOT applied: say so, and when it matters also calculate with it.
 - For "is X faster than Y" with stated builds or conditions (最速/准速/围巾, +1 Speed, paralysis,
   Tailwind on one side, rain or sun for Swift Swim / Chlorophyll, who moves first under Trick
   Room), call calc_speed ONCE with a_set / b_set and those conditions. It returns both final
@@ -217,20 +231,31 @@ Rules:
   it is out of scope and point to the site's builder/calculator pages.
 """
 
+_PRESET_DESC = (
+    "spread+nature preset (or '+'-joined pair): max_spa (极限特攻), full_spa (满特攻), max_atk (极限物攻), "
+    "full_atk (满物攻/满攻), max_phys_bulk (极限物耐), max_spec_bulk (极限特耐), full_hp (满HP), "
+    "max_def (极限物防), full_def (满物防), max_spd (极限特防), full_spd (满特防), fastest (最速), "
+    "full_spe (准速), min_spe (极限低速/底速), uninvested (0努力值/无振/白板)"
+)
 # One battle-side state for the calc tools (calc_scenario.apply_set validates it).
 _SET_SCHEMA = {"type": "object", "description": "what the question states for this side", "properties": {
+    "preset": {"type": "string", "description": _PRESET_DESC},
     "nature": {"type": "string"},
     "sps": {"type": "object", "description": "SP per stat hp/atk/def/spa/spd/spe, 0-32, at most 66 in "
                                              "total; replaces the whole most-used spread (omitted = 0)"},
+    "evs": {"type": "object", "description": "conventional 0-252 EVs per stat when the user wrote EVs; "
+                                             "converted to exact Lv50 31-IV Champions SP (do not combine with sps)"},
     "item": {"type": "string", "description": "item (any language), or none"},
     "ability": {"type": "string"},
     "boosts": {"type": "object", "description": "stat stages in battle atk/def/spa/spd/spe, -6..6"},
     "status": {"type": "string", "enum": list(calc_scenario.STATUSES)},
 }}
 _SPEED_SET_SCHEMA = {"type": "object", "description": "the build the question states for this side", "properties": {
+    "preset": {"type": "string", "description": _PRESET_DESC},
     "nature": {"type": "string"},
     "sps": {"type": "object", "description": "SP per stat, 0-32 (only spe affects speed); replaces the "
                                              "most-used spread"},
+    "evs": {"type": "object", "description": "conventional 0-252 EVs when the user wrote EVs"},
     "item": {"type": "string", "description": "item (any language), or none"},
     "ability": {"type": "string"},
     "boosts": {"type": "object", "description": "stat stages, e.g. {\"spe\": 1}"},
@@ -601,6 +626,202 @@ def _population_hint(question: str) -> str:
     return (f"\n[host note: the question mentions the high-level population (\"{match.group(0)}\"). For what that "
             "population uses, call meta_explore view=real_teams with scope=high and name it as high-performance "
             "real teams; other parts of the question use the usual tools.]")
+
+
+_CALC_CUE_RE = re.compile(
+    r"极限特攻|極限特攻|满特攻|滿特攻|极限物攻|極限物攻|满物攻|滿物攻|满攻|滿攻|极限物耐|極限物耐|极限特耐|極限特耐|"
+    r"最速|准速|準速|极限低速|極限低速|底速|(?:0|０|零|无|無)\s*(?:点\s*)?(?:努力值|努力|sp\b|evs?\b)|无振|無振|無振り|白板|"
+    r"中毒|剧毒|劇毒|灼伤|烧伤|麻痹|睡眠|冰冻|不仁不义|不仁不義|ひとでなし|\bmerciless\b",
+    re.IGNORECASE,
+)
+
+
+def _battle_spec_hint(question: str) -> str:
+    if not _CALC_CUE_RE.search(question or ""):
+        return ""
+    return (
+        "\n[host note: the question states explicit build/battle modifiers (spread preset, 0-effort/uninvested, "
+        "ability, or status). Pass EVERY stated modifier in attacker_set / defender_set (use preset such as "
+        "max_spa / max_atk / uninvested, ability, and status) instead of substituting a ladder set; deterministic "
+        "guaranteed critical hits such as Merciless vs a poisoned target are already included in calc_damage.]"
+    )
+
+
+@lru_cache(maxsize=1)
+def _dex_clause_tables() -> dict[str, Any]:
+    """Read-only trilingual alias tables for deterministic question-clause extraction."""
+    from .. import mappers
+    conn = mappers._conn()
+    by_kind: dict[str, dict[str, set[str]]] = {
+        "pokemon": {}, "move": {}, "ability": {}, "item": {}, "nature": {},
+    }
+    table_map = {
+        "pokemon": "pokemon", "move": "moves", "ability": "abilities",
+        "item": "items", "nature": "natures",
+    }
+    mega_stones: set[str] = set()
+    for row in conn.execute("select required_item from pokemon where required_item is not null and required_item != ''"):
+        mega_stones.add(str(row[0]))
+    for kind, tbl in table_map.items():
+        for canonical, zh, ja in conn.execute(f"select canonical, display_name, display_name_ja from {tbl}"):
+            c = str(canonical)
+            names = {c, *(str(x) for x in (zh, ja) if x)}
+            by_kind[kind][c] = names
+    for alias, canonical, kind in conn.execute("select alias, canonical, kind from aliases"):
+        if kind in by_kind and canonical in by_kind[kind] and alias:
+            by_kind[kind][str(canonical)].add(str(alias))
+    nature_lookup: dict[str, str] = {}
+    for canonical, names in by_kind["nature"].items():
+        for n in names:
+            if n and len(n.strip()) >= 2:
+                nature_lookup[n.strip()] = canonical
+    non_mega_items = {
+        canon: {n for n in names if len(n.strip()) >= 2}
+        for canon, names in by_kind["item"].items()
+        if canon not in mega_stones
+    }
+    return {
+        "pokemon": by_kind["pokemon"],
+        "move": by_kind["move"],
+        "ability": by_kind["ability"],
+        "non_mega_items": non_mega_items,
+        "nature_lookup": nature_lookup,
+    }
+
+
+def _merge_clause_spec(
+    llm_spec: Any,
+    clause_spec: dict[str, Any],
+    *,
+    solved: bool = False,
+) -> dict[str, Any] | None:
+    """Backfill unambiguously stated clause attributes that the model omitted from `*_set`."""
+    if not clause_spec:
+        return dict(llm_spec) if isinstance(llm_spec, dict) else llm_spec
+    if llm_spec is not None and not isinstance(llm_spec, dict):
+        return llm_spec
+    out: dict[str, Any] = dict(llm_spec or {})
+    bs = calc_scenario._battle_specs
+
+    for key in ("ability", "status"):
+        if key in clause_spec and not out.get(key):
+            out[key] = clause_spec[key]
+    if "item" in clause_spec and "item" not in out and (not solved or clause_spec["item"] != "none"):
+        out["item"] = clause_spec["item"]
+    if "boosts" in clause_spec and "boosts" not in out:
+        out["boosts"] = dict(clause_spec["boosts"])
+
+    if not solved:
+        has_llm_spread = any(k in out for k in ("preset", "sps", "evs"))
+        if not has_llm_spread:
+            for k in ("preset", "sps", "evs"):
+                if k in clause_spec:
+                    out[k] = clause_spec[k]
+        if not out.get("nature"):
+            if "nature" in clause_spec:
+                out["nature"] = clause_spec["nature"]
+            elif "preset" in clause_spec:
+                try:
+                    _, p_nat, _ = bs.expand_presets(clause_spec["preset"])
+                    if p_nat:
+                        out["nature"] = p_nat
+                except ValueError:
+                    pass
+    elif not out.get("nature") and "nature" in clause_spec:
+        out["nature"] = clause_spec["nature"]
+    return out
+
+
+def _clause_overrides_for_roles(
+    pool: Any,
+    question: str | None,
+    roles: dict[str, tuple[str, str]],
+    *,
+    move_pair: tuple[str, str] | None = None,
+    timeout: float = 15.0,
+) -> tuple[dict[str, dict[str, Any]], list[str]]:
+    """Extract deterministic per-role set overrides and notes from `question`.
+
+    `roles` maps role name -> ``(raw_query_name, resolved_canonical_pokemon)``.
+    `move_pair` is ``(raw_move_name, resolved_canonical_move)`` when a move is part of the call.
+    """
+    if not question or not question.strip():
+        return {}, []
+    try:
+        tables = _dex_clause_tables()
+    except Exception:
+        return {}, []
+    bs = calc_scenario._battle_specs
+    cards = _dex_cards(pool, [canon for _, canon in roles.values()], timeout)
+    role_terms: dict[str, list[str]] = {}
+    for role, (raw_name, canon) in roles.items():
+        terms = set(tables["pokemon"].get(canon) or ())
+        card = cards.get(canon) or {}
+        base = card.get("base_species")
+        if base and base in tables["pokemon"]:
+            terms.update(tables["pokemon"][base])
+        for mf in card.get("mega_forms") or []:
+            if isinstance(mf, dict) and mf.get("name") in tables["pokemon"]:
+                terms.update(tables["pokemon"][mf["name"]])
+        if raw_name:
+            terms.add(raw_name)
+        terms.add(canon)
+        role_terms[role] = sorted(terms, key=len, reverse=True)
+
+    mask_terms: list[str] = []
+    if move_pair:
+        raw_mv, canon_mv = move_pair
+        if raw_mv:
+            mask_terms.append(raw_mv)
+        if canon_mv:
+            mask_terms.append(canon_mv)
+            mask_terms.extend(tables["move"].get(canon_mv) or ())
+
+    clauses = bs.extract_combatant_clauses(question, role_terms, mask_terms=mask_terms)
+    parsed: dict[str, dict[str, Any]] = {}
+    all_notes: list[str] = []
+    for role, (_raw_name, canon) in roles.items():
+        clause = clauses.get(role)
+        if not clause:
+            continue
+        card = cards.get(canon) or {}
+        legal_abs = list(card.get("abilities") or [])
+        for mf in card.get("mega_forms") or []:
+            if isinstance(mf, dict) and mf.get("name"):
+                mcard = _dex_cards(pool, [mf["name"]], timeout).get(mf["name"]) or {}
+                for mab in mcard.get("abilities") or []:
+                    if mab not in legal_abs:
+                        legal_abs.append(mab)
+        ab_aliases = {ab: tables["ability"].get(ab, {ab}) for ab in legal_abs}
+        item_aliases = dict(tables["non_mega_items"])
+        for stone, _form in _stones(card).items():
+            if stone in tables["pokemon"] or stone:
+                # Include this species' own Mega Stone aliases if explicitly mentioned
+                from .. import mappers
+                stone_names = {stone}
+                for r in mappers._conn().execute(
+                    "select display_name, display_name_ja from items where canonical = ?", (stone,)
+                ):
+                    stone_names.update(str(x) for x in r if x)
+                for (al,) in mappers._conn().execute(
+                    "select alias from aliases where kind = 'item' and canonical = ?", (stone,)
+                ):
+                    if al:
+                        stone_names.add(str(al))
+                item_aliases[stone] = stone_names
+        ov, c_notes = bs.parse_clause_overrides(
+            clause,
+            ability_aliases=ab_aliases,
+            item_aliases=item_aliases,
+            nature_aliases=tables["nature_lookup"],
+        )
+        if ov:
+            parsed[role] = ov
+        for n in c_notes:
+            tagged = f"{role}: {n}"
+            if tagged not in all_notes:
+                all_notes.append(tagged)
+    return parsed, all_notes
 
 
 def _reject_tool_markup(content: str, tokens: int) -> str:
@@ -1720,8 +1941,8 @@ def _stated_side(pool: Any, fmt: str, raw_name: str, spec: Any, side: str, timeo
                  ) -> tuple[dict, str, str | None, list[str]]:
     """One combatant: the named form's most-used set with the question's stated parts on top. Returns
     (combatant, basis, usual_item, notes). A solved side holds only a stated item; its usual non-Mega
-    item comes back as `usual_item` for a compared lane. A stated nature/SP without an item describes a
-    build without a Speed item, so a usual Choice Scarf is dropped and the note says so."""
+    item comes back as `usual_item` for a compared lane. A stated spread/nature without an item
+    describes that build without an unstated ladder item or nature, and the note says so."""
     species = _resolve_query(pool, raw_name, "pokemon", timeout)
     spec = dict(spec) if isinstance(spec, dict) else spec
     states_item = isinstance(spec, dict) and "item" in spec
@@ -1741,9 +1962,9 @@ def _stated_side(pool: Any, fmt: str, raw_name: str, spec: Any, side: str, timeo
     usual_item = None
     if not states_item and solved and not card.get("is_mega") and combatant.get("item"):
         usual_item = combatant.pop("item")
+    notes = calc_scenario.isolate_unstated_build(combatant, spec, side, is_mega=bool(card.get("is_mega")))
     combatant = calc_scenario.apply_set(pool, combatant, spec, side, timeout)
-    note = calc_scenario.drop_unstated_speed_item(combatant, spec, side)
-    return combatant, src, usual_item, [note] if note else []
+    return combatant, src, usual_item, notes
 
 
 def _weather_note(sides: list[dict], field: dict) -> str | None:
@@ -1757,8 +1978,19 @@ def _weather_note(sides: list[dict], field: dict) -> str | None:
             "Pass field.weather to include it.")
 
 
+def _terrain_note(sides: list[dict], field: dict) -> str | None:
+    if field.get("terrain"):
+        return None
+    setters = [f"{c['name']}'s {c['ability']} sets {calc_scenario.TERRAIN_ABILITIES[c['ability']]} terrain"
+               for c in sides if c.get("ability") in calc_scenario.TERRAIN_ABILITIES]
+    if not setters:
+        return None
+    return ("no terrain was applied; " + "; ".join(setters) + " on entry or Mega Evolution. "
+            "Pass field.terrain to include it.")
+
+
 def _calc_sides(pool: Any, args: dict, timeout: float, budget: float | None,
-                solved: str | None = None) -> dict:
+                solved: str | None = None, question: str | None = None) -> dict:
     """Both combatants of a calc tool call: the most-used sets with the question's stated parts on top
     (calc_scenario.apply_set validates them and checks Champions legality), each in the form it battles as,
     and the move resolved strictly. The `solved` side of a threshold holds only the item the question names;
@@ -1771,13 +2003,22 @@ def _calc_sides(pool: Any, args: dict, timeout: float, budget: float | None,
     if move is None:
         raise calc_scenario.NotInGame(f"move {names['move']!r} is not in Pokemon Champions")
     snapshot = _modal_snapshot(pool)
-    sides, usual_item, notes = [], None, []
+    resolved_mons = {side: _resolve_query(pool, names[side], "pokemon", timeout) for side in ("attacker", "defender")}
+    clause_specs, clause_notes = _clause_overrides_for_roles(
+        pool,
+        question,
+        {side: (names[side], resolved_mons[side]) for side in ("attacker", "defender")},
+        move_pair=(names["move"], move),
+        timeout=timeout,
+    )
+    sides, usual_item, notes = [], None, list(clause_notes)
     for side in ("attacker", "defender"):
         spec = args.get(f"{side}_set")
         spec = dict(spec) if isinstance(spec, dict) else spec
         legacy = _clean_name(args.get(f"{side}_item")) if args.get(f"{side}_item") else None
         if legacy and (spec is None or isinstance(spec, dict) and "item" not in spec):
             spec = {**(spec or {}), "item": legacy}
+        spec = _merge_clause_spec(spec, clause_specs.get(side) or {}, solved=side == solved)
         combatant, src, usual, side_notes = _stated_side(pool, fmt, names[side], spec, side, timeout,
                                                          budget, snapshot, solved=side == solved)
         usual_item = usual or usual_item
@@ -1790,9 +2031,12 @@ def _calc_sides(pool: Any, args: dict, timeout: float, budget: float | None,
     rows = learners.get("results") if isinstance(learners, dict) else None
     if isinstance(rows, list) and atk["name"] not in {r.get("name") for r in rows if isinstance(r, dict)}:
         notes.append(f"{atk['name']} cannot learn {move} in Pokemon Champions; computed as asked")
+    crit = bool(args.get("crit")) or (
+        question is not None and "crit" not in args and calc_scenario._battle_specs.question_requests_crit(question)
+    )
     return {"format": fmt, "attacker": atk, "defender": dfd, "basis": {"attacker": src_a, "defender": src_d},
             "move": move, "field": calc_scenario.field_payload(fmt, args.get("field")),
-            "crit": bool(args.get("crit")), "usual_item": usual_item, "notes": notes}
+            "crit": crit, "usual_item": usual_item, "notes": notes}
 
 
 def _conditions(s: dict, mapped: dict) -> dict:
@@ -1809,11 +2053,11 @@ def _conditions(s: dict, mapped: dict) -> dict:
 
 
 def _calc_tool(pool: Any, name: str, args: dict, timeout: float,
-               budget: float | None) -> tuple[tuple[str, str, dict] | None, str]:
+               budget: float | None, question: str | None = None) -> tuple[tuple[str, str, dict] | None, str]:
     from .. import mappers
     solve_for = args.get("solve_for") if name == "calc_threshold" else None
     solved = solve_for.split(".")[0] if isinstance(solve_for, str) and "." in solve_for else None
-    s = _calc_sides(pool, args, timeout, budget, solved)
+    s = _calc_sides(pool, args, timeout, budget, solved, question=question)
     atk, dfd, move = s["attacker"], s["defender"], s["move"]
     public = lambda c: {k: v for k, v in c.items() if not k.startswith("_")}
     assumed = {"attacker": {**public(atk), "basis": s["basis"]["attacker"]},
@@ -1826,13 +2070,19 @@ def _calc_tool(pool: Any, name: str, args: dict, timeout: float,
         if isinstance(doc, dict) and doc.get("error"):
             return label, clip_json(doc)   # unknown move/mon: an honest miss
         mapped = mappers.map_damage(doc)
-        result = {"description": mapped.get("description"), "koChance": mapped.get("koChance"),
+        result = {"description": mapped.get("description"),
+                  "damage": f"{mapped.get('min')}-{mapped.get('max')}",
+                  "defenderHP": mapped.get("defenderHP"),
                   "minPercent": mapped.get("minPercent"), "maxPercent": mapped.get("maxPercent"),
+                  "isCrit": bool(mapped.get("isCrit")),
+                  "koChance": mapped.get("koChance"),
                   "hits": mapped.get("hits"), "conditions": _conditions(s, mapped)}
         if mapped.get("koCaveats"):
             result["koCaveats"] = mapped["koCaveats"]
         if (note := _weather_note([atk, dfd], s["field"])):
             result["weatherNote"] = note
+        if (tnote := _terrain_note([atk, dfd], s["field"])):
+            result["terrainNote"] = tnote
         result["assumedSets"] = assumed
         if s["notes"]:
             result["notes"] = s["notes"]
@@ -1881,6 +2131,8 @@ def _calc_tool(pool: Any, name: str, args: dict, timeout: float,
     result = {"assumedSets": assumed, **solution}
     if (note := _weather_note([atk, dfd], s["field"])):
         result["weatherNote"] = note
+    if (tnote := _terrain_note([atk, dfd], s["field"])):
+        result["terrainNote"] = tnote
     if args.get("goal") == "ohko":
         result["note"] = ("The OHKO probability is for this one hit. Post-hit recovery such as Sitrus Berry "
                           "does not reduce this probability. The solved side's item is the one in each lane, "
@@ -1898,13 +2150,14 @@ def _run_tool(pool: Any, name: str, args: dict,
               timeout: float = QA_TOOL_TIMEOUT,
               budget: float | None = None, supplied_codes: frozenset[str] = frozenset(),
               consume_team_code: Callable[[], None] | None = None,
-              projection_dir: Path | None = None) -> tuple[tuple[str, str, dict | None] | None, str]:
+              projection_dir: Path | None = None,
+              question: str | None = None) -> tuple[tuple[str, str, dict | None] | None, str]:
     """`_run_tool_once` plus the disclosure of any approximate name reading it made: a fuzzy match
     such as Gastrodon -> Bastiodon must reach the model as a reading, never as a silent swap."""
     _NAME_MATCHES.items = []
     try:
         traced, content = _run_tool_once(pool, name, args, timeout, budget, supplied_codes,
-                                         consume_team_code, projection_dir)
+                                         consume_team_code, projection_dir, question=question)
     finally:
         matches, _NAME_MATCHES.items = _NAME_MATCHES.items, None
     if matches:
@@ -1923,7 +2176,8 @@ def _run_tool_once(pool: Any, name: str, args: dict,
                    timeout: float = QA_TOOL_TIMEOUT,
                    budget: float | None = None, supplied_codes: frozenset[str] = frozenset(),
                    consume_team_code: Callable[[], None] | None = None,
-                   projection_dir: Path | None = None) -> tuple[tuple[str, str, dict | None] | None, str]:
+                   projection_dir: Path | None = None,
+                   question: str | None = None) -> tuple[tuple[str, str, dict | None] | None, str]:
     """Execute one whitelisted tool call. Returns ((tool_id, label, params) or None, content).
     Bad arguments and CLI error shapes become CONTENT (the model reads the miss and says
     so); only infrastructure faults bubble up via WorkerError -> content too. `timeout` is
@@ -2126,11 +2380,17 @@ def _run_tool_once(pool: Any, name: str, args: dict,
             # enough of the field to answer.
             started = time.monotonic()
             snapshot = _modal_snapshot(pool)
-            stated = args.get("set") if isinstance(args.get("set"), dict) and args.get("set") else None
-            ladder_notes: list[str] = []
+            raw_set = args.get("set") if isinstance(args.get("set"), dict) and args.get("set") else None
+            clause_specs, clause_notes = _clause_overrides_for_roles(
+                pool, question, {"set": (who, ordered[0])}, timeout=timeout
+            )
+            merged_set = _merge_clause_spec(raw_set, clause_specs.get("set") or {})
+            stated = merged_set if isinstance(merged_set, dict) and merged_set else None
+            ladder_notes: list[str] = list(clause_notes)
             if stated:
-                mine, mine_src, _usual, ladder_notes = _stated_side(pool, fmt, ordered[0], stated, "set",
-                                                                    timeout, budget, snapshot)
+                mine, mine_src, _usual, side_notes = _stated_side(pool, fmt, ordered[0], stated, "set",
+                                                                  timeout, budget, snapshot)
+                ladder_notes += side_notes
                 first = (mine, f"stated in the question, on top of the {mine_src}")
             else:
                 first = _named_combatant(pool, fmt, ordered[0], timeout, budget, snapshot)
@@ -2189,7 +2449,7 @@ def _run_tool_once(pool: Any, name: str, args: dict,
             return ("speed_ladder", f"speed ladder: {out['pokemon']} ({fmt})", params), \
                 clip_json(out)
         if name in ("calc_damage", "calc_threshold"):
-            return _calc_tool(pool, name, args, timeout, budget)
+            return _calc_tool(pool, name, args, timeout, budget, question=question)
         if name == "calc_speed":
             from .. import mappers
             fmt = args.get("format") or "single"
@@ -2203,9 +2463,16 @@ def _run_tool_once(pool: Any, name: str, args: dict,
                 raise calc_scenario.ScenarioError(f"weather is one of {', '.join(calc_scenario.WEATHERS)}; "
                                                   f"terrain one of {', '.join(calc_scenario.TERRAINS)}")
             snapshot = _modal_snapshot(pool)
-            stated, notes = [], []
+            res_a = _resolve_query(pool, a_n, "pokemon", timeout)
+            res_b = _resolve_query(pool, b_n, "pokemon", timeout)
+            clause_specs, clause_notes = _clause_overrides_for_roles(
+                pool, question, {"a": (a_n, res_a), "b": (b_n, res_b)}, timeout=timeout
+            )
+            stated, notes = [], list(clause_notes)
             for key, raw_name in (("a", a_n), ("b", b_n)):
                 spec = args.get(f"{key}_set") if isinstance(args.get(f"{key}_set"), dict) else None
+                merged_spec = _merge_clause_spec(spec, clause_specs.get(key) or {})
+                spec = merged_spec if isinstance(merged_spec, dict) and merged_spec else None
                 combatant, src, _usual, side_notes = _stated_side(pool, fmt, raw_name, spec, f"{key}_set",
                                                                   timeout, budget, snapshot)
                 stated.append((combatant, f"stated in the question, on top of the {src}" if spec else src))
@@ -2767,7 +3034,7 @@ def answer(pool: Any, provider: LlmProvider, question: str, lang: str,
     supplied_codes = frozenset(code.upper() for code in team_code_skill().explicit_codes(question))
     messages: list[dict] = [
         {"role": "system", "content": SYSTEM_PROMPT},
-        {"role": "user", "content": f"[lang={lang}] {question}{_population_hint(question)}"},
+        {"role": "user", "content": f"[lang={lang}] {question}{_population_hint(question)}{_battle_spec_hint(question)}"},
     ]
     trace: list[dict] = []
     tokens = 0
@@ -2861,7 +3128,7 @@ def answer(pool: Any, provider: LlmProvider, question: str, lang: str,
                 traced, content = _run_tool(pool, str(fn.get("name") or ""), args,
                                             timeout=min(QA_TOOL_TIMEOUT, rem), budget=rem,
                                             supplied_codes=supplied_codes, consume_team_code=consume_team_code,
-                                            projection_dir=projection_dir)
+                                            projection_dir=projection_dir, question=question)
                 metrics["toolBytes"] += len(content.encode("utf-8"))
                 if traced is not None:
                     trace.append({"tool": traced[0], "label": traced[1],

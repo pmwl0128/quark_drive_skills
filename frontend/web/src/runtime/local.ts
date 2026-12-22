@@ -20,6 +20,7 @@ import { z } from "zod";
 import {
   BattleIntelDtoSchema, BattleLogEntryDtoSchema, BattleLogExportDtoSchema, BattleLogFieldPoolDtoSchema,
   BattleLogListDtoSchema, BattleLogSettingsDtoSchema, BattleStatsDtoSchema, BattleTeamNoteDtoSchema,
+  BattleTeamNotesDtoSchema,
   CalibrationResponseDtoSchema,
   FrameDiagnosisResponseDtoSchema,
   ReplayEndResponseDtoSchema, ReplayImportResponseDtoSchema, ReplayPortableSnapshotDtoSchema,
@@ -404,6 +405,7 @@ export class LocalAdapter implements RuntimeAdapter {
     intel: async (query) => BattleIntelDtoSchema.parse(await this.post("/local/battles/v1/intel", query)),
     putTeamNote: async (foe, note) =>
       BattleTeamNoteDtoSchema.parse(await this.send("PUT", "/local/battles/v1/team-notes", { foe, note })),
+    teamNotes: async () => BattleTeamNotesDtoSchema.parse(await this.get("/local/battles/v1/team-notes")).notes,
     stats: async (query = {}) => {
       const qs = new URLSearchParams();
       for (const [key, value] of Object.entries(query)) {

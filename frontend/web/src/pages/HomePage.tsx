@@ -19,6 +19,7 @@ import { stashBuilderFill } from "../lib/builderHandoff.ts";
 import { stashDiagnoseFill, stashDiagnoseText } from "../lib/diagnoseHandoff.ts";
 import { useLibraryDrop, useLibraryReceiver, useLibraryWorkspace } from "../lib/library/workspace.tsx";
 import { useRuntime } from "../runtime/context.tsx";
+import { useTeamCodeLookup } from "../lib/teamCodeLookup.ts";
 import { BuildFlow } from "./home/BuildFlow.tsx";
 import { Hero } from "./home/Hero.tsx";
 import { Install } from "./home/Install.tsx";
@@ -205,8 +206,8 @@ function GlanceFallback() {
 function DiagnoseCell({ active }: { active: boolean }) {
   const t = useT();
   const { lang } = useLang();
-  const { capabilities, can } = useRuntime();
-  const canTeamCode = can("team.code");
+  const { capabilities } = useRuntime();
+  const canTeamCode = useTeamCodeLookup();
   const navigate = useNavigate();
   const { setOpen, active: currentTeam, fillActiveTeam } = useLibraryWorkspace("setOpen", "active", "fillActiveTeam");
   const [draftText, setText] = useHomeDraft("team");
@@ -361,6 +362,7 @@ function AskStrip({ canAsk }: { canAsk: boolean }) {
   const t = useT();
   const navigate = useNavigate();
   const { can } = useRuntime();
+  const canTeamCode = useTeamCodeLookup();
   const { setFallbackOpen } = useSiteSearch();
   const [question, setQuestion] = useHomeDraft("question");
   const ask = (text: string) => navigate(`/assist?q=${encodeURIComponent(text.trim())}`);
@@ -401,7 +403,7 @@ function AskStrip({ canAsk }: { canAsk: boolean }) {
               send();
             }
           }}
-          placeholder={t(can("team.code") ? "home.qa.placeholder" : "home.qa.placeholderNoCode")} aria-label={t("home.task.ask")} />
+          placeholder={t(canTeamCode ? "home.qa.placeholder" : "home.qa.placeholderNoCode")} aria-label={t("home.task.ask")} />
         <button type="submit" className="primary-btn" disabled={!question.trim()}>{t("home.qa.go")}</button>
       </form>
       <div className="home-examples">

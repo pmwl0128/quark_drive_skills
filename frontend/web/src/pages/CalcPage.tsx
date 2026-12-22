@@ -4,7 +4,7 @@
  * roster (both teams and the battle frame, see calc/roster.tsx) that the tools read and edit; each tool
  * is a tab that keeps its own view state once visited (hidden, not unmounted, when you switch away). */
 import { Activity, lazy, Suspense, useCallback, useState, type ReactNode } from "react";
-import { useLocation, useNavigate, useSearchParams } from "react-router-dom";
+import { useLocation, useSearchParams } from "react-router-dom";
 import type { DuelDraft } from "./calc/duel/draft.ts";
 import { useDexIndex, useItems, useNatures } from "../hooks.ts";
 import { useCalcT } from "./calc/messages.ts";
@@ -14,10 +14,8 @@ import { RailHandle, useSideRail } from "../components/SideRail.tsx";
 import { SegmentedControl, segmentedPanelId, segmentedTabId }
   from "../components/SegmentedControl.tsx";
 import { useRuntime } from "../runtime/context.tsx";
-import { CalcLibraryTransfers, sideTeamDoc } from "./calc/LibraryTransfers.tsx";
-import { RosterProvider, useRoster } from "./calc/roster.tsx";
-import { stashMatchupFill, type MatchupConditionsFill } from "../lib/team.ts";
-import type { DexIndexEntry } from "../runtime/adapter.ts";
+import { CalcLibraryTransfers } from "./calc/LibraryTransfers.tsx";
+import { RosterProvider } from "./calc/roster.tsx";
 
 // Each calculator owns a substantial form and result renderer. Load only the initial tool, then
 // preserve the existing "mounted once visited" behaviour so switching back never loses work.
@@ -42,41 +40,6 @@ function CalcPanel({ id, selected, children }: { id: Tab; selected: Tab; childre
         <Suspense fallback={<div className="spinner">{t("state.loading")}</div>}>{children}</Suspense>
       </div>
     </Activity>
-  );
-}
-
-/** Lightweight dual-side handoff from /calc (teams.a + teams.b + field) to /matchup?mode=actual. */
-function CalcMatchupHandoff({ dex }: { dex: DexIndexEntry[] }) {
-  const { can } = useRuntime();
-  const t = useCalcT();
-  const navigate = useNavigate();
-  const { teams, field } = useRoster();
-  if (!can("team.matchup")) return null;
-  const teamA = sideTeamDoc(teams.a, field.format, dex);
-  const teamB = sideTeamDoc(teams.b, field.format, dex);
-  const send = () => {
-    if (!teamA) return;
-    const conditions: MatchupConditionsFill = {};
-    if (field.weather) conditions.weather = field.weather;
-    if (field.terrain) conditions.terrain = field.terrain;
-    if (field.trickRoom) conditions.trick_room = true;
-    stashMatchupFill({
-      source: "calc",
-      label: t("calc.title"),
-      format: field.format,
-      team: teamA,
-      ...(teamB ? { opponents: teamB } : {}),
-      ...(Object.keys(conditions).length > 0 ? { conditions } : {}),
-      initialView: teamB ? "selection" : "check",
-    });
-    navigate("/matchup?mode=actual");
-  };
-  return (
-    <div className="calc-matchup-handoff">
-      <button type="button" className="ghost-btn" disabled={!teamA} title={t("calc.sendMatchupHint")} onClick={send}>
-        {t("calc.sendMatchup")}
-      </button>
-    </div>
   );
 }
 
@@ -144,7 +107,6 @@ export function CalcPage() {
       {draft && <p className="notice calc-draft-note" role="status">{draft.note}</p>}
       <RosterProvider key={draft ? "replay" : "regular"} dex={dex.data} items={items.data} natures={natures.data} draft={draft}>
       <CalcLibraryTransfers dex={dex.data} />
-      <CalcMatchupHandoff dex={dex.data} />
       {visited.has("damage") && hasDamage && (
         <CalcPanel id="damage" selected={tab}>
           <DamageTab dex={dex.data} natures={natures.data} items={items.data} onRailApi={registerDamage} />

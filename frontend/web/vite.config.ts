@@ -163,7 +163,13 @@ export default defineConfig({
         // bump. In their own chunk they stay cached across releases, and the entry chunk holds only
         // the app shell, so where the shared runtime modules land no longer decides the budget.
         codeSplitting: {
-          groups: [{ name: "react", test: /node_modules[\\/](react|react-dom|scheduler|react-router)[\\/]/ }],
+          groups: [
+            { name: "react", test: /node_modules[\\/](react|react-dom|scheduler|react-router)[\\/]/ },
+            { name: "vfx-pixi-gl", test: /node_modules[\\/]pixi\.js[\\/]lib[\\/]rendering[\\/]renderers[\\/]gl[\\/]/ },
+            { name: "vfx-pixi-core", test: /node_modules[\\/]pixi\.js[\\/]lib[\\/]rendering[\\/]/ },
+            { name: "vfx-pixi-scene", test: /node_modules[\\/](pixi\.js|@pixi|earcut|colord|eventemitter3|parse-svg-path|ismobilejs|@xmldom)[\\/]/ },
+            { name: "vfx-scripts", test: /battle-stage[\\/]src[\\/]vfx[\\/]scripts[\\/]/ },
+          ],
         },
       },
     },

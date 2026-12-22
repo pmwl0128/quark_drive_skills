@@ -259,38 +259,78 @@
   border-color: var(--brand); box-shadow: 0 0 0 3px color-mix(in srgb, var(--brand) 10%, transparent); }
 .actual-text-import { display: grid; gap: 8px; padding: 16px; }.actual-text-import textarea { resize: vertical; min-height: 210px; padding: 13px 14px;
   font: 12px/1.65 var(--font-mono); }.actual-text-import p { margin: 0; color: var(--sub); font-size: 11.5px; }
-.actual-runbar { display: flex; flex-wrap: wrap; justify-content: space-between; align-items: center; gap: 16px 24px; padding: 14px 16px; }
-.actual-topk { display: flex; flex-wrap: wrap; align-items: center; gap: 12px 18px; min-width: 0; max-width: 100%; }.actual-topk > div:first-child { display: grid; gap: 4px; min-width: 0; max-width: 100%; }.actual-topk .seg { max-width: 100%; overflow-x: auto; }.actual-topk b { font-size: 13px; }.actual-topk span { color: var(--sub); font-size: 10.5px; }
-.actual-opponents-box { display: grid; gap: 8px; min-width: 0; max-width: 100%; }
+/* The run bar is a small settings form: one labelled row per decision (who to calculate against,
+   the field), then the cost and the action on a footer band. Each scope is a card that says what
+   it means; the chosen scope's inputs open in one panel underneath, so the three never share a row. */
+.actual-runbar { display: grid; padding: 0; }
+.actual-setting { display: grid; grid-template-columns: 148px minmax(0, 1fr); gap: 10px 22px; padding: 16px 20px; }
+.actual-setting + .actual-setting { border-top: 1px solid var(--line); }
+.actual-setting-label { display: grid; align-content: start; gap: 3px; padding-top: 2px; }
+.actual-setting-label b { font-size: 13.5px; }
+.actual-setting-label small { color: var(--sub); font-size: 11.5px; line-height: 1.45; }
+.actual-setting-body { display: grid; gap: 10px; min-width: 0; }
+.actual-scope-cards { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 8px; }
+.actual-scope-cards > .actual-scope-card { position: relative; display: grid; align-content: start; gap: 3px; min-width: 0;
+  padding: 10px 14px 11px 38px; border: 1px solid var(--line); border-radius: 12px; background: var(--panel);
+  color: var(--ink); text-align: left; cursor: pointer; transition: border-color 140ms ease, background-color 140ms ease; }
+.actual-scope-card::before { content: ""; position: absolute; top: 12px; left: 14px; width: 15px; height: 15px; box-sizing: border-box;
+  border: 1.5px solid var(--line-strong); border-radius: 50%; background: var(--panel); }
+.actual-scope-card:hover:not(.on) { border-color: var(--line-strong); }
+.actual-scope-card.on { border-color: color-mix(in srgb, var(--brand) 70%, var(--line)); background: var(--brand-soft);
+  box-shadow: inset 0 0 0 1px color-mix(in srgb, var(--brand) 40%, transparent); }
+.actual-scope-card.on::before { border-color: var(--brand); background: radial-gradient(circle, var(--brand) 0 3.5px, var(--panel) 4px); }
+.actual-scope-card b { font-size: 13px; line-height: 1.35; }
+.actual-scope-card small { color: var(--sub); font-size: 11.5px; line-height: 1.45; }
+.actual-scope-card.on b { color: var(--brand-strong); }
+.actual-scope-panel { display: grid; gap: 10px; min-width: 0; padding: 14px 16px; border: 1px solid var(--line); border-radius: 12px;
+  background: color-mix(in srgb, var(--panel-2) 55%, var(--panel)); }
+.actual-scope-line { display: flex; flex-wrap: wrap; align-items: center; gap: 8px 12px; min-width: 0; }
+.actual-scope-key { color: var(--sub); font-size: 12.5px; font-weight: 600; white-space: nowrap; }
+.actual-scope-hint { margin: 0; color: var(--sub); font-size: 11.5px; line-height: 1.55; }
+.actual-scope-panel textarea { width: 100%; min-width: 0; resize: vertical; padding: 10px 12px; border: 1px solid var(--line); border-radius: 8px;
+  background: var(--panel); color: var(--ink); font: 12px/1.65 var(--font-mono); outline: none; }
+.actual-scope-panel textarea:focus { border-color: var(--brand); box-shadow: 0 0 0 3px color-mix(in srgb, var(--brand) 10%, transparent); }
+.actual-roster { display: grid; grid-template-columns: minmax(0, 1fr) minmax(260px, 400px); gap: 16px; align-items: start; }
+.actual-roster-main, .actual-roster-side { display: grid; align-content: start; gap: 7px; min-width: 0; }
+.actual-roster-main textarea { min-height: 128px; }
+.actual-roster-side { padding-left: 16px; border-left: 1px dashed var(--line); }
+.actual-roster-side .team-import { justify-self: start; }
+.actual-opponents-loaded { display: flex; flex-wrap: wrap; align-items: center; gap: 8px 12px; min-height: 52px; padding: 10px 12px;
+  border: 1px solid var(--line); border-radius: 10px; background: var(--panel); color: var(--sub); font-size: 12.5px; }
+.actual-pool-preview, .actual-pool-editor { display: grid; gap: 8px; min-width: 0; }
+.actual-pool-stats { display: flex; flex-wrap: wrap; gap: 6px; }
+.actual-pool-stats span { padding: 2px 10px; border-radius: 999px; background: var(--panel); border: 1px solid var(--line);
+  color: var(--ink); font-size: 12px; font-weight: 600; }
+.actual-pool-teams { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 6px 12px; }
+.actual-pool-team { display: grid; grid-template-columns: auto minmax(0, 1fr) auto; align-items: center; gap: 10px; min-width: 0;
+  padding: 5px 10px; border: 1px solid var(--line); border-radius: 10px; background: var(--panel); }
+.actual-pool-team-label { min-width: 0; overflow: hidden; color: var(--sub); font-size: 12px; white-space: nowrap; text-overflow: ellipsis; }
+.actual-pool-team-weight { color: var(--brand-strong); font-size: 12.5px; font-weight: 700; }
 .actual-opponents-tools { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; min-width: 0; max-width: 100%; }
-.actual-opponents-tools label { display: flex; flex-wrap: wrap; align-items: center; gap: 6px; max-width: 100%; font-size: 12.5px; }
 .actual-opponents-tools select { max-width: 100%; min-width: 0; }
-.actual-conditions-row { display: flex; flex-wrap: wrap; align-items: center; gap: 8px 12px; min-width: 0; max-width: 100%; }
-/* Stated opponents or a pool: the scope and the conditions share the first row and the input takes
-   the full width under them, with the import tools beside the text instead of above it. */
-.actual-topk.scoped { display: grid; grid-template-columns: auto minmax(0, 1fr); align-items: end; width: 100%; }
-.actual-topk.scoped > .actual-conditions-row { grid-column: 2; grid-row: 1; justify-content: flex-end; }
-.actual-topk.scoped > .actual-opponents-box { grid-column: 1 / -1; grid-row: 2; }
-.actual-opponents-box.roster { grid-template-columns: minmax(0, 1fr) minmax(0, 460px); align-items: start; gap: 8px 16px; }
-.actual-opponents-box.roster > .actual-opponents-tools { grid-column: 2; grid-row: 1 / span 3; flex-direction: column; align-items: stretch; }
-.actual-opponents-box.roster > :not(.actual-opponents-tools) { grid-column: 1; }
-.actual-opponents-box .actual-text-import { padding: 0; }
-.actual-opponents-box .actual-text-import textarea { min-height: 132px; }
-.actual-opponents-box > p { margin: 0; font-size: 11.5px; }
-.actual-opponents-loaded { display: flex; flex-wrap: wrap; align-items: center; gap: 8px 12px; color: var(--sub); font-size: 12.5px; }
+.actual-conditions-row { display: flex; flex-wrap: wrap; align-items: center; gap: 8px 18px; min-width: 0; max-width: 100%; }
 .actual-conditions-row select, .actual-opponents-tools select, .actual-opponents-tools input[type="text"] {
-  height: 28px; padding: 0 8px; border: 1px solid var(--line); border-radius: 7px; background: var(--panel);
+  height: 32px; padding: 0 10px; border: 1px solid var(--line); border-radius: 8px; background: var(--panel);
   color: var(--ink); font: inherit; font-size: 12.5px; }
+.actual-opponents-tools select { min-width: 260px; }
 .actual-opponents-tools input[type="text"] { flex: 1 1 200px; min-width: 0; max-width: 320px; }
 .actual-selection-view, .actual-field-plan, .actual-plan-group { min-width: 0; max-width: 100%; }
 .actual-sel-filters, .actual-sel-chip-group { display: flex; flex-wrap: wrap; align-items: center; gap: 6px 10px; max-width: 100%; }
-.actual-topk-presets { display: flex; align-items: center; gap: 5px; }.actual-topk-presets > button { width: 37px; height: 31px; border: 1px solid var(--line); border-radius: 8px;
-  background: var(--panel); color: var(--sub); font: 11.5px var(--font-mono); cursor: pointer; }.actual-topk-presets > button.on { border-color: var(--brand); background: var(--brand-soft); color: var(--brand-strong); font-weight: 700; }
-.actual-topk-presets label { display: flex; align-items: center; gap: 6px; margin-left: 4px; }.actual-topk-presets input { width: 50px; height: 31px; padding: 4px; text-align: center; }
-.actual-run-action { display: flex; flex: 1; min-width: 360px; align-items: center; justify-content: flex-end; gap: 12px; }
-.actual-budget { flex: 1 1 360px; max-width: 440px; padding: 6px 11px; border: 1px solid var(--line); border-radius: 14px;
-  background: var(--panel-2); font-size: 10.5px; line-height: 1.4; text-align: left; white-space: normal; overflow-wrap: anywhere; }
-.actual-run-action .primary-btn { min-width: 144px; }.actual-progress { display: flex; align-items: center; gap: 14px; padding: 17px 19px; border-color: color-mix(in srgb, var(--brand) 30%, var(--line)); }
+.actual-topk-presets { display: flex; flex-wrap: wrap; align-items: center; gap: 6px; }
+.actual-topk-presets > button { min-width: 44px; height: 32px; padding: 0 10px; border: 1px solid var(--line); border-radius: 8px;
+  background: var(--panel); color: var(--sub); font: 600 12.5px var(--font-num); cursor: pointer; }
+.actual-topk-presets > button:hover:not(.on) { border-color: var(--line-strong); color: var(--ink); }
+.actual-topk-presets > button.on { border-color: var(--brand); background: var(--brand-soft); color: var(--brand-strong); font-weight: 700; }
+.actual-topk-presets label { display: flex; align-items: center; gap: 6px; margin-left: 8px; padding-left: 14px; border-left: 1px solid var(--line);
+  color: var(--sub); font-size: 12.5px; }
+.actual-topk-presets input { width: 58px; height: 32px; padding: 4px; text-align: center; }
+.actual-cond-toggle { padding: 0 12px; height: 32px; border: 1px solid var(--line); border-radius: 8px; background: var(--panel); cursor: pointer; }
+.actual-cond-toggle.on { border-color: var(--brand); background: var(--brand-soft); color: var(--brand-strong); }
+.actual-run-action { display: flex; align-items: center; justify-content: space-between; gap: 16px; padding: 12px 20px;
+  border-top: 1px solid var(--line); border-bottom-left-radius: inherit; border-bottom-right-radius: inherit;
+  background: color-mix(in srgb, var(--panel-2) 55%, var(--panel)); }
+.actual-budget { flex: 1 1 auto; min-width: 0; font-size: 12px; line-height: 1.45; white-space: normal; overflow-wrap: anywhere; }
+.actual-run-action .primary-btn { flex: none; min-width: 168px; }.actual-progress { display: flex; align-items: center; gap: 14px; padding: 17px 19px; border-color: color-mix(in srgb, var(--brand) 30%, var(--line)); }
 .actual-progress > div { flex: 1; }.actual-progress p { margin: 3px 0 0; color: var(--sub); font-size: 11.5px; }.actual-progress > .num { color: var(--sub); font-size: 11px; }
 .actual-progress-orbit { width: 27px; height: 27px; border: 1px solid color-mix(in srgb, var(--brand) 30%, var(--line)); border-radius: 50%;
   border-top-color: var(--brand); animation: actual-spin 1s linear infinite; }@keyframes actual-spin { to { transform: rotate(360deg); } }
@@ -304,6 +344,7 @@
 .matchup-detail .builder-actions { margin-top: 10px; }
 .actual-conditions-row label { display: inline-flex; align-items: center; gap: 6px; font-size: 12.5px; white-space: nowrap; }
 .actual-conditions-row input[type="checkbox"] { margin: 0; }
+.actual-conditions-row label:not(.actual-cond-toggle) > span { color: var(--sub); }
 /* 选出 (P3a): declarative filters over the legal lineups, the lineups, then the preview drill-down. */
 .actual-selection-view { display: grid; gap: 12px; }
 .actual-selection-view .small { font-size: 11.5px; line-height: 1.5; }
@@ -360,12 +401,13 @@
 .actual-duty-box > p { margin: 8px 0 0; font-size: 11.5px; }
 
 @media (max-width: 820px) {
-  .actual-members { grid-template-columns: 1fr; }.actual-runbar { align-items: stretch; flex-direction: column; }
-  .actual-topk { width: 100%; align-items: stretch; flex-direction: column; gap: 9px; }.actual-topk-presets { width: 100%; flex-wrap: wrap; }
-  .actual-topk.scoped { display: flex; }.actual-topk.scoped > .actual-conditions-row { justify-content: flex-start; }
-  .actual-opponents-box.roster { grid-template-columns: minmax(0, 1fr); }
-  .actual-opponents-box.roster > .actual-opponents-tools { grid-column: 1; grid-row: auto; order: 1; }
-  .actual-run-action { width: 100%; min-width: 0; justify-content: space-between; }.actual-results-head { align-items: flex-start; flex-direction: column; }
+  .actual-members { grid-template-columns: 1fr; }
+  .actual-setting { grid-template-columns: minmax(0, 1fr); padding: 14px 16px; }
+  .actual-setting-label { display: flex; flex-wrap: wrap; align-items: baseline; gap: 2px 10px; padding-top: 0; }
+  .actual-roster { grid-template-columns: minmax(0, 1fr); }
+  .actual-roster-side { padding: 12px 0 0; border-left: 0; border-top: 1px dashed var(--line); }
+  .actual-pool-teams { grid-template-columns: minmax(0, 1fr); }
+  .actual-run-action { padding: 12px 16px; }.actual-results-head { align-items: flex-start; flex-direction: column; }
   .actual-result-tools { width: 100%; justify-content: space-between; }
 }
 @media (max-width: 520px) {
@@ -373,9 +415,11 @@
   .actual-input-tools { position: relative; flex-wrap: wrap; max-width: 100%; }.actual-input-tools .team-import { position: static; }
   .actual-input-head .seg { flex: 1 1 100%; min-width: 0; max-width: 100%; overflow-x: auto; }.team-import-pop { right: auto; left: 0; }
   .actual-members { padding: 12px; }.actual-member-body { padding: 4px 10px 12px; }
+  .actual-scope-cards { grid-template-columns: minmax(0, 1fr); }
   .actual-run-action { align-items: stretch; flex-direction: column; }
-  .actual-budget { flex: 0 1 auto; width: 100%; max-width: none; }.actual-run-action .primary-btn { width: 100%; }
-  .actual-topk-presets > button { flex: 1; }.actual-topk-presets label { width: 100%; margin: 4px 0 0; justify-content: space-between; }
+  .actual-budget { flex: 0 1 auto; width: 100%; }.actual-run-action .primary-btn { width: 100%; }
+  .actual-opponents-tools select { min-width: 0; width: 100%; }
+  .actual-topk-presets > button { flex: 1; }.actual-topk-presets label { width: 100%; margin: 4px 0 0; padding-left: 0; border-left: 0; justify-content: space-between; }
   .actual-results-head .actual-result-tools { align-items: stretch; flex-direction: column; }.actual-grid th.row-head { min-width: 112px; max-width: 112px; }
   .actual-duty-row { grid-template-columns: minmax(0, 1fr); }
 }

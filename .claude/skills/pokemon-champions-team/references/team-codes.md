@@ -1,5 +1,7 @@
 # Public team-code lookup
 
+> **Operational status**: Since game 1.3.0+ blocks fresh guest `/auth/login` (`11200`), live official network lookups on the public Web service are currently unconfigured (`503 not_configured`) pending the saved-session recovery plan below. `--cache-only` local cache reads and the `team-code.v1` contract remain active.
+
 `team.py code <ten-character-code> --format json` resolves one explicitly supplied public code.
 `--cache-only` forbids network access. `team.py code-status` is an operator diagnostic, not a Web DTO.
 The Python interface is `team_codes.lookup(code, network=True, scenario="interactive")`.
@@ -22,9 +24,11 @@ No exception includes the guest identity, token, cookie, session ID or raw offic
 ## Host setup
 
 Install `requests>=2.31` and `cryptography>=43` for network lookup. Other team commands remain
-usable without these optional packages. Configure only an independently registered, tutorial-complete
-guest in `~/.pokemon-champions/pc.env` as `PCUI_TEAMCODE_GUEST_UUID`. Environment variables override
-the same namespace in that file. No built-in or upstream-account fallback exists.
+usable without these optional packages. Store private guest credentials such as
+`PCUI_TEAMCODE_GUEST_UUID` in `~/.pokemon-champions/secrets.enc` and non-secret host settings in
+`~/.pokemon-champions/config.env` (legacy `pc.env` remains readable for backward compatibility;
+never write credentials back to plaintext files). Environment variables override
+the same namespace. No built-in or upstream-account fallback exists.
 
 `PCUI_TEAMCODE_STATE_DIR` defaults to `~/.pokemon-champions/team-code`, outside checkout and release
 payloads. On a service host set it to a persistent directory writable by the service user.

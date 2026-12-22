@@ -220,6 +220,8 @@ export interface BattleLogApi {
   intel(query: BattleIntelQuery): Promise<BattleIntelDto>;
   /** One free note per foe team; an empty note removes it. */
   putTeamNote(foe: string[], note: string): Promise<BattleTeamNoteDto>;
+  /** Every stored foe-team note, newest first. */
+  teamNotes(): Promise<BattleTeamNoteDto[]>;
   /** Forget every stored opponent name. */
   purgeFoeNames(): Promise<number>;
   /** Personal stats (`rule` omitted = every rule; `team` = an own-team key from `teams`). */

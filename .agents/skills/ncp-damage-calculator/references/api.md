@@ -229,8 +229,13 @@ Recommended:
 
 Optional:
 
+- `preset`: deterministic spread/nature preset identifier or trilingual idiom (`max_spa`/`极限特攻`,
+  `full_spa`/`满特攻`, `max_atk`/`极限物攻`, `full_atk`/`满物攻`, `max_phys_bulk`/`极限物耐`,
+  `max_spec_bulk`/`极限特耐`, `full_hp`/`满HP`, `fastest`/`最速`, `full_spe`/`准速`,
+  `min_spe`/`极限低速`, `uninvested`/`0努力值`/`无振`; composable via list or `+`/`,`).
+- `evs`: conventional 0..252 EV object converted to exact Lv50 31-IV Champions SP when `sps` is omitted.
 - `boosts`: stat stage object: `atk`, `def`, `spa`, `spd`, `spe` (legacy `at/df/sa/sd/sp` also accepted).
-- `status`: `Healthy`, `Burned`, `Poisoned`, etc.
+- `status`: `Healthy`, `Burned`, `Paralyzed`, `Poisoned`, `Badly Poisoned`, `Asleep`, `Frozen` (case-insensitive; Chinese/Japanese labels such as `中毒`/`剧毒`/`灼伤`/`麻痹` also accepted).
 - `curHP`: current HP as raw integer.
 - `tera`: boolean.
 - `teraType`: type name.
@@ -238,6 +243,10 @@ Optional:
   to active. The ones whose trigger a single damage frame cannot observe default to inactive, matching
   the upstream calculator's unchecked toggles: Flash Fire, Plus, Minus, Trace, Stakeout, Sand Spit,
   Battle Bond, Electromorphosis, Wind Power and Seed Sower. Pass `true` to model them as active.
+
+Top-level optional:
+
+- `crit`: boolean shorthand forcing/suppressing a critical hit on `move` when per-move `isCrit` is omitted.
 
 ## On-Field State
 
@@ -251,7 +260,12 @@ so these do not have to be pre-baked into `boosts`, `item`, `ability` or the fie
   Download, Embody Aspect and Battle Bond,
 - Infiltrator ignoring the defender's screens,
 - Heavy Metal, Light Metal and Float Stone feeding the weight-based base powers,
-- the item, field and status modifiers on Speed that the speed-ratio moves read.
+- the item, field and status modifiers on Speed that the speed-ratio moves read,
+- deterministic 100% critical hits: `alwaysCrit` moves (`Flower Trick`, `Frost Breath`, `Storm Throw`, …),
+  `Merciless` against a `Poisoned` or `Badly Poisoned` target, and deterministic crit stage >= +3
+  (`Super Luck`, `Scope Lens`/`Razor Claw`, `Leek` on `Farfetch'd`/`Sirfetch'd`, +1 crit-ratio moves,
+  `focus_energy`/`laser_focus`/`dragon_cheer` side flags), all subject to `Battle Armor` / `Shell Armor`
+  and reported in `is_crit`.
 
 The two switch-in effects that move the **other** side's stat stages, Intimidate and Supersweet Syrup,
 are also resolved. Set the top-level `switch_in_drops` to `false` when the caller already encodes that

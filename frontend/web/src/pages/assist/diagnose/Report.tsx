@@ -435,10 +435,12 @@ function ModePressure({ report }: { report: DiagnoseFactsDto }) {
   );
 }
 
-function ReportView({ report, onAdopt, onSaveCandidate, recordId, snapshot, saveSource }: {
+function ReportView({ report, onAdopt, onSaveCandidate, recordId, snapshot, saveSource, followups }: {
   report: DiagnoseFactsDto; onAdopt?: (card: DiagnosisChangeCardDto) => void;
   onSaveCandidate?: (card: DiagnosisChangeCardDto) => void;
   recordId?: string; snapshot?: AssistSnapshot; saveSource?: string;
+  /** The follow-up thread and composer, placed directly under the team card. */
+  followups?: ReactNode;
 }) {
   const t = useAssistT();
   const { lang } = useLang();
@@ -592,6 +594,7 @@ function ReportView({ report, onAdopt, onSaveCandidate, recordId, snapshot, save
           }}>{t("actual.sendMatchup")}</HintButton>}
         </>} />
       </div>
+      {followups}
       <Summary report={report} />
       <div className="diag-grid">
       {report.assistance && <ChangeCards assistance={report.assistance} format={teamFormat} onAdopt={onAdopt} onSaveCandidate={onSaveCandidate} />}

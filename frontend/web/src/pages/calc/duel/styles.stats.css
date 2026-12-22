@@ -37,9 +37,3 @@
   .stat-investment-table .stat-table-head > span:nth-child(5) { grid-column: 5; grid-row: 2; }
   .stat-investment-table .stat-table-head > span:nth-child(6) { grid-column: 6; grid-row: 2; }
 }
-.duel-compare { padding: 12px; min-width: 0; }
-.duel-compare > .duel-sides { margin-top: 12px; align-items: start; }
-.duel-compare table { width: 100%; table-layout: fixed; font-size: 13px; overflow-wrap: anywhere; }
-.duel-compare th, .duel-compare td { padding: 8px 3px; text-align: center; border-bottom: 1px solid var(--line); }
-.duel-compare th { color: var(--sub); }
-.duel-compare td:last-child { color: var(--brand); }

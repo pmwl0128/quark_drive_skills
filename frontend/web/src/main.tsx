@@ -4,12 +4,7 @@ import { BrowserRouter } from "react-router-dom";
 import { App } from "./App.tsx";
 import "./styles.css";
 
-import "./lib/skin.ts";
-
-// The tactical skin's stylesheet (lib/skin.ts) exists only in a VITE_SKIN_TACTICAL=1 build; there the
-// first render waits for it, so the page never paints the classic look first.
-const skinModules = import.meta.env.VITE_SKIN_TACTICAL === "1" ? import.meta.glob("./skin/index.ts") : {};
-const loadSkin = skinModules["./skin/index.ts"];
+import { skinReady } from "./lib/skin.ts";
 
 // runtime-config.json (and the asset/projection base it configures) is loaded once inside the
 // RuntimeProvider boot via loadRuntimeConfig() — no pre-render fetch here.
@@ -22,5 +17,6 @@ function render() {
     </StrictMode>,
   );
 }
-if (loadSkin) void loadSkin().catch(() => {}).then(render);
-else render();
+// With the tactical skin on (lib/skin.ts), the first render waits for its stylesheet, so the page
+// never paints the classic look first.
+void skinReady.then(render);

@@ -18,7 +18,7 @@ import { formatPokepasteMon } from "../../../lib/pokepaste.ts";
 import { matchLocal } from "../../../lib/pasteMembers.ts";
 import { teamCodeFromText } from "../../../lib/teamCode.ts";
 import type { DexIndexEntry } from "../../../runtime/adapter.ts";
-import { useRuntime } from "../../../runtime/context.tsx";
+import { useTeamCodeLookup } from "../../../lib/teamCodeLookup.ts";
 import type { ItemRef } from "../../../runtime/projection.ts";
 import { MonAvatar } from "./MonEditor.tsx";
 import { roveFocus, useFocusOnOpen, usePopover } from "../../../lib/popover.ts";
@@ -170,8 +170,7 @@ export function TeamBar({
   librarySide?: SideId;
 }) {
   const t = useCalcT();
-  const { can } = useRuntime();
-  const canTeamCode = can("team.code");
+  const canTeamCode = useTeamCodeLookup();
   const drop = useLibraryDrop(librarySide ? [`calc-team-${librarySide}`, `calc-mon-${librarySide}`] : [],
     (event) => {
       const slot = (event.target as Element).closest<HTMLElement>("[data-team-slot]");

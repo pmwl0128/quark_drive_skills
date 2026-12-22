@@ -1,6 +1,6 @@
 #!/usr/bin/env node
 const fs = require('fs');
-const { loadCalculator, buildPokemon, lookupPokedex, toShortStats, errorObj } = require('./ncp-calc-api.js');
+const { loadCalculator, buildPokemon, normalizeCombatantInput, lookupPokedex, toShortStats, errorObj } = require('./ncp-calc-api.js');
 
 function natureMod(ctx, nature, stat) {
   const mods = ctx.NATURES[nature || 'Timid'] || ['', ''];
@@ -25,7 +25,8 @@ function champSpeed(base, input, ctx) {
   return Math.floor((Math.floor((base * 2 + iv) * 50 / 100) + 5 + (sps.sp || 0)) * natureMod(ctx, nature, 'sp'));
 }
 
-function speedOne(input, ctx = loadCalculator()) {
+function speedOne(rawInput, ctx = loadCalculator()) {
+  const input = normalizeCombatantInput(rawInput);
   const name = input.name || input.pokemon;
   const dex = lookupPokedex(ctx, name);
   if (!dex) throw new Error(`Unknown Pokemon: ${name}`);
@@ -197,9 +198,11 @@ const SCHEMA = {
     compare: '{a:<speed input>, b:<speed input>, trick_room?:bool} (or an array of inputs) -> the outspeed verdict: {a,b,faster:a|b|tie, margin, moves_first} (array -> {rows, order, moves_first[]}). Each side is a full speed input, so Scarf/Tailwind/paralysis fold into finalSpeed; moves_first honors Trick Room',
     resolve: 'names on stdin ([names] or {names:[...]}) -> [{query,ok,name,match|error,suggestions}]; aligns any name to the exact NCP pokedex key',
     schema: 'this contract' },
-  input: { name: 'str', nature: 'str',
-    sps: '{spe:int}  (smogon; legacy sp still accepted)', ivs: '{spe:int}',
-    boosts: '{spe:-6..6}', ability: 'str', item: 'str', status: 'str',
+  input: { name: 'str (species/pokemon aliases accepted)', nature: 'str',
+    preset: 'str|[str] (optional: fastest/full_spe/min_spe/uninvested/最速/准速/底速/0努力值...)',
+    sps: '{spe:int}  (smogon; spread/legacy sp still accepted)', evs: '{spe:0..252} (optional Lv.50 31-IV EV->SP)',
+    ivs: '{spe:int}',
+    boosts: '{spe:-6..6}', ability: 'str', item: 'str', status: 'str (Healthy/Paralyzed/...; zh/ja/case-insensitive aliases accepted)',
     field: '{weather,terrain,tailwind,swamp}' },
   output: { name: 'str', types: ['Type'], baseSpeed: 'int', nature: 'str', speedSPs: 'int',
     speedIV: 'int', speedBoost: 'int', rawSpeed: 'int', boostedSpeed: 'int', finalSpeed: 'int' },
@@ -232,7 +235,7 @@ function main() {
       output = input.map((i, idx) => {           // fault-isolate per item (uniform error shape)
         try { return speedOne(i, ctx); }
         // carry `query` (the item's name) like calc does — conventions.md requires it (audit 2026-06-28)
-        catch (e) { return errorObj(String(e && e.message || e), idx, i && i.name); }
+        catch (e) { return errorObj(String(e && e.message || e), idx, i && (i.name || i.species || i.pokemon)); }
       });
     } else if (command === 'table') {
       output = speedTable(input, ctx);
@@ -241,7 +244,7 @@ function main() {
     }
     process.stdout.write(JSON.stringify(output, null, 2) + '\n');
   } catch (e) {
-    const q = (input && !Array.isArray(input)) ? input.name : undefined;
+    const q = (input && !Array.isArray(input)) ? (input.name || input.species || input.pokemon) : undefined;
     process.stdout.write(JSON.stringify(errorObj(String(e && e.message || e), undefined, q), null, 2) + '\n');
     process.exit(1);
   }

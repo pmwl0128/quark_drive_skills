@@ -17,6 +17,7 @@ import { useMatchupT } from "./matchup/messages.ts";
 import { formatTeamPlainText, readTeamMembers, takeMatchupFill, type TeamMemberish } from "../lib/team.ts";
 import { TeamImageImport } from "../components/library/TeamImageImport.tsx";
 import { useRuntime } from "../runtime/context.tsx";
+import { useTeamCodeLookup } from "../lib/teamCodeLookup.ts";
 import { useTransferT } from "../lib/library/transferMessages.ts";
 import { useLibraryDrop, useLibraryReceiver, useLibrarySource } from "../lib/library/workspace.tsx";
 import { toTeamDoc } from "../lib/teamDoc.ts";
@@ -126,8 +127,7 @@ function teamFromMembers(format: FormatId, members: DraftMember[]) {
  * one whole team takes it straight from here; the dock stays the way for a single Pokémon. */
 function TeamImport({ format, onPick, replaceCurrent }: { format: FormatId; onPick: (doc: TeamDoc) => void; replaceCurrent: boolean }) {
   const t = useMatchupT();
-  const { can } = useRuntime();
-  const canTeamCode = can("team.code");
+  const canTeamCode = useTeamCodeLookup();
   const pop = usePopover();
   const list = useRef<HTMLDivElement>(null);
   useFocusOnOpen(pop.open, list, "[role=menuitem]");
@@ -358,12 +358,40 @@ function BatteryFreshness({ record, onRerun }: { record: AssistRecord<BatteryInp
   );
 }
 
+/** What a built-in pool is made of, before anything is spent on it: its size and its heaviest teams. */
+function BucketPreview({ bucket }: { bucket: FieldBucketDto }) {
+  const t = useMatchupT();
+  const total = bucket.teams.reduce((sum, team) => sum + team.weight, 0) || 1;
+  const heaviest = [...bucket.teams].sort((a, b) => b.weight - a.weight).slice(0, 4);
+  return (
+    <div className="actual-pool-preview">
+      <div className="actual-pool-stats num">
+        <span>{t("actual.fieldPool.teams").replace("{n}", String(bucket.teams.length))}</span>
+        <span>{t("actual.fieldPool.species").replace("{n}", String(bucketSpeciesCount(bucket)))}</span>
+      </div>
+      <div className="actual-pool-teams" aria-label={t("actual.fieldPool.topTeams")}>
+        {heaviest.map((team) => (
+          <div key={team.id} className="actual-pool-team">
+            <TeamSprites species={team.pokemon.map((m) => m.species)} />
+            <span className="actual-pool-team-label" title={team.label}>{team.label}</span>
+            <span className="actual-pool-team-weight num">{Math.round(team.weight / total * 100)}%</span>
+          </div>
+        ))}
+      </div>
+      {bucket.teams.length > heaviest.length && (
+        <span className="actual-scope-hint">{t("actual.fieldPool.more").replace("{n}", String(bucket.teams.length))}</span>
+      )}
+      <p className="actual-scope-hint">{t("actual.fieldPool.builtinNote")}</p>
+    </div>
+  );
+}
+
 export function ActualMatchupWorkspace({ format, onFormatChange }: {
   format: FormatId; onFormatChange: (format: FormatId) => void;
 }) {
   const t = useMatchupT();
-  const { adapter, capabilities, can } = useRuntime();
-  const canTeamCode = can("team.code");
+  const { adapter, capabilities } = useRuntime();
+  const canTeamCode = useTeamCodeLookup();
   const { lang } = useLang();
   const dexIndex = useDexIndex();
   const species = dexIndex.status === "ready" ? dexIndex.data : [];
@@ -802,145 +830,157 @@ export function ActualMatchupWorkspace({ format, onFormatChange }: {
         </div>}
     </section>
     <section className="panel actual-runbar">
-      <div className={`actual-topk${opponentScope === "top_k" ? "" : " scoped"}`}>
-        <div>
+      <div className="actual-setting">
+        <div className="actual-setting-label">
           <b>{t("actual.scope")}</b>
-          <SegmentedControl<OpponentScope> kind="radio" value={opponentScope} onChange={setOpponentScope}
-            ariaLabel={t("actual.scope")} className="seg"
-            items={[
-              { id: "top_k", label: t("actual.scope.topK") },
-              { id: "roster", label: t("actual.scope.roster") },
-              { id: "field_pool", label: t("actual.scope.fieldPool") },
-            ]} />
+          <small>{t("actual.scope.lead")}</small>
         </div>
-        {opponentScope === "top_k" ? (
-          <div className="actual-topk-presets">
-            {TOP_K_PRESETS.map((value) => <button type="button" key={value}
-              className={topK === value ? "on" : ""} onClick={() => setTopK(value)}>{value}</button>)}
-            <label><span>{t("actual.custom")}</span><input className="num" type="number" min={1} max={60} value={topK}
-              onChange={(e) => setTopK(Math.max(1, Math.min(60, Number(e.target.value) || 1)))} /></label>
-          </div>
-        ) : opponentScope === "field_pool" ? (
-          <div className="actual-opponents-box">
-            <div className="actual-opponents-tools">
-              <label>
-                <span>{t("actual.fieldPool.select")}</span>{" "}
-                <select value={selectedBucketId} onChange={(e) => {
-                  const val = e.target.value;
-                  setSelectedBucketId(val);
-                  if (val.startsWith("custom:")) {
-                    const found = customBuckets.find((b) => b.id === val.slice("custom:".length));
-                    if (found) { setFieldPoolText(found.text); setCustomBucketName(found.name); }
-                  }
-                }}>
-                  {builtinBuckets.map((b, idx) => (
-                    <option key={`builtin:${idx}`} value={`builtin:${idx}`}>
-                      {b.name} ({b.teams.length})
-                    </option>
-                  ))}
-                  {customBuckets.map((b) => (
-                    <option key={`custom:${b.id}`} value={`custom:${b.id}`}>
-                      ★ {b.name}
-                    </option>
-                  ))}
-                  <option value="text">{t("actual.fieldPool.customOpt")}</option>
-                </select>
-              </label>
-              {activeBuiltinBucket && (
-                <button type="button" className="ghost-btn" onClick={() => {
-                  setFieldPoolText(serializeBucketToText(activeBuiltinBucket));
-                  setCustomBucketName(`${activeBuiltinBucket.name} (Edit)`);
-                  setSelectedBucketId("text");
-                }}>{t("actual.fieldPool.cloneEdit")}</button>
-              )}
-              {activeCustomBucket && (
-                <button type="button" className="linkish danger" onClick={() => {
-                  deleteCustomBucket(activeCustomBucket.id);
-                  setCustomBuckets(loadCustomBuckets(format));
-                  setSelectedBucketId(builtinBuckets.length > 0 ? "builtin:0" : "text");
-                }}>{t("actual.fieldPool.deleteLocal")}</button>
-              )}
-            </div>
-            {activeBuiltinBucket ? (
-              <p className="muted num">
-                {t("actual.fieldPool.builtinInfo")
-                  .replace("{teams}", String(activeBuiltinBucket.teams.length))
-                  .replace("{species}", String(bucketSpeciesCount(activeBuiltinBucket)))}
-              </p>
-            ) : (
-              <div className="actual-text-import">
-                <p className="muted">{t("actual.fieldPool.textHint")}</p>
-                <textarea id="actual-field-pool-text" rows={6} maxLength={32000} value={fieldPoolText}
-                  onChange={(e) => {
-                    setFieldPoolText(e.target.value);
-                    if (selectedBucketId.startsWith("custom:")) setSelectedBucketId("text");
-                  }}
-                  placeholder={t("actual.fieldPool.textPlaceholder")} />
-                <div className="actual-opponents-tools">
-                  <input type="text" value={customBucketName} onChange={(e) => setCustomBucketName(e.target.value)}
-                    placeholder={t("actual.fieldPool.namePlaceholder")} maxLength={60} />
-                  <button type="button" className="ghost-btn" disabled={!fieldPoolText.trim()} onClick={() => {
-                    const saved = saveCustomBucket({ name: customBucketName || "Custom Bucket", format, text: fieldPoolText });
+        <div className="actual-setting-body">
+          <SegmentedControl<OpponentScope> kind="radio" value={opponentScope} onChange={setOpponentScope}
+            ariaLabel={t("actual.scope")} className="actual-scope-cards" buttonClassName="actual-scope-card"
+            items={([
+              ["top_k", "actual.scope.topK", "actual.scope.topKDesc"],
+              ["roster", "actual.scope.roster", "actual.scope.rosterDesc"],
+              ["field_pool", "actual.scope.fieldPool", "actual.scope.fieldPoolDesc"],
+            ] as const).map(([id, title, desc]) => ({ id, label: <><b>{t(title)}</b><small>{t(desc)}</small></> }))} />
+          <div className={`actual-scope-panel ${opponentScope}`}>
+            {opponentScope === "top_k" ? (<>
+              <div className="actual-scope-line">
+                <span className="actual-scope-key">{t("actual.topK.count")}</span>
+                <div className="actual-topk-presets">
+                  {TOP_K_PRESETS.map((value) => <button type="button" key={value} aria-pressed={topK === value}
+                    className={topK === value ? "on" : ""} onClick={() => setTopK(value)}>{value}</button>)}
+                  <label><span>{t("actual.custom")}</span><input className="num" type="number" min={1} max={60} value={topK}
+                    onChange={(e) => setTopK(Math.max(1, Math.min(60, Number(e.target.value) || 1)))} /></label>
+                </div>
+                <span className="actual-scope-key">{t("actual.topK.unit")}</span>
+              </div>
+              <p className="actual-scope-hint">{t("actual.topKHint")}</p>
+            </>) : opponentScope === "field_pool" ? (<>
+              <div className="actual-scope-line">
+                <label className="actual-scope-key" htmlFor="actual-field-pool">{t("actual.fieldPool.select")}</label>
+                <span className="actual-opponents-tools">
+                  <select id="actual-field-pool" value={selectedBucketId} onChange={(e) => {
+                    const val = e.target.value;
+                    setSelectedBucketId(val);
+                    if (val.startsWith("custom:")) {
+                      const found = customBuckets.find((b) => b.id === val.slice("custom:".length));
+                      if (found) { setFieldPoolText(found.text); setCustomBucketName(found.name); }
+                    }
+                  }}>
+                    {builtinBuckets.map((b, idx) => (
+                      <option key={`builtin:${idx}`} value={`builtin:${idx}`}>
+                        {b.name} ({b.teams.length})
+                      </option>
+                    ))}
+                    {customBuckets.map((b) => (
+                      <option key={`custom:${b.id}`} value={`custom:${b.id}`}>
+                        ★ {b.name}
+                      </option>
+                    ))}
+                    <option value="text">{t("actual.fieldPool.customOpt")}</option>
+                  </select>
+                </span>
+                {activeBuiltinBucket && (
+                  <button type="button" className="ghost-btn" onClick={() => {
+                    setFieldPoolText(serializeBucketToText(activeBuiltinBucket));
+                    setCustomBucketName(`${activeBuiltinBucket.name} (Edit)`);
+                    setSelectedBucketId("text");
+                  }}>{t("actual.fieldPool.cloneEdit")}</button>
+                )}
+                {activeCustomBucket && (
+                  <button type="button" className="linkish danger" onClick={() => {
+                    deleteCustomBucket(activeCustomBucket.id);
                     setCustomBuckets(loadCustomBuckets(format));
-                    setSelectedBucketId(`custom:${saved.id}`);
-                  }}>{t("actual.fieldPool.saveLocal")}</button>
+                    setSelectedBucketId(builtinBuckets.length > 0 ? "builtin:0" : "text");
+                  }}>{t("actual.fieldPool.deleteLocal")}</button>
+                )}
+              </div>
+              {activeBuiltinBucket ? <BucketPreview bucket={activeBuiltinBucket} /> : (
+                <div className="actual-pool-editor">
+                  <textarea id="actual-field-pool-text" rows={6} maxLength={32000} value={fieldPoolText}
+                    aria-label={t("actual.fieldPool.customOpt")}
+                    onChange={(e) => {
+                      setFieldPoolText(e.target.value);
+                      if (selectedBucketId.startsWith("custom:")) setSelectedBucketId("text");
+                    }}
+                    placeholder={t("actual.fieldPool.textPlaceholder")} />
+                  <p className="actual-scope-hint">{t("actual.fieldPool.textHint")}</p>
+                  <div className="actual-opponents-tools">
+                    <input type="text" value={customBucketName} onChange={(e) => setCustomBucketName(e.target.value)}
+                      placeholder={t("actual.fieldPool.namePlaceholder")} maxLength={60} />
+                    <button type="button" className="ghost-btn" disabled={!fieldPoolText.trim()} onClick={() => {
+                      const saved = saveCustomBucket({ name: customBucketName || "Custom Bucket", format, text: fieldPoolText });
+                      setCustomBuckets(loadCustomBuckets(format));
+                      setSelectedBucketId(`custom:${saved.id}`);
+                    }}>{t("actual.fieldPool.saveLocal")}</button>
+                  </div>
+                </div>
+              )}
+            </>) : (
+              <div className="actual-roster">
+                <div className="actual-roster-main">
+                  {oppRosterMembers.length > 0 ? (
+                    <div className="actual-opponents-loaded">
+                      <TeamSprites species={oppRosterMembers.map((m) => m.species)} />
+                      <span>{t("actual.opponentsLoaded").replace("{n}", String(oppRosterMembers.length))}</span>
+                      <button type="button" className="linkish" onClick={() => {
+                        // Lossless conversion to Showdown plain text so items/moves/SP survive editing (audit #15).
+                        const fullText = formatTeamPlainText(opponentsDoc);
+                        setOpponentsDoc(null);
+                        setOpponentsText(fullText || oppRosterMembers.map((m) => m.species).join("\n"));
+                      }}>{t("actual.opponentsClear")}</button>
+                    </div>
+                  ) : (<>
+                    <label className="actual-scope-key" htmlFor="actual-opponents-text">{t("actual.roster.label")}</label>
+                    <textarea id="actual-opponents-text" rows={5} maxLength={16000} value={opponentsText}
+                      onChange={(e) => { setOpponentsText(e.target.value); setRestoreWarning(false); }}
+                      placeholder={t("actual.opponentsPlaceholder")} />
+                    <p className="actual-scope-hint">{t("actual.opponentsLabel")}</p>
+                  </>)}
+                  {restoreWarning && <p className="notice">{t("actual.opponentsRestoreMissing")}</p>}
+                </div>
+                <div className="actual-roster-side">
+                  <span className="actual-scope-key">{t("actual.roster.importTitle")}</span>
+                  <TeamImport format={format} replaceCurrent={oppRosterMembers.length > 0 || !!opponentsText.trim()}
+                    onPick={(doc) => { setOpponentsDoc(doc); setOpponentsText(""); setRestoreWarning(false); }} />
+                  <TeamImageImport format={format} replaceCurrent={oppRosterMembers.length > 0 || !!opponentsText.trim()}
+                    onPick={(doc) => { setOpponentsDoc(doc); setOpponentsText(""); setRestoreWarning(false); }} />
                 </div>
               </div>
             )}
           </div>
-        ) : (
-          <div className="actual-opponents-box roster">
-            <div className="actual-opponents-tools">
-              <TeamImport format={format} replaceCurrent={oppRosterMembers.length > 0 || !!opponentsText.trim()}
-                onPick={(doc) => { setOpponentsDoc(doc); setOpponentsText(""); setRestoreWarning(false); }} />
-              <TeamImageImport format={format} replaceCurrent={oppRosterMembers.length > 0 || !!opponentsText.trim()}
-                onPick={(doc) => { setOpponentsDoc(doc); setOpponentsText(""); setRestoreWarning(false); }} />
-            </div>
-            {oppRosterMembers.length > 0 ? (
-              <div className="actual-opponents-loaded">
-                <TeamSprites species={oppRosterMembers.map((m) => m.species)} />
-                <span>{t("actual.opponentsLoaded").replace("{n}", String(oppRosterMembers.length))}</span>
-                <button type="button" className="linkish" onClick={() => {
-                  // Lossless conversion to Showdown plain text so items/moves/SP survive editing (audit #15).
-                  const fullText = formatTeamPlainText(opponentsDoc);
-                  setOpponentsDoc(null);
-                  setOpponentsText(fullText || oppRosterMembers.map((m) => m.species).join("\n"));
-                }}>{t("actual.opponentsClear")}</button>
-              </div>
-            ) : (
-              <div className="actual-text-import">
-                <label htmlFor="actual-opponents-text">{t("actual.opponentsLabel")}</label>
-                <textarea id="actual-opponents-text" rows={4} maxLength={16000} value={opponentsText}
-                  onChange={(e) => { setOpponentsText(e.target.value); setRestoreWarning(false); }}
-                  placeholder={t("actual.opponentsPlaceholder")} />
-              </div>
-            )}
-            {restoreWarning && <p className="notice">{t("actual.opponentsRestoreMissing")}</p>}
+        </div>
+      </div>
+      <div className="actual-setting">
+        <div className="actual-setting-label">
+          <b>{t("actual.cond.title")}</b>
+          <small>{t("actual.cond.lead")}</small>
+        </div>
+        <div className="actual-setting-body">
+          <div className="actual-conditions-row">
+            <label>
+              <span>{t("actual.cond.weather")}</span>
+              <select value={conditions.weather ?? ""} onChange={(e) => setConditions((c) => ({
+                ...c, weather: e.target.value || undefined,
+              }))}>
+                {WEATHER_OPTIONS.map((w) => <option key={w || "none"} value={w}>{w ? t(`actual.cond.weather.${w}`) : t("actual.cond.none")}</option>)}
+              </select>
+            </label>
+            <label>
+              <span>{t("actual.cond.terrain")}</span>
+              <select value={conditions.terrain ?? ""} onChange={(e) => setConditions((c) => ({
+                ...c, terrain: e.target.value || undefined,
+              }))}>
+                {TERRAIN_OPTIONS.map((tr) => <option key={tr || "none"} value={tr}>{tr ? t(`actual.cond.terrain.${tr}`) : t("actual.cond.none")}</option>)}
+              </select>
+            </label>
+            <label className={`actual-cond-toggle${conditions.trick_room ? " on" : ""}`}>
+              <input type="checkbox" checked={!!conditions.trick_room}
+                onChange={(e) => setConditions((c) => ({ ...c, trick_room: e.target.checked || undefined }))} />
+              <span>{t("actual.cond.trickRoom")}</span>
+            </label>
           </div>
-        )}
-        <div className="actual-conditions-row">
-          <span className="muted">{t("actual.conditions")}:</span>
-          <label>
-            <span>{t("actual.cond.weather")}</span>{" "}
-            <select value={conditions.weather ?? ""} onChange={(e) => setConditions((c) => ({
-              ...c, weather: e.target.value || undefined,
-            }))}>
-              {WEATHER_OPTIONS.map((w) => <option key={w || "none"} value={w}>{w ? t(`actual.cond.weather.${w}`) : t("actual.cond.none")}</option>)}
-            </select>
-          </label>
-          <label>
-            <span>{t("actual.cond.terrain")}</span>{" "}
-            <select value={conditions.terrain ?? ""} onChange={(e) => setConditions((c) => ({
-              ...c, terrain: e.target.value || undefined,
-            }))}>
-              {TERRAIN_OPTIONS.map((tr) => <option key={tr || "none"} value={tr}>{tr ? t(`actual.cond.terrain.${tr}`) : t("actual.cond.none")}</option>)}
-            </select>
-          </label>
-          <label>
-            <input type="checkbox" checked={!!conditions.trick_room}
-              onChange={(e) => setConditions((c) => ({ ...c, trick_room: e.target.checked || undefined }))} />{" "}
-            <span>{t("actual.cond.trickRoom")}</span>
-          </label>
         </div>
       </div>
       <div className="actual-run-action"><span className="actual-budget muted num">

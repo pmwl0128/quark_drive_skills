@@ -23,11 +23,14 @@ export function PageHeader({
   const skinOn = useTactical();
   const mark = useSectionMark();
   const tactical = TACTICAL_BUILD && skinOn;
+  // The tactical skin sets every header as the same banner, so a page that pins its header in the
+  // classic look (the tabs under the top bar) keeps the banner here like every other section.
+  const pinned = sticky && !tactical;
   // The tactical skin sets the header as a banner: the section's number as an outlined ghost, and an
   // English caption under the title. Both are decoration, hidden from assistive technology.
   const caption = tactical && mark.caption ? <span className="page-caption" aria-hidden>{mark.caption}</span> : null;
   const header = (
-    <header className={`page-header${sticky ? " page-header-sticky" : ""}${className ? ` ${className}` : ""}`}>
+    <header className={`page-header${pinned ? " page-header-sticky" : ""}${className ? ` ${className}` : ""}`}>
       {tactical && mark.index && <span className="page-index" aria-hidden>{mark.index}</span>}
       <div className="page-heading-row">
         {titleAside ? (
@@ -39,9 +42,9 @@ export function PageHeader({
         {caption}
         {children && <div className="page-heading-actions">{children}</div>}
       </div>
-      {!sticky && description && <p className="page-lead">{description}</p>}
+      {!pinned && description && <p className="page-lead">{description}</p>}
     </header>
   );
-  if (!sticky || !description) return header;
+  if (!pinned || !description) return header;
   return <>{header}<p className="page-lead page-lead-detached">{description}</p></>;
 }

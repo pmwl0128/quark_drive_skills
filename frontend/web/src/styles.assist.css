@@ -36,9 +36,33 @@
   transition: border-color 120ms ease, box-shadow 120ms ease;
 }
 #diag-text { font-family: var(--font-mono); font-size: 12.5px; line-height: 1.6; min-height: 180px; }
-.assist-surface :is(.diag-locks, .diag-permissions) { border: 0; padding: 0; margin: 0; min-width: 0; }
-.assist-surface :is(.diag-locks, .diag-permissions) legend { padding: 0; color: var(--ink); font-size: 12.5px; font-weight: 650; }
-.assist-surface :is(.diag-locks, .diag-permissions) .diag-mode-options { flex-wrap: wrap; gap: 8px 16px; }
+/* The diagnosis form: the team on one side (pasted text or the two official screenshots, one at a
+   time, like every other team input), the settings on the other, ending on the submit cluster. */
+.assist-surface .diag-composer { gap: 18px; }
+.diag-team { display: grid; grid-template-rows: auto minmax(0, 1fr); gap: 10px; min-width: 0; }
+.diag-team-head { display: flex; flex-wrap: wrap; align-items: center; gap: 10px 12px; }
+.diag-field-label { color: var(--ink); font-size: 12.5px; font-weight: 650; }
+.diag-team-head .diag-source { margin-right: auto; }
+.diag-team-body { display: grid; grid-template-rows: minmax(0, 1fr); gap: 8px; min-width: 0; }
+.diag-team-body:has(> .diag-prefilled) { grid-template-rows: minmax(0, 1fr) auto; }
+.assist-surface .diag-team-body #diag-text {
+  width: 100%; height: 100%; min-height: 280px; padding: 10px 12px; resize: vertical;
+  border: 1px solid var(--line); border-radius: 10px; background: var(--panel); color: var(--ink);
+}
+/* The screenshots fill the same box the text would: two tall drop slots between the hint and the actions. */
+.diag-team-body .team-ocr-import { grid-template-rows: auto minmax(0, 1fr) auto; gap: 12px; margin: 0; padding: 14px; }
+.diag-team-body .team-ocr-slots { gap: 12px; }
+.diag-team-body .team-ocr-slot { height: 100%; min-height: 200px; }
+.diag-team[data-library-drop] #diag-text { border-style: dashed; border-color: var(--brand); }
+.diag-options { display: flex; flex-direction: column; gap: 18px; min-width: 0; }
+.diag-options .builder-field { gap: 7px; }
+.assist-surface .diag-options fieldset { min-width: 0; margin: 0; padding: 0; border: 0; }
+.assist-surface .diag-options legend { margin-bottom: 8px; padding: 0; color: var(--ink); font-size: 12.5px; font-weight: 650; }
+.assist-surface .diag-chips { gap: 6px; }
+.assist-surface .diag-options .diag-note { margin: 8px 0 0; color: var(--sub); font-size: 12px; line-height: 1.55; }
+.assist-surface .diag-options .assist-submit { justify-items: stretch; margin-top: auto; padding-top: 14px; border-top: 1px solid var(--line); }
+.assist-surface .diag-options .assist-submit .builder-actions { justify-content: flex-end; }
+.diag-reading { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 8px 16px; }
 .diag-needs-input li { display: flex; flex-wrap: wrap; align-items: center; gap: 4px 8px; margin-block: 6px; }
 .diag-change-head { display: flex; align-items: center; flex-wrap: wrap; gap: 12px; }
 .diag-change-head h2 { flex: 1; }
@@ -82,8 +106,7 @@
 .assist-surface .assist-submit .builder-actions { margin: 0; }
 .assist-surface .assist-submit .primary-btn { min-width: 120px; }
 @media (min-width: 900px) {
-  .assist-surface .builder-form:has(#builder-anchor),
-  .assist-surface .builder-form:has(#diag-text) {
+  .assist-surface .builder-form:has(#builder-anchor) {
     min-height: 432px; grid-template-columns: repeat(2, minmax(0, 1fr)); column-gap: 24px; row-gap: 16px;
   }
   /* The builder's spare height goes to its two list boxes, never to a gap above the tactics. */
@@ -99,15 +122,11 @@
   .builder-form:has(#builder-anchor) > :nth-child(5) { grid-column: 1; grid-row: 3; }
   .builder-form:has(#builder-anchor) > :nth-child(6) { grid-column: 1; grid-row: 4; align-self: end; }
   .builder-form:has(#builder-anchor) > .assist-submit { grid-column: 2; grid-row: 4; align-self: end; }
-  .builder-form:has(#diag-text) { grid-template-rows: auto 1fr auto auto auto; }
-  .builder-form:has(#diag-text) > :nth-child(1) { grid-column: 1; grid-row: 1; }
-  .builder-form:has(#diag-text) > :nth-child(2) { grid-column: 1 / -1; grid-row: 2; grid-template-rows: auto 1fr; }
-  .builder-form:has(#diag-text) #diag-text { height: 100%; min-height: 150px; }
-  .builder-form:has(#diag-text) > .diag-goal { grid-column: 2; grid-row: 1; }
-  .builder-form:has(#diag-text) > .diag-locks { grid-column: 1 / -1; grid-row: 3; }
-  .builder-form:has(#diag-text) > .diag-permissions { grid-column: 1 / -1; grid-row: 4; }
-  .builder-form:has(#diag-text) > .diag-mode-options { grid-column: 1; grid-row: 5; align-self: end; }
-  .builder-form:has(#diag-text) > .assist-submit { grid-column: 2; grid-row: 5; align-self: end; }
+  /* The diagnosis: the team takes the wide column, the settings a ruled column beside it. */
+  .assist-surface .diag-composer {
+    grid-template-columns: minmax(0, 1.55fr) minmax(290px, 1fr); column-gap: 0; min-height: 432px; align-items: stretch;
+  }
+  .assist-surface .diag-composer .diag-options { margin-left: 22px; padding-left: 22px; border-left: 1px solid var(--line); }
 }
 .assist-surface .builder-actions { gap: 12px; }
 .assist-surface .builder-actions .primary-btn { padding: 9px 18px; border-radius: 10px; }
@@ -588,16 +607,56 @@
   .aw *, .aw *::before, .aw *::after { animation: none !important; }
   .qa-step.on .qa-step-label, .asm-step.running .asm-step-line { color: var(--stage-accent); background: none; }
 }
-.diag-followups { display: grid; gap: 1rem; margin-top: 1rem; min-width: 0; }
-.diag-followup-form, .diag-followup-turn { padding: clamp(1rem, 2vw, 1.5rem); min-width: 0; }
-.diag-followups h2 { font-size: 1rem; margin: 0 0 .75rem; }
-.diag-followup-form > label { display: block; margin: .75rem 0 .4rem; }
-.diag-followup-form textarea { width: 100%; min-height: 6rem; resize: vertical; border: 1px solid var(--line);
-  font: inherit; color: var(--ink); line-height: 1.6; }
-.diag-followup-actions { display: flex; flex-wrap: wrap; align-items: center; gap: .75rem; margin-top: .75rem; }
-.diag-followup-actions > button:last-child { margin-left: auto; }
-.diag-followup-question { white-space: pre-wrap; overflow-wrap: anywhere; border-left: 3px solid var(--brand); padding-left: .8rem; }
+/* Follow-ups sit directly under the team card: a brand-tinted panel with the thread (earlier turns
+   folded) above a composer laid out like the diagnosis form's submit row. */
+.assist-surface .diag-followups { display: grid; gap: 14px; min-width: 0; padding: 18px 20px;
+  border: 1px solid color-mix(in srgb, var(--brand) 30%, var(--line));
+  background: linear-gradient(180deg, color-mix(in srgb, var(--brand) 6%, var(--panel)), var(--panel) 140px); }
+.diag-followups-head { display: grid; grid-template-columns: auto minmax(0, 1fr); align-items: center; gap: 12px; }
+.diag-followups-icon { display: grid; place-items: center; width: 34px; height: 34px; border-radius: 10px;
+  background: var(--brand-soft); color: var(--brand-strong); }
+.diag-followups-icon svg { width: 19px; height: 19px; }
+.diag-followups-title h2 { display: block; margin: 0; padding: 0; border: 0; color: var(--ink); font-size: 15px;
+  font-weight: 750; letter-spacing: -.005em; text-transform: none; }
+.diag-followups-title p { margin: 3px 0 0; color: var(--sub); font-size: 12.5px; line-height: 1.6; }
+.diag-followup-thread { display: grid; gap: 8px; min-width: 0; margin: 0; padding: 0; list-style: none; }
+.diag-followup-thread > li { min-width: 0; }
+.diag-followup-turn { min-width: 0; border: 1px solid var(--line); border-radius: 12px; background: var(--panel); }
+.diag-followup-turn > summary { display: flex; align-items: center; gap: 10px; min-width: 0; padding: 10px 14px;
+  cursor: pointer; list-style: none; }
+.diag-followup-turn > summary::-webkit-details-marker { display: none; }
+.diag-followup-turn > summary::after { content: ""; flex: none; width: 7px; height: 7px; margin-left: auto;
+  border-right: 1.5px solid var(--sub); border-bottom: 1.5px solid var(--sub); transform: rotate(45deg) translateY(-2px);
+  transition: transform 160ms ease; }
+.diag-followup-turn[open] > summary::after { transform: rotate(-135deg) translateY(-2px); }
+.diag-followup-badge { flex: none; padding: 1px 8px; border-radius: 999px; background: var(--brand-soft);
+  color: var(--brand-strong); font-size: 11.5px; font-weight: 700; white-space: nowrap; }
+.diag-followup-question { min-width: 0; font-size: 13.5px; font-weight: 650; white-space: pre-wrap; overflow-wrap: anywhere; }
+.diag-followup-turn:not([open]) .diag-followup-question { overflow: hidden; white-space: nowrap; text-overflow: ellipsis; }
+.diag-followup-body { display: grid; gap: 12px; min-width: 0; padding: 12px 16px 16px; border-top: 1px solid var(--line); }
 .diag-followup-answer { overflow-wrap: anywhere; }
+.diag-followup-answer .qa-answer-text { margin: 0 0 .6em; font-size: 14px; line-height: 1.85; }
+.diag-followup-answer .qa-answer-text:last-child { margin-bottom: 0; }
+.diag-followup-composer { display: grid; gap: 10px; min-width: 0; }
+.diag-followup-composer textarea { width: 100%; min-height: 64px; resize: vertical; padding: 10px 14px;
+  border: 1px solid var(--line); border-radius: 12px; background: var(--panel); color: var(--ink);
+  font: inherit; font-size: 14px; line-height: 1.6; outline: none; }
+.diag-followup-composer textarea:focus { border-color: var(--brand);
+  box-shadow: 0 0 0 3px color-mix(in srgb, var(--brand) 12%, transparent); }
+.diag-followup-actions { display: flex; flex-wrap: wrap; align-items: center; gap: 10px 16px; }
+.diag-followup-opts { display: flex; flex-wrap: wrap; align-items: center; gap: 8px 18px; }
+.diag-followups .thinking-switch { display: inline-flex; align-items: center; gap: 8px; color: var(--ink);
+  font-size: 13px; cursor: pointer; user-select: none; }
+.diag-followups .diag-explain-opt { display: inline-flex; align-items: center; gap: 6px; color: var(--sub);
+  font-size: 12.5px; cursor: pointer; user-select: none; }
+.diag-followup-actions .builder-actions { margin: 0 0 0 auto; }
+.diag-followup-status { margin: 0; color: var(--sub); font-size: 12.5px; }
+.diag-followup-closed { display: grid; gap: 8px; }
+.diag-followup-closed .diag-followup-question { padding-left: .8rem; border-left: 3px solid var(--brand); font-weight: 400; }
+@media (max-width: 640px) {
+  .assist-surface .diag-followups { padding: 14px; }
+  .diag-followup-actions .builder-actions { width: 100%; justify-content: space-between; }
+}
 .diag-tuning, .diag-tuning-check { min-width: 0; overflow-wrap: anywhere; }
 .diag-tuning-target { padding: .8rem 0; border-top: 1px solid var(--line); }
 .diag-tuning-target p { margin: .5rem 0; }

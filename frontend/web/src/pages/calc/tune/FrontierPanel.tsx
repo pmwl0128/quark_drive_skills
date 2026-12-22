@@ -25,7 +25,7 @@ import {
 import { TARGET_LABEL } from "./Verdict.tsx";
 import "./styles.frontier.css";
 
-const TOP_K_OPTIONS = [8, 15, 20] as const;
+const TOP_K_OPTIONS = [10, 30, 50] as const;
 
 const STAT_KEY_MSG: Record<string, CalcMsgKey> = {
   hp: "stat.hp", atk: "stat.atk", def: "stat.def", spa: "stat.spa", spd: "stat.spd", spe: "stat.spe",
@@ -524,7 +524,7 @@ export function FrontierPanel({
   const itemVocab = useItemsByName();
   const abilityVocab = useAbilitiesByName();
   const [poolMode, setPoolMode] = useState<"meta" | "roster" | "field_pool">("meta");
-  const [topK, setTopK] = useState<number>(15);
+  const [topK, setTopK] = useState<number>(30);
   const [builtinBuckets, setBuiltinBuckets] = useState<FieldBucketDto[]>([]);
   const [bucketsLoaded, setBucketsLoaded] = useState(false);
   const [customBuckets, setCustomBuckets] = useState<SavedCustomBucket[]>(() => loadCustomBuckets(field.format));

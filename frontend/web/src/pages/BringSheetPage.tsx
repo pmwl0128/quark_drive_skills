@@ -320,7 +320,8 @@ export function BringSheetPage() {
   const triggerPrint = () => {
     setPrintError(false);
     try {
-      window.print();
+      // The desktop shell prints through its own window action; a browser tab prints itself.
+      (adapter.desktop?.window?.print ?? (() => window.print()))();
     } catch {
       setPrintError(true);
     }

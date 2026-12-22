@@ -19,9 +19,11 @@
  * Opponent and move histories come from the KO axis's own trend document, fetched the first time a
  * reader opens one of those previews. */
 import type {
-  FormatId, KoInsightsDto, KoMoveEntryDto, KoRelationEntryDto, MetaKoDto, MetaKoTrendDto,
+  FormatId, KoDeathProfileDto, KoInsightsDto, KoMoveEntryDto, KoRelationEntryDto, MetaKoDto, MetaKoTrendDto,
 } from "@pokemon-champions/protocol";
-import { Link } from "react-router-dom";
+import { useState, type ReactNode } from "react";
+import { EntityHover } from "../../components/EntityHover.tsx";
+import { GameImage } from "../../components/GameImage.tsx";
 import { CategoryBadge, TypeBadge } from "../../components/TypeBadge.tsx";
 import type { Async } from "../../hooks.ts";
 import { displayName, useLang } from "../../i18n.ts";
@@ -116,85 +118,180 @@ function KoSide({ ko, side, trend, format, onPreviewOpen }: {
   );
 }
 
-function RelationRow({ title, items, format }: {
-  title: string;
-  items: KoRelationEntryDto[];
-  format: FormatId;
-}) {
+/** Rows a relation column shows before it offers the rest: singles lists can hold two dozen. */
+const RELATION_LIMIT = 6;
+/** Past this usage rank an opponent is a rare pick (same threshold as the portrait tiles). */
+const RARE_USAGE_RANK = 60;
+
+const relationKey = (item: KoRelationEntryDto) => `${item.slug}-${item.nationalDex ?? item.name}`;
+
+/** One list position, in the direction's own colour; the top three are filled so the strongest
+ * relations read first. An absent position is a dash, which is what makes the asymmetry visible. */
+function Position({ value, dir }: { value: number | null; dir: "out" | "in" }) {
+  const t = useMetaT();
+  if (value == null) return <span className="mc-kr-pos none" aria-hidden="true">—</span>;
+  return <span className={`mc-kr-pos ${dir}${value <= 3 ? " top" : ""}`}
+               title={t(dir === "out" ? "ko.insights.colOutTitle" : "ko.insights.colInTitle").replace("{n}", String(value))}>{value}</span>;
+}
+
+function RelationRow({ item, format, overrep }: { item: KoRelationEntryDto; format: FormatId; overrep: boolean }) {
   const { lang } = useLang();
   const t = useMetaT();
-  if (!items.length) return null;
+  const rare = item.usageRank != null && item.usageRank > RARE_USAGE_RANK;
+  // The other side's own lists confirm (or not) the relation; they explain a row, so they live in
+  // its preview card rather than as more numbers on it.
+  const notes = [
+    overrep && t("ko.insights.overrepNote"),
+    item.reverseTargetsPos != null && t("ko.insights.revTargets").replace("{n}", String(item.reverseTargetsPos)),
+    item.reverseKoedByPos != null && t("ko.insights.revKoedBy").replace("{n}", String(item.reverseKoedByPos)),
+    item.formCollapsed && t("ko.formCollapsed"),
+  ].filter((note): note is string => Boolean(note));
   return (
-    <div className="mc-ko-rel-row">
-      <span className="mc-ko-rel-label">{title}</span>
-      <div className="mc-ko-rel-chips">
-        {items.slice(0, 6).map((item) => {
-          const coords: string[] = [];
-          if (item.koTargetsPos != null) coords.push(`→#${item.koTargetsPos}`);
-          if (item.koedByPos != null) coords.push(`←#${item.koedByPos}`);
-          if (item.usageRank != null) coords.push(`U#${item.usageRank}`);
-          return (
-            <Link
-              key={`${item.slug}-${item.nationalDex ?? item.name}`}
-              to={`/meta/${item.slug}?format=${format}`}
-              className="mc-ko-rel-chip"
-              title={`${displayName(item, lang)} (${coords.join(" · ")}${item.reverseTargetsPos != null ? ` · rev→#${item.reverseTargetsPos}` : ""}${item.reverseKoedByPos != null ? ` · rev←#${item.reverseKoedByPos}` : ""}${item.reverseSourceForm ? ` [${item.reverseSourceForm}]` : ""})`}
-            >
-              <span>{displayName(item, lang)}</span>
-              <span className="mc-ko-rel-meta num">{coords.join(" ")}</span>
-              {item.reciprocalTop5 && <span className="mc-ko-rel-tag">{t("ko.insights.top5Mutual")}</span>}
-              {item.formCollapsed && <span className="mc-ko-rel-tag" title={t("ko.formCollapsed")} aria-label={t("ko.formCollapsed")}>形</span>}
-            </Link>
-          );
-        })}
+    <EntityHover kind="pokemon" name={item.name} link={Boolean(item.slug)}
+                 href={item.slug ? `/meta/${item.slug}?format=${format}` : undefined}
+                 previewAddon={notes.length ? <div className="mc-kr-addon">{notes.map((note) => <span key={note}>{note}</span>)}</div> : undefined}>
+      <span className="mc-kr-row">
+        <GameImage assetKey={item.key ?? `pokemon:${item.slug}`} role="dense" alt="" className="mc-kr-img" />
+        <span className="mc-kr-name">
+          <span className="mc-text">{displayName(item, lang)}</span>
+          {overrep && <span className="mc-ko-rel-tag warn">{t("ko.insights.overrep")}</span>}
+          {item.reciprocalTop5 && <span className="mc-ko-rel-tag">{t("ko.insights.top5Mutual")}</span>}
+          {item.formCollapsed && <span className="mc-ko-rel-tag" aria-label={t("ko.formCollapsed")}>形</span>}
+        </span>
+        <Position value={item.koTargetsPos} dir="out" />
+        <Position value={item.koedByPos} dir="in" />
+        <span className={`mc-kr-use num${rare ? " rare" : ""}`} title={t("ko.usageRank")}>
+          {item.usageRank != null ? `#${item.usageRank}` : "—"}
+        </span>
+      </span>
+    </EntityHover>
+  );
+}
+
+function RelationRows({ items, format, overrep }: { items: KoRelationEntryDto[]; format: FormatId; overrep: Set<string> }) {
+  const t = useMetaT();
+  const [all, setAll] = useState(false);
+  const shown = all ? items : items.slice(0, RELATION_LIMIT);
+  return (
+    <>
+      {shown.map((item) => <RelationRow key={relationKey(item)} item={item} format={format} overrep={overrep.has(relationKey(item))} />)}
+      {items.length > RELATION_LIMIT && (
+        <button type="button" className="mc-kr-more" aria-expanded={all} onClick={() => setAll((v) => !v)}>
+          {all ? t("ko.insights.showLess") : t("ko.insights.showAll").replace("{n}", String(items.length))}
+        </button>
+      )}
+    </>
+  );
+}
+
+type RelationTone = "fav" | "mutual" | "unfav";
+const TONE_GLYPH: Record<RelationTone, string> = { fav: "→", mutual: "⇄", unfav: "←" };
+
+function RelationColumn({ tone, title, note, items, format, overrep, children }: {
+  tone: RelationTone; title: string; note: string; items: KoRelationEntryDto[];
+  format: FormatId; overrep: Set<string>; children?: ReactNode;
+}) {
+  const t = useMetaT();
+  return (
+    <div className={`mc-kr-col ${tone}`}>
+      <div className="mc-kr-colhead">
+        <span className="mc-kr-glyph" aria-hidden="true">{TONE_GLYPH[tone]}</span>
+        <strong>{title}</strong>
+        <span className="mc-kr-count num">{items.length}</span>
+        <p>{note}</p>
       </div>
+      <div className="mc-kr-labels" aria-hidden="true">
+        <span />
+        <span>{t("ko.insights.colMon")}</span>
+        <span>{t("ko.insights.colOut")}</span>
+        <span>{t("ko.insights.colIn")}</span>
+        <span>{t("ko.insights.colUse")}</span>
+      </div>
+      {items.length
+        ? <RelationRows items={items} format={format} overrep={overrep} />
+        : !children && <div className="mc-kr-empty">{t("ko.insights.none")}</div>}
+      {children}
     </div>
   );
 }
 
+function DeathProfile({ profile }: { profile: KoDeathProfileDto }) {
+  const t = useMetaT();
+  if (!profile.available || profile.physicalShare == null || profile.specialShare == null) return null;
+  const phys = Math.round(profile.physicalShare * 100);
+  const spec = Math.round(profile.specialShare * 100);
+  return (
+    <div className="mc-kr-death">
+      <span className="mc-kr-death-label">{t("ko.insights.deathSplit")}</span>
+      <div className="mc-kr-split">
+        <div className="mc-kr-split-labels num">
+          <span className="phys"><CategoryBadge category="Physical" />{t("ko.insights.phys")} <b>{phys}%</b></span>
+          <span className="spec">{t("ko.insights.spec")} <b>{spec}%</b><CategoryBadge category="Special" /></span>
+        </div>
+        <div className="mc-ko-split-track" aria-hidden="true">
+          <i className="mc-ko-split-phys" style={{ width: `${phys}%` }} />
+          <i className="mc-ko-split-spec" style={{ width: `${spec}%` }} />
+        </div>
+      </div>
+      {profile.topTypes.length > 0 && (
+        <div className="mc-kr-types">
+          <span className="mc-kr-types-label">{t("ko.insights.deathTypes")}</span>
+          {profile.topTypes.filter((row) => row.type).map((row) => (
+            <span key={row.type} className="mc-kr-type num">
+              <TypeBadge type={row.type!} iconOnly />{row.pctSum.toFixed(1)}%
+            </span>
+          ))}
+        </div>
+      )}
+      <span className="mc-kr-death-note">
+        {t("ko.insights.deathNote").replace("{sum}", String(profile.coverageSumPct ?? 0))}
+      </span>
+    </div>
+  );
+}
+
+/** Derived from both directions' lists: who it beats, who it trades with, who beats it. The columns
+ * run in the same order as the two direction panels below (outgoing left, incoming right) and use
+ * their colours, so a row's two positions can be found again in those panels. */
 function KoInsightsStrip({ insights, format }: { insights: KoInsightsDto; format: FormatId }) {
   const t = useMetaT();
+  const { overrepresentedThreats: overrepList, asymmetricFavorable: fav, mutualExchanges: mutual,
+    asymmetricUnfavorable: unfavBase, highExposureBaseline: highExp } = insights;
+  // An over-represented threat is a property of a relation, not a fourth kind: mark it where it
+  // already sits, and only append the rare one that no column holds.
+  const overrep = new Set(overrepList.map(relationKey));
+  const placed = new Set([...fav, ...mutual, ...unfavBase, ...highExp].map(relationKey));
+  const unfav = [...unfavBase, ...overrepList.filter((item) => !placed.has(relationKey(item)))];
+  const hasAnyRel = fav.length + mutual.length + unfav.length + highExp.length > 0;
   const dp = insights.deathProfile;
-  const hasAnyRel = insights.overrepresentedThreats.length > 0
-    || insights.asymmetricUnfavorable.length > 0
-    || insights.asymmetricFavorable.length > 0
-    || insights.mutualExchanges.length > 0
-    || insights.highExposureBaseline.length > 0;
   if (!hasAnyRel && !dp?.available) return null;
-  const physPct = dp?.available && dp.physicalShare != null ? Math.round(dp.physicalShare * 100) : null;
-  const specPct = dp?.available && dp.specialShare != null ? Math.round(dp.specialShare * 100) : null;
   return (
     <div className="mc-ko-insights">
-      <div className="mc-ko-insights-head">
-        <strong>{t("ko.insights.title")}</strong>
-        <span className="mc-ko-insights-disc">{t("ko.insights.disclaimer")}</span>
+      <div className="mc-kr-head">
+        <h3>{t("ko.insights.title")}</h3>
+        <p>{t("ko.insights.disclaimer")}</p>
       </div>
       {hasAnyRel && (
-        <div className="mc-ko-rel-grid">
-          <RelationRow title={t("ko.insights.overrep")} items={insights.overrepresentedThreats} format={format} />
-          <RelationRow title={t("ko.insights.asymUnfav")} items={insights.asymmetricUnfavorable} format={format} />
-          <RelationRow title={t("ko.insights.asymFav")} items={insights.asymmetricFavorable} format={format} />
-          <RelationRow title={t("ko.insights.mutual")} items={insights.mutualExchanges} format={format} />
-          <RelationRow title={t("ko.insights.highExp")} items={insights.highExposureBaseline} format={format} />
+        <div className="mc-kr-cols">
+          <RelationColumn tone="fav" title={t("ko.insights.asymFav")} note={t("ko.insights.asymFavNote")}
+                          items={fav} format={format} overrep={overrep} />
+          <RelationColumn tone="mutual" title={t("ko.insights.mutual")} note={t("ko.insights.mutualNote")}
+                          items={mutual} format={format} overrep={overrep} />
+          <RelationColumn tone="unfav" title={t("ko.insights.asymUnfav")} note={t("ko.insights.asymUnfavNote")}
+                          items={unfav} format={format} overrep={overrep}>
+            {highExp.length > 0 && (
+              <div className="mc-kr-sub">
+                <div className="mc-kr-sub-head">
+                  <strong>{t("ko.insights.highExp")}</strong>
+                  <small>{t("ko.insights.highExpNote")}</small>
+                </div>
+                <RelationRows items={highExp} format={format} overrep={overrep} />
+              </div>
+            )}
+          </RelationColumn>
         </div>
       )}
-      {dp?.available && physPct != null && specPct != null && (
-        <div className="mc-ko-death-bar">
-          <span className="mc-ko-rel-label">{t("ko.insights.deathSplit")}</span>
-          <div className="mc-ko-split-wrap">
-            <div className="mc-ko-split-track" aria-hidden="true">
-              <i className="mc-ko-split-phys" style={{ width: `${physPct}%` }} />
-              <i className="mc-ko-split-spec" style={{ width: `${specPct}%` }} />
-            </div>
-            <span className="mc-ko-split-text num">
-              {t("ko.insights.physSpec")
-                .replace("{phys}", String(physPct))
-                .replace("{spec}", String(specPct))
-                .replace("{sum}", String(dp.coverageSumPct ?? 0))}
-            </span>
-          </div>
-        </div>
-      )}
+      {dp && <DeathProfile profile={dp} />}
     </div>
   );
 }

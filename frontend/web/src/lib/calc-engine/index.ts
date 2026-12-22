@@ -84,6 +84,7 @@ function mapDamage(raw: any): Record<string, unknown> {
   };
   // Optional-not-nullable in the DTO, and absent from results produced by an older engine snapshot.
   if (raw.is_spread != null) out.isSpread = raw.is_spread;
+  if (raw.is_crit != null) out.isCrit = !!raw.is_crit;
   for (const [src, dst] of [["min_env", "minEnv"], ["max_env", "maxEnv"],
     ["min_env_percent", "minEnvPercent"], ["max_env_percent", "maxEnvPercent"]] as const) {
     if (raw[src] != null) out[dst] = raw[src];

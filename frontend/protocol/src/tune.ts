@@ -181,7 +181,7 @@ export const TuneFrontierRequestDtoSchema = z.object({
   team: z.record(z.string(), z.unknown()),
   member: z.union([z.string().min(1).max(100), z.number().int().min(0).max(5)]).optional(),
   format: z.enum(["single", "double"]).optional(),
-  topK: z.number().int().min(1).max(30).optional(),
+  topK: z.number().int().min(1).max(50).optional(),
   opponents: z.array(z.record(z.string(), z.unknown())).min(1).max(12).optional(),
   fieldPool: z.unknown().optional(),
   conditions: TuneFrontierConditionsDtoSchema.optional(),

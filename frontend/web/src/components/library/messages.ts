@@ -250,10 +250,17 @@ const LIBRARY_MESSAGES = {
     zh: "已删除「{name}」，并从 {n} 支队伍中移除", en: "Deleted “{name}” and took it out of {n} teams",
     ja: "「{name}」を削除し、{n} チームから外しました" },
 
+  "lib.paste.source": { zh: "导入方式", en: "Import method", ja: "読み込み方法" },
+  "lib.paste.source.text": { zh: "粘贴文本", en: "Paste text", ja: "テキスト" },
+  "lib.paste.source.image": { zh: "官方截图", en: "Screenshots", ja: "公式スクショ" },
   "lib.paste.hint": {
     zh: "上传两张官方队伍截图（能力 + 状态），或粘贴 Showdown / Pokepaste 文本（支持中、日、英）。",
     en: "Upload two official team screenshots (Ability + Stats), or paste Showdown / Pokepaste text (English, Chinese or Japanese).",
     ja: "公式チーム画像2枚（能力＋ステータス）を読み込むか、Showdown / Pokepaste テキストを貼り付けてください（中・日・英対応）。" },
+  "lib.paste.textHint": {
+    zh: "粘贴 Showdown / Pokepaste 文本（支持中、日、英）。",
+    en: "Paste Showdown / Pokepaste text (English, Chinese or Japanese).",
+    ja: "Showdown / Pokepaste テキストを貼り付けてください（中・日・英対応）。" },
   "lib.paste.text": { zh: "队伍文本", en: "Team text", ja: "チームテキスト" },
   "lib.paste.read": { zh: "读取", en: "Read", ja: "読み取る" },
   "lib.paste.reading": { zh: "读取中…", en: "Reading…", ja: "読み取り中…" },
@@ -292,6 +299,7 @@ const LIBRARY_MESSAGES = {
     ja: "空きは {free} マスのため、先頭の {free} 匹だけを入れます。" },
   "lib.paste.addBox": { zh: "放入箱子（{n}）", en: "Put in the box ({n})", ja: "ボックスに入れる（{n}）" },
   "lib.paste.edit": { zh: "修改文本", en: "Edit text", ja: "テキストを修正" },
+  "lib.paste.reimport": { zh: "重新导入", en: "Back", ja: "戻る" },
 
   "lib.import": { zh: "导入文件", en: "Import file", ja: "ファイルを読み込む" },
   "lib.exportAll": { zh: "导出全部", en: "Export all", ja: "すべて書き出す" },

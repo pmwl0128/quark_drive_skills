@@ -133,6 +133,12 @@ needed. It is explanatory documentation, not a second contract.
   legality.
 - On-field state is resolved before the damage frame: Intimidate, terrain seeds, Trace, Air Lock,
   Infiltrator, weight and paradox abilities all apply on their own. Pass `switch_in_drops: false`
-  when the caller already encodes Intimidate in `boosts`. See `references/api.md`.
+  when the caller already encodes Intimidate in `boosts`.Deterministic 100% critical hits (`alwaysCrit`
+  moves, `Merciless` against a `Poisoned`/`Badly Poisoned` target, and crit stage >= +3 such as
+  `Leek` `Sirfetch'd` + high-crit move or `Super Luck` + `Scope Lens` + high-crit move) are also
+  applied automatically unless overridden by `Battle Armor` / `Shell Armor` or an explicit `isCrit: false`,
+  and reported via `is_crit`. Combatant inputs also accept deterministic `preset` idioms (e.g.
+  `max_spa`/`极限特攻`, `max_atk`/`极限物攻`, `uninvested`/`0努力值`), `evs` (converted to exact Lv50 31-IV
+  SP), and trilingual/case-insensitive `status`. See `references/api.md`.
 - Damage results model the fields exposed by the API, not every possible residual or multi-turn effect.
 - Speed defaults are 31 Speed IV, 32 Speed SP, and a positive Speed nature unless explicitly replaced.

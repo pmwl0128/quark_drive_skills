@@ -25,6 +25,14 @@ def is_available() -> bool:
         return False
 
 
+def ocr_generation() -> str | None:
+    try:
+        mod = skill()
+        return mod.ocr_generation(mod.shared_engine().model_dir)
+    except Exception:
+        return None
+
+
 def resolve(
     body: dict,
     consume: Callable[[], None] | None = None,

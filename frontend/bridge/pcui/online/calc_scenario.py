@@ -16,10 +16,15 @@ import copy
 from functools import lru_cache
 from typing import Any, Callable
 
+from ..paths import load_quark_core
+
+_battle_specs = load_quark_core("battle_specs")
+
 SPREAD_KEYS = ("hp", "atk", "def", "spa", "spd", "spe")
 BOOST_KEYS = ("atk", "def", "spa", "spd", "spe")
 SP_MAX, SP_TOTAL = 32, 66
-STATUSES = ("Healthy", "Burned", "Paralyzed", "Poisoned", "Badly Poisoned", "Asleep", "Frozen")
+STATUSES = _battle_specs.CANONICAL_STATUSES
+PRESET_IDS = _battle_specs.PRESET_IDS
 WEATHERS = {"rain": "Rain", "sun": "Sun", "sand": "Sand", "snow": "Snow"}
 TERRAINS = {"electric": "Electric", "grassy": "Grassy", "psychic": "Psychic", "misty": "Misty"}
 SCREENS = ("reflect", "light_screen", "aurora_veil")
@@ -30,11 +35,12 @@ SOLVE_FOR = ("attacker.atk", "attacker.spa", "attacker.spe", "defender.hp", "def
 GOALS = ("ohko", "2hko", "survive", "survive_2", "outspeed")
 COMPARE_ITEMS_MAX = 3
 NO_ITEM = {"", "none", "no item", "无", "无道具", "なし", "持ち物なし"}
-# Held items that change only Speed. A question that states a build's nature or SP without naming one
-# describes that build without it (最速 = +Spe nature and 32 Spe SP, not a Choice Scarf).
+# Held items that change only Speed (kept for back-compat; isolate_unstated_build drops any unstated
+# non-Mega item when a build's spread or nature is explicitly specified without an item).
 SPEED_ITEMS = frozenset({"Choice Scarf"})
-# Abilities that set weather on entry (or on Mega Evolution). The calc applies only stated weather.
-WEATHER_ABILITIES = {"Drought": "sun", "Drizzle": "rain", "Sand Stream": "sand", "Snow Warning": "snow"}
+# Abilities that set weather or terrain on entry (or on Mega Evolution). The calc applies only stated field.
+WEATHER_ABILITIES = dict(_battle_specs.WEATHER_ABILITIES)
+TERRAIN_ABILITIES = dict(_battle_specs.TERRAIN_ABILITIES)
 
 
 class ScenarioError(ValueError):
@@ -83,13 +89,23 @@ def resolve_strict(pool: Any, name: str, kind: str, timeout: float) -> str | Non
 
 
 def apply_set(pool: Any, combatant: dict, spec: Any, side: str, timeout: float) -> dict:
-    """`combatant` (the most-used set) with the explicit parts of `spec` replacing it. `sps` replaces the
-    whole spread (an omitted stat is 0); `item` "none" removes the item."""
+    """`combatant` (the most-used set) with the explicit parts of `spec` replacing it. `preset` expands
+    spread+nature idioms; `sps` (or `evs`) replaces the whole spread (omitted stat = 0, or layers onto
+    `preset` when both are supplied); `item` "none" removes the item."""
     if spec in (None, {}):
         return copy.deepcopy(combatant)
     if not isinstance(spec, dict):
         raise ScenarioError(f"{side}_set must be an object")
+    if "sps" in spec and "evs" in spec:
+        raise ScenarioError(f"{side}_set: provide either sps or evs, not both")
     out = copy.deepcopy(combatant)
+    preset_sps: dict[str, int] | None = None
+    preset_nature: str | None = None
+    if spec.get("preset") not in (None, "", []):
+        try:
+            preset_sps, preset_nature, _ = _battle_specs.expand_presets(spec["preset"])
+        except ValueError as exc:
+            raise ScenarioError(f"{side}_set.preset: {exc}") from exc
     if "item" in spec:
         raw = str(spec.get("item") or "").strip()
         if raw.lower() in NO_ITEM:
@@ -110,22 +126,47 @@ def apply_set(pool: Any, combatant: dict, spec: Any, side: str, timeout: float) 
         if row is None:
             raise ScenarioError(f"unknown nature {spec['nature']!r}")
         out["nature"] = row[0]
+    elif preset_nature:
+        out["nature"] = preset_nature
+    elif any(k in spec for k in ("preset", "sps", "evs")):
+        out["nature"] = NEUTRAL_NATURE
+    if preset_sps is not None:
+        out["sps"] = dict(preset_sps)
+    if "evs" in spec:
+        try:
+            converted = _battle_specs.evs_to_sps(spec["evs"])
+        except ValueError as exc:
+            raise ScenarioError(f"{side}_set.evs: {exc}") from exc
+        if preset_sps is not None:
+            norm_evs = _battle_specs.canonical_spread(dict(spec["evs"]))
+            merged = {**out["sps"], **{k: converted[k] for k in norm_evs}}
+            if sum(merged.values()) > SP_TOTAL:
+                raise ScenarioError(f"{side}_set.evs: combined SP totals {sum(merged.values())}; at most {SP_TOTAL}")
+            out["sps"] = merged
+        else:
+            out["sps"] = converted
     if "sps" in spec:
-        out["sps"] = check_sps(spec["sps"], side)
+        checked = check_sps(spec["sps"], side)
+        if preset_sps is not None:
+            merged = {**out["sps"], **checked}
+            if sum(merged.values()) > SP_TOTAL:
+                raise ScenarioError(f"{side}_set.sps totals {sum(merged.values())}; at most {SP_TOTAL} SP in total")
+            out["sps"] = merged
+        else:
+            out["sps"] = checked
     if "boosts" in spec:
         boosts = spec["boosts"] or {}
         if not isinstance(boosts, dict):
             raise ScenarioError(f"{side}_set.boosts must be an object")
         clean = {}
         for key, value in boosts.items():
-            if key not in BOOST_KEYS or not isinstance(value, int) or not -6 <= value <= 6:
+            if key not in BOOST_KEYS or type(value) is not int or not -6 <= value <= 6:
                 raise ScenarioError(f"{side}_set.boosts: stages are atk/def/spa/spd/spe integers -6..6")
             if value:
                 clean[key] = value
         out["boosts"] = clean
     if spec.get("status"):
-        status = str(spec["status"]).strip()
-        match = next((s for s in STATUSES if s.lower() == status.lower()), None)
+        match = _battle_specs.normalize_status(spec["status"])
         if match is None:
             raise ScenarioError(f"{side}_set.status must be one of {', '.join(STATUSES)}")
         out["status"] = match
@@ -135,9 +176,13 @@ def apply_set(pool: Any, combatant: dict, spec: Any, side: str, timeout: float) 
 def check_sps(sps: Any, side: str) -> dict[str, int]:
     if not isinstance(sps, dict):
         raise ScenarioError(f"{side}_set.sps must be an object")
+    try:
+        norm = _battle_specs.canonical_spread(sps)
+    except ValueError as exc:
+        raise ScenarioError(f"{side}_set.sps: {exc}") from exc
     out = {}
-    for key, value in sps.items():
-        if key not in SPREAD_KEYS or not isinstance(value, int) or not 0 <= value <= SP_MAX:
+    for key, value in norm.items():
+        if key not in SPREAD_KEYS or type(value) is not int or not 0 <= value <= SP_MAX:
             raise ScenarioError(f"{side}_set.sps: SP are hp/atk/def/spa/spd/spe integers 0..{SP_MAX}")
         out[key] = value
     if sum(out.values()) > SP_TOTAL:
@@ -435,12 +480,22 @@ def speed_item(combatant: dict, field: dict | None = None) -> dict:
     return out
 
 
+def isolate_unstated_build(combatant: dict, spec: Any, side: str, *, is_mega: bool = False) -> list[str]:
+    """Isolate an explicitly stated spread/nature build from unstated ladder items and natures."""
+    if not isinstance(spec, dict) or not spec:
+        return []
+    preset_nature = None
+    if spec.get("preset") not in (None, "", []):
+        try:
+            _, preset_nature, _ = _battle_specs.expand_presets(spec["preset"])
+        except ValueError:
+            preset_nature = None
+    return _battle_specs.isolate_stated_build(
+        combatant, spec, is_mega=is_mega, side=side, preset_nature=preset_nature
+    )
+
+
 def drop_unstated_speed_item(combatant: dict, spec: Any, side: str) -> str | None:
-    """A stated nature/SP without an item describes that build without a Speed item; returns the note."""
-    if not isinstance(spec, dict) or "item" in spec or not (spec.get("nature") or "sps" in spec):
-        return None
-    if combatant.get("item") not in SPEED_ITEMS:
-        return None
-    item = combatant.pop("item")
-    return (f"{side}: the stated nature/SP describe a build without a Speed item, so its usual {item} "
-            "is not assumed; state the item to include it")
+    """Back-compat wrapper around `isolate_unstated_build`."""
+    notes = isolate_unstated_build(combatant, spec, side, is_mega=False)
+    return notes[0] if notes else None

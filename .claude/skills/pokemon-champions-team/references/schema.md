@@ -720,14 +720,18 @@ handover rows. `coverage.teams_read`, `data_seasons`, `team_limit:null`, `identi
 `unavailable` disclose the population and missing configurations. Every numerical point is priced
 by one deduplicated public NCP speedline batch at level 50 / IV 31. No source data is rewritten.
 
-`--set` accepts item, ability, nature, `spread` or `sps`, `boosts:{spe:-6..6}` and calculator `status`.
+`--set` accepts item, ability, nature, `preset` (e.g. `fastest`, `full_spe`, `min_spe`, `uninvested`,
+or zh/ja aliases), `spread`/`sps` or `evs` (Lv.50 31-IV EVs converted deterministically to SP),
+`boosts:{spe:-6..6}` and calculator `status` (including zh/ja/case-insensitive aliases).
 SP keys use the canonical contract (legacy aliases remain readable); conflicting aliases, invalid
 totals, unknown fields and unsupported coordinates refuse. Name resolution is public dex with
 disclosed fuzzy corrections. A stated set inherits missing nature/SP/ability from its exact-form
 reference when available, otherwise neutral nature / 0 Spe SP / a unique dex ability, all disclosed
-in `asked.basis`. Its omitted item means no held item, including no implicit Choice Scarf; a direct
-Mega instead receives its required stone and rejects another item. An explicit partial spread has
-0 in omitted stats. `vs`/`name` overrides are not accepted inside the set.
+in `asked.basis`; when a `preset` is supplied without `nature`, it resolves to its implied or
+neutral (`Serious`) nature. Its omitted item means no held item,
+including no implicit Choice Scarf; a direct Mega instead receives its required stone and rejects
+another item. An explicit partial spread has 0 in omitted stats. `vs`/`name` overrides are not
+accepted inside the set.
 
 Example files:
 
@@ -879,15 +883,24 @@ Errors and cache-authority checks follow `counters`; malformed directions are re
 
 The attacker and defender may be exact variant IDs. Each name otherwise resolves through the dex and
 selects the highest-coverage retained build of that **exact battle form** in the current-rule opponent
-cache. The cache's Top-K is the scope, and an absent form/variant returns `not_found`; no ordinary or
-Mega form is borrowed. `basis` preserves both selected configurations and explicit overrides. An
-override is a hypothetical set, not an observed joint configuration or usage statistic.
+cache; when an exact legal Champions Dex form is absent from the Top-K cache, it falls back
+deterministically to its current-rule exact-form real-team archetype, non-Mega meta modal build, or a
+clean dex neutral baseline (disclosed in `basis.*.source`); no ordinary or Mega form is borrowed.
+`basis` preserves both selected configurations and explicit overrides. An override is a hypothetical
+set, not an observed joint configuration or usage statistic.
 
-`attacker_set` and `defender_set` may replace `item`, `ability`, `nature`, `sps`, `boosts`, or `status`.
-`sps` replaces the entire spread; omitted stats become zero. Canonical keys are
+`attacker_set` and `defender_set` may replace `item`, `ability`, `nature`, `preset`, `sps` (`spread`),
+`evs` (Lv.50 31-IV EVs converted deterministically to SP), `boosts`, or `status`.
+`sps` (or `preset`/`evs`) replaces the entire spread; omitted stats become zero, and when a spread is
+explicitly stated without `item` or `nature`, unstated non-Mega ladder items are cleared and unstated
+nature defaults to neutral (`Serious`). Canonical keys are
 `hp/atk/def/spa/spd/spe`, each 0–32 and total at most 66. `boosts` uses
-`atk/def/spa/spd/spe` with integer stages -6..6. Status uses the calculator's exact names:
-`Healthy`, `Burned`, `Paralyzed`, `Poisoned`, `Badly Poisoned`, `Asleep`, `Frozen`.
+`atk/def/spa/spd/spe` with integer stages -6..6. Status normalizes to the calculator's exact names
+(`Healthy`, `Burned`, `Paralyzed`, `Poisoned`, `Badly Poisoned`, `Asleep`, `Frozen`) and accepts
+Chinese, Japanese, and case-insensitive aliases. Optional top-level `crit` (boolean) forces or
+suppresses a critical hit; when omitted, deterministic 100% critical hits (`Merciless` against
+`Poisoned`/`Badly Poisoned`, or deterministic `+3` crit stage, unless blocked by `Battle Armor` /
+`Shell Armor`) apply automatically and `result.is_crit` reports the resolved boolean.
 Item, ability, nature, move, learnset and Mega Stone/form are checked against the current Champions
 dex. Unknown or illegal stated facts fail before calculation. A source without known SP requires an
 explicit spread.

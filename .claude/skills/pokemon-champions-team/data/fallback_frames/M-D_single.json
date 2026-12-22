@@ -5,10 +5,10 @@
   "format": "single",
   "rule": "M-D",
   "season": "M-9",
-  "built_at": "2026-12-21T02:07:13Z"
+  "built_at": "2026-12-22T11:37:52Z"
  },
  "counts": {
-  "history": 96,
+  "history": 93,
   "partners": 16,
   "stand_in": 4
  },
@@ -179,10 +179,10 @@
   "Falinks|": {
    "source": "partners",
    "partners": [
-    "Heatran",
+    "Basculegion",
     "Regieleki"
    ],
-   "teams": 15
+   "teams": 4
   },
   "Farfetch'd|": {
    "source": "history",
@@ -285,7 +285,7 @@
     "roles": 4,
     "field": 0
    },
-   "teams": 63
+   "teams": 65
   },
   "Gourgeist-Super|": {
    "source": "history",
@@ -330,15 +330,6 @@
     "M-8"
    ],
    "teams": 3
-  },
-  "Indeedee-F|": {
-   "source": "history",
-   "seasons": [
-    "M-6",
-    "M-7",
-    "M-8"
-   ],
-   "teams": 14
   },
   "Inteleon|": {
    "source": "history",
@@ -406,17 +397,6 @@
    ],
    "teams": 8
   },
-  "Malamar|": {
-   "source": "history",
-   "seasons": [
-    "M-3",
-    "M-5",
-    "M-6",
-    "M-7",
-    "M-8"
-   ],
-   "teams": 15
-  },
   "Maushold-Four|": {
    "source": "history",
    "seasons": [
@@ -439,17 +419,6 @@
     "M-C-unassigned"
    ],
    "teams": 23
-  },
-  "Mega Abomasnow|": {
-   "source": "history",
-   "seasons": [
-    "M-1",
-    "M-2",
-    "M-3",
-    "M-4",
-    "M-6"
-   ],
-   "teams": 10
   },
   "Mega Absol|": {
    "source": "history",
@@ -709,10 +678,10 @@
   "Mega Manectric|": {
    "source": "partners",
    "partners": [
-    "Corviknight",
-    "Baxcalibur"
+    "Gyarados",
+    "Hydreigon"
    ],
-   "teams": 3
+   "teams": 5
   },
   "Mega Medicham|": {
    "source": "history",
@@ -831,7 +800,7 @@
     "roles": 2,
     "field": 0
    },
-   "teams": 10
+   "teams": 11
   },
   "Morpeko-Hangry|": {
    "source": "partners",
@@ -896,15 +865,15 @@
    "source": "partners",
    "partners": [
     "Golisopod",
-    "Rillaboom"
+    "Regieleki"
    ],
-   "teams": 21
+   "teams": 8
   },
   "Perrserker|": {
    "source": "partners",
    "partners": [
-    "Rillaboom",
-    "Metagross"
+    "Metagross",
+    "Rillaboom"
    ],
    "teams": 3
   },
@@ -1117,7 +1086,7 @@
     "roles": 2,
     "field": 0
    },
-   "teams": 202
+   "teams": 215
   },
   "Tauros-Paldea-Aqua|": {
    "source": "history",

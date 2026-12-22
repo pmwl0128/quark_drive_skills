@@ -283,15 +283,24 @@
 
 /* ---- dialogs ----------------------------------------------------------------------- */
 .lib-dialog .lib-form { display: grid; gap: 12px; }
-.lib-form label { display: grid; gap: 5px; font-size: 12.5px; font-weight: 600; color: var(--sub); }
+.lib-form label, .lib-form .lib-field { display: grid; gap: 5px; font-size: 12.5px; font-weight: 600; color: var(--sub); }
+.lib-form label.lib-field-inline {
+  grid-template-columns: auto minmax(0, 1fr); align-items: center; gap: 10px;
+}
+.lib-form label.lib-field-inline > span { white-space: nowrap; }
 .lib-form input, .lib-form textarea {
   padding: 7px 10px; border: 1px solid var(--line); border-radius: 8px;
   background: var(--panel); color: var(--ink); font: inherit; font-size: 13.5px; font-weight: 400;
 }
+.lib-form input { min-height: 36px; }
 .lib-form textarea { resize: vertical; line-height: 1.55; }
 .lib-form-row { display: flex; flex-wrap: wrap; align-items: end; gap: 12px; }
 .lib-form-row .grow { flex: 1 1 200px; }
-.lib-paste-text { min-height: 220px; font-family: var(--font-mono); font-size: 12.5px !important; }
+.lib-paste-head { display: flex; flex-wrap: wrap; align-items: center; gap: 8px 12px; }
+.lib-paste-head .lib-paste-source { margin-right: auto; }
+.lib-paste-body { display: grid; min-width: 0; }
+.lib-paste-text { min-height: 196px; font-family: var(--font-mono); font-size: 12.5px !important; }
+.lib-dialog .modal-foot > :is(.primary-btn, .second-btn, .ghost-btn) { min-height: 38px; padding: 8px 16px; }
 .lib-dialog-hint { margin: 0; font-size: 12.5px; line-height: 1.6; }
 .lib-reading { display: grid; gap: 10px; }
 .lib-preview {

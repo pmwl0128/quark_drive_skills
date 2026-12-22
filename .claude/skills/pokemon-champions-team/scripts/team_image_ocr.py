@@ -7,7 +7,8 @@ nature arrows, visual cues, and the closed Champions dex database.
 
 Architecture (local-first + confidence-gated harnessed VLM refinement):
   1. Pure local OpenCV 2x3 card homography rectification + language-independent tab verification.
-  2. Rec-only PP-OCRv4 mobile ONNX inference (`ch`, `ja`, `en`), lazily loaded with thread bounds.
+  2. Rec-only PP-OCRv6 small ONNX inference via RapidOCR 3.x (single 50-language model, lazily loaded
+     with thread bounds; legacy PP-OCRv4 mobile models kept as `QD_OCR_ENGINE=v4` rollback).
   3. Rolling-background glare-tolerant cropping + targeted 2x CLAHE re-read + ASCII tail verification
      for lettered Mega Stones (`X` / `Y` / `Z`).
   4. Closed-vocabulary dex matching (with Japanese dakuten/kana visual-skeleton folding) + exact
@@ -1243,9 +1244,13 @@ class TeamImageOCR:
                 sub, _ = smart_tight_crop(raw, allow_empty=False)
                 crops.append(sub)
                 keys.append(k)
-        scores = {}
+        scores, seen = {}, {}
         for lang, key in (('zh', 'ch'), ('ja', 'ja'), ('en', 'en')):
-            rows, _ = self._get_rec(key).text_recognizer(crops)
+            rec = self._get_rec(key)
+            rows = seen.get(id(rec))
+            if rows is None:
+                rows, _ = rec.text_recognizer(crops)
+                seen[id(rec)] = rows
             total = 0.0
             for k, (txt, _sc) in zip(keys, rows):
                 nt = norm(txt)

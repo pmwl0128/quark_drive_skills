@@ -15,7 +15,7 @@ from .paths import SKILLS_ROOT
 
 TUNE_TEAM_MAX = 6
 TUNE_BENCHMARK_MAX = 12
-TUNE_FRONTIER_TOP_K_MAX = 30
+TUNE_FRONTIER_TOP_K_MAX = 50
 TUNE_FRONTIER_OPPONENTS_MAX = 12
 TUNE_FRONTIER_FIELD_POOL_MAX_OPPS = 30
 TUNE_FRONTIER_SCENARIOS_MAX = 4
@@ -166,10 +166,8 @@ def _validated_frontier_body(body: Any) -> tuple[dict[str, Any], int]:
 
     # Workload units scale monotonically with pool depth, extra scenarios, and nature branches
     # (protective pricing pending target-host capacity measurement per frontend/design.md §9.1).
-    pool_units = (
-        2 if (fp_bucket is not None and fp_opp_count > 15)
-        else (2 if (opponents is None and fp_bucket is None and (top_k or 0) > 15) else 1)
-    )
+    pool_depth = fp_opp_count if fp_bucket is not None else (top_k or 0) if opponents is None else 0
+    pool_units = 3 if pool_depth > 30 else 2 if pool_depth > 15 else 1
     scenario_units = len(scenarios or []) + (1 if include_multi else 0)
     nature_units = 2 * pool_units if include_natures else 0
     return spec, pool_units + 1 + scenario_units + nature_units

@@ -6,6 +6,7 @@
  * than being duplicated — the same two teams, asked the other way round. */
 import type { DamageResultDto } from "@pokemon-champions/protocol";
 import { isErrorShape } from "@pokemon-champions/protocol";
+import type { ReactNode } from "react";
 import { BuildSetSummary, setMember, type BuildCardOption } from "../../../components/BuildPicker.tsx";
 import { CellInspector, InspectorMon, type InspectorBuild } from "../../../components/CellInspector.tsx";
 import { DragMon } from "../../../components/library/DragMon.tsx";
@@ -77,7 +78,7 @@ function GridDetail({ row, col, result, onRemove, panelRef }: {
 }
 
 export function AllMatchups({
-  rows, cols, results, onRun, runnable, stale, busy, error, fromLabel, toLabel,
+  rows, cols, results, onRun, runnable, stale, busy, error, fromLabel, toLabel, handoff,
 }: {
   /** The axes the CURRENT results were computed against — never the live plan, or a stale grid
    * would be painted onto axes its cells do not belong to. */
@@ -94,6 +95,8 @@ export function AllMatchups({
   error: string | null;
   fromLabel: string;
   toLabel: string;
+  /** The hand-off to the matchup page, placed before the compute control. */
+  handoff?: ReactNode;
 }) {
   const { lang } = useLang();
   const t = useCalcT();
@@ -119,6 +122,7 @@ export function AllMatchups({
         <p className="muted">{t("calc.allMatchupsHint")}</p>
         <span className="all-matchups-actions">
           {stale && <span className="grid-stale">{t("calc.gridStale")}</span>}
+          {handoff}
           <button type="button" className={stale || !results.length ? "primary-btn" : "ghost-btn"}
             onClick={onRun} disabled={busy || !runnable}>
             {busy ? t("state.loading")

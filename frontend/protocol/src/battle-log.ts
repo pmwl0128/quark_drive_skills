@@ -141,6 +141,10 @@ export type BattleIntelQuery = z.infer<typeof BattleIntelQuerySchema>;
 export const BattleTeamNoteDtoSchema = z.object({ teamKey: z.string(), note: z.string() });
 export type BattleTeamNoteDto = z.infer<typeof BattleTeamNoteDtoSchema>;
 
+/** Every stored foe-team note, newest first. */
+export const BattleTeamNotesDtoSchema = z.object({ notes: z.array(BattleTeamNoteDtoSchema) });
+export type BattleTeamNotesDto = z.infer<typeof BattleTeamNotesDtoSchema>;
+
 /** A rate with its 95% Wilson interval (`rate` is null when `n` is 0). */
 export const BattleRateDtoSchema = z.object({
   k: z.number().int(),
@@ -210,6 +214,12 @@ export const BattleLogFieldPoolMemberDtoSchema = z.object({
   moves: z.array(z.string()).optional(),
   spread: z.record(z.string(), z.number()).optional(),
   spread_source: z.string(),
+  /** What it revealed across the team's battles, whether or not that adds up to a set. */
+  revealed: z.object({
+    item: z.string().nullable(),
+    ability: z.string().nullable(),
+    moves: z.array(z.string()),
+  }).optional(),
 });
 export type BattleLogFieldPoolMemberDto = z.infer<typeof BattleLogFieldPoolMemberDtoSchema>;
 

@@ -11,6 +11,7 @@ import { DEFAULT_DIAGNOSIS_CHANGES, DIAGNOSIS_CHANGE_FIELDS, DIAGNOSE_GOAL_MAX_C
 import { lazy, useEffect, useMemo, useRef, useState, type CSSProperties } from "react";
 import { IconCheck, IconChevronUp, IconFileText, IconPencil, IconRefresh, IconShieldCheck, IconSparkles, IconSwords } from "@tabler/icons-react";
 import { FormatTabs } from "../components/FormatTabs.tsx";
+import { SegmentedControl, segmentedPanelId, segmentedTabId } from "../components/SegmentedControl.tsx";
 import { TeamImageImport } from "../components/library/TeamImageImport.tsx";
 import { ThinkingToggle } from "../components/ThinkingToggle.tsx";
 import { displayName, useLang } from "../i18n.ts";
@@ -19,6 +20,7 @@ import { useAssistT } from "./assist/messages.ts";
 import { formatTeamPlainText, readTeamMembers } from "../lib/team.ts";
 import { HttpError } from "../runtime/adapter.ts";
 import { useRuntime } from "../runtime/context.tsx";
+import { useTeamCodeLookup } from "../lib/teamCodeLookup.ts";
 import { useTransferT } from "../lib/library/transferMessages.ts";
 import { useLibraryDrop, useLibraryReceiver, useLibrarySource, useLibraryWorkspace } from "../lib/library/workspace.tsx";
 import { toTeamDoc } from "../lib/teamDoc.ts";
@@ -195,8 +197,8 @@ export function DiagnoseTab({ active, fill, onConsumeFill }: {
   fill: unknown | null;
   onConsumeFill: () => void;
 }) {
-  const { adapter, capabilities, can } = useRuntime();
-  const canTeamCode = can("team.code");
+  const { adapter, capabilities } = useRuntime();
+  const canTeamCode = useTeamCodeLookup();
   const canExplain = !!adapter.qa;
   const t = useAssistT();
   const { lang } = useLang();
@@ -204,6 +206,8 @@ export function DiagnoseTab({ active, fill, onConsumeFill }: {
   const draft = useMemo(readDraft, []);
   const [format, setFormat] = useState<FormatId>(draft.format ?? "single");
   const [text, setText] = useState(draft.text ?? "");
+  // Where the team comes from: pasted text, or the two official screenshots read into that text.
+  const [source, setSource] = useState<"text" | "image">("text");
   const [goal, setGoal] = useState(draft.goal ?? "");
   const [lockedSlots, setLockedSlots] = useState<number[]>(draft.lockedSlots ?? []);
   const [allowedChanges, setAllowedChanges] = useState<NonNullable<DiagnoseInput["allowedChanges"]>>(
@@ -322,6 +326,7 @@ export function DiagnoseTab({ active, fill, onConsumeFill }: {
       setText(JSON.stringify(team, null, 1));
     }
     setError(null);
+    setSource("text");
     setHandoffReady(true);
     setComposing(true);
     requestAnimationFrame(() => document.getElementById("diag-text")?.focus());
@@ -473,9 +478,9 @@ export function DiagnoseTab({ active, fill, onConsumeFill }: {
           </div>
         </article>
         {report && <ResultBoundary>
-          <Report report={report} />
-          <Followups key={current.id} recordId={current.id} report={report} busy={running} canAsk={canExplain && report.analysis?.status === "ready"}
-            quota={quota} thinkingUnavailable={thinkingUnavailable} onAsk={followup} />
+          <Report report={report} followups={
+            <Followups key={current.id} recordId={current.id} report={report} busy={running} canAsk={canExplain && report.analysis?.status === "ready"}
+              quota={quota} thinkingUnavailable={thinkingUnavailable} onAsk={followup} />} />
         </ResultBoundary>}</>
       );
     }
@@ -495,10 +500,11 @@ export function DiagnoseTab({ active, fill, onConsumeFill }: {
           <button type="button" className="aw-fresh-act" onClick={() => void run(current.input)}>{t("diag.rerun")}</button>} />
         <ResultBoundary><Report report={report} onAdopt={running ? undefined : adopt}
           onSaveCandidate={saveCandidate}
-          recordId={current.id} snapshot={current.snapshot} saveSource="diagnose-keep" /></ResultBoundary>
-        <ResultBoundary><Followups key={current.id} recordId={current.id} report={report} busy={running} canAsk={canExplain && report.analysis?.status === "ready"}
-          quota={quota} thinkingUnavailable={thinkingUnavailable} onAsk={followup} onAdopt={running ? undefined : adopt}
-          onSaveCandidate={saveCandidate} /></ResultBoundary>
+          recordId={current.id} snapshot={current.snapshot} saveSource="diagnose-keep"
+          followups={<Followups key={current.id} recordId={current.id} report={report} busy={running}
+            canAsk={canExplain && report.analysis?.status === "ready"}
+            quota={quota} thinkingUnavailable={thinkingUnavailable} onAsk={followup} onAdopt={running ? undefined : adopt}
+            onSaveCandidate={saveCandidate} />} /></ResultBoundary>
       </>
     );
   })();
@@ -541,70 +547,83 @@ export function DiagnoseTab({ active, fill, onConsumeFill }: {
       )}
 
       {open && (
-        <div className="aw-composer form-panel builder-form">
-          <div className="builder-field">
-            <label>{t("format.single")} / {t("format.double")}</label>
-            <FormatTabs format={format} onChange={setFormat} />
-          </div>
-          <TeamImageImport
-            format={format}
-            replaceCurrent={Boolean(text.trim())}
-            onPick={(doc) => takeTeam({ handoff: "text", text: formatTeamPlainText(doc), format })}
-          />
-          <div className="builder-field" {...drop}>
-            <label htmlFor="diag-text">{t(canTeamCode ? "diag.text" : "diag.textNoCode")}</label>
-            <textarea id="diag-text" rows={8} value={text}
-                      maxLength={DIAGNOSE_TEXT_MAX_CHARS}
-                      onChange={(e) => { setText(e.target.value); setLockedSlots([]); }}
-                      placeholder={t(canTeamCode ? "diag.placeholder" : "diag.placeholderNoCode")} />
-            {handoffReady && <p className="notice diag-prefilled">{t("diag.prefilled")}</p>}
-          </div>
-          <div className="builder-field diag-goal">
-            <label htmlFor="diag-goal">{t("diag.goal")}</label>
-            <input id="diag-goal" type="text" value={goal} maxLength={DIAGNOSE_GOAL_MAX_CHARS}
-              placeholder={t("diag.goal.placeholder")} onChange={(e) => setGoal(e.target.value)} />
-          </div>
-          {lockableMembers.length > 0 && <fieldset className="builder-field diag-locks">
-            <legend>{t("diag.locked")}</legend>
-            <div className="diag-mode-options">
-              {lockableMembers.slice(0, 6).map((name, slot) => <label className="diag-explain-opt" key={slot}>
-                <input type="checkbox" checked={lockedSlots.includes(slot)} onChange={(e) => {
-                  setLockedSlots((slots) => e.target.checked ? [...slots, slot] : slots.filter((s) => s !== slot));
-                }} />{dex.has(name) ? displayName(dex.get(name)!, lang) : name}
-              </label>)}
+        <div className="aw-composer form-panel builder-form diag-composer">
+          <section className="diag-team" aria-labelledby="diag-team-label" {...drop}>
+            <div className="diag-team-head">
+              <span id="diag-team-label" className="diag-field-label">{t("diag.team")}</span>
+              <SegmentedControl kind="tabs" idBase="diag-source" value={source} onChange={setSource}
+                ariaLabel={t("diag.team")} className="seg diag-source" items={[
+                  { id: "text", label: t("diag.source.text") }, { id: "image", label: t("diag.source.image") },
+                ]} />
+              <FormatTabs format={format} onChange={setFormat} />
             </div>
-          </fieldset>}
-          <fieldset className="builder-field diag-permissions">
-            <legend>{t("diag.allowedChanges")}</legend>
-            <div className="diag-mode-options">
-              {DIAGNOSIS_CHANGE_FIELDS.map((field) => <label className="diag-explain-opt" key={field}>
-                <input type="checkbox" checked={allowedChanges.includes(field)} onChange={(e) => {
-                  setAllowedChanges((fields) => e.target.checked ? [...fields, field] : fields.filter((f) => f !== field));
-                }} />{t(`diag.change.${field}`)}
-              </label>)}
+            <div className="diag-team-body" role="tabpanel" id={segmentedPanelId("diag-source", source)}
+              aria-labelledby={segmentedTabId("diag-source", source)}>
+              {source === "text" ? (
+                <>
+                  <label htmlFor="diag-text" className="sr-only">{t(canTeamCode ? "diag.text" : "diag.textNoCode")}</label>
+                  <textarea id="diag-text" rows={10} value={text}
+                            maxLength={DIAGNOSE_TEXT_MAX_CHARS}
+                            onChange={(e) => { setText(e.target.value); setLockedSlots([]); }}
+                            placeholder={t(canTeamCode ? "diag.placeholder" : "diag.placeholderNoCode")} />
+                  {handoffReady && <p className="notice diag-prefilled">{t("diag.prefilled")}</p>}
+                </>
+              ) : (
+                <TeamImageImport
+                  format={format}
+                  replaceCurrent={Boolean(text.trim())}
+                  onPick={(doc) => takeTeam({ handoff: "text", text: formatTeamPlainText(doc), format })}
+                />
+              )}
             </div>
-            <p className="muted diag-note">{t("diag.allowedChanges.note")}</p>
-          </fieldset>
-          {canExplain && <div className="diag-mode-options">
-            <label className="diag-explain-opt">
-              <input type="checkbox" checked={explain}
-                     onChange={(e) => {
-                       setExplain(e.target.checked);
-                       if (!e.target.checked) setThinking(false);
-                     }} />
-              {t("diag.explain")}
-            </label>
-          </div>}
-          {/* The submit cluster mirrors the wizard's: thinking mode over the quota and the primary
-            * button. */}
-          <div className="assist-submit">
-            {canExplain && <ThinkingToggle checked={thinking} onChange={(checked) => {
-              setThinking(checked);
-              if (checked) setExplain(true);
-            }}
-              disabled={running || thinkingUnavailable} label={t("thinking.label")}
-              tip={`${t("diag.thinkingTip")}${quota !== null && quota.limit > 0
-                && quota.limit - quota.used < 2 ? ` ${t("thinking.insufficient")}` : ""}`} />}
+          </section>
+          <section className="diag-options" aria-label={t("diag.options")}>
+            <div className="builder-field diag-goal">
+              <label htmlFor="diag-goal">{t("diag.goal")}</label>
+              <input id="diag-goal" type="text" value={goal} maxLength={DIAGNOSE_GOAL_MAX_CHARS}
+                placeholder={t("diag.goal.placeholder")} onChange={(e) => setGoal(e.target.value)} />
+            </div>
+            {lockableMembers.length > 0 && <fieldset className="diag-locks">
+              <legend>{t("diag.locked")}</legend>
+              <div className="builder-tactics diag-chips">
+                {lockableMembers.slice(0, 6).map((name, slot) => <label key={slot} className={lockedSlots.includes(slot) ? "on" : ""}>
+                  <input type="checkbox" checked={lockedSlots.includes(slot)} onChange={(e) => {
+                    setLockedSlots((slots) => e.target.checked ? [...slots, slot] : slots.filter((s) => s !== slot));
+                  }} />{dex.has(name) ? displayName(dex.get(name)!, lang) : name}
+                </label>)}
+              </div>
+            </fieldset>}
+            <fieldset className="diag-permissions">
+              <legend>{t("diag.allowedChanges")}</legend>
+              <div className="builder-tactics diag-chips">
+                {DIAGNOSIS_CHANGE_FIELDS.map((field) => <label key={field} className={allowedChanges.includes(field) ? "on" : ""}>
+                  <input type="checkbox" checked={allowedChanges.includes(field)} onChange={(e) => {
+                    setAllowedChanges((fields) => e.target.checked ? [...fields, field] : fields.filter((f) => f !== field));
+                  }} />{t(`diag.change.${field}`)}
+                </label>)}
+              </div>
+              <p className="muted diag-note">{t("diag.allowedChanges.note")}</p>
+            </fieldset>
+            {/* The submit cluster mirrors the wizard's: the reading options over the quota and the
+              * primary button. */}
+            <div className="assist-submit">
+              {canExplain && <div className="diag-reading">
+                <label className="diag-explain-opt">
+                  <input type="checkbox" checked={explain}
+                         onChange={(e) => {
+                           setExplain(e.target.checked);
+                           if (!e.target.checked) setThinking(false);
+                         }} />
+                  {t("diag.explain")}
+                </label>
+                <ThinkingToggle checked={thinking} onChange={(checked) => {
+                  setThinking(checked);
+                  if (checked) setExplain(true);
+                }}
+                  disabled={running || thinkingUnavailable} label={t("thinking.label")}
+                  tip={`${t("diag.thinkingTip")}${quota !== null && quota.limit > 0
+                    && quota.limit - quota.used < 2 ? ` ${t("thinking.insufficient")}` : ""}`} />
+              </div>}
             <div className="builder-actions">
               {current && (
                 <button type="button" className="ar-tool" onClick={() => setComposing(false)}>
@@ -622,6 +641,7 @@ export function DiagnoseTab({ active, fill, onConsumeFill }: {
               </button>
             </div>
           </div>
+          </section>
         </div>
       )}
 

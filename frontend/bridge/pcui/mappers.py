@@ -679,6 +679,8 @@ def map_damage(raw: dict) -> dict:
     # snapshot — mirror the browser twin (calc-engine/index.ts mapDamage) exactly.
     if raw.get("is_spread") is not None:
         out["isSpread"] = raw["is_spread"]
+    if raw.get("is_crit") is not None:
+        out["isCrit"] = bool(raw["is_crit"])
     for src, dst in (("min_env", "minEnv"), ("max_env", "maxEnv"),
                      ("min_env_percent", "minEnvPercent"), ("max_env_percent", "maxEnvPercent")):
         if raw.get(src) is not None:

@@ -129,6 +129,8 @@ export const DamageResultDtoSchema = z.object({
    * does the doubles 0.75x reduction apply — so only then is a single-target variant a different
    * number, and only then is it worth offering one. */
   isSpread: z.boolean().optional(),
+  /** Whether this hit resolved as a critical hit (explicit override or deterministic 100% crit). */
+  isCrit: z.boolean().optional(),
   move: z.string(),
   attacker: z.string(),
   defender: z.string(),

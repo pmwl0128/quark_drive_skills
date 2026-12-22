@@ -40,12 +40,14 @@ function createContext() {
   // Aura abilities (Fairy/Dark Aura, Aura Break) are field-wide effects the NCP UI exposes as
   // checkboxes; headless we derive them per-calc from the on-field abilities (see calculate()) and
   // answer the calculator's checkbox probes from this state instead of always reporting "unchecked".
-  const auraState = { auras: new Set(), auraBreak: false };
+  const auraState = { auras: new Set(), auraBreak: false, ruins: new Set() };
   const $ = function (selector) {
     if (typeof selector === 'string') {
       const aura = selector.match(/id='([a-z]+)-aura'/);
       if (aura) return jqueryStub(auraState.auras.has(aura[1]) ? 'on' : undefined);
       if (selector.includes("id='aura-break'")) return jqueryStub(auraState.auraBreak ? 'on' : undefined);
+      const ruin = selector.match(/id='(tablets|vessel|sword|beads)-of-ruin'/);
+      if (ruin) return jqueryStub(auraState.ruins.has(ruin[1]) ? 'on' : undefined);
     }
     return jqueryStub();
   };
@@ -192,12 +194,13 @@ function normFormat(f) {
 // message — otherwise a batch caller can't see WHICH input failed (audit 2026-06-28).
 function queryOf(item, message) {
   if (!item || typeof item !== 'object') return undefined;
+  const monName = p => (p && (p.name || p.species || p.pokemon)) || undefined;
   if (message && /unknown pok/i.test(message)) {
     const m = /:\s*(.+?)\s*$/.exec(message);     // "Unknown Pokémon: garchomp" -> "garchomp"
     if (m) return m[1];
-    return (item.attacker && item.attacker.name) || (item.defender && item.defender.name) || undefined;
+    return monName(item.attacker) || monName(item.defender);
   }
-  return item.move || (item.attacker && item.attacker.name) || (item.defender && item.defender.name) || undefined;
+  return item.move || monName(item.attacker) || monName(item.defender);
 }
 
 function errorObj(message, index, query) {
@@ -338,6 +341,187 @@ function detectKoCaveats(ctx, attacker, defender, move) {
   return out.length ? out : null;
 }
 
+// Guaranteed critical-hit mechanics (Gen 6-10 / Champions) beyond move_data's static `alwaysCrit`:
+// Merciless against a poisoned/badly-poisoned target, and deterministic crit stage >= +3 (1/1 rate).
+// Explicit caller `isCrit` (true or false) always takes precedence, matching `alwaysCrit` in moveDetails().
+const HIGH_CRIT_MOVES = new Set([
+  'Aeroblast', 'Air Cutter', 'Aqua Cutter', 'Attack Order', 'Blaze Kick', 'Crabhammer',
+  'Cross Chop', 'Cross Poison', 'Drill Run', 'Esper Wing', 'Ivy Cudgel', 'Karate Chop',
+  'Leaf Blade', 'Night Slash', 'Poison Tail', 'Psycho Cut', 'Razor Leaf', 'Razor Wind',
+  'Shadow Claw', 'Sky Attack', 'Slash', 'Snipe Shot', 'Spacial Rend', 'Stone Edge',
+  'Triple Arrows',
+]);
+const LEEK_USERS = new Set(["Farfetch'd", "Farfetch'd-Galar", "Sirfetch'd"]);
+
+function resolveDeterministicCrit(move, attacker, defender, attackerSide) {
+  if (move.critExplicit || move.isCrit || move.category === 'Status') return;
+  const aAb = attacker.abilityOn === false ? '' : (attacker.ability || '');
+  if (aAb === 'Merciless' && (defender.status === 'Poisoned' || defender.status === 'Badly Poisoned')) {
+    move.isCrit = true;
+    return;
+  }
+  let stage = 0;
+  if (HIGH_CRIT_MOVES.has(move.name)) stage += 1;
+  if (aAb === 'Super Luck') stage += 1;
+  if (attacker.item === 'Scope Lens' || attacker.item === 'Razor Claw') stage += 1;
+  if ((attacker.item === 'Leek' || attacker.item === 'Stick') && LEEK_USERS.has(attacker.name)) stage += 2;
+  if (attackerSide && attackerSide.isFocusEnergy) stage += 2;
+  if (attackerSide && attackerSide.isLaserFocus) stage += 3;
+  if (attackerSide && attackerSide.isDragonCheer) stage += (attacker.hasType('Dragon') ? 2 : 1);
+  if (stage >= 3) move.isCrit = true;
+}
+
+const STATUS_ALIASES = {
+  healthy: 'Healthy', none: 'Healthy', normal: 'Healthy', '健康': 'Healthy', '正常': 'Healthy', '无异常': 'Healthy', '無異常': 'Healthy', '通常': 'Healthy',
+  burned: 'Burned', burn: 'Burned', brn: 'Burned', '灼伤': 'Burned', '灼傷': 'Burned', '烧伤': 'Burned', '燒傷': 'Burned', '灼伤状态': 'Burned', '烧伤状态': 'Burned', 'やけど': 'Burned', 'やけど状態': 'Burned', '火傷': 'Burned',
+  paralyzed: 'Paralyzed', paralyze: 'Paralyzed', paralysis: 'Paralyzed', par: 'Paralyzed', '麻痹': 'Paralyzed', '麻痺': 'Paralyzed', '麻痹状态': 'Paralyzed', 'まひ': 'Paralyzed', 'まひ状態': 'Paralyzed',
+  badlypoisoned: 'Badly Poisoned', toxic: 'Badly Poisoned', tox: 'Badly Poisoned', badpoison: 'Badly Poisoned', '剧毒': 'Badly Poisoned', '劇毒': 'Badly Poisoned', '剧毒状态': 'Badly Poisoned', '劇毒狀態': 'Badly Poisoned', '猛毒': 'Badly Poisoned', 'もうどく': 'Badly Poisoned', 'もうどく状態': 'Badly Poisoned',
+  poisoned: 'Poisoned', poison: 'Poisoned', psn: 'Poisoned', '中毒': 'Poisoned', '中毒状态': 'Poisoned', '中毒狀態': 'Poisoned', '毒状态': 'Poisoned', '毒狀態': 'Poisoned', 'どく': 'Poisoned', 'どく状態': 'Poisoned', '毒状態': 'Poisoned',
+  asleep: 'Asleep', sleep: 'Asleep', slp: 'Asleep', '睡眠': 'Asleep', '睡眠状态': 'Asleep', '睡着': 'Asleep', 'ねむり': 'Asleep', 'ねむり状態': 'Asleep', '眠り': 'Asleep',
+  frozen: 'Frozen', freeze: 'Frozen', frz: 'Frozen', '冰冻': 'Frozen', '冰凍': 'Frozen', '冰冻状态': 'Frozen', '冻住': 'Frozen', 'こおり状態': 'Frozen', '氷状態': 'Frozen',
+};
+
+function normalizeStatus(raw) {
+  if (raw == null || String(raw).trim() === '') return 'Healthy';
+  const key = String(raw).normalize('NFKC').trim().toLowerCase().replace(/[\s_\-./]+/g, '');
+  const hit = STATUS_ALIASES[key];
+  if (!hit) throw new Error(`Unsupported status: ${raw}`);
+  return hit;
+}
+
+const PRESET_TABLE = {
+  max_spa: { sps: { sa: 32 }, up: 'sa' },
+  full_spa: { sps: { sa: 32 } },
+  max_atk: { sps: { at: 32 }, up: 'at' },
+  full_atk: { sps: { at: 32 } },
+  max_phys_bulk: { sps: { hp: 32, df: 32 }, up: 'df' },
+  full_phys_bulk: { sps: { hp: 32, df: 32 } },
+  max_spec_bulk: { sps: { hp: 32, sd: 32 }, up: 'sd' },
+  full_spec_bulk: { sps: { hp: 32, sd: 32 } },
+  full_hp: { sps: { hp: 32 } },
+  max_def: { sps: { df: 32 }, up: 'df' },
+  full_def: { sps: { df: 32 } },
+  max_spd: { sps: { sd: 32 }, up: 'sd' },
+  full_spd: { sps: { sd: 32 } },
+  fastest: { sps: { sp: 32 }, up: 'sp' },
+  full_spe: { sps: { sp: 32 } },
+  min_spe: { sps: { sp: 0 }, down: 'sp' },
+  uninvested: { sps: { hp: 0, at: 0, df: 0, sa: 0, sd: 0, sp: 0 }, uninvested: true },
+};
+
+const PRESET_ALIASES = {
+  maxspa: 'max_spa', maxspatk: 'max_spa', maxspecialattack: 'max_spa', '252+spa': 'max_spa', '32+spa': 'max_spa', '极限特攻': 'max_spa', '極限特攻': 'max_spa', '特攻极限': 'max_spa', '特攻極限': 'max_spa', '特攻特化': 'max_spa', 'c特化': 'max_spa', '特化c': 'max_spa',
+  fullspa: 'full_spa', fullspatk: 'full_spa', '252spa': 'full_spa', '32spa': 'full_spa', '满特攻': 'full_spa', '滿特攻': 'full_spa', '准特攻': 'full_spa', '準特攻': 'full_spa', '满c': 'full_spa', '滿c': 'full_spa', c252: 'full_spa', c32: 'full_spa', 'cぶっぱ': 'full_spa', 'c振り': 'full_spa',
+  maxatk: 'max_atk', maxattack: 'max_atk', '252+atk': 'max_atk', '32+atk': 'max_atk', '极限物攻': 'max_atk', '極限物攻': 'max_atk', '物攻极限': 'max_atk', '物攻極限': 'max_atk', '极限攻击': 'max_atk', '極限攻擊': 'max_atk', '极限攻': 'max_atk', '極限攻': 'max_atk', '物攻特化': 'max_atk', '攻击特化': 'max_atk', 'a特化': 'max_atk', '特化a': 'max_atk',
+  fullatk: 'full_atk', fullattack: 'full_atk', '252atk': 'full_atk', '32atk': 'full_atk', '满物攻': 'full_atk', '滿物攻': 'full_atk', '满攻击': 'full_atk', '滿攻擊': 'full_atk', '满攻': 'full_atk', '滿攻': 'full_atk', '准物攻': 'full_atk', '准攻': 'full_atk', '满a': 'full_atk', '滿a': 'full_atk', a252: 'full_atk', a32: 'full_atk', 'aぶっぱ': 'full_atk', 'a振り': 'full_atk',
+  maxphysbulk: 'max_phys_bulk', maxphysicalbulk: 'max_phys_bulk', 'hb+': 'max_phys_bulk', '极限物耐': 'max_phys_bulk', '極限物耐': 'max_phys_bulk', '物耐极限': 'max_phys_bulk', '物耐特化': 'max_phys_bulk', 'hb特化': 'max_phys_bulk', '特化hb': 'max_phys_bulk',
+  fullphysbulk: 'full_phys_bulk', fullphysicalbulk: 'full_phys_bulk', hb: 'full_phys_bulk', hb252: 'full_phys_bulk', hb32: 'full_phys_bulk', '满物耐': 'full_phys_bulk', '滿物耐': 'full_phys_bulk',
+  maxspecbulk: 'max_spec_bulk', maxspecialbulk: 'max_spec_bulk', 'hd+': 'max_spec_bulk', '极限特耐': 'max_spec_bulk', '極限特耐': 'max_spec_bulk', '特耐极限': 'max_spec_bulk', '特耐特化': 'max_spec_bulk', 'hd特化': 'max_spec_bulk', '特化hd': 'max_spec_bulk',
+  fullspecbulk: 'full_spec_bulk', fullspecialbulk: 'full_spec_bulk', hd: 'full_spec_bulk', hd252: 'full_spec_bulk', hd32: 'full_spec_bulk', '满特耐': 'full_spec_bulk', '滿特耐': 'full_spec_bulk',
+  fullhp: 'full_hp', maxhp: 'full_hp', '252hp': 'full_hp', '32hp': 'full_hp', '满hp': 'full_hp', '滿hp': 'full_hp', '极限hp': 'full_hp', '满血': 'full_hp', '满体力': 'full_hp', h252: 'full_hp', h32: 'full_hp', 'hぶっぱ': 'full_hp', 'h振り': 'full_hp',
+  maxdef: 'max_def', maxdefense: 'max_def', '252+def': 'max_def', '32+def': 'max_def', '极限物防': 'max_def', '极限防御': 'max_def', '物防极限': 'max_def', '物防特化': 'max_def', 'b特化': 'max_def', '特化b': 'max_def',
+  fulldef: 'full_def', fulldefense: 'full_def', '252def': 'full_def', '32def': 'full_def', '满物防': 'full_def', '满防御': 'full_def', '满防': 'full_def', b252: 'full_def', b32: 'full_def',
+  maxspd: 'max_spd', maxspdef: 'max_spd', maxspecialdefense: 'max_spd', '252+spd': 'max_spd', '32+spd': 'max_spd', '极限特防': 'max_spd', '特防极限': 'max_spd', '特防特化': 'max_spd', 'd特化': 'max_spd', '特化d': 'max_spd',
+  fullspd: 'full_spd', fullspdef: 'full_spd', '252spd': 'full_spd', '32spd': 'full_spd', '满特防': 'full_spd', d252: 'full_spd', d32: 'full_spd',
+  fastest: 'fastest', maxspe: 'fastest', maxspeed: 'fastest', '252+spe': 'fastest', '32+spe': 'fastest', '最速': 'fastest', '极限速度': 'fastest', '速度极限': 'fastest', '极限速': 'fastest', '速度特化': 'fastest', 's特化': 'fastest', '特化s': 'fastest',
+  fullspe: 'full_spe', fullspeed: 'full_spe', '252spe': 'full_spe', '32spe': 'full_spe', '准速': 'full_spe', '準速': 'full_spe', '满速': 'full_spe', '滿速': 'full_spe', '满速度': 'full_spe', s252: 'full_spe', s32: 'full_spe',
+  minspe: 'min_spe', minspeed: 'min_spe', '0-spe': 'min_spe', '极限低速': 'min_spe', '極限低速': 'min_spe', '底速': 'min_spe', '最慢': 'min_spe', '最遅': 'min_spe',
+  uninvested: 'uninvested', blank: 'uninvested', '0ev': 'uninvested', '0evs': 'uninvested', '0sp': 'uninvested', '0sps': 'uninvested', zeroev: 'uninvested', zeroevs: 'uninvested', zerosp: 'uninvested', '0努力': 'uninvested', '0努力值': 'uninvested', '零努力': 'uninvested', '零努力值': 'uninvested', '无努力': 'uninvested', '無努力': 'uninvested', '无努力值': 'uninvested', '無努力值': 'uninvested', '零sp': 'uninvested', '无sp': 'uninvested', '無sp': 'uninvested', '无振': 'uninvested', '無振': 'uninvested', '無振り': 'uninvested', '白板': 'uninvested', '无投入': 'uninvested',
+};
+
+const NATURE_FROM_SHORT_MODS = {
+  'at:sa': 'Adamant', 'at:sp': 'Brave', 'at:df': 'Lonely', 'at:sd': 'Naughty',
+  'df:at': 'Bold', 'df:sa': 'Impish', 'df:sd': 'Lax', 'df:sp': 'Relaxed',
+  'sa:at': 'Modest', 'sa:df': 'Mild', 'sa:sp': 'Quiet', 'sa:sd': 'Rash',
+  'sd:at': 'Calm', 'sd:df': 'Gentle', 'sd:sp': 'Sassy', 'sd:sa': 'Careful',
+  'sp:at': 'Timid', 'sp:df': 'Hasty', 'sp:sa': 'Jolly', 'sp:sd': 'Naive',
+};
+
+function evToSp(ev) {
+  const n = Number(ev);
+  if (!Number.isInteger(n) || n < 0 || n > 252) throw new Error(`Invalid EV value: ${ev}`);
+  return n < 4 ? 0 : Math.min(32, Math.floor((n - 4) / 8) + 1);
+}
+
+function expandPresetShort(rawPreset) {
+  const norm = s => String(s || '').normalize('NFKC').trim().toLowerCase().replace(/[\s_\-./]+/g, '');
+  let tokens;
+  if (typeof rawPreset === 'string') {
+    tokens = PRESET_ALIASES[norm(rawPreset)] ? [rawPreset] : rawPreset.split(/[,+/、，＋]+/).map(t => t.trim()).filter(Boolean);
+  } else if (Array.isArray(rawPreset) && rawPreset.length) {
+    tokens = rawPreset.map(t => String(t || '').trim()).filter(Boolean);
+  } else {
+    throw new Error(`Invalid preset: ${rawPreset}`);
+  }
+  if (!tokens.length) throw new Error('Preset cannot be empty');
+  const sps = { hp: 0, at: 0, df: 0, sa: 0, sd: 0, sp: 0 };
+  let up = null, down = null, uninvested = false;
+  for (const tok of tokens) {
+    const id = PRESET_ALIASES[norm(tok)];
+    if (!id) throw new Error(`Unknown preset: ${tok}`);
+    const def = PRESET_TABLE[id];
+    if (def.uninvested) {
+      uninvested = true;
+      for (const k of Object.keys(sps)) sps[k] = 0;
+    } else {
+      Object.assign(sps, def.sps);
+    }
+    if (def.up) {
+      if (up && up !== def.up) throw new Error(`Conflicting +nature presets: ${up} vs ${def.up}`);
+      up = def.up;
+    }
+    if (def.down) {
+      if (down && down !== def.down) throw new Error(`Conflicting -nature presets: ${down} vs ${def.down}`);
+      down = def.down;
+    }
+  }
+  if (up === 'sp' && down === 'sp') throw new Error('Cannot combine fastest and min_spe presets');
+  const total = Object.values(sps).reduce((a, b) => a + b, 0);
+  if (total > 66) throw new Error(`Preset SP total ${total} exceeds 66`);
+  let nature = null;
+  if (up && down) nature = NATURE_FROM_SHORT_MODS[`${up}:${down}`] || 'Serious';
+  else if (up === 'at') nature = 'Adamant';
+  else if (up === 'sa') nature = 'Modest';
+  else if (up === 'df') nature = (sps.at > 0 && sps.sa === 0) ? 'Impish' : 'Bold';
+  else if (up === 'sd') nature = (sps.at > 0 && sps.sa === 0) ? 'Careful' : 'Calm';
+  else if (up === 'sp') nature = (sps.sa > sps.at) ? 'Timid' : 'Jolly';
+  else if (down === 'sp') nature = (sps.sa > sps.at) ? 'Quiet' : 'Brave';
+  else if (uninvested) nature = 'Serious';
+  return { sps, nature };
+}
+
+function normalizeCombatantInput(input) {
+  if (!input || typeof input !== 'object') return input;
+  const out = Object.assign({}, input);
+  if (out.name == null && (out.species != null || out.pokemon != null)) {
+    out.name = out.species != null ? out.species : out.pokemon;
+  }
+  if (!out.sps && out.spread && typeof out.spread === 'object') {
+    out.sps = out.spread;
+  }
+  let baseSps = null;
+  let presetNature = null;
+  if (out.preset != null && out.preset !== '') {
+    const expanded = expandPresetShort(out.preset);
+    baseSps = expanded.sps;
+    presetNature = expanded.nature;
+  }
+  if (out.evs && typeof out.evs === 'object' && !out.sps) {
+    const rawEvs = toShortStats(out.evs, true);
+    const evSum = Object.values(rawEvs).reduce((a, b) => a + Number(b || 0), 0);
+    if (evSum > 510) throw new Error(`EV total ${evSum} exceeds 510`);
+    const converted = {};
+    for (const [k, v] of Object.entries(rawEvs)) converted[k] = evToSp(v);
+    out.sps = baseSps ? Object.assign({}, baseSps, converted) : converted;
+  } else if (baseSps) {
+    out.sps = out.sps ? Object.assign({}, baseSps, toShortStats(out.sps, true)) : baseSps;
+  }
+  if (!out.nature && presetNature) out.nature = presetNature;
+  else if (!out.nature && baseSps) out.nature = 'Serious';
+  if (out.status !== undefined) out.status = normalizeStatus(out.status);
+  return out;
+}
+
 function moveDetails(name, ctx, overrides = {}) {
   const base = ctx.moves[name];
   if (!base) throw new Error(`Unknown move: ${name}`);
@@ -347,6 +531,7 @@ function moveDetails(name, ctx, overrides = {}) {
     type: overrides.type ?? base.type,
     category: overrides.category ?? base.category,
     isCrit: overrides.isCrit !== undefined ? !!overrides.isCrit : !!base.alwaysCrit,
+    critExplicit: overrides.isCrit !== undefined,
     // Spread moves take the 0.75x doubles reduction ONLY while they actually hit two targets. A
     // spread move aimed at a lone opponent (partner fainted / not yet sent out, or redirected) keeps
     // full power, and the engine gates that reduction on move.isSpread alone — so the caller needs a
@@ -386,7 +571,8 @@ function lookupPokedex(ctx, name) {
   return alias && Object.prototype.hasOwnProperty.call(ctx.pokedex, alias) ? ctx.pokedex[alias] : undefined;
 }
 
-function buildPokemon(input, ctx) {
+function buildPokemon(rawInput, ctx) {
+  const input = normalizeCombatantInput(rawInput);
   const name = input.name;
   const dex = lookupPokedex(ctx, name);
   if (!dex) throw new Error(`Unknown Pokémon: ${name}`);
@@ -476,6 +662,9 @@ function side(rawInput = {}, shared = {}) {
     isRedItem: !!input.redItem,
     isBlueItem: !!input.blueItem,
     isCharge: !!input.charge,
+    isFocusEnergy: !!input.focusEnergy,
+    isLaserFocus: !!input.laserFocus,
+    isDragonCheer: !!input.dragonCheer,
     spikes: input.spikes || 0,
     steelsurge: !!input.steelsurge,
     vinelash: !!input.vinelash,
@@ -505,12 +694,12 @@ function field(input = {}) {
     terrain: input.terrain || '',
     isGravity: !!input.gravity,
     isForesight: !!input.foresight,
-    isMagicRoom: !!input.magicRoom,
-    isWonderRoom: !!input.wonderRoom,
-    isBeadsOfRuin: !!input.beadsOfRuin,
-    isSwordOfRuin: !!input.swordOfRuin,
-    isTabletsOfRuin: !!input.tabletsOfRuin,
-    isVesselOfRuin: !!input.vesselOfRuin,
+    isMagicRoom: !!(input.magicRoom || input.magic_room || input.isMagicRoom),
+    isWonderRoom: !!(input.wonderRoom || input.wonder_room || input.isWonderRoom),
+    isBeadsOfRuin: !!(input.beadsOfRuin || input.beads_of_ruin || input.isBeadsOfRuin),
+    isSwordOfRuin: !!(input.swordOfRuin || input.sword_of_ruin || input.isSwordOfRuin),
+    isTabletsOfRuin: !!(input.tabletsOfRuin || input.tablets_of_ruin || input.isTabletsOfRuin),
+    isVesselOfRuin: !!(input.vesselOfRuin || input.vessel_of_ruin || input.isVesselOfRuin),
     clearWeather() {
       this.weather = '';
       for (const s of sides) s.weather = '';
@@ -581,8 +770,22 @@ function calculate(input, ctx) {
   const moveName = input.move || attacker.moves[0].name;
   const switchInDrops = (input.switch_in_drops ?? input.switchInDrops) !== false;
   applySwitchInState(attacker, defender, f, ctx, switchInDrops);
-  const move = attacker.moves.find(m => m.name === moveName) || moveDetails(moveName, ctx);
+  const rawMoveOverrides = input.move_overrides || input.moveOverrides;
+  const moveOverrideObj = (rawMoveOverrides && typeof rawMoveOverrides === 'object' && !Array.isArray(rawMoveOverrides))
+    ? (rawMoveOverrides[moveName] && typeof rawMoveOverrides[moveName] === 'object' ? rawMoveOverrides[moveName] : rawMoveOverrides)
+    : undefined;
+  let move = attacker.moves.find(m => m.name === moveName);
+  if (move && moveOverrideObj) {
+    move = moveDetails(moveName, ctx, Object.assign({}, move, moveOverrideObj));
+  } else if (!move) {
+    move = moveDetails(moveName, ctx, moveOverrideObj);
+  }
+  if (!move.critExplicit && (input.crit !== undefined || input.isCrit !== undefined)) {
+    move.isCrit = !!(input.crit ?? input.isCrit);
+    move.critExplicit = true;
+  }
   resolveMultiHit(move, attacker);   // after the preamble: Skill Link may have arrived through Trace   // sets move.hits (central) + move.hitsBand ([lo,hi] envelope)
+  resolveDeterministicCrit(move, attacker, defender, f.getSide(0));
   // GET_DAMAGE_HANDLER expects stats to already carry stat-stage boosts — the upstream UI applies
   // them in CALCULATE_ALL_MOVES_SV before dispatching, which we bypass by calling the handler
   // directly. Replicate that here so boosts (Swords Dance, Choice... -1, etc.) actually affect damage.
@@ -610,10 +813,16 @@ function calculate(input, ctx) {
   if (ctx._auraState) {
     ctx._auraState.auras.clear();
     ctx._auraState.auraBreak = false;
+    ctx._auraState.ruins.clear();
+    if (f.isTabletsOfRuin) ctx._auraState.ruins.add('tablets');
+    if (f.isVesselOfRuin) ctx._auraState.ruins.add('vessel');
+    if (f.isSwordOfRuin) ctx._auraState.ruins.add('sword');
+    if (f.isBeadsOfRuin) ctx._auraState.ruins.add('beads');
     for (const p of [attacker, defender]) {
       if (p.abilityOn === false || !p.ability) continue;
       if (p.ability === 'Aura Break') ctx._auraState.auraBreak = true;
       else if (p.ability.endsWith(' Aura')) ctx._auraState.auras.add(p.ability.slice(0, -5).toLowerCase());
+      else if (p.ability.endsWith(' of Ruin')) ctx._auraState.ruins.add(p.ability.slice(0, -8).toLowerCase());
     }
   }
   // The handler reads BOTH offensive (Helping Hand / Battery / ...) and defensive (Reflect /
@@ -621,7 +830,8 @@ function calculate(input, ctx) {
   // attacker's side and defensive ones to the defender's, so merge them: defender side as the base
   // (defensive + shared weather/terrain), with the attacker side's offensive flags overlaid.
   const OFFENSIVE_SIDE_FLAGS = ['isHelpingHand', 'isBattery', 'isPowerSpot', 'isSteelySpirit',
-                                'isFlowerGiftAtk', 'isCharge', 'isRedItem', 'isBlueItem'];
+                                'isFlowerGiftAtk', 'isCharge', 'isFocusEnergy', 'isLaserFocus',
+                                'isDragonCheer', 'isRedItem', 'isBlueItem'];
   const attackerSide = f.getSide(0);
   const handlerSide = Object.assign({}, f.getSide(1));
   for (const k of OFFENSIVE_SIDE_FLAGS) handlerSide[k] = attackerSide[k];
@@ -710,6 +920,7 @@ function calculate(input, ctx) {
     // spread is already applied). It is what makes the 0.75x doubles reduction apply, so a consumer
     // can tell whether offering a "single target" variant of this hit means anything at all.
     is_spread: !!move.isSpread,
+    is_crit: /\bon a critical hit\b/.test(description),
     move: moveName,
     attacker: attacker.name,
     defender: defender.name,
@@ -821,12 +1032,15 @@ const SCHEMA = {
     serve: 'NDJSON resident worker', schema: 'this contract' },
   input: {
     'attacker/defender': { name: 'str', ability: 'str', item: 'str', nature: 'str',
+      preset: 'str|[str] | optional deterministic spread+nature preset (max_spa/极限特攻, full_spa/满特攻, max_atk/极限物攻, full_atk/满物攻, max_phys_bulk/极限物耐, max_spec_bulk/极限特耐, full_hp/满HP, fastest/最速, full_spe/准速, min_spe/极限低速, uninvested/0努力值/无振)',
       sps: '{hp,atk,def,spa,spd,spe:int}  (smogon; legacy at/df/sa/sd/sp still accepted)',
+      evs: '{hp,atk,def,spa,spd,spe:0..252} | optional conventional EVs converted to exact Lv50 31-IV Champions SP when sps is omitted',
       boosts: '{atk,def,spa,spd,spe:-6..6}',
-      moves: '[name | {name,power,type,category,hits,isCrit,isSpread}] | per-move overrides for the slot the `move` field names. isCrit forces a critical hit; isSpread:false drops the doubles 0.75x reduction for a spread move that actually hits ONE target (do not fake it by switching format — that also changes the screen multiplier)',
-      status: 'Healthy|Burned|Paralyzed|Poisoned|Badly Poisoned|Asleep|Frozen', curHP: 'int',
+      moves: '[name | {name,power,type,category,hits,isCrit,isSpread}] | per-move overrides for the slot the `move` field names. isCrit forces/suppresses a critical hit (omitted auto-applies deterministic 100% crits: alwaysCrit moves, Merciless vs poisoned/badly-poisoned targets, and crit stage >= +3); isSpread:false drops the doubles 0.75x reduction for a spread move that actually hits ONE target (do not fake it by switching format — that also changes the screen multiplier)',
+      status: 'Healthy|Burned|Paralyzed|Poisoned|Badly Poisoned|Asleep|Frozen (case-insensitive; zh/ja aliases accepted)', curHP: 'int',
       abilityOn: 'bool | whether a conditionally-activated ability has triggered. Defaults TRUE except for the ones whose trigger a single frame cannot see (Flash Fire, Plus, Minus, Trace, Stakeout, Sand Spit, Battle Bond, Electromorphosis, Wind Power, Seed Sower), which default FALSE — pass true to model them as active' },
     move: 'str (move name)',
+    crit: 'bool, optional | top-level shorthand for moves:[{name:move,isCrit:crit}] when per-move isCrit is omitted',
     switch_in_drops: 'bool, default true | resolve the switch-in stat drops the two sides put on EACH OTHER (Intimidate, Supersweet Syrup). Set false when the caller already encodes the drop in `boosts`. Every other on-field effect (terrain seeds, Protosynthesis/Quark Drive, Trace, Klutz, Mimicry, Air Lock/Cloud Nine, Infiltrator, weight modifiers, Intrepid Sword/Dauntless Shield, Download) is always resolved and is not switchable',
     field: { format: 'single|double', weather: 'Rain|Sun|Sand|Snow|""',
       terrain: 'Electric|Grassy|Psychic|Misty|""', attackerSide: '{helping_hand,battery,...}',
@@ -842,6 +1056,7 @@ const SCHEMA = {
     ko_caveats: '[{code,direction,cause}] | DETECTED effects making the static multi-turn KO unreliable (self/target stat-change, Stamina/Weak Armor, Multiscale, Sash/Sturdy/Disguise, Metronome, Knock Off, speed-BP, Contrary/Simple/White Herb...). direction = static overstates|understates|unclear the KO. NOT modelled — chain explicit-state snapshots to resolve. null when none apply',
     category: "'Physical'|'Special'|'Status' | the move's damage category — lets a consumer tell whether a +Def effect (Stamina/Iron Defense) is even relevant to THIS hit (irrelevant vs a special move)",
     is_spread: 'bool | the move resolved as a spread move for THIS calc (conditional spread included). Only then does the doubles 0.75x reduction apply, so only then does a single-target variant differ',
+    is_crit: 'bool | whether this hit resolved as a critical hit (explicit isCrit or deterministic 100% crit such as alwaysCrit moves, Merciless vs poisoned/badly-poisoned targets, or crit stage >= +3, after Battle Armor / Shell Armor checks)',
     move: 'str', attacker: 'str', defender: 'str' },
   error_shape: { ok: false, query: '<input echo: move or attacker name>', index: 'int (batch only)',
     error: { code: 'unknown_move|unknown_pokemon|unknown_item|unknown_ability|bad_input', message: 'str' } },
@@ -884,4 +1099,4 @@ function main() {
 }
 
 if (require.main === module) main();
-module.exports = { calculate, loadCalculator, buildPokemon, lookupPokedex, champStat, champHP, toShortStats, errorObj, normFormat };
+module.exports = { calculate, loadCalculator, buildPokemon, normalizeCombatantInput, normalizeStatus, lookupPokedex, champStat, champHP, toShortStats, errorObj, normFormat };

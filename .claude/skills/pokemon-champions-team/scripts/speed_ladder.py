@@ -9,11 +9,13 @@ import contracts
 import query_identity
 import team_i18n as i18n
 from rules import get_ruleset
-from stat_keys import canonical_spread
+from stat_keys import canonical_spread, load_core
+
+_battle_specs = load_core("battle_specs")
 
 MIN_SAMPLE = 5
 RELIABLE, USUAL, USUAL_TIE = .90, .60, .50
-SET_FIELDS = {"item", "ability", "nature", "spread", "sps", "boosts", "status"}
+SET_FIELDS = {"item", "ability", "nature", "preset", "spread", "sps", "evs", "boosts", "status"}
 CONDITIONS = {"weather", "terrain", "tailwind", "trickroom"}
 
 
@@ -71,23 +73,47 @@ def prepare(species, config, conditions, resolve_fn):
         return rec["canonical"]
     species = resolve(species, "pokemon", "pokemon")
     if config is not None:
+        preset_sps = None
+        preset_nature = None
+        if "preset" in config:
+            try:
+                preset_sps, preset_nature, _ = _battle_specs.expand_presets(config.pop("preset"))
+            except ValueError as exc:
+                raise InputError("set.preset", str(exc)) from exc
+        if "evs" in config:
+            if "spread" in config or "sps" in config:
+                raise InputError("set.evs", "provide either spread/sps or evs, not both")
+            try:
+                config["sps"] = _battle_specs.evs_to_sps(config.pop("evs"))
+            except ValueError as exc:
+                raise InputError("set.evs", str(exc)) from exc
         for key in ("nature", "ability", "item"):
             if key in config and not (key == "item" and config[key] in (None, "")):
                 config[key] = resolve(config[key], key, "set." + key)
+        if "nature" not in config and preset_nature:
+            config["nature"] = preset_nature
         spreads = {k: _spread(config[k], "set." + k) for k in ("spread", "sps") if k in config}
         if len(spreads) == 2 and any(spreads["spread"].get(k, 0) != spreads["sps"].get(k, 0)
                                      for k in set(spreads["spread"]) | set(spreads["sps"])):
             raise InputError("set", "spread and sps disagree")
         if spreads:
-            config["spread"] = next(iter(spreads.values()))
+            chosen = next(iter(spreads.values()))
+            config["spread"] = {**preset_sps, **chosen} if preset_sps is not None else chosen
             config.pop("sps", None)
+        elif preset_sps is not None:
+            config["spread"] = preset_sps
+        if preset_sps is not None and "nature" not in config:
+            config["nature"] = "Serious"
         if "boosts" in config:
             boosts = config["boosts"]
             if not isinstance(boosts, dict) or set(boosts) - {"spe"} or any(
                     type(v) is not int or not -6 <= v <= 6 for v in boosts.values()):
                 raise InputError("set.boosts", "speed ladder supports only spe stages, integers -6..6")
-        if "status" in config and (not isinstance(config["status"], str) or config["status"] not in contracts.MEMBER_STATUSES):
-            raise InputError("set.status", "unsupported status")
+        if "status" in config:
+            norm_status = _battle_specs.normalize_status(config["status"])
+            if not norm_status or norm_status not in contracts.MEMBER_STATUSES:
+                raise InputError("set.status", "unsupported status")
+            config["status"] = norm_status
     for key, choices in (("weather", ["Sun", "Rain", "Sand", "Snow", "Harsh Sun", "Heavy Rain", "Strong Winds"]),
                          ("terrain", ["Electric", "Grassy", "Psychic", "Misty"])):
         if key in conditions:

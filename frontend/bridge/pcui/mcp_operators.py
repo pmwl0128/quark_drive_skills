@@ -96,7 +96,7 @@ def install(tools, error_type):
             ["file", "context"], "Retrieve replacement facts; slot returns complete trial configurations and structural differences."),
         "team_tune_cell": ("tune", {"file": OBJECT}, ["file"], "Tune a verified member cell; return threshold lanes and explicit trial edits."),
         "team_tune_frontier": ("tune", {
-            "file": OBJECT, "top_k": {"type": "integer", "minimum": 1, "maximum": 30},
+            "file": OBJECT, "top_k": {"type": "integer", "minimum": 1, "maximum": 50},
             "opponents": TEAM, "conditions": OBJECT, "view": VIEW,
         }, ["file"], "Scan the exact 66-SP decomposable Pareto frontier for one member with structured Flip Ledger."),
     }

@@ -18,7 +18,7 @@ GOALS = frozenset({"ohko", "2hko", "survive", "survive_2", "outspeed"})
 SOLVE_FOR = frozenset({"attacker.atk", "attacker.def", "attacker.spa", "attacker.spe", "defender.hp",
                       "defender.def", "defender.spd", "defender.spe", "defender.bulk"})
 PLUS_NATURE = {"atk": "Adamant", "spa": "Modest", "def": "Bold", "spd": "Calm", "spe": "Jolly"}
-EXTRAS = frozenset({"solve_for", "goal", "probability", "compare_items", "maximize", "speed_field", "switch_in_drops"})
+EXTRAS = frozenset({"solve_for", "goal", "probability", "compare_items", "maximize", "speed_field", "switch_in_drops", "crit"})
 SPEED_FIELD = frozenset({"attacker_tailwind", "defender_tailwind", "trick_room"})
 BATCH_SIZE = 256
 
@@ -60,6 +60,8 @@ def _validate(spec):
         _fail("speed_field accepts boolean attacker_tailwind, defender_tailwind and trick_room", "speed_field")
     if type(spec.get("switch_in_drops", True)) is not bool:
         _fail("switch_in_drops must be boolean", "switch_in_drops")
+    if "crit" in spec and type(spec["crit"]) is not bool:
+        _fail("crit must be boolean", "crit")
     if set(spec) - (set(EXTRAS) | {"attacker", "defender", "move", "format", "attacker_set", "defender_set", "field"}):
         _fail("unsupported threshold field")
     return side, stat, goal, probability, extra, maximize, sf
@@ -88,7 +90,7 @@ def _item_actors(cache, spec, side, base_actor, compared):
             result.append(deepcopy(base_actor))
             continue
         override = {**(spec.get(side + "_set") or {}), "item": item}
-        actor, _ = scenario._combatant(cache, spec[side], override, side)
+        actor, *_ = scenario._combatant(cache, spec[side], override, side)
         if actor["name"] != base_actor["name"]:
             _fail("a compared item changes battle form; query that form separately", "compare_items")
         result.append(actor)
@@ -172,7 +174,7 @@ def _points(actor, stat, maximize, rules):
             if fixed + p + (0 if maximize is None else m) <= rules.sp_total_cap]
 
 
-def _damage_lane(actors, side, stat, maximize, move, field, goal, probability, switch_in_drops):
+def _damage_lane(actors, side, stat, maximize, move, field, goal, probability, switch_in_drops, crit=None):
     rules = get_ruleset()
     actor = actors[side]
     points = _points(actor, stat, maximize, rules)
@@ -184,8 +186,11 @@ def _damage_lane(actors, side, stat, maximize, move, field, goal, probability, s
         if maximize:
             varied["sps"][maximize] = m
         pair = {**actors, side: varied}
-        requests.append({"attacker": pair["attacker"], "defender": pair["defender"],
-                         "move": move, "field": field, "switch_in_drops": switch_in_drops})
+        req = {"attacker": pair["attacker"], "defender": pair["defender"],
+               "move": move, "field": field, "switch_in_drops": switch_in_drops}
+        if crit is not None:
+            req["crit"] = crit
+        requests.append(req)
         allocations.append(varied["sps"])
     docs = _batch_damage(requests)
     readings = [_damage_reading(doc, goal, probability, move) for doc in docs]
@@ -205,7 +210,7 @@ def _damage_lane(actors, side, stat, maximize, move, field, goal, probability, s
             "maximized": optimized, "feasible_points": len(rows), "primary_cap": base[-1]["primary_sp"]}
 
 
-def _bulk_lane(actors, stat, move, field, goal, probability, switch_in_drops):
+def _bulk_lane(actors, stat, move, field, goal, probability, switch_in_drops, crit=None):
     rules = get_ruleset()
     defender = actors["defender"]
     fixed = sum(v for k, v in defender["sps"].items() if k not in ("hp", stat))
@@ -216,8 +221,11 @@ def _bulk_lane(actors, stat, move, field, goal, probability, switch_in_drops):
     for hp, defense in points:
         varied = deepcopy(defender)
         varied["sps"].update(hp=hp, **{stat: defense})
-        requests.append({"attacker": actors["attacker"], "defender": varied,
-                         "move": move, "field": field, "switch_in_drops": switch_in_drops})
+        req = {"attacker": actors["attacker"], "defender": varied,
+               "move": move, "field": field, "switch_in_drops": switch_in_drops}
+        if crit is not None:
+            req["crit"] = crit
+        requests.append(req)
     docs = _batch_damage(requests)
     rows = []
     for (hp, defense), doc in zip(points, docs):
@@ -277,6 +285,7 @@ def _speed_lane(actors, side, stat, maximize, field, speed_field):
 def query(spec, cache):
     side, stat, goal, probability, compared, maximize, speed_field = _validate(spec)
     switch_in_drops = spec.get("switch_in_drops", True)
+    crit = spec.get("crit")
     base_spec = {k: v for k, v in spec.items() if k not in EXTRAS}
     prepared = scenario.prepare(base_spec, cache, require_move=goal != "outspeed")
     actors, basis, move, field = (prepared[k] for k in ("actors", "basis", "move", "field"))
@@ -306,9 +315,9 @@ def query(spec, cache):
             if goal == "outspeed":
                 lane = _speed_lane(pair, side, stat, secondary, field, speed_field)
             elif spec["solve_for"] == "defender.bulk":
-                lane = _bulk_lane(pair, stat, move, calc_field, goal, probability, switch_in_drops)
+                lane = _bulk_lane(pair, stat, move, calc_field, goal, probability, switch_in_drops, crit=crit)
             else:
-                lane = _damage_lane(pair, side, stat, secondary, move, calc_field, goal, probability, switch_in_drops)
+                lane = _damage_lane(pair, side, stat, secondary, move, calc_field, goal, probability, switch_in_drops, crit=crit)
             if secondary == "spe" and lane.get("maximized") and goal != "outspeed":
                 optimized = deepcopy(pair[side])
                 optimized["sps"] = lane["maximized"]["allocation"]
