@@ -321,6 +321,7 @@
   background: transparent; color: var(--ink); font: inherit; font-size: 15px; line-height: 1.65; resize: vertical;
   box-shadow: none; outline: none; }
 .qa-composer-bar { display: flex; flex-wrap: wrap; align-items: flex-end; justify-content: space-between; gap: 10px 14px; }
+.qa-composer-bar .aw-submit { flex-wrap: wrap; }
 .qa-composer-bar .qa-examples { flex: 1 1 360px; display: flex; flex-wrap: wrap; gap: 6px; }
 .assist-surface .qa-example { text-align: left; }
 .assist-surface .aw-composer.builder-form { padding: 18px 20px; }
@@ -526,6 +527,7 @@
 .qa-sources-label { color: var(--sub); font-size: 12px; font-weight: 650; }
 .qa-source-list { display: flex; flex-wrap: wrap; gap: 6px; margin: 0; padding: 0; list-style: none; }
 .assist-surface .qa-source-list .qa-source { display: inline-flex; align-items: center; gap: 6px; padding: 3px 10px 3px 8px;
+  min-width: 0; flex-wrap: wrap; white-space: normal; overflow-wrap: anywhere;
   border: 1px solid var(--line); border-radius: 999px; background: var(--panel-2); color: var(--ink); font-size: 12.5px; }
 .qa-source-list .qa-source svg { flex: none; width: 14px; height: 14px; color: var(--brand); }
 .assist-surface .builder-rationale { display: grid; gap: 6px; }
