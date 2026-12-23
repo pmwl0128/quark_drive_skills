@@ -5,12 +5,12 @@
   "format": "single",
   "rule": "M-D",
   "season": "M-9",
-  "built_at": "2026-12-22T11:37:52Z"
+  "built_at": "2026-12-23T05:57:43Z"
  },
  "counts": {
-  "history": 93,
-  "partners": 16,
-  "stand_in": 4
+  "history": 90,
+  "partners": 17,
+  "stand_in": 2
  },
  "anchors": {
   "Abomasnow|": {
@@ -39,9 +39,9 @@
    "source": "partners",
    "partners": [
     "Hippowdon",
-    "Rillaboom"
+    "Lucario"
    ],
-   "teams": 7
+   "teams": 5
   },
   "Alakazam|": {
    "source": "history",
@@ -128,18 +128,6 @@
    ],
    "teams": 15
   },
-  "Chimecho|": {
-   "source": "history",
-   "seasons": [
-    "M-4",
-    "M-5",
-    "M-6",
-    "M-7",
-    "M-8",
-    "M-C-unassigned"
-   ],
-   "teams": 17
-  },
   "Clawitzer|": {
    "source": "history",
    "seasons": [
@@ -150,22 +138,6 @@
     "M-C-unassigned"
    ],
    "teams": 10
-  },
-  "Decidueye-Hisui|": {
-   "source": "history",
-   "seasons": [
-    "M-1",
-    "M-2",
-    "M-3",
-    "M-4",
-    "M-5",
-    "M-6",
-    "M-8",
-    "M-A-events",
-    "M-C-events",
-    "M-C-unassigned"
-   ],
-   "teams": 13
   },
   "Drampa|": {
    "source": "history",
@@ -179,10 +151,10 @@
   "Falinks|": {
    "source": "partners",
    "partners": [
-    "Basculegion",
-    "Regieleki"
+    "Latios",
+    "Basculegion"
    ],
-   "teams": 4
+   "teams": 5
   },
   "Farfetch'd|": {
    "source": "history",
@@ -257,23 +229,13 @@
    ],
    "teams": 11
   },
-  "Gourgeist-Average|": {
-   "source": "history",
-   "seasons": [
-    "M-5",
-    "M-6",
-    "M-7",
-    "M-8"
-   ],
-   "teams": 11
-  },
   "Gourgeist-Large|": {
    "source": "partners",
    "partners": [
-    "Mimikyu",
-    "Gyarados"
+    "Charizard",
+    "Baxcalibur"
    ],
-   "teams": 6
+   "teams": 3
   },
   "Gourgeist-Small|": {
    "source": "stand_in",
@@ -285,7 +247,7 @@
     "roles": 4,
     "field": 0
    },
-   "teams": 65
+   "teams": 78
   },
   "Gourgeist-Super|": {
    "source": "history",
@@ -618,16 +580,12 @@
    "teams": 18
   },
   "Mega Glalie|": {
-   "source": "stand_in",
-   "species": "Froslass",
-   "hits": {
-    "types": 1,
-    "lean": 1,
-    "speed_band": 0,
-    "roles": 4,
-    "field": 0
-   },
-   "teams": 10
+   "source": "partners",
+   "partners": [
+    "Basculegion",
+    "Pawmot"
+   ],
+   "teams": 3
   },
   "Mega Golurk|": {
    "source": "history",
@@ -679,9 +637,9 @@
    "source": "partners",
    "partners": [
     "Gyarados",
-    "Hydreigon"
+    "Latios"
    ],
-   "teams": 5
+   "teams": 8
   },
   "Mega Medicham|": {
    "source": "history",
@@ -800,15 +758,15 @@
     "roles": 2,
     "field": 0
    },
-   "teams": 11
+   "teams": 15
   },
   "Morpeko-Hangry|": {
    "source": "partners",
    "partners": [
     "Mimikyu",
-    "Charizard"
+    "Latios"
    ],
-   "teams": 4
+   "teams": 10
   },
   "Morpeko|": {
    "source": "history",
@@ -865,17 +823,18 @@
    "source": "partners",
    "partners": [
     "Golisopod",
-    "Regieleki"
+    "Latios",
+    "Meganium"
    ],
-   "teams": 8
+   "teams": 4
   },
   "Perrserker|": {
    "source": "partners",
    "partners": [
-    "Metagross",
-    "Rillaboom"
+    "Rillaboom",
+    "Latios"
    ],
-   "teams": 3
+   "teams": 21
   },
   "Persian-Alola|": {
    "source": "history",
@@ -921,14 +880,6 @@
     "M-7"
    ],
    "teams": 3
-  },
-  "Rampardos|": {
-   "source": "partners",
-   "partners": [
-    "Gyarados",
-    "Tyranitar"
-   ],
-   "teams": 12
   },
   "Rhyperior|": {
    "source": "history",
@@ -1026,9 +977,9 @@
    "source": "partners",
    "partners": [
     "Golisopod",
-    "Zangoose"
+    "Basculegion"
    ],
-   "teams": 5
+   "teams": 10
   },
   "Squawkabilly|": {
    "source": "history",
@@ -1077,16 +1028,12 @@
    "teams": 3
   },
   "Tatsugiri-Stretchy|": {
-   "source": "stand_in",
-   "species": "Primarina",
-   "hits": {
-    "types": 1,
-    "lean": 1,
-    "speed_band": 1,
-    "roles": 2,
-    "field": 0
-   },
-   "teams": 215
+   "source": "partners",
+   "partners": [
+    "Corviknight",
+    "Rillaboom"
+   ],
+   "teams": 3
   },
   "Tauros-Paldea-Aqua|": {
    "source": "history",
@@ -1100,9 +1047,9 @@
    "source": "partners",
    "partners": [
     "Dragonite",
-    "Gyarados"
+    "Rillaboom"
    ],
-   "teams": 3
+   "teams": 4
   },
   "Thievul|": {
    "source": "partners",

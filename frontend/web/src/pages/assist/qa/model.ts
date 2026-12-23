@@ -1,5 +1,5 @@
 /** Shared presentation of the tool facts a question actually read. */
-import type { FormatId, QaToolTraceEntry } from "@pokemon-champions/protocol";
+import type { FormatId, QaAnswerDto, QaToolTraceEntry } from "@pokemon-champions/protocol";
 import type { ComponentType } from "react";
 import { IconBolt, IconBook2, IconCards, IconChartBar, IconDatabase, IconFilter, IconSwords } from "@tabler/icons-react";
 import { useLang } from "../../../i18n.ts";
@@ -33,6 +33,13 @@ export function useTraceLabel() {
     }
     return translated.replace(/\{([^}]+)\}/g, (_, name: string) => String(params[name] ?? `{${name}}`));
   };
+}
+
+/** Every lookup across an initial answer and its follow-up turns, in execution order. */
+export function allQaTraces(answer: Pick<QaAnswerDto, "toolTrace" | "followups">): QaToolTraceEntry[] {
+  const out = [...answer.toolTrace];
+  for (const turn of answer.followups ?? []) out.push(...turn.toolTrace);
+  return out;
 }
 
 /** The formats an answer's lookups read: its data identity (a dex-only answer reads none). */

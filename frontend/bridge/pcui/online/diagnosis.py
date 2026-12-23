@@ -384,7 +384,7 @@ def explain(provider, report: dict, lang: str, executor: TeamAssist) -> tuple[st
 
     thinking = bool(getattr(provider, "thinking_enabled", False))
     max_tokens = qa.DIAGNOSE_EXPLAIN_THINKING_MAX_TOKENS if thinking else PLAIN_MAX_TOKENS
-    token_limit = 120_000 if thinking else 60_000
+    token_limit = 240_000 if thinking else 120_000
     tokens = 0
     metrics = {"promptTokens": 0, "completionTokens": 0, "cacheHitTokens": 0,
                "reasoningTokens": None, "usageUnknown": False, "llmCalls": 0, "calls": [], "durationMs": 0}

@@ -1,8 +1,8 @@
-"""Fact-QA orchestration (frontend/design.md §7.2): one question -> tool-grounded one-shot
+"""Fact-QA orchestration (frontend/design.md §7.2): one question -> tool-grounded
 answer. The system prompt + tool definitions are a byte-stable request prefix (upstream
 auto-caching); at most QA_MAX_ROUNDS tool rounds over read-only facts, indexed matchups
 and deterministic calculations, every tool result clipped server-side, then one forced final call with
-tool_choice=none. No conversation history — each question is independent.
+tool_choice=none. Follow-ups can reuse a bounded transcript supplied by the host.
 
 The answer contract mirrors agent prose (design §6): entities are named by ENGLISH
 CANONICAL, so the SPA's prose renderer localizes them with dex authority instead of
@@ -37,7 +37,7 @@ QA_DEADLINE_SECONDS = 90.0      # wall clock for the whole pipeline (§7.2 hard 
 # Hard per-request token ceiling (§7.4): once crossed we stop spending on tool rounds and force
 # the final synthesis, so one pathological question cannot burn the daily budget far past the
 # reservation (the reserve stays the empirically-calibrated 12k; this caps the tail).
-QA_MAX_REQUEST_TOKENS = 40_000
+QA_MAX_REQUEST_TOKENS = 100_000
 
 DEX_KINDS = ("pokemon", "move", "item", "ability", "nature")
 
@@ -169,6 +169,32 @@ Rules:
   isCrit=true and "on a critical hit" in description. Always report that calculated critical-hit damage
   directly as the actual final damage dealt; never ignore Merciless, never substitute a non-crit number
   for a guaranteed crit, and never multiply a second 1.5x on top of a result that already has isCrit=true.
+- Accuracy, evasion, Minimize (变小) and Substitute (替身):
+  * Pass accuracy / evasion stages in boosts (e.g. {"evasion": 6}), Minimize in defender_set.minimized=true,
+    and Substitute in defender_set.substitute=true. Call calc_damage directly — it computes exact move
+    accuracy, Minimize 2x damage, and Substitute interaction in one call; NEVER guess accuracy from memory
+    (a 100-accuracy move is NOT a sure-hit move: at +6 evasion its hit rate is 3/9 -> 33% in-game roll).
+  * Evasion boosts alone (+6 evasion from Acupressure / Baton Pass / Double Team) are NOT the Minimize
+    volatile status. When calc_damage returns ifMinimized, state BOTH clearly: first the literal
+    evasion-only accuracy and non-doubled damage, AND then the Minimize result (100% sure hit + 2x damage)
+    noting that players often say "+6 evasion" when they mean 3x Minimize.
+  * When calc_damage returns substitute, follow substitute.verdict strictly: Infiltrator (穿透) and
+    sound-based moves BYPASS Substitute completely and hit the target's body directly, so the Substitute
+    takes 0 damage and is NOT broken (unless the body itself faints). Never say a bypassed attack breaks
+    the Substitute just because its damage exceeds 1/4 max HP.
+  * Check conditions.screens vs conditions.screensIgnored: Infiltrator and critical hits ignore Aurora Veil /
+    Reflect / Light Screen (0% screen reduction), whereas weather stat boosts (Snow's 1.5x Defense for
+    Ice-types, Sand's 1.5x SpD for Rock-types) STILL apply. When withoutIntimidate is present because
+    Intimidate came from an unstated default ability, mention both the Intimidated (-1 Atk) and
+    unintimidated damage ranges.
+  * For Status moves ("can Prankster Thunder Wave hit X", "does Will-O-Wisp / Taunt / Encore / Spore /
+    Toxic / Trick work on Y") or 0-damage immunity checks (Air Balloon, Psychic Terrain / Armor Tail vs
+    priority, Bulletproof, Soundproof, Mold Breaker, Dig/Dive/Fly/Glaive Rush, Body Press / Foul Play /
+    Unaware), call calc_damage directly and follow statusMoveVerdict, zeroDamageReason, and mechanicNotes.
+  * Check conditionAudit and assumedSets on every calc result: if conditionAudit.unappliedCues warns that
+    a setup move (e.g. Swords Dance +2 Atk, Nasty Plot +2 SpA, Shell Smash), boost, HP %, format or field
+    condition from the question was omitted, immediately call the calc tool again with the complete
+    parameters before writing your final answer.
 - A calc result's koCaveats (Focus Sash, Sturdy, Multiscale, Disguise ...) qualify its KO chance:
   state them with the KO result. conditions lists the weather and field actually applied (doubles
   spread moves already include their spread modifier). A weatherNote or terrainNote means an ability
@@ -247,8 +273,18 @@ _SET_SCHEMA = {"type": "object", "description": "what the question states for th
                                              "converted to exact Lv50 31-IV Champions SP (do not combine with sps)"},
     "item": {"type": "string", "description": "item (any language), or none"},
     "ability": {"type": "string"},
-    "boosts": {"type": "object", "description": "stat stages in battle atk/def/spa/spd/spe, -6..6"},
+    "ability_on": {"type": "boolean", "description": "true when a conditional ability is triggered (Flash Fire, Stakeout, Wind Power, Electromorphosis); false when ability is suppressed"},
+    "boosts": {"type": "object", "description": "stat stages in battle atk/def/spa/spd/spe/accuracy/evasion, -6..6"},
     "status": {"type": "string", "enum": list(calc_scenario.STATUSES)},
+    "cur_hp": {"type": "integer", "minimum": 1, "description": "exact current HP before the hit (for 1 HP / Endeavor / Pain Split)"},
+    "cur_hp_pct": {"type": "integer", "minimum": 1, "maximum": 100, "description": "current HP percentage 1-100 before the hit (e.g. 50 for half HP Eruption/Water Spout/Brine/Defeatist, 33 for Blaze/Torrent/Overgrow/Swarm, <100 breaks Multiscale/Sturdy/Focus Sash)"},
+    "supreme_overlord": {"type": "integer", "minimum": 0, "maximum": 5, "description": "fainted allies count 0-5 for Supreme Overlord"},
+    "minimized": {"type": "boolean", "description": "true ONLY when this Pokemon used Minimize (变小 / ちいさくなる)"},
+    "substitute": {"type": "boolean", "description": "true when this Pokemon is behind a Substitute (替身 / みがわり)"},
+    "digging": {"type": "boolean", "description": "true when underground during Dig (挖洞)"},
+    "diving": {"type": "boolean", "description": "true when underwater during Dive (潜水)"},
+    "flying": {"type": "boolean", "description": "true when airborne during Fly or Bounce (飞翔/弹跳)"},
+    "glaive_rush": {"type": "boolean", "description": "true on the vulnerable turn right after using Glaive Rush (巨剑突击后)"},
 }}
 _SPEED_SET_SCHEMA = {"type": "object", "description": "the build the question states for this side", "properties": {
     "preset": {"type": "string", "description": _PRESET_DESC},
@@ -268,6 +304,20 @@ _FIELD_SCHEMA = {"type": "object", "properties": {
     "terrain": {"type": "string", "enum": list(calc_scenario.TERRAINS)},
     "reflect": {"type": "boolean"}, "light_screen": {"type": "boolean"},
     "aurora_veil": {"type": "boolean"}, "helping_hand": {"type": "boolean"},
+    "friend_guard": {"type": "boolean", "description": "ally Friend Guard (0.75x damage taken in doubles)"},
+    "battery": {"type": "boolean", "description": "ally Battery (1.3x special damage)"},
+    "power_spot": {"type": "boolean", "description": "ally Power Spot (1.3x damage)"},
+    "steely_spirit": {"type": "boolean", "description": "ally Steely Spirit (1.5x Steel damage)"},
+    "charge": {"type": "boolean", "description": "attacker Charged (2x Electric damage)"},
+    "attacker_tailwind": {"type": "boolean", "description": "Tailwind on attacker's side"},
+    "defender_tailwind": {"type": "boolean", "description": "Tailwind on defender's side"},
+    "gravity": {"type": "boolean"},
+    "magic_room": {"type": "boolean", "description": "Magic Room active (suppresses held items)"},
+    "wonder_room": {"type": "boolean", "description": "Wonder Room active (swaps Def and SpD)"},
+    "stealth_rock": {"type": "boolean"},
+    "spikes": {"type": "integer", "minimum": 0, "maximum": 3},
+    "beads_of_ruin": {"type": "boolean"}, "sword_of_ruin": {"type": "boolean"},
+    "tablets_of_ruin": {"type": "boolean"}, "vessel_of_ruin": {"type": "boolean"},
 }}
 
 TOOLS: list[dict] = [
@@ -476,7 +526,11 @@ TOOLS: list[dict] = [
             "attacker_set": _SET_SCHEMA,
             "defender_set": _SET_SCHEMA,
             "field": _FIELD_SCHEMA,
-            "crit": {"type": "boolean", "description": "a critical hit"},
+            "crit": {"type": "boolean", "description": "Omit for automatic crits. Set only to force a crit or explicitly simulate a non-crit."},
+            "hits": {"type": "integer", "minimum": 1, "maximum": 10, "description": "explicit hit count for a multi-hit move"},
+            "single_target": {"type": "boolean", "description": "true in doubles when a spread move hits a lone remaining target (no 0.75x spread penalty)"},
+            "power": {"type": "integer", "minimum": 1, "maximum": 500, "description": "explicit base power override when stated (e.g. Rage Fist / Last Respects / Spit Up)"},
+            "switch_in_drops": {"type": "boolean", "description": "false when the question states Intimidate / Supersweet Syrup did NOT apply"},
             "attacker_item": {"type": "string", "description": "optional item override"},
             "defender_item": {"type": "string", "description": "optional item override"},
         }, "required": ["attacker", "defender", "move"]},
@@ -506,7 +560,11 @@ TOOLS: list[dict] = [
             "attacker_set": _SET_SCHEMA,
             "defender_set": _SET_SCHEMA,
             "field": _FIELD_SCHEMA,
-            "crit": {"type": "boolean"},
+            "crit": {"type": "boolean", "description": "Omit for automatic crits. Set only to force a crit or explicitly simulate a non-crit."},
+            "hits": {"type": "integer", "minimum": 1, "maximum": 10},
+            "single_target": {"type": "boolean"},
+            "power": {"type": "integer", "minimum": 1, "maximum": 500},
+            "switch_in_drops": {"type": "boolean"},
             "compare_items": {"type": "array", "items": {"type": "string"}, "maxItems": 3,
                               "description": "extra items for the solved side (any language)"},
         }, "required": ["attacker", "defender", "move", "solve_for", "goal"]},
@@ -631,7 +689,9 @@ def _population_hint(question: str) -> str:
 _CALC_CUE_RE = re.compile(
     r"极限特攻|極限特攻|满特攻|滿特攻|极限物攻|極限物攻|满物攻|滿物攻|满攻|滿攻|极限物耐|極限物耐|极限特耐|極限特耐|"
     r"最速|准速|準速|极限低速|極限低速|底速|(?:0|０|零|无|無)\s*(?:点\s*)?(?:努力值|努力|sp\b|evs?\b)|无振|無振|無振り|白板|"
-    r"中毒|剧毒|劇毒|灼伤|烧伤|麻痹|睡眠|冰冻|不仁不义|不仁不義|ひとでなし|\bmerciless\b",
+    r"中毒|剧毒|劇毒|灼伤|烧伤|麻痹|睡眠|冰冻|不仁不义|不仁不義|ひとでなし|\bmerciless\b|"
+    r"闪避|閃避|回避|命中率|变小|變小|ちいさくなる|\bminimize\b|替身|みがわり|\bsubstitute\b|"
+    r"穿透|すりぬけ|\binfiltrator\b|极光幕|極光幕|オーロラベール|\baurora\s+veil\b",
     re.IGNORECASE,
 )
 
@@ -640,10 +700,11 @@ def _battle_spec_hint(question: str) -> str:
     if not _CALC_CUE_RE.search(question or ""):
         return ""
     return (
-        "\n[host note: the question states explicit build/battle modifiers (spread preset, 0-effort/uninvested, "
-        "ability, or status). Pass EVERY stated modifier in attacker_set / defender_set (use preset such as "
-        "max_spa / max_atk / uninvested, ability, and status) instead of substituting a ladder set; deterministic "
-        "guaranteed critical hits such as Merciless vs a poisoned target are already included in calc_damage.]"
+        "\n[host note: the question states explicit build/battle mechanics. Pass EVERY stated modifier in "
+        "attacker_set / defender_set / field (evs when conventional 0-252 EVs are written, sps for 0-32 SP, "
+        "preset, ability, status, boosts including accuracy/evasion, minimized, substitute, weather, screens) "
+        "and call calc_damage directly — it resolves accuracy, Minimize 2x damage, Substitute bypass/breaking, "
+        "Infiltrator vs screens, and deterministic critical hits in one call.]"
     )
 
 
@@ -670,6 +731,21 @@ def _dex_clause_tables() -> dict[str, Any]:
     for alias, canonical, kind in conn.execute("select alias, canonical, kind from aliases"):
         if kind in by_kind and canonical in by_kind[kind] and alias:
             by_kind[kind][str(canonical)].add(str(alias))
+    # Synthesize spoken prefix regional aliases ("黏美龙（洗翠的样子）" -> "洗翠黏美龙", "Goodra-Hisui" -> "Hisuian Goodra")
+    _reg_zh = {"Hisui": ("洗翠",), "Alola": ("阿罗拉", "阿羅拉"), "Galar": ("伽勒尔", "伽勒爾"), "Paldea": ("帕底亚", "帕底亞")}
+    _reg_en = {"Hisui": "Hisuian", "Alola": "Alolan", "Galar": "Galarian", "Paldea": "Paldean"}
+    for canonical, names in by_kind["pokemon"].items():
+        for suffix, zh_prefixes in _reg_zh.items():
+            if canonical.endswith(f"-{suffix}"):
+                base_en = canonical[: -(len(suffix) + 1)]
+                names.add(f"{_reg_en[suffix]} {base_en}")
+                for nm in list(names):
+                    m_zh = re.match(r"^([^（(]+)[（(](?:洗翠|阿罗拉|阿羅拉|伽勒尔|伽勒爾|帕底亚|帕底亞)", nm)
+                    if m_zh:
+                        stem = m_zh.group(1).strip()
+                        for zp in zh_prefixes:
+                            names.add(f"{zp}{stem}")
+                            names.add(f"{zp}的{stem}")
     nature_lookup: dict[str, str] = {}
     for canonical, names in by_kind["nature"].items():
         for n in names:
@@ -684,6 +760,7 @@ def _dex_clause_tables() -> dict[str, Any]:
         "pokemon": by_kind["pokemon"],
         "move": by_kind["move"],
         "ability": by_kind["ability"],
+        "item": by_kind["item"],
         "non_mega_items": non_mega_items,
         "nature_lookup": nature_lookup,
     }
@@ -706,10 +783,27 @@ def _merge_clause_spec(
     for key in ("ability", "status"):
         if key in clause_spec and not out.get(key):
             out[key] = clause_spec[key]
+    if "ability_on" in clause_spec and "ability_on" not in out:
+        out["ability_on"] = clause_spec["ability_on"]
+    if "cur_hp" not in out and "cur_hp_pct" not in out:
+        if "cur_hp" in clause_spec:
+            out["cur_hp"] = clause_spec["cur_hp"]
+        elif "cur_hp_pct" in clause_spec:
+            out["cur_hp_pct"] = clause_spec["cur_hp_pct"]
+    for bool_key in calc_scenario.VOLATILE_BOOL_KEYS:
+        if clause_spec.get(bool_key) and bool_key not in out:
+            out[bool_key] = True
     if "item" in clause_spec and "item" not in out and (not solved or clause_spec["item"] != "none"):
         out["item"] = clause_spec["item"]
-    if "boosts" in clause_spec and "boosts" not in out:
-        out["boosts"] = dict(clause_spec["boosts"])
+    if "boosts" in clause_spec:
+        existing_boosts = dict(out.get("boosts") or {}) if isinstance(out.get("boosts"), dict) else {}
+        for bk, bv in clause_spec["boosts"].items():
+            if bk == "evasion" and clause_spec.get("minimized") and out.get("minimized") is False:
+                continue
+            if bk not in existing_boosts:
+                existing_boosts[bk] = bv
+        if existing_boosts:
+            out["boosts"] = existing_boosts
 
     if not solved:
         has_llm_spread = any(k in out for k in ("preset", "sps", "evs"))
@@ -717,6 +811,18 @@ def _merge_clause_spec(
             for k in ("preset", "sps", "evs"):
                 if k in clause_spec:
                     out[k] = clause_spec[k]
+        elif "evs" in clause_spec and "sps" in out and "evs" not in out and isinstance(out.get("sps"), dict):
+            # Guard against a model capping conventional EVs (e.g. 252 HP / 96 Def -> 32 HP / 32 Def SP)
+            # instead of converting them to exact Lv50 Champions SP (32 HP / 12 Def SP).
+            try:
+                exact_from_evs = bs.evs_to_sps(clause_spec["evs"])
+                llm_norm = bs.canonical_spread(dict(out["sps"]))
+                stated_axes = bs.canonical_spread(dict(clause_spec["evs"]))
+                if any(int(llm_norm.get(ax, 0)) != exact_from_evs[ax] for ax in stated_axes):
+                    out.pop("sps", None)
+                    out["evs"] = dict(clause_spec["evs"])
+            except Exception:
+                pass
         if not out.get("nature"):
             if "nature" in clause_spec:
                 out["nature"] = clause_spec["nature"]
@@ -778,6 +884,17 @@ def _clause_overrides_for_roles(
             mask_terms.extend(tables["move"].get(canon_mv) or ())
 
     clauses = bs.extract_combatant_clauses(question, role_terms, mask_terms=mask_terms)
+    if not clauses and "defender" in roles:
+        # A nameless follow-up such as "用了三次变小". Merge before applying the structured
+        # set so explicit false and zero remain authoritative, just as for named combatants.
+        ov, _ = bs.parse_clause_overrides(question)
+        states = {k: ov[k] for k in calc_scenario.VOLATILE_BOOL_KEYS if k in ov}
+        if states.get("minimized") and ov.get("boosts", {}).get("evasion"):
+            states["boosts"] = {"evasion": ov["boosts"]["evasion"]}
+        return {"defender": states}, []
+    mega_names = {name for role, (_, canon) in roles.items() if clauses.get(role)
+                  for name in _stones(cards.get(canon)).values()}
+    cards.update(_dex_cards(pool, mega_names - cards.keys(), timeout))
     parsed: dict[str, dict[str, Any]] = {}
     all_notes: list[str] = []
     for role, (_raw_name, canon) in roles.items():
@@ -788,27 +905,14 @@ def _clause_overrides_for_roles(
         legal_abs = list(card.get("abilities") or [])
         for mf in card.get("mega_forms") or []:
             if isinstance(mf, dict) and mf.get("name"):
-                mcard = _dex_cards(pool, [mf["name"]], timeout).get(mf["name"]) or {}
+                mcard = cards.get(mf["name"]) or {}
                 for mab in mcard.get("abilities") or []:
                     if mab not in legal_abs:
                         legal_abs.append(mab)
         ab_aliases = {ab: tables["ability"].get(ab, {ab}) for ab in legal_abs}
         item_aliases = dict(tables["non_mega_items"])
-        for stone, _form in _stones(card).items():
-            if stone in tables["pokemon"] or stone:
-                # Include this species' own Mega Stone aliases if explicitly mentioned
-                from .. import mappers
-                stone_names = {stone}
-                for r in mappers._conn().execute(
-                    "select display_name, display_name_ja from items where canonical = ?", (stone,)
-                ):
-                    stone_names.update(str(x) for x in r if x)
-                for (al,) in mappers._conn().execute(
-                    "select alias from aliases where kind = 'item' and canonical = ?", (stone,)
-                ):
-                    if al:
-                        stone_names.add(str(al))
-                item_aliases[stone] = stone_names
+        for stone in _stones(card):
+            item_aliases[stone] = tables["item"].get(stone, {stone})
         ov, c_notes = bs.parse_clause_overrides(
             clause,
             ability_aliases=ab_aliases,
@@ -821,6 +925,8 @@ def _clause_overrides_for_roles(
             tagged = f"{role}: {n}"
             if tagged not in all_notes:
                 all_notes.append(tagged)
+    if "defender" in roles and re.search(r"破替身|替身(?:打掉|打破|能破)|打掉替身|\bbreak (?:the )?sub\b", question, re.I):
+        parsed.setdefault("defender", {})["substitute"] = True
     return parsed, all_notes
 
 
@@ -920,11 +1026,38 @@ def _drop_name_glosses(text: str) -> str:
     return reversed_pair.sub(fold, text)
 
 
+_PROSE_REGIONAL_PREFIX = re.compile(
+    r"(?<![A-Za-z0-9_-])(?P<adj>Alolan|Galarian|Hisuian|Paldean)\s+(?P<sp>[A-Z][A-Za-z0-9'.-]*(?:\s+[A-Z][A-Za-z0-9'.-]*)?)(?![A-Za-z0-9_-])"
+)
+
+
+def _normalize_prose_regionals(text: str) -> str:
+    """Fold English prefix idioms (`Hisuian Goodra`) to exact dex canonicals (`Goodra-Hisui`) so the
+    SPA's entity renderer localizes them cleanly."""
+    try:
+        _, _, equivalents = _dex_vocabulary()
+    except Exception:
+        return text
+
+    def repl(m: re.Match) -> str:
+        suffix = _REGION_FORMS.get(m.group("adj").lower())
+        sp = m.group("sp")
+        cand = f"{sp}-{suffix}"
+        if cand in equivalents:
+            return cand
+        first, _, rest = sp.partition(" ")
+        if rest and f"{first}-{suffix}" in equivalents:
+            return f"{first}-{suffix} {rest}"
+        return m.group(0)
+
+    return _PROSE_REGIONAL_PREFIX.sub(repl, text)
+
+
 def _scrub_answer(text: str, lang: str) -> str:
     """Drop the request's own `[lang=..]` tag and rewrite tool names (and, in zh/ja prose, the
     English data words of the tool results) into the wording the page uses."""
     lang = lang if lang in ("zh", "ja", "en") else "en"
-    text = _drop_name_glosses(_LANG_TAG.sub("", text))
+    text = _drop_name_glosses(_normalize_prose_regionals(_LANG_TAG.sub("", text)))
     if lang == "zh":
         text = re.sub(r"(\d+)\s*(?:点\s*)?(HP|体力|攻击|防御|特攻|特防|速度)努力(?:值)?",
                       r"\1 \2 SP", text)
@@ -1995,7 +2128,8 @@ def _calc_sides(pool: Any, args: dict, timeout: float, budget: float | None,
     (calc_scenario.apply_set validates them and checks Champions legality), each in the form it battles as,
     and the move resolved strictly. The `solved` side of a threshold holds only the item the question names;
     its usual item, unless that is its own Mega Stone, is returned as `usual_item` for a compared lane."""
-    fmt = args.get("format") or "single"
+    call_ov = calc_scenario._battle_specs.extract_call_overrides(question or "") if question else {}
+    fmt = args.get("format") or call_ov.get("implied_format") or "single"
     names = {k: _clean_name(args.get(k)) for k in ("attacker", "defender", "move")}
     if fmt not in ("single", "double") or None in names.values():
         raise calc_scenario.ScenarioError("attacker, defender and move are required; format is single or double")
@@ -2012,6 +2146,8 @@ def _calc_sides(pool: Any, args: dict, timeout: float, budget: float | None,
         timeout=timeout,
     )
     sides, usual_item, notes = [], None, list(clause_notes)
+    ability_stated: dict[str, bool] = {}
+    atk_boost_stated = False
     for side in ("attacker", "defender"):
         spec = args.get(f"{side}_set")
         spec = dict(spec) if isinstance(spec, dict) else spec
@@ -2019,6 +2155,9 @@ def _calc_sides(pool: Any, args: dict, timeout: float, budget: float | None,
         if legacy and (spec is None or isinstance(spec, dict) and "item" not in spec):
             spec = {**(spec or {}), "item": legacy}
         spec = _merge_clause_spec(spec, clause_specs.get(side) or {}, solved=side == solved)
+        ability_stated[side] = bool(isinstance(spec, dict) and spec.get("ability"))
+        if side == "attacker" and isinstance(spec, dict) and isinstance(spec.get("boosts"), dict) and "atk" in spec["boosts"]:
+            atk_boost_stated = True
         combatant, src, usual, side_notes = _stated_side(pool, fmt, names[side], spec, side, timeout,
                                                          budget, snapshot, solved=side == solved)
         usual_item = usual or usual_item
@@ -2031,24 +2170,158 @@ def _calc_sides(pool: Any, args: dict, timeout: float, budget: float | None,
     rows = learners.get("results") if isinstance(learners, dict) else None
     if isinstance(rows, list) and atk["name"] not in {r.get("name") for r in rows if isinstance(r, dict)}:
         notes.append(f"{atk['name']} cannot learn {move} in Pokemon Champions; computed as asked")
-    crit = bool(args.get("crit")) or (
-        question is not None and "crit" not in args and calc_scenario._battle_specs.question_requests_crit(question)
-    )
+    raw_field = dict(args["field"]) if isinstance(args.get("field"), dict) else {}
+    if question:
+        mask_for_field = [names["attacker"], names["defender"], names["move"], atk["name"], dfd["name"], move]
+        clause_field = calc_scenario._battle_specs.extract_field_overrides(question, mask_terms=mask_for_field)
+        for fk, fv in clause_field.items():
+            if fk not in raw_field:
+                raw_field[fk] = fv
+    crit = args.get("crit")
+    if not isinstance(crit, bool):
+        crit = calc_scenario._battle_specs.question_crit_override(question) if question else None
+    switch_in_drops = False if (args.get("switch_in_drops") is False or call_ov.get("switch_in_drops") is False) else True
+    raw_mv_ov = {
+        k: args[k] if k in args and args[k] is not None else call_ov.get(k)
+        for k in ("hits", "single_target", "power")
+    }
+    move_overrides = calc_scenario.validate_move_overrides({k: v for k, v in raw_mv_ov.items() if v is not None})
     return {"format": fmt, "attacker": atk, "defender": dfd, "basis": {"attacker": src_a, "defender": src_d},
-            "move": move, "field": calc_scenario.field_payload(fmt, args.get("field")),
-            "crit": crit, "usual_item": usual_item, "notes": notes}
+            "move": move, "field": calc_scenario.field_payload(fmt, raw_field),
+            "crit": crit, "switch_in_drops": switch_in_drops, "move_overrides": move_overrides,
+            "usual_item": usual_item, "notes": notes,
+            "ability_stated": ability_stated, "atk_boost_stated": atk_boost_stated}
 
 
-def _conditions(s: dict, mapped: dict) -> dict:
-    """The field the calc actually applied, so the answer never guesses at modifiers."""
+def _dex_move_and_types(
+    move: str, atk_name: str, dfd_name: str
+) -> tuple[dict[str, Any], list[str], list[str], bool, frozenset[str], frozenset[str]]:
+    """Fast read-only SQLite lookup of move metadata, combatant types, Minimize learnset, and own Mega Stones."""
+    from .. import mappers
+    try:
+        conn = mappers._conn()
+        mrow = conn.execute(
+            "select canonical, type, category, power, accuracy, priority, raw_json from moves where canonical = ?",
+            (move,),
+        ).fetchone()
+        move_info: dict[str, Any] = {
+            "name": move, "type": None, "category": None, "accuracy": 100, "priority": 0, "is_ohko": False,
+        }
+        if mrow:
+            raw_obj = json.loads(mrow["raw_json"] or "{}") if mrow["raw_json"] else {}
+            move_info = {
+                "name": str(mrow["canonical"]),
+                "type": mrow["type"],
+                "category": mrow["category"],
+                "power": mrow["power"],
+                "accuracy": mrow["accuracy"],
+                "priority": int(mrow["priority"] or 0),
+                "is_ohko": bool(raw_obj.get("is_ohko") or move in calc_scenario.OHKO_MOVES),
+            }
+        types_by_mon: dict[str, list[str]] = {}
+        stones_by_mon: dict[str, set[str]] = {}
+        for mon in {atk_name, dfd_name}:
+            prow = conn.execute(
+                "select types_json, base_species, required_item from pokemon where canonical = ?", (mon,)
+            ).fetchone()
+            types_by_mon[mon] = json.loads(prow["types_json"] or "[]") if prow else []
+            own_st: set[str] = set()
+            if prow:
+                if prow["required_item"]:
+                    own_st.add(str(prow["required_item"]))
+                base_sp = prow["base_species"] or mon
+                for (st,) in conn.execute(
+                    "select required_item from pokemon where base_species = ? and required_item is not null and required_item != ''",
+                    (base_sp,),
+                ):
+                    own_st.add(str(st))
+            stones_by_mon[mon] = own_st
+        learns_min = bool(
+            conn.execute(
+                "select 1 from learnsets where pokemon = ? and move = 'Minimize' limit 1",
+                (dfd_name,),
+            ).fetchone()
+        )
+        return (
+            move_info,
+            types_by_mon.get(atk_name, []),
+            types_by_mon.get(dfd_name, []),
+            learns_min,
+            frozenset(stones_by_mon.get(atk_name, ())),
+            frozenset(stones_by_mon.get(dfd_name, ())),
+        )
+    except Exception:
+        return {"name": move, "accuracy": 100, "priority": 0}, [], [], False, frozenset(), frozenset()
+
+
+def _conditions(
+    s: dict,
+    mapped: dict,
+    *,
+    dfd_types: list[str] | tuple[str, ...] = (),
+) -> dict:
+    """The field the calc actually applied, distinguishing effective screens from ignored ones."""
     field = s["field"]
-    out: dict[str, Any] = {"weather": field.get("weather") or "none", "terrain": field.get("terrain") or "none"}
-    if field.get("defenderSide"):
-        out["screens"] = sorted(field["defenderSide"])
+    weather = field.get("weather") or "none"
+    out: dict[str, Any] = {"weather": weather, "terrain": field.get("terrain") or "none"}
+    if field.get("gravity"):
+        out["gravity"] = True
+    category = mapped.get("category")
+    is_crit = bool(mapped.get("isCrit"))
+    atk_obj = s.get("attacker") or {}
+    dfd_obj = s.get("defender") or {}
+    move_str = str(s.get("move") or "")
+    applied_screens, ignored_screens = calc_scenario.screen_resolution(
+        field, atk_obj, dfd_obj, move_str, category, is_crit
+    )
+    if applied_screens:
+        out["screens"] = applied_screens
+    if ignored_screens:
+        out["screensIgnored"] = ignored_screens
+    atk_ab = str(atk_obj.get("ability") or "")
+    dfd_ab = str(dfd_obj.get("ability") or "")
+    weather_suppressed = atk_ab in ("Air Lock", "Cloud Nine") or dfd_ab in ("Air Lock", "Cloud Nine")
+    if not weather_suppressed:
+        if weather == "Snow" and "Ice" in dfd_types and category == "Physical":
+            out["weatherDefenseBoost"] = "Snow boosts Ice-type Defense by 1.5x (applies; not ignored by Infiltrator)"
+        elif weather == "Sand" and "Rock" in dfd_types and category == "Special":
+            out["weatherDefenseBoost"] = "Sand boosts Rock-type Sp. Def by 1.5x (applies; not ignored by Infiltrator)"
     if (field.get("attackerSide") or {}).get("helping_hand"):
         out["helpingHand"] = True
-    if s["format"] == "double" and mapped.get("isSpread"):
-        out["spreadModifier"] = "included (the move hits both foes)"
+    for side_key, out_key in (
+        ("battery", "battery"), ("power_spot", "powerSpot"),
+        ("steely_spirit", "steelySpirit"), ("charge", "charge"),
+    ):
+        if (field.get("attackerSide") or {}).get(side_key):
+            out[out_key] = True
+    if (field.get("defenderSide") or {}).get("friend_guard"):
+        out["friendGuard"] = True
+    for glob_key, out_key in (
+        ("magic_room", "magicRoom"), ("wonder_room", "wonderRoom"),
+        ("beads_of_ruin", "beadsOfRuin"), ("sword_of_ruin", "swordOfRuin"),
+        ("tablets_of_ruin", "tabletsOfRuin"), ("vessel_of_ruin", "vesselOfRuin"),
+    ):
+        if field.get(glob_key):
+            out[out_key] = True
+    if not s.get("switch_in_drops", True):
+        out["switchInDrops"] = "disabled (Intimidate / Supersweet Syrup not applied)"
+    if s["format"] == "double":
+        if mapped.get("isSpread"):
+            out["spreadModifier"] = "included (the move hits both foes)"
+        elif (s.get("move_overrides") or {}).get("isSpread") is False:
+            out["spreadModifier"] = "single target (no 0.75x spread reduction)"
+    return out
+
+
+def _brief_damage(mapped: dict) -> dict[str, Any]:
+    out: dict[str, Any] = {
+        "description": mapped.get("description"),
+        "damage": f"{mapped.get('min')}-{mapped.get('max')}",
+        "minPercent": mapped.get("minPercent"),
+        "maxPercent": mapped.get("maxPercent"),
+    }
+    if mapped.get("koChance"):
+        out["koChance"] = mapped["koChance"]
     return out
 
 
@@ -2063,26 +2336,206 @@ def _calc_tool(pool: Any, name: str, args: dict, timeout: float,
     assumed = {"attacker": {**public(atk), "basis": s["basis"]["attacker"]},
                "defender": {**public(dfd), "basis": s["basis"]["defender"]}}
     if name == "calc_damage":
-        payload = calc_scenario.calc_payload(atk, dfd, move, s["field"], s["crit"])
-        doc = pool.request_json("calc", ["one"], json.dumps(payload, ensure_ascii=False), timeout=timeout)
+        move_info, atk_types, dfd_types, dfd_learns_minimize, atk_own_stones, dfd_own_stones = _dex_move_and_types(
+            move, atk["name"], dfd["name"]
+        )
+        sid_flag = False if not s["switch_in_drops"] else None
+        mv_ov = s.get("move_overrides") or None
+        main_payload = calc_scenario.calc_payload(
+            atk, dfd, move, s["field"], s["crit"], switch_in_drops=sid_flag, move_overrides=mv_ov
+        )
         label = ("calc.damage", f"calc {atk['name']} {move} vs {dfd['name']}",
                  {"attacker": atk["name"], "move": move, "defender": dfd["name"], "format": s["format"]})
+
+        # Detect optional diagnostic companion frames so one batch call resolves every trick ambiguity.
+        dfd_boosts = dfd.get("boosts") or {}
+        atk_boosts = atk.get("boosts") or {}
+        unstated_intimidate = (
+            s["switch_in_drops"]
+            and dfd.get("ability") == "Intimidate"
+            and not (s.get("ability_stated") or {}).get("defender")
+            and not s.get("atk_boost_stated")
+            and move_info.get("category") == "Physical"
+            and atk.get("ability") not in calc_scenario.INTIMIDATE_IMMUNE_ABILITIES
+            and atk.get("item") != "Clear Amulet"
+        )
+        need_if_minimized = (
+            not dfd.get("minimized")
+            and int(dfd_boosts.get("evasion") or 0) > 0
+            and move in calc_scenario.MINIMIZE_DOUBLE_MOVES
+        )
+        want_sub = bool(dfd.get("substitute"))
+        is_multihit_sub = want_sub and atk.get("ability") != "Infiltrator" and move not in calc_scenario.BYPASS_SUBSTITUTE_ATTACK_MOVES
+
+        extra_keys: list[str] = []
+        extra_payloads: list[dict] = []
+        if unstated_intimidate:
+            extra_keys.append("no_intim")
+            extra_payloads.append(
+                calc_scenario.calc_payload(
+                    atk, dfd, move, s["field"], s["crit"], switch_in_drops=False, move_overrides=mv_ov
+                )
+            )
+        if need_if_minimized:
+            dfd_min = {**dfd, "minimized": True}
+            extra_keys.append("min_main")
+            extra_payloads.append(
+                calc_scenario.calc_payload(
+                    atk, dfd_min, move, s["field"], s["crit"], switch_in_drops=sid_flag, move_overrides=mv_ov
+                )
+            )
+            if unstated_intimidate:
+                extra_keys.append("min_no_intim")
+                extra_payloads.append(
+                    calc_scenario.calc_payload(
+                        atk, dfd_min, move, s["field"], s["crit"], switch_in_drops=False, move_overrides=mv_ov
+                    )
+                )
+        if is_multihit_sub:
+            one_hit_ov = {**(mv_ov or {}), "hits": 1}
+            p_one = calc_scenario.calc_payload(
+                atk, dfd, move, s["field"], s["crit"], switch_in_drops=sid_flag, move_overrides=one_hit_ov
+            )
+            extra_keys.append("sub_one_hit")
+            extra_payloads.append(p_one)
+
+        if not extra_payloads:
+            doc = pool.request_json("calc", ["one"], json.dumps(main_payload, ensure_ascii=False), timeout=timeout)
+            extra_docs: dict[str, dict] = {}
+        else:
+            batch_docs = pool.request_json(
+                "calc", ["batch"], json.dumps([main_payload, *extra_payloads], ensure_ascii=False), timeout=timeout
+            )
+            if not isinstance(batch_docs, list) or not batch_docs:
+                doc = pool.request_json("calc", ["one"], json.dumps(main_payload, ensure_ascii=False), timeout=timeout)
+                extra_docs = {}
+            else:
+                doc = batch_docs[0]
+                extra_docs = {
+                    k: d for k, d in zip(extra_keys, batch_docs[1:])
+                    if isinstance(d, dict) and not d.get("error")
+                }
+
         if isinstance(doc, dict) and doc.get("error"):
             return label, clip_json(doc)   # unknown move/mon: an honest miss
         mapped = mappers.map_damage(doc)
-        result = {"description": mapped.get("description"),
-                  "damage": f"{mapped.get('min')}-{mapped.get('max')}",
-                  "defenderHP": mapped.get("defenderHP"),
-                  "minPercent": mapped.get("minPercent"), "maxPercent": mapped.get("maxPercent"),
-                  "isCrit": bool(mapped.get("isCrit")),
-                  "koChance": mapped.get("koChance"),
-                  "hits": mapped.get("hits"), "conditions": _conditions(s, mapped)}
+        result: dict[str, Any] = {
+            "description": mapped.get("description"),
+            "damage": f"{mapped.get('min')}-{mapped.get('max')}",
+            "defenderHP": mapped.get("defenderHP"),
+            "minPercent": mapped.get("minPercent"), "maxPercent": mapped.get("maxPercent"),
+            "isCrit": bool(mapped.get("isCrit")),
+            "koChance": mapped.get("koChance"),
+            "hits": mapped.get("hits"),
+            "conditions": _conditions(s, mapped, dfd_types=dfd_types),
+        }
+
+        acc_info = calc_scenario.compute_move_accuracy(
+            move_info, atk, dfd, s["field"], attacker_types=atk_types, defender_types=dfd_types
+        )
+        asks_acc = bool(question and calc_scenario._battle_specs.question_asks_accuracy(question))
+        nontrivial_acc = (
+            acc_info.get("effectiveAccuracyPct") != 100
+            or acc_info.get("alwaysHits") is True and (
+                dfd.get("minimized") or move_info.get("accuracy") not in (None, 100)
+                or int(dfd_boosts.get("evasion") or 0) != 0
+            )
+            or bool(acc_info.get("modifiers"))
+            or int(atk_boosts.get("accuracy") or 0) != 0
+            or int(dfd_boosts.get("evasion") or 0) != 0
+        )
+        if asks_acc or nontrivial_acc:
+            result["accuracy"] = acc_info
+
+        if "no_intim" in extra_docs:
+            no_intim_mapped = mappers.map_damage(extra_docs["no_intim"])
+            result["withoutIntimidate"] = {
+                **_brief_damage(no_intim_mapped),
+                "note": (
+                    f"Primary damage assumes {dfd['name']}'s most-used Intimidate (-1 Atk on {atk['name']}); "
+                    f"this is the damage if {atk['name']} was not Intimidated (switched in later, or {dfd['name']} "
+                    "runs another ability)."
+                ),
+            }
+
+        if "min_main" in extra_docs:
+            min_mapped = mappers.map_damage(extra_docs["min_main"])
+            learn_hint = f" ({dfd['name']} learns Minimize in the battle dex)" if dfd_learns_minimize else ""
+            if_min_block: dict[str, Any] = {
+                "accuracy": {"effectiveAccuracyPct": 100, "alwaysHits": True,
+                             "reason": f"{move} bypasses evasion and always hits a Minimized target"},
+                **_brief_damage(min_mapped),
+                "note": (
+                    f"Evasion stages alone do NOT trigger {move}'s sure-hit or 2x damage — ONLY the Minimize "
+                    f"volatile status does{learn_hint}. Report the literal evasion-only numbers first, AND "
+                    "include this Minimize case in case the user meant evasion from Minimize."
+                ),
+            }
+            if "min_no_intim" in extra_docs:
+                if_min_block["withoutIntimidate"] = _brief_damage(mappers.map_damage(extra_docs["min_no_intim"]))
+            result["ifMinimized"] = if_min_block
+
+        if want_sub and move_info.get("category") != "Status":
+            single_rolls = None
+            if int(mapped.get("hits") or 1) > 1 and "sub_one_hit" in extra_docs:
+                single_rolls = [int(r) for r in (extra_docs["sub_one_hit"].get("damage") or [])]
+            result["substitute"] = calc_scenario.evaluate_substitute(
+                doc, atk, dfd, move, single_hit_rolls=single_rolls
+            )
+
+        if move_info.get("category") == "Status":
+            result["statusMoveVerdict"] = calc_scenario.evaluate_status_move(
+                move_info,
+                atk,
+                dfd,
+                s["field"],
+                attacker_types=atk_types,
+                defender_types=dfd_types,
+                attacker_own_stones=atk_own_stones,
+                defender_own_stones=dfd_own_stones,
+            )
+        elif int(mapped.get("max") or 0) == 0:
+            zero_reason = calc_scenario.explain_zero_damage(
+                move_info,
+                atk,
+                dfd,
+                s["field"],
+                attacker_types=atk_types,
+                defender_types=dfd_types,
+                attacker_own_stones=atk_own_stones,
+            )
+            if zero_reason:
+                result["zeroDamageReason"] = zero_reason
+        else:
+            mech_notes = calc_scenario.mechanic_interaction_notes(
+                move_info,
+                doc,
+                atk,
+                dfd,
+                is_crit=bool(mapped.get("isCrit")),
+                defender_own_stones=dfd_own_stones,
+            )
+            if mech_notes:
+                result["mechanicNotes"] = mech_notes
+
         if mapped.get("koCaveats"):
             result["koCaveats"] = mapped["koCaveats"]
         if (note := _weather_note([atk, dfd], s["field"])):
             result["weatherNote"] = note
         if (tnote := _terrain_note([atk, dfd], s["field"])):
             result["terrainNote"] = tnote
+        if question:
+            unapplied = calc_scenario._battle_specs.audit_question_conditions(
+                question, attacker=atk, defender=dfd, move=move, field=s["field"], fmt=s["format"]
+            )
+            if unapplied:
+                result["conditionAudit"] = {
+                    "unappliedCues": unapplied,
+                    "actionRequired": (
+                        "One or more battle conditions mentioned in the question were not reflected in this call; "
+                        "re-call calc_damage with the missing parameters before answering if they apply."
+                    ),
+                }
         result["assumedSets"] = assumed
         if s["notes"]:
             result["notes"] = s["notes"]
@@ -2119,7 +2572,9 @@ def _calc_tool(pool: Any, name: str, args: dict, timeout: float,
     solution = calc_scenario.solve(lambda rows: run("calc", rows), lambda rows: run("speedline", rows),
                                    atk, dfd, move, s["field"], solve_for=str(solve_for), goal=str(args.get("goal")),
                                    probability=str(args.get("probability") or "guaranteed"),
-                                   compare_items=compared, crit=s["crit"])
+                                   compare_items=compared, crit=s["crit"],
+                                   switch_in_drops=(False if not s["switch_in_drops"] else None),
+                                   move_overrides=(s.get("move_overrides") or None))
     if args.get("goal") == "outspeed":
         mover = atk if solved == "attacker" else dfd
         other = dfd if solved == "attacker" else atk
@@ -2129,6 +2584,15 @@ def _calc_tool(pool: Any, name: str, args: dict, timeout: float,
         label = ("calc.threshold", f"SP threshold {atk['name']} {move} vs {dfd['name']}",
                  {"attacker": atk["name"], "move": move, "defender": dfd["name"], "format": s["format"]})
     result = {"assumedSets": assumed, **solution}
+    if question:
+        unapplied = calc_scenario._battle_specs.audit_question_conditions(
+            question, attacker=atk, defender=dfd, move=move, field=s["field"], fmt=s["format"]
+        )
+        if unapplied:
+            result["conditionAudit"] = {
+                "unappliedCues": unapplied,
+                "actionRequired": "Re-call calc_threshold with the missing condition(s) above if they apply.",
+            }
     if (note := _weather_note([atk, dfd], s["field"])):
         result["weatherNote"] = note
     if (tnote := _terrain_note([atk, dfd], s["field"])):
@@ -3012,30 +3476,106 @@ def explain_diagnose(provider: LlmProvider, report: dict, lang: str, executor=No
     return text, tokens
 
 
+FOLLOWUP_NOTE = (
+    "\n[host note: this is a follow-up clarifying or adjusting the previous question above. "
+    "Call the relevant tool(s) again with the updated condition(s) rather than guessing numbers "
+    "from memory; preserve unchanged entities and details from the previous turn.]"
+)
+
+
+QA_MAX_TRANSCRIPT_TURNS = 20
+QA_MAX_TRANSCRIPT_BYTES = 96_000
+
+
+def _trim_transcript_turns(messages: list[dict]) -> list[dict]:
+    """Keep whole user->assistant turn groups within turn and byte ceilings so tool_call pairings
+    never break and very long follow-up threads never overflow the per-request token budget."""
+    groups: list[list[dict]] = []
+    for m in messages:
+        if m.get("role") == "user" or not groups:
+            groups.append([m])
+        else:
+            groups[-1].append(m)
+    # Count each group once, newest first. An oversized latest tool trace can still
+    # retain the user's question and the final answer without dangling tool calls.
+    kept = []
+    remaining = QA_MAX_TRANSCRIPT_BYTES - 1
+    for group in reversed(groups[-QA_MAX_TRANSCRIPT_TURNS:]):
+        size = len(json.dumps(group, ensure_ascii=False, separators=(",", ":")).encode("utf-8")) - 1
+        if size > remaining:
+            if not kept and len(group) > 2:
+                return _trim_transcript_turns([group[0], group[-1]])
+            break
+        kept.append(group)
+        remaining -= size
+    return [m for group in reversed(kept) for m in group]
+
+
+def _compact_transcript(
+    prior: list[dict] | None,
+    new_turns: list[dict],
+    final_answer: str,
+) -> list[dict]:
+    """Build a clean, cache-friendly conversation transcript (without system prompt or forced-final nudges)."""
+    out: list[dict] = [dict(m) for m in (prior or [])]
+    i = 0
+    while i < len(new_turns):
+        m = new_turns[i]
+        role = m.get("role")
+        if role == "user":
+            content = str(m.get("content") or "")
+            if content in (FINAL_TURN, FINAL_RETRY):
+                i += 1
+                continue
+            out.append({"role": "user", "content": content})
+        elif role == "assistant" and m.get("tool_calls"):
+            clean_calls = []
+            for tc in m.get("tool_calls") or []:
+                fn = tc.get("function") or {}
+                clean_calls.append({
+                    "id": str(tc.get("id") or ""),
+                    "type": "function",
+                    "function": {
+                        "name": str(fn.get("name") or ""),
+                        "arguments": str(fn.get("arguments") or "{}"),
+                    },
+                })
+            out.append({"role": "assistant", "content": m.get("content") or None, "tool_calls": clean_calls})
+        elif role == "tool":
+            out.append({
+                "role": "tool",
+                "tool_call_id": str(m.get("tool_call_id") or ""),
+                "content": str(m.get("content") or ""),
+            })
+        i += 1
+    out.append({"role": "assistant", "content": final_answer})
+    return _trim_transcript_turns(out)
+
+
 def answer(pool: Any, provider: LlmProvider, question: str, lang: str,
            on_progress: Callable[[dict], None] | None = None,
            consume_team_code: Callable[[], None] | None = None,
-           projection_dir: Path | None = None) -> dict:
+           projection_dir: Path | None = None,
+           prior_messages: list[dict] | None = None) -> dict:
     """Run the full pipeline. Returns {"answer", "toolTrace", "grounded", "tokens"} plus the
     metric split the §9 benchmark consumes ("promptTokens"/"completionTokens"/"cacheHitTokens"/
     "llmCalls"/"toolBytes"); raises QaFailed (tokens attached) when the model never produces
     usable content. `grounded` is True only when a tool actually ran — an ungrounded reply is a
     refusal/decline, never a Champions fact (design §7.2).
 
-    `on_progress`, when given, receives {"toolTrace", "round"} as the run advances: when each
-    model round starts and after each lookup it ran. It carries only what the final payload
-    discloses anyway, so a page can show the lookups as they happen.
-
-    Two hard caps make §7.2/§7.4 real, not aspirational: the wall-clock deadline is threaded
-    into EVERY provider/worker call (so no single call runs past it) and re-checked between
-    tools; and once cumulative tokens cross QA_MAX_REQUEST_TOKENS the loop stops spending on
-    tool rounds and forces the closing synthesis."""
+    When `prior_messages` is supplied (a host-owned short-lived follow-up context), the byte-stable
+    system prompt + prior turn transcript form an upstream-cacheable prefix."""
     from ..team_code import skill as team_code_skill
     supplied_codes = frozenset(code.upper() for code in team_code_skill().explicit_codes(question))
+    prior = list(prior_messages or [])
+    followup_hint = FOLLOWUP_NOTE if prior else ""
+    opening_user = {"role": "user", "content": f"[lang={lang}] {question}{followup_hint}{_population_hint(question)}{_battle_spec_hint(question)}"}
     messages: list[dict] = [
         {"role": "system", "content": SYSTEM_PROMPT},
-        {"role": "user", "content": f"[lang={lang}] {question}{_population_hint(question)}{_battle_spec_hint(question)}"},
+        *prior,
+        opening_user,
     ]
+    turn_start_idx = 1 + len(prior)
     trace: list[dict] = []
     tokens = 0
     metrics = {"promptTokens": 0, "completionTokens": 0, "cacheHitTokens": 0,
@@ -3101,8 +3641,11 @@ def answer(pool: Any, provider: LlmProvider, question: str, lang: str,
                 raise QaFailed("model kept requesting tools past the forced-final round"
                                if reaching else "model returned an empty answer", tokens)
             _reject_tool_markup(content, tokens)
-            return {"answer": _scrub_answer(content, lang), "toolTrace": trace,
-                    "grounded": bool(trace), "tokens": tokens, **metrics}
+            clean_answer = _scrub_answer(content, lang)
+            return {"answer": clean_answer, "toolTrace": trace,
+                    "grounded": bool(trace), "tokens": tokens,
+                    "_transcript": _compact_transcript(prior, messages[turn_start_idx:], clean_answer),
+                    **metrics}
         # Every tool_call id MUST get a tool message back (API contract), including the
         # ones past the per-round cap or the deadline — those get an error instead of execution.
         messages.append(msg)

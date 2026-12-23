@@ -35,14 +35,15 @@ class BudgetExhausted(Exception):
 class QaLimitConfig:
     # First-version safeguards, not final product quotas. Recalibrate all entry points
     # and the shared breaker together after the complete workflows are measured.
-    daily_limit: int = 15              # questions per identity per UTC day
-    daily_token_budget: int = 1_500_000  # prompt+completion tokens across ALL users/day (§7.4 breaker, 2026-07-16)
+    daily_limit: int = 30              # questions per identity per UTC day
+    qa_followup_limit: int | None = None  # None = unlimited follow-up turns per grounded answer (still metered by daily_limit)
+    daily_token_budget: int = 10_000_000  # prompt+completion tokens across ALL users/day (§7.4 breaker)
     pessimistic_tokens: int = 12_000   # reserved per request until settled with real usage
     # Builder wizard (§7.3/§7.4): separate, much smaller per-identity allowance, and a larger
     # pessimistic reservation (multi-gate pipeline: grounding + generation + up to one audit
     # repair — several LLM calls with ranking/frame context in the prompt). Both draw on the
     # SAME daily token budget as QA: one breaker protects the one wallet.
-    builder_daily_limit: int = 2
+    builder_daily_limit: int = 4
     builder_pessimistic_tokens: int = 60_000
     # Bounded diagnosis tool rounds reserve their whole request allowance. Thinking
     # shares completion with reasoning; settlement uses measured usage when available.
@@ -50,25 +51,25 @@ class QaLimitConfig:
     diagnose_thinking_pessimistic_tokens: int = 160_000
     # Team diagnose has a separate allowance from QA. A thinking explanation consumes two
     # units; the ordinary deterministic/quick path consumes one.
-    diagnose_daily_limit: int = 4
-    diagnose_followup_limit: int = 3
-    team_code_daily_limit: int = 10  # Explicit reads, including cache hits and tool calls.
-    team_code_minute_limit: int = 3  # Server-side burst bound; never projected into public DTOs.
-    team_ocr_daily_limit: int = 12   # Official two-screenshot OCR imports per identity per day.
-    team_ocr_minute_limit: int = 3   # Server-side burst bound for image OCR.
+    diagnose_daily_limit: int = 8
+    diagnose_followup_limit: int = 6
+    team_code_daily_limit: int = 20  # Explicit reads, including cache hits and tool calls.
+    team_code_minute_limit: int = 6  # Server-side burst bound; never projected into public DTOs.
+    team_ocr_daily_limit: int = 24   # Official two-screenshot OCR imports per identity per day.
+    team_ocr_minute_limit: int = 6   # Server-side burst bound for image OCR.
     # CPU-heavy actual-set batteries use workload units, not a flat request count. One unit is
-    # 30 source-set x Top-K pairs; 24 units lets a client run the full 6 x 60 battery twice while
+    # 30 source-set x Top-K pairs; 48 units lets a client run the full 6 x 60 battery four times while
     # allowing proportionally more small reads. Device and IP both consume the same units.
-    matchup_daily_limit: int = 24
+    matchup_daily_limit: int = 48
     # Precise SP tuning is charged per benchmark. A benchmark costs tens of milliseconds on the
-    # in-process calc engine, so this is an abuse ceiling rather than a cost budget: ten maximal
-    # (12-target) solves, or thirty-odd untargeted ones, a day. It exists because tune shares the
-    # single heavy deterministic slot with actual matchup, and an unmetered script could hold it.
-    tune_daily_limit: int = 120
+    # in-process calc engine, so this is an abuse ceiling rather than a cost budget.
+    # It exists because tune shares the single heavy deterministic slot with actual matchup,
+    # and an unmetered script could hold it.
+    tune_daily_limit: int = 240
     # Online Showdown / JSON replay inference: deterministic CPU deduction protected by the
     # same two-key (signed device cookie + daily-rotated IP hash) ceiling.
-    replay_minute_limit: int = 30
-    replay_daily_turns: int = 200
+    replay_minute_limit: int = 60
+    replay_daily_turns: int = 400
 
 
 class OnlineLimits:

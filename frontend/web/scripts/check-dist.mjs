@@ -21,7 +21,7 @@ console.log("dist boundary: shared SPA only (runtime config and projection stay 
 const assets = readdirSync(resolve(dist, "assets"));
 const stageEnabled = process.env.VITE_ENABLE_BATTLE === "1" || process.env.VITE_ENABLE_REPLAY === "1";
 if (!stageEnabled) {
-  const leakedGpu = assets.filter((name) => /^(?:vfx-pixi|backend-pixi|vfx-scripts)/.test(name));
+  const leakedGpu = assets.filter((name) => /^(?:vfx-|backend-pixi)/.test(name));
   if (leakedGpu.length > 0) {
     throw new Error(`GPU VFX chunks leaked into non-battle public build: ${leakedGpu.join(", ")}`);
   }

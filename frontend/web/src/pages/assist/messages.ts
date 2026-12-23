@@ -20,9 +20,9 @@ const ASSIST_MESSAGES = {
   "a11y.assistantMode": { zh: "辅助功能", en: "Assistance mode", ja: "アシスト機能" },
   "qa.title": { zh: "事实问答", en: "Battle data Q&A", ja: "対戦データQ&A" },
   "qa.disclosure": {
-    zh: "请直接使用自然语言提问，AI 会按需查询图鉴、环境及真实队伍数据、伤害计算等工具并综合组织答案；每个问题独立回答，不带上下文；问答记录只保存在本机浏览器。",
-    en: "Ask in plain language. The AI looks up the Pokédex, metagame and real-team data, damage calculations and other tools as needed, and puts the answer together. Each question is answered on its own, without earlier context; your questions and answers are kept in this browser only.",
-    ja: "自然な言葉でそのまま質問してください。AIが必要に応じて図鑑・環境・実戦構築のデータやダメージ計算などのツールを参照し、回答をまとめます。質問ごとに前の文脈なしで回答し、質問の履歴はこのブラウザにのみ保存されます。" },
+    zh: "请直接使用自然语言提问，AI 会按需查询图鉴、环境及真实队伍数据、伤害计算等工具并综合组织答案；上方每个新提问独立回答，获得数据支撑的回答可在下方继续追问以补充或修改条件（每次追问消耗一次今日额度）；问答记录只保存在本机浏览器。",
+    en: "Ask in plain language. The AI looks up the Pokédex, metagame and real-team data, damage calculations and other tools as needed, and puts the answer together. Each new question above starts fresh, and grounded answers can be followed up below to clarify or adjust conditions (each follow-up uses one daily Q&A credit); your history stays in this browser only.",
+    ja: "自然な言葉でそのまま質問してください。AIが必要に応じて図鑑・環境・実戦構築のデータやダメージ計算などのツールを参照し、回答をまとめます。上の入力欄からの新しい質問は前の文脈なしで回答し、データ照会に基づく回答には下から続けて条件の補足・変更を追加質問できます（追加質問も1回ごとに本日の質問回数を1回消費します）。履歴はこのブラウザにのみ保存されます。" },
   "qa.placeholder": {
     zh: "询问图鉴、环境、伤害或速度，也可以附上一个公开队伍码询问队伍配置……",
     en: "Ask about the dex, meta, damage or speed, or include one public team code to ask about its sets…",
@@ -82,6 +82,45 @@ const ASSIST_MESSAGES = {
   "qa.error.generic": {
     zh: "回答失败，请稍后重试。", en: "The answer could not be generated. Please try again.",
     ja: "回答に失敗しました。再試行してください。" },
+  "qa.followup.title": { zh: "继续补充或调整条件追问", en: "Follow up on this answer", ja: "条件を補足・変更して続けて質問" },
+  "qa.followup.note": {
+    zh: "沿用本题的对象与条件继续追问（例如更换特性、道具、状态或配点），AI 会按更新后的条件重新查验计算。每次追问消耗 1 次今日额度；全新话题请在上方直接提问。",
+    en: "Continue clarifying or adjusting conditions from this thread (such as changing an ability, item, status or spread); the AI re-runs the lookups for the updated state. Each follow-up uses 1 daily Q&A credit; ask a new topic in the main box above.",
+    ja: "この質問の対象を引き継いで条件の補足や変更（とくせい・もちもの・状態・配分の変更など）を続けて質問すると、新しい条件で再照会します。追加質問は1回ごとに本日の回数を1回使います。別の話題は上の入力欄から質問してください。" },
+  "qa.followup.turn": { zh: "追问 {n}", en: "Follow-up {n}", ja: "追加質問 {n}" },
+  "qa.followup.question": { zh: "想补充或修改什么条件？", en: "What condition would you like to clarify or change?", ja: "補足・変更したい条件" },
+  "qa.followup.placeholder": {
+    zh: "例如：我是说用了三次变小，而且没吃威吓／如果特性换成恒净之躯呢？",
+    en: "For example: I meant after 3x Minimize without Intimidate / what if the ability is Clear Body instead?",
+    ja: "例：ちいさくなる3回で威嚇なしの場合／とくせいをクリアボディに変えたら？" },
+  "qa.followup.remaining": { zh: "本题还可追问 {n} 次", en: "{n} follow-up(s) left for this answer", ja: "この回答にあと{n}回追加質問できます" },
+  "qa.followup.ask": { zh: "发送追问", en: "Send follow-up", ja: "追加質問を送信" },
+  "qa.followup.running": { zh: "正在重新查验…", en: "Re-checking…", ja: "再照会中…" },
+  "qa.followup.runningNote": { zh: "原回答已保留，正在按补充条件重新查询。", en: "The original answer is preserved while the updated conditions are checked.", ja: "元の回答を保持したまま、補足条件で再照会しています。" },
+  "qa.followup.unavailable": {
+    zh: "本题的短期追问上下文已过期或已失效。原回答与追问记录保留；如需继续请在上方合并完整条件重新提问。",
+    en: "This short-lived follow-up context expired or is no longer available. Your answer and history are preserved; ask a new question above with the full conditions to continue.",
+    ja: "追加質問の短期コンテキストが失効しました。回答と履歴は保持されています。続ける場合は上の入力欄から条件をまとめて質問してください。" },
+  "qa.followup.exhausted": {
+    zh: "本题的追问次数已用完，原回答与追问记录已保留；如需继续探讨请在上方合并完整条件提问。",
+    en: "You have used this answer's follow-up turn. Your answer and history are preserved; ask a new question above with the full conditions to continue.",
+    ja: "この回答の追加質問回数を使い切りました。回答と履歴は保持されています。さらに確認する場合は上の入力欄から質問してください。" },
+  "qa.followup.conflict": {
+    zh: "另一标签页已更新本题追问，请刷新或重新打开记录后再试。",
+    en: "Another tab already updated this follow-up. Reopen the record and try again.",
+    ja: "別のタブでこの追加質問が更新されました。履歴を開き直してから再試行してください。" },
+  "qa.followup.busy": {
+    zh: "本题有一条追问正在处理中，请稍候。",
+    en: "A follow-up for this answer is already running. Please wait for it to finish.",
+    ja: "この回答の追加質問を処理中です。完了までお待ちください。" },
+  "qa.followup.limit": {
+    zh: "今日问答额度已用完，明天再来。",
+    en: "You have reached today's question limit. Try again tomorrow.",
+    ja: "本日の質問回数を使い切りました。また明日どうぞ。" },
+  "qa.followup.generic": {
+    zh: "追问未完成，原回答与草稿已保留，可稍后重试。",
+    en: "The follow-up could not be completed. Your answer and draft are preserved; please try again.",
+    ja: "追加質問を完了できませんでした。元の回答と下書きは保持されています。再試行してください。" },
   "builder.title": { zh: "建队向导", en: "Team builder", ja: "構築ウィザード" },
   "builder.disclosure": {
     zh: "在线向导会生成几支候选队，分别检查规则合法性和环境前 K 名对位，再复核结果，并把候选的差异并列给出；结果只保存在本机浏览器。",

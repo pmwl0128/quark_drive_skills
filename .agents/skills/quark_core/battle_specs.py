@@ -415,7 +415,44 @@ _ZERO_IV_RE = re.compile(
     re.IGNORECASE,
 )
 
-_INTIMIDATED_RE = re.compile(r"被威吓|吃威吓|受威吓|威吓后|威嚇後|\bintimidated\b", re.IGNORECASE)
+_CUR_HP_ONE_RE = re.compile(
+    r"(?:剩|残|殘|只有|仅剩|僅剩)\s*1\s*(?:点\s*)?(?:血|hp\b|体力|體力)|(?<!\d)1\s*(?:点血|血)(?!\w)|\b1\s*hp\s*(?:left|remaining)\b",
+    re.IGNORECASE,
+)
+_CUR_HP_HALF_RE = re.compile(
+    r"半血|一半血|半体力|半體力|hp\s*半分|体力半分|\bhalf\s+hp\b|\b50%\s*hp\b",
+    re.IGNORECASE,
+)
+_CUR_HP_THIRD_RE = re.compile(
+    r"三分之一血|1/3\s*(?:血|hp\b|体力|體力)|残血触发(?:猛火|激流|茂盛|虫之预感)|\b(?:one[- ]third|1/3)\s*hp\b",
+    re.IGNORECASE,
+)
+_CUR_HP_QUARTER_RE = re.compile(
+    r"四分之一血|1/4\s*(?:血|hp\b|体力|體力)|\b(?:one[- ]quarter|1/4)\s*hp\b",
+    re.IGNORECASE,
+)
+_CUR_HP_PCT_RE = re.compile(
+    r"(?<!\d)(?P<pct>[1-9]\d?)\s*%\s*(?:血量|血|hp\b|体力|體力)",
+    re.IGNORECASE,
+)
+
+_ABILITY_ON_TRUE_PATTERNS: tuple[tuple[re.Pattern[str], str | None], ...] = (
+    (re.compile(r"触发(?:了)?引火|引火(?:已)?(?:触发|激活|状态|生效)|激活(?:了)?引火|もらいび発動|\bflash\s+fire\s+(?:active|boosted|triggered)\b", re.IGNORECASE), "Flash Fire"),
+    (re.compile(r"触发(?:了)?蹲守|蹲守(?:已)?(?:触发|生效)|换入被蹲守|はりこみ発動|\bstakeout\s+(?:active|triggered)\b", re.IGNORECASE), "Stakeout"),
+    (re.compile(r"触发(?:了)?风力发电|风力发电(?:已)?(?:触发|激活)|ふうりょくでんき発動|\bwind\s+power\s+(?:active|triggered)\b", re.IGNORECASE), "Wind Power"),
+    (re.compile(r"触发(?:了)?电力转换|电力转换(?:已)?(?:触发|激活)|でんきにかえる発動|\belectromorphosis\s+(?:active|triggered)\b", re.IGNORECASE), "Electromorphosis"),
+)
+_ABILITY_OFF_RE = re.compile(
+    r"特性(?:被)?(?:无效|消除|压制|封印)|被胃液|胃液状态|化学变化气体下|\bability\s+(?:suppressed|negated|disabled)\b|\bgastro\s+acid\b",
+    re.IGNORECASE,
+)
+
+_INTIMIDATED_RE = re.compile(r"(?<!没)(?<!未)(?<!不)(?:被威吓|吃威吓|受威吓|吃过威吓|威吓后|威嚇後|\bintimidated\b)", re.IGNORECASE)
+_NO_INTIMIDATE_RE = re.compile(
+    r"没吃威吓|未吃威吓|没被威吓|未被威吓|不受威吓|不计威吓|不算威吓|无威吓|無威嚇|未受威吓|没有威吓|不触发威吓|后手换上|後手換上|"
+    r"いかく無し|威嚇なし|\bwithout\s+intimidate\b|\bnot\s+intimidated\b|\bno\s+intimidate\b",
+    re.IGNORECASE,
+)
 
 _STAT_NAME_MAP: tuple[tuple[str, str], ...] = (
     ("特攻", "spa"), ("特殊攻击", "spa"), ("sp.atk", "spa"), ("spatk", "spa"), ("spa", "spa"),
@@ -424,6 +461,54 @@ _STAT_NAME_MAP: tuple[tuple[str, str], ...] = (
     ("物防", "def"), ("防御", "def"), ("防禦", "def"), ("defense", "def"), ("def", "def"),
     ("速度", "spe"), ("すばやさ", "spe"), ("speed", "spe"), ("spe", "spe"),
     ("体力", "hp"), ("體力", "hp"), ("hp", "hp"),
+)
+
+_BOOST_STAT_NAME_MAP: tuple[tuple[str, str], ...] = (
+    *_STAT_NAME_MAP,
+    ("命中率", "accuracy"), ("命中", "accuracy"), ("めいちゅう", "accuracy"), ("accuracy", "accuracy"), ("acc", "accuracy"),
+    ("闪避率", "evasion"), ("閃避率", "evasion"), ("闪避", "evasion"), ("閃避", "evasion"),
+    ("回避率", "evasion"), ("回避", "evasion"), ("かいひ", "evasion"), ("evasion", "evasion"), ("eva", "evasion"),
+)
+
+_CN_STAGE_DIGITS: dict[str, int] = {
+    "1": 1, "2": 2, "3": 3, "4": 4, "5": 5, "6": 6,
+    "一": 1, "二": 2, "两": 2, "兩": 2, "三": 3, "四": 4, "五": 5, "六": 6,
+}
+
+_MINIMIZE_COUNT_RE = re.compile(
+    r"(?:(?P<n1>[1-3一二三两兩])\s*次\s*(?:变小|變小|ちいさくなる|\bminimize\b)"
+    r"|(?:变小|變小|ちいさくなる|\bminimize\b)\s*(?P<n2>[1-3一二三两兩])\s*次)",
+    re.IGNORECASE,
+)
+_MINIMIZE_STATE_RE = re.compile(
+    r"(?<!不)(?<!没)(?<!未)(?:变小状态|變小狀態|变小后|變小後|用了变小|用了變小|开过变小|開過變小|"
+    r"处于变小|處於變小|变小的|變小的|变小|變小|ちいさくなる|\bminimized\b|\bafter\s+minimize\b)",
+    re.IGNORECASE,
+)
+_SUBSTITUTE_STATE_RE = re.compile(
+    r"(?<!不)(?<!没)(?<!未)(?:的\s*替身|替身状态|替身狀態|替身后|替身後|替身下|开了替身|開了替身|开替身|開替身|有替身|替身|"
+    r"みがわり状態|みがわり|\bbehind\s+(?:a\s+)?sub(?:stitute)?\b|\bsubstitute\b)",
+    re.IGNORECASE,
+)
+_DIG_STATE_RE = re.compile(
+    r"(?<!不)(?<!没)(?:挖洞状态|挖洞狀態|挖洞潜地|挖洞中|潜地状态|潜地中|处于挖洞|用了挖洞|挖洞后|挖洞的|あなをほる状態|"
+    r"\bunderground\b|\bdigging\b)",
+    re.IGNORECASE,
+)
+_DIVE_STATE_RE = re.compile(
+    r"(?<!不)(?<!没)(?:潜水状态|潛水狀態|潜水中|水下状态|处于潜水|用了潜水|潜水后|潜水的|ダイビング状態|"
+    r"\bunderwater\b|\bdiving\b)",
+    re.IGNORECASE,
+)
+_FLY_STATE_RE = re.compile(
+    r"(?<!不)(?<!没)(?:飞翔状态|飛翔狀態|飞翔中|弹跳状态|彈跳狀態|弹跳中|滞空状态|飞在空中|用了飞翔|用了弹跳|"
+    r"そらをとぶ状態|とびはねる状態)",
+    re.IGNORECASE,
+)
+_GLAIVE_RUSH_STATE_RE = re.compile(
+    r"(?<!不)(?<!没)(?:巨剑突击后|巨劍突擊後|用了巨剑突击|刚用巨剑突击|巨剑突击状态|きょけんとつげき後|"
+    r"\bafter\s+(?:using\s+)?glaive\s+rush\b)",
+    re.IGNORECASE,
 )
 
 # Common unambiguous item nicknames players write flush in Chinese/Japanese/English clauses.
@@ -459,6 +544,8 @@ _RELATIONAL_SEP = re.compile(
 )
 
 _QUESTION_TAIL = re.compile(
+    r"(?:[，,、？?]?\s*(?:能把替身打掉吗|能把替身打破吗|能打掉替身吗|能破替身吗|能打破替身吗|替身能破吗|替身会被打掉吗))|"
+    r"(?:[，,、]?\s*命中率是多少.*$)|"
     r"(?:能打多少|打多少|多少伤害|多少血|能确几|确几|能秒吗|能秒|秒得掉|吃得下吗|扛得住吗|快吗|谁快|哪个快).*$",
     re.IGNORECASE,
 )
@@ -551,30 +638,47 @@ def extract_combatant_clauses(
 
 
 def _extract_numeric_allocations(clause: str) -> tuple[dict[str, int] | None, str | None]:
-    """Extract explicit numeric SP or EV allocations from prose, e.g. ``'252特攻 4HP'`` or ``'32特攻'``."""
+    """Extract explicit numeric SP or EV allocations from prose, e.g. ``'252hp96物防'`` or ``'32攻击'``."""
     stat_alts = "|".join(re.escape(k) for k, _ in _STAT_NAME_MAP)
     stat_lookup = {k.lower(): v for k, v in _STAT_NAME_MAP}
     # Avoid matching "+2特攻" or "特攻+2" (stat stages have explicit +/- signs without effort suffix).
     pat_num_first = re.compile(
-        rf"(?<![+\-＋－\d])(\d{{1,3}})\s*(?:点\s*)?(?P<st>{stat_alts})(?:\s*(?:努力值|努力|sp\b|evs?\b))?",
+        rf"(?<![+\-＋－\d])(?P<num>\d{{1,3}})\s*(?:点\s*)?(?P<st>{stat_alts})(?:\s*(?:努力值|努力|sp\b|evs?\b))?",
         re.IGNORECASE,
     )
+    # Stat-first ("HP 252", "物防96") must NOT steal the number belonging to a following stat ("hp96物防").
     pat_stat_first = re.compile(
-        rf"(?P<st>{stat_alts})\s*(?:努力值|努力|sp\b|evs?\b)?\s*(?<![+\-＋－])(\d{{1,3}})(?!\s*(?:阶|階|段|级|級|%))",
+        rf"(?P<st>{stat_alts})\s*(?:努力值|努力|sp\b|evs?\b)?\s*(?<![+\-＋－])(?P<num>\d{{1,3}})"
+        rf"(?!\s*(?:阶|階|段|级|級|%|\d|(?:点\s*)?(?:{stat_alts})))",
         re.IGNORECASE,
     )
     found: dict[str, int] = {}
-    for pat, num_group in ((pat_num_first, 1), (pat_stat_first, 2)):
-        for m in pat.finditer(clause):
-            # Reject "+2特攻" or "特攻+2" boost patterns
-            prefix_char = clause[m.start() - 1:m.start()] if m.start() > 0 else ""
-            between_slice = clause[m.start():m.end()]
-            if prefix_char in "+-＋－" or "+" in between_slice or "-" in between_slice or "＋" in between_slice or "－" in between_slice:
+    work = clause
+    for pat in (pat_num_first, pat_stat_first):
+        spans_to_mask: list[tuple[int, int]] = []
+        for m in pat.finditer(work):
+            prefix_char = work[m.start() - 1:m.start()] if m.start() > 0 else ""
+            between_slice = work[m.start():m.end()]
+            if prefix_char in ("+", "-", "＋", "－") or any(ch in between_slice for ch in ("+", "-", "＋", "－")):
                 continue
-            val = int(m.group(num_group))
+            val = int(m.group("num"))
             st = stat_lookup[m.group("st").lower()]
             if 0 <= val <= EV_MAX:
                 found[st] = val
+                spans_to_mask.append((m.start(), m.end()))
+        for s, e in spans_to_mask:
+            work = _mask_span(work, s, e)
+    # VGC single-letter stat shorthand ("H252B96", "H252 B96 D160", "A32S32", "C252").
+    vgc_map = {"h": "hp", "a": "atk", "b": "def", "c": "spa", "d": "spd", "s": "spe"}
+    pat_vgc = re.compile(
+        r"(?<![A-Za-z])(?P<st>[HABCDShabcds])\s*(?P<num>\d{1,3})"
+        r"(?!\s*(?:阶|階|段|级|級|%|\d)|[E-GI-RT-Ze-gi-rt-z]|[HABCDShabcds](?!\s*\d))"
+    )
+    for m in pat_vgc.finditer(work):
+        val = int(m.group("num"))
+        st = vgc_map[m.group("st").lower()]
+        if st not in found and 0 <= val <= EV_MAX:
+            found[st] = val
     if not found:
         return None, None
     is_ev = any(v > SP_MAX for v in found.values()) or bool(re.search(r"努力|\bevs?\b", clause, re.IGNORECASE))
@@ -588,19 +692,26 @@ def _extract_numeric_allocations(clause: str) -> tuple[dict[str, int] | None, st
 
 
 def _extract_boosts(clause: str) -> dict[str, int]:
-    """Extract explicit stat stages such as ``'+2特攻'``, ``'特攻+2'``, ``'-1 Atk'``, ``'被威吓'``."""
+    """Extract explicit stat stages such as ``'+2特攻'``, ``'特攻+2'``, ``'闪避加6'``, ``'-1 Atk'``, ``'被威吓'``."""
     boosts: dict[str, int] = {}
     if _INTIMIDATED_RE.search(clause):
         boosts["atk"] = -1
-    stat_alts = "|".join(re.escape(k) for k, v in _STAT_NAME_MAP if v != "hp")
-    stat_lookup = {k.lower(): v for k, v in _STAT_NAME_MAP if v != "hp"}
-    p1 = re.compile(rf"([+\-＋－][1-6])\s*(?:阶|階|段|级|級)?\s*(?P<st>{stat_alts})(?!\w)", re.IGNORECASE)
-    p2 = re.compile(rf"(?P<st>{stat_alts})\s*([+\-＋－][1-6])(?:\s*(?:阶|階|段|级|級))?", re.IGNORECASE)
-    for pat, sign_group in ((p1, 1), (p2, 2)):
+    if re.search(r"满闪避|滿閃避|满回避|滿回避", clause):
+        boosts["evasion"] = 6
+    stat_alts = "|".join(re.escape(k) for k, v in _BOOST_STAT_NAME_MAP if v != "hp")
+    stat_lookup = {k.lower(): v for k, v in _BOOST_STAT_NAME_MAP if v != "hp"}
+    sign_pat = r"(?P<op>[+\-＋－]|加|减|減)\s*(?P<num>[1-6一二三四五六])(?!\d)"
+    p1 = re.compile(rf"{sign_pat}\s*(?:阶|階|段|级|級)?\s*(?P<st>{stat_alts})(?![A-Za-z])", re.IGNORECASE)
+    p2 = re.compile(rf"(?P<st>{stat_alts})\s*(?:等级|等級|阶|階|段|级|級)?\s*{sign_pat}(?:\s*(?:阶|階|段|级|級))?", re.IGNORECASE)
+    for pat in (p1, p2):
         for m in pat.finditer(clause):
-            raw_num = m.group(sign_group).replace("＋", "+").replace("－", "-")
+            op = m.group("op")
+            mag = _CN_STAGE_DIGITS.get(m.group("num"), 0)
+            if not mag:
+                continue
+            sign = -1 if op in ("-", "－", "减", "減") else 1
             st = stat_lookup[m.group("st").lower()]
-            boosts[st] = int(raw_num)
+            boosts[st] = sign * mag
     return {k: v for k, v in boosts.items() if v != 0}
 
 
@@ -626,6 +737,37 @@ def parse_clause_overrides(
     if _ZERO_IV_RE.search(work):
         notes.append("Pokemon Champions fixes all IVs at 31 (no 0-IV spreads); computed at 31 IVs")
         work = _ZERO_IV_RE.sub(" ", work)
+
+    # 0. Conditional ability toggles & current-HP state (extracted & masked before numeric SP/EV scans).
+    if _ABILITY_OFF_RE.search(work):
+        out["ability_on"] = False
+        work = _ABILITY_OFF_RE.sub(" ", work)
+    else:
+        for ab_pat, implied_ab in _ABILITY_ON_TRUE_PATTERNS:
+            m_ab_on = ab_pat.search(work)
+            if m_ab_on:
+                if implied_ab and (not ability_aliases or implied_ab in ability_aliases):
+                    out["ability"] = implied_ab
+                out["ability_on"] = True
+                work = _mask_span(work, m_ab_on.start(), m_ab_on.end())
+                break
+
+    for hp_pat, hp_field, hp_val in (
+        (_CUR_HP_ONE_RE, "cur_hp", 1),
+        (_CUR_HP_HALF_RE, "cur_hp_pct", 50),
+        (_CUR_HP_THIRD_RE, "cur_hp_pct", 33),
+        (_CUR_HP_QUARTER_RE, "cur_hp_pct", 25),
+    ):
+        m_hp = hp_pat.search(work)
+        if m_hp:
+            out[hp_field] = hp_val
+            work = _mask_span(work, m_hp.start(), m_hp.end())
+            break
+    else:
+        m_pct = _CUR_HP_PCT_RE.search(work)
+        if m_pct:
+            out["cur_hp_pct"] = int(m_pct.group("pct"))
+            work = _mask_span(work, m_pct.start(), m_pct.end())
 
     # 1. Ability (checked over this combatant's own legal abilities -> zero false-positive surface).
     if ability_aliases:
@@ -669,6 +811,8 @@ def parse_clause_overrides(
             work = _mask_span(work, best_it_span[0], best_it_span[1])
 
     # 3. Spread / nature presets (composable: e.g. "满HP极限特攻" or "最速满特攻").
+    # Presets consume the stat name in e.g. "极限攻击+2". Read stages before masking them.
+    boosts = _extract_boosts(work)
     presets: list[str] = []
     for pat, pid in _CLAUSE_PRESETS:
         m = pat.search(work)
@@ -727,30 +871,286 @@ def parse_clause_overrides(
             work = _mask_span(work, m.start(), m.end())
             break
 
-    # 7. Stat stage boosts.
-    boosts = _extract_boosts(work)
+    # 7. Volatile battle states (Minimize, Substitute) before generic boost extraction.
+    work = re.sub(r"(?:没有|沒有|没|沒|未|不|无|無)(?:用过|用過|使用|用了?|开了?|開了?|处于)?(?:替身|变小|變小)"
+                  r"|\b(?:without|no|not)\s+(?:a\s+)?(?:substitute|minimized)\b", " ", work, flags=re.I)
+    implied_evasion: int | None = None
+    m_min_cnt = _MINIMIZE_COUNT_RE.search(work)
+    if m_min_cnt:
+        out["minimized"] = True
+        raw_cnt = m_min_cnt.group("n1") or m_min_cnt.group("n2") or "1"
+        cnt = _CN_STAGE_DIGITS.get(raw_cnt, 1)
+        implied_evasion = min(6, 2 * cnt)
+        work = _mask_span(work, m_min_cnt.start(), m_min_cnt.end())
+    else:
+        m_min = _MINIMIZE_STATE_RE.search(work)
+        if m_min:
+            out["minimized"] = True
+            implied_evasion = 2
+            work = _mask_span(work, m_min.start(), m_min.end())
+
+    m_sub = _SUBSTITUTE_STATE_RE.search(work)
+    if m_sub:
+        out["substitute"] = True
+        work = _mask_span(work, m_sub.start(), m_sub.end())
+
+    for state_pat, state_key in (
+        (_DIG_STATE_RE, "digging"),
+        (_DIVE_STATE_RE, "diving"),
+        (_FLY_STATE_RE, "flying"),
+        (_GLAIVE_RUSH_STATE_RE, "glaive_rush"),
+    ):
+        m_st = state_pat.search(work)
+        if m_st:
+            out[state_key] = True
+            work = _mask_span(work, m_st.start(), m_st.end())
+
+    # 8. Stat stage boosts (including accuracy / evasion).
+    if implied_evasion is not None and "evasion" not in boosts:
+        boosts["evasion"] = implied_evasion
     if boosts:
         out["boosts"] = boosts
 
     return out, notes
 
 
+_FIELD_WEATHER_PATTERNS: tuple[tuple[re.Pattern[str], str], ...] = (
+    (re.compile(r"(?<!非)(?<!无)(?<!無)(?<!没)(?:雪天|下雪|冰雹天|ゆき状態|ゆき|\bin\s+snow\b|\bsnowscape\b)", re.IGNORECASE), "snow"),
+    (re.compile(r"(?<!非)(?<!无)(?<!無)(?<!没)(?:雨天|大雨|下雨|あめ状態|あめ|\bin\s+rain\b)", re.IGNORECASE), "rain"),
+    (re.compile(r"(?<!非)(?<!无)(?<!無)(?<!没)(?:大晴天|晴天|大日照|晴れ|にほんばれ|\bin\s+sun(?:light)?\b)", re.IGNORECASE), "sun"),
+    (re.compile(r"(?<!非)(?<!无)(?<!無)(?<!没)(?:沙暴天|沙暴|砂暴|すなあらし|\bin\s+sand(?:storm)?\b)", re.IGNORECASE), "sand"),
+)
+
+_FIELD_TERRAIN_PATTERNS: tuple[tuple[re.Pattern[str], str], ...] = (
+    (re.compile(r"(?<!非)(?<!无)(?<!無)(?:电气场地|電氣場地|电场|電場|エレキフィールド|\belectric\s+terrain\b)", re.IGNORECASE), "electric"),
+    (re.compile(r"(?<!非)(?<!无)(?<!無)(?:青草场地|青草場地|草场|草場|グラスフィールド|\bgrassy\s+terrain\b)", re.IGNORECASE), "grassy"),
+    (re.compile(r"(?<!非)(?<!无)(?<!無)(?:精神场地|精神場地|超能场地|超场|超場|サイコフィールド|\bpsychic\s+terrain\b)", re.IGNORECASE), "psychic"),
+    (re.compile(r"(?<!非)(?<!无)(?<!無)(?:薄雾场地|薄霧場地|妖精场地|雾场|霧場|ミストフィールド|\bmisty\s+terrain\b)", re.IGNORECASE), "misty"),
+)
+
+_FIELD_FLAG_PATTERNS: tuple[tuple[re.Pattern[str], str], ...] = (
+    (re.compile(r"(?<!无)(?<!無)(?<!没)(?<!非)(?:极光幕|極光幕|オーロラベール|\baurora\s+veil\b)", re.IGNORECASE), "aurora_veil"),
+    (re.compile(r"(?<!无)(?<!無)(?<!没)(?<!非)(?:反射壁|リフレクター|\breflect\b)", re.IGNORECASE), "reflect"),
+    (re.compile(r"(?<!无)(?<!無)(?<!没)(?<!非)(?:光墙|光牆|ひかりのかべ|\blight\s+screen\b)", re.IGNORECASE), "light_screen"),
+    (re.compile(r"(?<!无)(?<!無)(?<!没)(?<!非)(?:帮助|幫助|帮手|てだすけ|\bhelping\s+hand\b)", re.IGNORECASE), "helping_hand"),
+    (re.compile(r"(?<!无)(?<!無)(?<!没)(?<!非)(?:友情防守|フレンドガード|\bfriend\s+guard\b)", re.IGNORECASE), "friend_guard"),
+    (re.compile(r"(?<!无)(?<!無)(?<!没)(?<!非)(?:蓄电池|蓄電池|バッテリー|\bbattery\b)", re.IGNORECASE), "battery"),
+    (re.compile(r"(?<!无)(?<!無)(?<!没)(?<!非)(?:能量点|能量點|パワースポット|\bpower\s+spot\b)", re.IGNORECASE), "power_spot"),
+    (re.compile(r"(?<!无)(?<!無)(?<!没)(?<!非)(?:钢之意志|鋼之意志|はがねのせいしん|\bsteely\s+spirit\b)", re.IGNORECASE), "steely_spirit"),
+    (re.compile(r"(?<!无)(?<!無)(?<!没)(?<!非)(?:充电状态|充电后|充電後|じゅうでん状態|\bcharged\b)", re.IGNORECASE), "charge"),
+    (re.compile(r"(?<!无)(?<!無)(?<!没)(?<!非)(?:重力场|重力下|开重力|重力|じゅうりょく|\bgravity\b)", re.IGNORECASE), "gravity"),
+    (re.compile(r"(?<!无)(?<!無)(?<!没)(?<!非)(?:魔法空间|魔法空間|マジックルーム|\bmagic\s+room\b)", re.IGNORECASE), "magic_room"),
+    (re.compile(r"(?<!无)(?<!無)(?<!没)(?<!非)(?:奇妙空间|奇妙空間|ワンダールーム|\bwonder\s+room\b)", re.IGNORECASE), "wonder_room"),
+    (re.compile(r"(?<!无)(?<!無)(?<!没)(?<!非)(?:隐形岩|隱形岩|岩钉|ステルスロック|\bstealth\s+rock\b)", re.IGNORECASE), "stealth_rock"),
+    (re.compile(r"(?<!无)(?<!無)(?<!没)(?<!非)(?:灾祸之玉|災禍之玉|わざわいのたま|\bbeads\s+of\s+ruin\b)", re.IGNORECASE), "beads_of_ruin"),
+    (re.compile(r"(?<!无)(?<!無)(?<!没)(?<!非)(?:灾祸之剑|災禍之劍|わざわいのつるぎ|\bsword\s+of\s+ruin\b)", re.IGNORECASE), "sword_of_ruin"),
+    (re.compile(r"(?<!无)(?<!無)(?<!没)(?<!非)(?:灾祸之简|災禍之簡|わざわいのおふだ|\btablets\s+of\s+ruin\b)", re.IGNORECASE), "tablets_of_ruin"),
+    (re.compile(r"(?<!无)(?<!無)(?<!没)(?<!非)(?:灾祸之鼎|災禍之鼎|わざわいのうつわ|\bvessel\s+of\s+ruin\b)", re.IGNORECASE), "vessel_of_ruin"),
+)
+
+_DOUBLES_FORMAT_CUE_RE = re.compile(
+    r"双打|雙打|ダブル|\bdoubles?\b|帮助|幫助|帮手|てだすけ|\bhelping\s+hand\b|友情防守|フレンドガード|\bfriend\s+guard\b|"
+    r"蓄电池|バッテリー|能量点|パワースポット|钢之意志|はがねのせいしん|范围伤害|範圍傷害|范围衰减|两只目标",
+    re.IGNORECASE,
+)
+_SINGLES_FORMAT_CUE_RE = re.compile(r"单打|單打|シングル|\bsingles?\b", re.IGNORECASE)
+_HITS_COUNT_RE = re.compile(
+    r"(?:命中|打中|连续命中|连打|打)\s*(?P<h1>10|[1-9])\s*(?:次|下)|"
+    r"(?<!第)(?P<h2>10|[1-9])\s*段(?:伤害|命中|攻击)|"
+    r"\b(?P<h3>10|[1-9])\s*hits?\b",
+    re.IGNORECASE,
+)
+_SINGLE_TARGET_RE = re.compile(
+    r"单目标|單目標|只打一只|只打單體|只命中一只|队友已倒|隊友已倒|对面只剩一只|\bsingle[-\s]target\b",
+    re.IGNORECASE,
+)
+
+# Stat-stage setup / self-drop / target-debuff cues for post-call Condition Audit.
+# Tuple entries: (regex, canonical_move_or_tag, expected_stat_axes, human_effect_summary).
+_STAGE_AUDIT_CUES: tuple[tuple[re.Pattern[str], str, tuple[str, ...], str], ...] = (
+    (re.compile(r"剑舞|劍舞|つるぎのまい|\bswords\s+dance\b", re.IGNORECASE), "Swords Dance", ("atk",), "+2 Atk per use"),
+    (re.compile(r"诡计|詭計|わるだくみ|\bnasty\s+plot\b", re.IGNORECASE), "Nasty Plot", ("spa",), "+2 SpA per use"),
+    (re.compile(r"龙之舞|龍之舞|龙舞|龍舞|りゅうのまい|\bdragon\s+dance\b", re.IGNORECASE), "Dragon Dance", ("atk", "spe"), "+1 Atk / +1 Spe per use"),
+    (re.compile(r"冥想|めいそう|\bcalm\s+mind\b", re.IGNORECASE), "Calm Mind", ("spa", "spd"), "+1 SpA / +1 SpD per use"),
+    (re.compile(r"蝶舞|ちょうのまい|\bquiver\s+dance\b", re.IGNORECASE), "Quiver Dance", ("spa", "spd", "spe"), "+1 SpA / +1 SpD / +1 Spe per use"),
+    (re.compile(r"破壳|破殼|からをやぶる|\bshell\s+smash\b", re.IGNORECASE), "Shell Smash", ("atk", "spa", "spe", "def", "spd"), "+2 Atk/SpA/Spe and -1 Def/SpD"),
+    (re.compile(r"健美|ビルドアップ|\bbulk\s+up\b", re.IGNORECASE), "Bulk Up", ("atk", "def"), "+1 Atk / +1 Def per use"),
+    (re.compile(r"铁壁|鐵壁|てっぺき|\biron\s+defense\b|溶化|とける|\bacid\s+armor\b", re.IGNORECASE), "Iron Defense", ("def",), "+2 Def per use"),
+    (re.compile(r"棉花防守|コットンガード|\bcotton\s+guard\b", re.IGNORECASE), "Cotton Guard", ("def",), "+3 Def per use"),
+    (re.compile(r"瞬间失忆|瞬間失憶|ドわすれ|\bamnesia\b", re.IGNORECASE), "Amnesia", ("spd",), "+2 SpD per use"),
+    (re.compile(r"腹鼓|はらだいこ|\bbelly\s+drum\b", re.IGNORECASE), "Belly Drum", ("atk",), "+6 Atk (and costs 50% max HP)"),
+    (re.compile(r"盘蜷|盤蜷|とぐろをまく|\bcoil\b", re.IGNORECASE), "Coil", ("atk", "def", "accuracy"), "+1 Atk / +1 Def / +1 Accuracy per use"),
+    (re.compile(r"高速移动|高速移動|こうそくいどう|\bagility\b", re.IGNORECASE), "Agility", ("spe",), "+2 Spe per use"),
+    (re.compile(r"胜利之舞|勝利之舞|\bvictory\s+dance\b", re.IGNORECASE), "Victory Dance", ("atk", "def", "spe"), "+1 Atk / +1 Def / +1 Spe per use"),
+    (re.compile(r"萤火|螢火|ほたるび|\btail\s+glow\b", re.IGNORECASE), "Tail Glow", ("spa",), "+3 SpA per use"),
+    (re.compile(r"(?:过热|過熱|流星群|飞叶风暴|飛葉風暴|精神突进|オーバーヒート|りゅうせいぐん|リーフストーム)\s*(?:之?后|後|打完)", re.IGNORECASE), "self_spa_drop", ("spa",), "-2 SpA after use"),
+    (re.compile(r"淘金潮\s*(?:之?后|後|打完)|ゴールドラッシュ後", re.IGNORECASE), "Make It Rain", ("spa",), "-1 SpA after use"),
+    (re.compile(r"(?:近身战|近身戰|画龙点睛|畫龍點睛|インファイト)\s*(?:之?后|後|打完)", re.IGNORECASE), "self_def_drop", ("def", "spd"), "-1 Def / -1 SpD after use"),
+    (re.compile(r"(?:酸液炸弹|酸液炸彈|假哭|金属音|アシッドボム|うそなき|きんぞくおん)\s*(?:之?后|後|命中后)", re.IGNORECASE), "target_spd_drop", ("spd",), "-2 SpD on target"),
+    (re.compile(r"(?:刺耳声|刺耳聲|いやなおと)\s*(?:之?后|後|命中后)", re.IGNORECASE), "Screech", ("def",), "-2 Def on target"),
+    (re.compile(r"(?:撒娇|撒嬌|羽毛舞|あまえる|フェザーダンス)\s*(?:之?后|後|命中后)", re.IGNORECASE), "Charm", ("atk",), "-2 Atk on target"),
+)
+
+_ACCURACY_QUERY_RE = re.compile(
+    r"命中率|命中|必中|会空吗|能打中|打得中|闪避|閃避|回避|变小|變小|めいちゅう|かいひ|ちいさくなる|\baccuracy\b|\bevasion\b|\bhit\s+rate\b|\bmiss\b",
+    re.IGNORECASE,
+)
+
+_SUBSTITUTE_QUERY_RE = re.compile(
+    r"替身|みがわり|\bsubstitute\b|\bbreak\s+(?:the\s+)?sub\b",
+    re.IGNORECASE,
+)
+
+
+def extract_field_overrides(question: str, *, mask_terms: Iterable[str] = ()) -> dict[str, Any]:
+    """Deterministically extract stated weather, terrain, screens, Helping Hand, and Gravity from `question`."""
+    work = unicodedata.normalize("NFKC", str(question or ""))
+    if not work.strip():
+        return {}
+    for term in sorted({t.strip() for t in mask_terms if isinstance(t, str) and t.strip()}, key=len, reverse=True):
+        hit = _find_term(work, [term])
+        while hit is not None:
+            work = _mask_span(work, hit[0], hit[1])
+            hit = _find_term(work, [term])
+    out: dict[str, Any] = {}
+    for pat, w in _FIELD_WEATHER_PATTERNS:
+        if pat.search(work):
+            out["weather"] = w
+            break
+    for pat, t in _FIELD_TERRAIN_PATTERNS:
+        if pat.search(work):
+            out["terrain"] = t
+            break
+    for pat, flag in _FIELD_FLAG_PATTERNS:
+        if pat.search(work):
+            out[flag] = True
+    return out
+
+
+def question_asks_accuracy(question: str) -> bool:
+    return bool(_ACCURACY_QUERY_RE.search(str(question or "")))
+
+
+def question_asks_substitute(question: str) -> bool:
+    return bool(_SUBSTITUTE_QUERY_RE.search(str(question or "")))
+
+
 _EXPLICIT_CRIT_RE = re.compile(
-    r"(?<!不)(?<!非)(?<!未)(?<!没)(?:暴击|击中要害|擊中要害|要害|急所)|\b(?:on\s+a\s+)?crit(?:ical\s+hit)?\b",
+    r"(?:暴[击擊]|要害|急所)|\bcrit(?:ical\s+hit)?\b",
     re.IGNORECASE,
 )
 _NEGATED_CRIT_RE = re.compile(
-    r"(?:不|非|未|没|无|無)\s*(?:暴击|击中要害|擊中要害|要害)|急所に当たらない|\b(?:non[-\s]?crit|no\s+crit|without\s+crit)\b",
+    r"(?:不会|不會|没有|沒有|不|非|未|没|无|無)\s*(?:暴击|暴擊|击中要害|擊中要害|要害)|急所に当たらない|"
+    r"\b(?:non[-\s]?|no\s+|without\s+(?:a\s+)?)crit(?:ical\s+hit)?\b",
     re.IGNORECASE,
 )
 
 
-def question_requests_crit(question: str) -> bool:
-    """True when `question` explicitly asks for a critical hit (and does not negate it)."""
+def question_crit_override(question: str) -> bool | None:
+    """Leave certainty and probability questions to the engine's automatic resolution."""
     text = str(question or "")
+    if re.search(
+        r"(?:会不会|會不會)(?:暴[击擊]|[击擊]中要害)|(?:暴[击擊]|要害)(?:率|概率|几率|吗|嗎)|急所率|"
+        r"\bcrit(?:ical\s+hit)?\s+(?:rate|chance)\b|"
+        r"\b(?:will|can|does)\s+(?:it|this)\s+crit\b", text, re.I
+    ):
+        return None
     if _NEGATED_CRIT_RE.search(text):
         return False
-    return bool(_EXPLICIT_CRIT_RE.search(text))
+    return True if _EXPLICIT_CRIT_RE.search(text) else None
+
+
+def question_requests_crit(question: str) -> bool:
+    return question_crit_override(question) is True
+
+
+def question_negates_crit(question: str) -> bool:
+    """True when `question` explicitly asks for a non-critical hit."""
+    return question_crit_override(question) is False
+
+
+def extract_call_overrides(question: str) -> dict[str, Any]:
+    """Deterministically extract top-level call flags (`implied_format`, `switch_in_drops`, `hits`, `single_target`)."""
+    text = unicodedata.normalize("NFKC", str(question or ""))
+    if not text.strip():
+        return {}
+    out: dict[str, Any] = {}
+    has_single = bool(_SINGLES_FORMAT_CUE_RE.search(text))
+    has_double = bool(_DOUBLES_FORMAT_CUE_RE.search(text))
+    if has_double and not has_single:
+        out["implied_format"] = "double"
+    elif has_single and not has_double:
+        out["implied_format"] = "single"
+    if _NO_INTIMIDATE_RE.search(text):
+        out["switch_in_drops"] = False
+    m_hits = _HITS_COUNT_RE.search(text)
+    if m_hits:
+        raw_h = m_hits.group("h1") or m_hits.group("h2") or m_hits.group("h3")
+        if raw_h:
+            out["hits"] = int(raw_h)
+    if _SINGLE_TARGET_RE.search(text):
+        out["single_target"] = True
+    return out
+
+
+def audit_question_conditions(
+    question: str,
+    *,
+    attacker: Mapping[str, Any],
+    defender: Mapping[str, Any],
+    move: str = "",
+    field: Mapping[str, Any] | None = None,
+    fmt: str = "single",
+) -> list[str]:
+    """Cross-check `question` for stated battle cues that failed to land in `attacker`/`defender`/`field`.
+
+    Returns a list of concise English warnings for the LLM tool response so a non-thinking model can
+    self-correct in round 2 whenever a setup move, stat stage, HP state, Tailwind or format cue was missed.
+    """
+    text = unicodedata.normalize("NFKC", str(question or ""))
+    if not text.strip():
+        return []
+    warnings: list[str] = []
+    atk_boosts = attacker.get("boosts") if isinstance(attacker.get("boosts"), Mapping) else {}
+    dfd_boosts = defender.get("boosts") if isinstance(defender.get("boosts"), Mapping) else {}
+    field = field or {}
+
+    for pat, tag, axes, desc in _STAGE_AUDIT_CUES:
+        m = pat.search(text)
+        if not m:
+            continue
+        if move and move == tag:
+            continue
+        has_axis = any(int(atk_boosts.get(ax, 0)) != 0 or int(dfd_boosts.get(ax, 0)) != 0 for ax in axes)
+        if not has_axis:
+            warnings.append(
+                f"Question mentions '{m.group(0)}' ({tag}: {desc}), but boosts on {', '.join(axes)} are 0 — "
+                "re-call with the corresponding stat stages in attacker_set.boosts or defender_set.boosts."
+            )
+
+    stated_boosts = _extract_boosts(text)
+    for st, val in stated_boosts.items():
+        if int(atk_boosts.get(st, 0)) == 0 and int(dfd_boosts.get(st, 0)) == 0:
+            warnings.append(
+                f"Question states a '{val:+d} {st}' stage, which was not applied to either side's boosts."
+            )
+
+    if re.search(r"顺风|順風|おいかぜ|\btailwind\b", text, re.IGNORECASE):
+        atk_side = field.get("attackerSide") if isinstance(field.get("attackerSide"), Mapping) else {}
+        dfd_side = field.get("defenderSide") if isinstance(field.get("defenderSide"), Mapping) else {}
+        if not atk_side.get("tailwind") and not dfd_side.get("tailwind"):
+            if move in ("Electro Ball", "Gyro Ball") or attacker.get("ability") == "Wind Rider" or defender.get("ability") == "Wind Rider":
+                warnings.append(
+                    "Question mentions Tailwind (顺风), which affects Electro Ball / Gyro Ball / Wind Rider, "
+                    "but neither field.attacker_tailwind nor field.defender_tailwind was set."
+                )
+
+    call_ov = extract_call_overrides(text)
+    if call_ov.get("implied_format") == "double" and str(fmt).lower().startswith("single"):
+        warnings.append(
+            "Question mentions a Doubles mechanic, but format='single' was used (affects spread 0.75x and screen 2/3x)."
+        )
+    return warnings
 
 
 __all__ = (
@@ -766,12 +1166,19 @@ __all__ = (
     "SP_TOTAL_MAX",
     "TERRAIN_ABILITIES",
     "WEATHER_ABILITIES",
+    "audit_question_conditions",
     "evs_to_sps",
     "expand_presets",
+    "extract_call_overrides",
     "extract_combatant_clauses",
+    "extract_field_overrides",
     "isolate_stated_build",
     "normalize_status",
     "parse_clause_overrides",
+    "question_asks_accuracy",
+    "question_asks_substitute",
+    "question_crit_override",
+    "question_negates_crit",
     "question_requests_crit",
     "resolve_preset_id",
     "sp_from_ev",

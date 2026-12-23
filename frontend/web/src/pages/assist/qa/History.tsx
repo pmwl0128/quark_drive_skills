@@ -9,7 +9,7 @@ import { useProseRenderer } from "../../../lib/prose.tsx";
 import { clockTime, clearRecords, deleteRecord, freshness, isCutOff, readResult, relativeTime, type AssistRecord } from "../../../lib/runRecords.ts";
 import { useRuntime } from "../../../runtime/context.tsx";
 import { useAssistT } from "../messages.ts";
-import { toolIcon, traceFormats, useTraceLabel, type QaInput } from "./model.ts";
+import { allQaTraces, toolIcon, traceFormats, useTraceLabel, type QaInput } from "./model.ts";
 
 type Day = "today" | "yesterday" | "week" | "older";
 function dayOf(ms: number): Day {
@@ -63,7 +63,8 @@ export function QaHistory({ records, selected, onOpen, onAgain }: {
 
   const entries = useMemo(() => open ? records.map((record) => {
     const answer = readResult(record, QaAnswerDtoSchema);
-    return { record, answer, searchText: `${record.input.question}\n${answer?.answer ?? ""}`.toLowerCase() };
+    const followupText = (answer?.followups ?? []).map((f) => `${f.question}\n${f.answer}`).join("\n");
+    return { record, answer, searchText: `${record.input.question}\n${answer?.answer ?? ""}\n${followupText}`.toLowerCase() };
   }) : [], [records, open]);
   const needle = useDeferredValue(query.trim().toLowerCase());
   const shown = needle
@@ -130,7 +131,8 @@ export function QaHistory({ records, selected, onOpen, onAgain }: {
                         <span className="qh-day-label">{t(`rec.day.${day}`)}</span>
                         <ol>
                           {group.map(({ record, answer }) => {
-                            const stale = answer && freshness(record, capabilities, traceFormats(answer.toolTrace)).dataChanged;
+                            const traces = answer ? allQaTraces(answer) : [];
+                            const stale = answer && freshness(record, capabilities, traceFormats(traces)).dataChanged;
                             const on = record.id === active?.record.id;
                             return (
                               <li key={record.id}>
@@ -141,7 +143,7 @@ export function QaHistory({ records, selected, onOpen, onAgain }: {
                                   <span className="qh-q">{record.input.question}</span>
                                   <span className="qh-meta">
                                     <span className="num">{time(record.createdAt)}</span>
-                                    {answer && <TraceIcons trace={answer.toolTrace} />}
+                                    {answer && <TraceIcons trace={traces} />}
                                     {record.status === "running" && <span className="aw-rec-badge running">{t(isCutOff(record) ? "rec.interrupted" : "rec.running")}</span>}
                                     {stale && <span className="aw-rec-badge stale">{t("rec.stale")}</span>}
                                   </span>
@@ -162,12 +164,20 @@ export function QaHistory({ records, selected, onOpen, onAgain }: {
                     <h3>{active.record.input.question}</h3>
                     <div className="qh-read-answer">
                       {active.answer
-                        ? active.answer.answer.split(/\n+/).map((para, i) => <p key={i}>{prose(para)}</p>)
+                        ? <>
+                            {active.answer.answer.split(/\n+/).map((para, i) => <p key={i}>{prose(para)}</p>)}
+                            {(active.answer.followups ?? []).map((turn, ti) => (
+                              <div key={`f-${ti}`}>
+                                <p><strong>{t("qa.followup.turn").replace("{n}", String(ti + 1))}：</strong>{turn.question}</p>
+                                {turn.answer.split(/\n+/).map((para, pi) => <p key={pi}>{prose(para)}</p>)}
+                              </div>
+                            ))}
+                          </>
                         : <p className="muted">{t(active.record.status === "running" ? "qa.run.title" : "rec.unreadable")}</p>}
                     </div>
-                    {active.answer && active.answer.toolTrace.length > 0 && (
+                    {active.answer && allQaTraces(active.answer).length > 0 && (
                       <ul className="qa-source-list qh-sources">
-                        {active.answer.toolTrace.map((entry, i) => {
+                        {allQaTraces(active.answer).map((entry, i) => {
                           const Icon = toolIcon(entry.tool);
                           return <li key={i} className="qa-source"><Icon aria-hidden="true" />{prose(label(entry))}</li>;
                         })}

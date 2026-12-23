@@ -302,11 +302,22 @@ const _ONE_TIME_SURVIVE_ITEM = new Set(['Focus Sash', 'Focus Band']);
 const _STAT_MOD_ABIL = new Set(['Contrary', 'Simple', 'Clear Body', 'Full Metal Body', 'White Smoke',
   'Hyper Cutter', 'Big Pecks', 'Mirror Armor', 'Defiant', 'Competitive']);
 
+function _holdsOwnMegaStone(ctx, pokemon) {
+  if (!pokemon || !pokemon.item) return false;
+  const users = ctx && ctx.MEGA_STONE_USER_LOOKUP && ctx.MEGA_STONE_USER_LOOKUP[pokemon.item];
+  if (!users) return /^Mega\s/.test(pokemon.name || '') && /ite(\s+[XYZ])?$/i.test(pokemon.item);
+  if (Array.isArray(users)) return users.includes(pokemon.name) || /^Mega\s/.test(pokemon.name || '');
+  return users === pokemon.name || pokemon.name === `Mega ${users}` || pokemon.name.startsWith(`Mega ${users} `);
+}
+
 function detectKoCaveats(ctx, attacker, defender, move) {
   const out = [];
   const add = (code, direction, cause) => out.push({ code, direction, cause });
   const dAb = defender.abilityOn === false ? '' : (defender.ability || '');
   const aAb = attacker.abilityOn === false ? '' : (attacker.ability || '');
+  const ignoresDefAbil = MOLD_BREAKER_ABILITIES.has(aAb) || MOLD_BREAKER_MOVES.has(move.name);
+  const effDAb = (ignoresDefAbil && dAb !== 'Shadow Shield' && dAb !== 'Prism Armor') ? '' : dAb;
+  const multiHit = (move.hits || 1) > 1;
   // 1. the move's own deterministic stat change (Draco Meteor/Overheat self -SpA, Torch Song +SpA,
   //    Power-Up Punch +Atk, Acid Spray/Apple Acid target -SpD, ...). Read generically from statChange.
   const sc = (ctx.moves[move.name] || {}).statChange;            // [stat, stages, target]
@@ -319,16 +330,30 @@ function detectKoCaveats(ctx, attacker, defender, move) {
     else if (!self && def) add(stages < 0 ? 'target_defense_drop' : 'target_defense_buff',
       stages < 0 ? 'understates' : 'overstates', `${move.name}: ${stages > 0 ? '+' : ''}${stages} ${stat} on the target per use`);
   }
-  // 2. defender abilities that change incoming damage across hits
-  if (dAb === 'Stamina') add('defender_stamina', 'overstates', 'Stamina: +1 Def per hit (tankier each turn)');
-  if (dAb === 'Weak Armor' && move.category === 'Physical') add('defender_weak_armor', 'understates', 'Weak Armor: -1 Def per physical hit (softer each turn)');
-  if (_HP_HALVE_ABIL.has(dAb)) add('defender_hp_halve', 'understates', `${dAb}: halves damage ONLY at full HP — this static number over-applies it past turn 1`);
-  if (_ONE_TIME_SURVIVE_ABIL.has(dAb)) add('defender_one_time_survive', 'overstates', `${dAb}: survives a lethal hit once (turn-1 OHKO/2HKO claims can be wrong)`);
-  // 3. items: one-time survive, ramp; (Sitrus/Leftovers recovery is already modelled in ko_chance)
-  if (_ONE_TIME_SURVIVE_ITEM.has(defender.item)) add('defender_one_time_survive', 'overstates', `${defender.item}: survives a OHKO from full HP once`);
+  // 2. defender abilities that change incoming damage across hits (respecting Mold Breaker & multi-hit)
+  if (effDAb === 'Stamina') add('defender_stamina', 'overstates', 'Stamina: +1 Def per hit (tankier each turn)');
+  if (effDAb === 'Weak Armor' && move.category === 'Physical') add('defender_weak_armor', 'understates', 'Weak Armor: -1 Def per physical hit (softer each turn)');
+  if (_HP_HALVE_ABIL.has(effDAb) && defender.curHP >= defender.maxHP) {
+    add('defender_hp_halve', 'understates', `${effDAb}: halves damage ONLY at full HP — this static number over-applies it past turn 1`);
+  }
+  if (effDAb === 'Sturdy' && !multiHit && defender.curHP >= defender.maxHP) {
+    add('defender_one_time_survive', 'overstates', 'Sturdy: survives a lethal hit once (turn-1 OHKO/2HKO claims can be wrong)');
+  } else if (effDAb === 'Disguise') {
+    add('defender_one_time_survive', 'overstates',
+      multiHit
+        ? 'Disguise: absorbs the first hit (-1/8 max HP) while remaining hits strike normally'
+        : 'Disguise: survives a lethal hit once (turn-1 OHKO/2HKO claims can be wrong)');
+  }
+  // 3. items: one-time survive (broken through by multi-hit moves; Focus Sash requires full HP), ramp
+  if (_ONE_TIME_SURVIVE_ITEM.has(defender.item)
+      && !(defender.item === 'Focus Sash' && (multiHit || defender.curHP < defender.maxHP))) {
+    add('defender_one_time_survive', 'overstates', `${defender.item}: survives a OHKO from full HP once`);
+  }
   if (attacker.item === 'Metronome') add('attacker_ramp', 'understates', 'Metronome: damage ramps on consecutive same-move use');
-  // 4. move-driven downstream change / state-dependent BP
-  if (_ITEM_REMOVAL_MOVES.has(move.name)) add('item_removal', 'unclear', `${move.name} removes the target's item — downstream recovery/berry/Sash/Multiscale assumptions change`);
+  // 4. move-driven downstream change / state-dependent BP (own Mega Stones cannot be knocked off or tricked)
+  if (_ITEM_REMOVAL_MOVES.has(move.name) && !_holdsOwnMegaStone(ctx, defender)) {
+    add('item_removal', 'unclear', `${move.name} removes the target's item — downstream recovery/berry/Sash/Multiscale assumptions change`);
+  }
   if (_SPEED_BP_MOVES.has(move.name)) add('speed_bp', 'unclear', `${move.name} BP depends on the speed ratio — changes with paralysis / speed boosts`);
   // 5. stat-change MODIFIER abilities/items — only relevant when a stat change is actually in play
   //    (Contrary flips Overheat's drop to a +2 buff; White Herb resets it). Gated to that, so a mon's
@@ -352,6 +377,16 @@ const HIGH_CRIT_MOVES = new Set([
   'Triple Arrows',
 ]);
 const LEEK_USERS = new Set(["Farfetch'd", "Farfetch'd-Galar", "Sirfetch'd"]);
+// Gen 9 / Champions moves with flags.minimize: sure-hit + 2x final-damage chainMod (0x2000) vs a Minimized target.
+const MINIMIZE_DOUBLE_MOVES = new Set([
+  'Body Slam', 'Dragon Rush', 'Flying Press', 'Heat Crash', 'Heavy Slam',
+  'Malicious Moonsault', 'Steamroller', 'Stomp', 'Supercell Slam',
+]);
+const DIG_DOUBLE_MOVES = new Set(['Earthquake', 'Magnitude']);
+const DIVE_DOUBLE_MOVES = new Set(['Surf', 'Whirlpool']);
+const FLY_DOUBLE_MOVES = new Set(['Gust', 'Twister']);
+const MOLD_BREAKER_ABILITIES = new Set(['Mold Breaker', 'Turboblaze', 'Teravolt']);
+const MOLD_BREAKER_MOVES = new Set(['Moongeist Beam', 'Sunsteel Strike', 'Photon Geyser']);
 
 function resolveDeterministicCrit(move, attacker, defender, attackerSide) {
   if (move.critExplicit || move.isCrit || move.category === 'Status') return;
@@ -586,6 +621,18 @@ function buildPokemon(rawInput, ctx) {
     sp: champStat(dex.bs.sp, sps.sp, input.nature, 'sp', ctx),
   };
   const maxHP = champHP(dex.bs.hp, sps.hp);
+  const rawCurHp = input.curHP ?? input.cur_hp;
+  const rawCurHpPct = input.curHpPct ?? input.cur_hp_pct;
+  let curHP = maxHP;
+  if (typeof rawCurHp === 'number' && Number.isFinite(rawCurHp) && rawCurHp > 0) {
+    curHP = Math.max(1, Math.min(maxHP, Math.floor(rawCurHp)));
+  } else if (typeof rawCurHpPct === 'number' && Number.isFinite(rawCurHpPct) && rawCurHpPct > 0) {
+    curHP = rawCurHpPct === 33
+      ? Math.max(1, Math.floor(maxHP / 3))
+      : Math.max(1, Math.min(maxHP, Math.floor(maxHP * rawCurHpPct / 100)));
+  }
+  const rawAbilityOn = input.abilityOn !== undefined ? input.abilityOn : input.ability_on;
+  const resolvedAbility = input.ability !== undefined ? input.ability : (dex.ab || '');
   const moves = (input.moves || ['(No Move)', '(No Move)', '(No Move)', '(No Move)'])
     .slice(0, 4)
     .map(m => typeof m === 'string' ? moveDetails(m, ctx) : moveDetails(m.name, ctx, m));
@@ -597,7 +644,7 @@ function buildPokemon(rawInput, ctx) {
     tera_type: input.teraType || input.type1 || dex.t1,
     level: 50,
     maxHP,
-    curHP: input.curHP || maxHP,
+    curHP,
     HPSPs: sps.hp,
     HPEVs: sps.hp,
     HPIVs: 31,
@@ -612,20 +659,24 @@ function buildPokemon(rawInput, ctx) {
     evs: sps,
     ivs: { hp: 31, at: 31, df: 31, sa: 31, sd: 31, sp: 31 },
     nature: input.nature || 'Serious',
-    ability: input.ability !== undefined ? input.ability : dex.ab || '',
-    abilityOn: input.abilityOn !== undefined
-      ? !!input.abilityOn
-      : !ABILITY_TOGGLE_OFF.has(input.ability !== undefined ? input.ability : (dex.ab || '')),
-    supremeOverlord: input.supremeOverlord || 0,
+    ability: resolvedAbility,
+    abilityOn: rawAbilityOn !== undefined
+      ? !!rawAbilityOn
+      : !ABILITY_TOGGLE_OFF.has(resolvedAbility),
+    supremeOverlord: input.supremeOverlord ?? input.supreme_overlord ?? 0,
     rivalryGender: '',
     highestStat: input.highestStat ?? -1,
     item: input.item || '',
     status: input.status || 'Healthy',
     toxicCounter: 0,
     moves,
-    glaiveRushMod: false,
+    glaiveRushMod: !!(input.glaiveRush || input.glaive_rush || input.glaiveRushMod),
     weight: input.weight || dex.w || 0,
     canEvolve: !!dex.canEvolve,
+    isMinimized: !!(input.minimized || input.isMinimized),
+    isDigging: !!(input.digging || input.isDigging),
+    isDiving: !!(input.diving || input.isDiving),
+    isFlyingSemi: !!(input.flying || input.isFlying),
     isTransformed: false,
     hasType(type) { return this.type1 === type || this.type2 === type || (this.isTerastalize && this.tera_type === type); },
   };
@@ -839,7 +890,31 @@ function calculate(input, ctx) {
   // base powers (Heavy Slam / Low Kick / Grass Knot). Both act on state the handler receives.
   ctx.checkInfiltrator(attacker, handlerSide);
   ctx.getWeightMods(attacker, defender);
-  const result = ctx.GET_DAMAGE_HANDLER(attacker, defender, move, handlerSide);
+  let stateDoubleLabel = '';
+  const noGuard = (attacker.abilityOn !== false && attacker.ability === 'No Guard') ||
+                  (defender.abilityOn !== false && defender.ability === 'No Guard');
+  let semiInvulnMiss = false;
+  if (move.category !== 'Status') {
+    if (defender.isMinimized && MINIMIZE_DOUBLE_MOVES.has(move.name)) {
+      stateDoubleLabel = ' vs. Minimized';
+    } else if (defender.isDigging) {
+      if (DIG_DOUBLE_MOVES.has(move.name)) stateDoubleLabel = ' vs. Dig';
+      else if (move.name !== 'Fissure' && !noGuard) semiInvulnMiss = true;
+    } else if (defender.isDiving) {
+      if (DIVE_DOUBLE_MOVES.has(move.name)) stateDoubleLabel = ' vs. Dive';
+      else if (!noGuard) semiInvulnMiss = true;
+    } else if (defender.isFlyingSemi) {
+      if (FLY_DOUBLE_MOVES.has(move.name)) stateDoubleLabel = ' vs. Fly/Bounce';
+      else if (!['Thunder', 'Hurricane', 'Sky Uppercut', 'Smack Down'].includes(move.name) && !noGuard) semiInvulnMiss = true;
+    }
+    if (stateDoubleLabel) {
+      attacker.hasCustomModifiers = true;
+      attacker.customModifiers = { fnMods: [0x2000] };
+    }
+  }
+  const result = semiInvulnMiss
+    ? { damage: [0], description: `${attacker.name} ${moveName} vs. semi-invulnerable ${defender.name}` }
+    : ctx.GET_DAMAGE_HANDLER(attacker, defender, move, handlerSide);
   // Multi-hit damage: build the CENTRAL band (the headline rolls) AND a TRUE damage envelope
   // [envLo, envHi] computed from the real per-hit damage — never a linear ratio. The realistic
   // hit-count band is move.hitsBand ([lo,hi]); ability-driven counts (Parental Bond) set move.hits in
@@ -889,11 +964,14 @@ function calculate(input, ctx) {
   if (move.category !== 'Status' && Array.isArray(rawDamage) && rawDamage.length) {
     try { koCaveats = detectKoCaveats(ctx, attacker, defender, move); } catch (e) { koCaveats = null; }
   }
-  const description = typeof result.description === 'string'
+  let description = typeof result.description === 'string'
     ? result.description
     : result.description
       ? ctx.buildDescription(result.description)
       : `${attacker.name} ${moveName} vs. ${defender.name}`;
+  if (stateDoubleLabel) {
+    description = description.replace(/ with custom modifiers$/, '') + stateDoubleLabel;
+  }
   return {
     description,
     damage,
@@ -903,6 +981,8 @@ function calculate(input, ctx) {
     minPercent: damage.length ? pct(damage[0]) : null,
     maxPercent: damage.length ? pct(damage[damage.length - 1]) : null,
     defenderHP: hp,
+    ...(defender.curHP < hp ? { defenderCurHP: defender.curHP } : {}),
+    ...(attacker.curHP < attacker.maxHP ? { attackerCurHP: attacker.curHP, attackerMaxHP: attacker.maxHP } : {}),
     hits: move.hits,                          // central hit count the headline band reflects
     hits_range: band,                         // [lo,hi] realistic hit-count band
     // TRUE damage envelope over hits_range (real per-hit damage, not a ratio): floor = fewest hits x
@@ -1038,6 +1118,7 @@ const SCHEMA = {
       boosts: '{atk,def,spa,spd,spe:-6..6}',
       moves: '[name | {name,power,type,category,hits,isCrit,isSpread}] | per-move overrides for the slot the `move` field names. isCrit forces/suppresses a critical hit (omitted auto-applies deterministic 100% crits: alwaysCrit moves, Merciless vs poisoned/badly-poisoned targets, and crit stage >= +3); isSpread:false drops the doubles 0.75x reduction for a spread move that actually hits ONE target (do not fake it by switching format — that also changes the screen multiplier)',
       status: 'Healthy|Burned|Paralyzed|Poisoned|Badly Poisoned|Asleep|Frozen (case-insensitive; zh/ja aliases accepted)', curHP: 'int',
+      minimized: 'bool, optional | target is under the Minimize volatile status (2x final damage from Heavy Slam, Body Slam, Stomp, Heat Crash, Flying Press, Dragon Rush, Steamroller, Malicious Moonsault, Supercell Slam)',
       abilityOn: 'bool | whether a conditionally-activated ability has triggered. Defaults TRUE except for the ones whose trigger a single frame cannot see (Flash Fire, Plus, Minus, Trace, Stakeout, Sand Spit, Battle Bond, Electromorphosis, Wind Power, Seed Sower), which default FALSE — pass true to model them as active' },
     move: 'str (move name)',
     crit: 'bool, optional | top-level shorthand for moves:[{name:move,isCrit:crit}] when per-move isCrit is omitted',

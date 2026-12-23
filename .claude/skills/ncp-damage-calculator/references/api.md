@@ -237,9 +237,13 @@ Optional:
 - `boosts`: stat stage object: `atk`, `def`, `spa`, `spd`, `spe` (legacy `at/df/sa/sd/sp` also accepted).
 - `status`: `Healthy`, `Burned`, `Paralyzed`, `Poisoned`, `Badly Poisoned`, `Asleep`, `Frozen` (case-insensitive; Chinese/Japanese labels such as `中毒`/`剧毒`/`灼伤`/`麻痹` also accepted).
 - `curHP`: current HP as raw integer.
+- `curHP` (or `cur_hp`) / `cur_hp_pct`: current HP before the hit (exact integer `1..maxHP` or integer percentage `1..100`; `33` resolves to `floor(maxHP / 3)` for `Blaze`/`Torrent`/`Overgrow`/`Swarm` triggers).
+- `minimized`: boolean (`true` when the Pokémon has used `Minimize`, applying the 2x damage modifier on `Heavy Slam`, `Body Slam`, `Stomp`, `Heat Crash`, `Flying Press`, `Dragon Rush`, `Steamroller`, `Malicious Moonsault`, and `Supercell Slam`).
+- `digging` / `diving` / `flying`: boolean semi-invulnerable turn flags (`Earthquake`/`Magnitude` 2x vs `Dig`; `Surf`/`Whirlpool` 2x vs `Dive`; `Gust`/`Twister` 2x vs `Fly`/`Bounce`; non-hitting moves return `0` unless `No Guard` is active).
+- `glaive_rush`: boolean (`true` on the vulnerable turn after `Glaive Rush`, applying the 2x incoming damage modifier).
 - `tera`: boolean.
 - `teraType`: type name.
-- `abilityOn`: whether a conditionally-activated ability has already triggered. Most abilities default
+- `abilityOn` (or `ability_on`): whether a conditionally-activated ability has already triggered. Most abilities default
   to active. The ones whose trigger a single damage frame cannot observe default to inactive, matching
   the upstream calculator's unchecked toggles: Flash Fire, Plus, Minus, Trace, Stakeout, Sand Spit,
   Battle Bond, Electromorphosis, Wind Power and Seed Sower. Pass `true` to model them as active.

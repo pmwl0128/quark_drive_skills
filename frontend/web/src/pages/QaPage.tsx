@@ -1,7 +1,7 @@
-/** Fact QA (llm.qa, design §7.2): ONE question -> ONE tool-grounded answer. Every question
- * is independent — no conversation history is ever sent to the model or stored server-side
- * (the page says so up front). The answer names entities by English canonical (same
- * contract as agent prose), so it renders through the prose entity renderer and localizes
+/** Fact QA (llm.qa, design §7.2): one question -> one tool-grounded answer, plus short-lived
+ * host-owned follow-up turns (metered against daily Q&A quota) to clarify or adjust conditions
+ * without client-supplied conversation history. The answer names entities by English canonical
+ * (same contract as agent prose), so it renders through the prose entity renderer and localizes
  * with dex authority.
  *
  * The browser keeps its own record of the questions asked here (lib/runRecords.ts): each answer
@@ -11,7 +11,7 @@
 import type { QaAnswerDto, QaProgressDto, QaToolTraceEntry } from "@pokemon-champions/protocol";
 import { QA_QUESTION_MAX_CHARS, QaAnswerDtoSchema } from "@pokemon-champions/protocol";
 import {
-  IconCheck, IconCopy, IconPencil, IconRefresh, IconSparkles,
+  IconCheck, IconCopy, IconMessageCircleQuestion, IconPencil, IconRefresh, IconSparkles,
 } from "@tabler/icons-react";
 import { memo, useCallback, useEffect, useMemo, useRef, useState, useSyncExternalStore, type CSSProperties } from "react";
 import { useSearchParams } from "react-router-dom";
@@ -30,7 +30,7 @@ import {
 import { Elapsed, FreshnessNote } from "./assist/Workspace.tsx";
 import { OnlineNote } from "./assist/OnlineNote.tsx";
 import { QaHistory } from "./assist/qa/History.tsx";
-import { toolIcon, traceFormats, useTraceLabel, type QaInput } from "./assist/qa/model.ts";
+import { allQaTraces, toolIcon, traceFormats, useTraceLabel, type QaInput } from "./assist/qa/model.ts";
 
 type ErrorKind = "limit" | "busy" | "unavailable" | "budget" | "generic";
 
@@ -49,7 +49,7 @@ const DRAFT_KEY = "pc-qa-draft";
 /** The question in flight, held OUTSIDE React: a round trip is many seconds of tool rounds and
  * switching tabs unmounts this page, so module scope keeps the promise, the record it fills and the
  * lookups streamed so far; a remount re-attaches. */
-interface ActiveQa { id: string; promise: Promise<QaAnswerDto> }
+interface ActiveQa { id: string; followup?: boolean; promise: Promise<QaAnswerDto> }
 let active: ActiveQa | null = null;
 const live = new Map<string, QaProgressDto>();
 const liveListeners = new Set<() => void>();
@@ -120,6 +120,17 @@ function QaRun({ record }: { record: AssistRecord<QaInput> }) {
   );
 }
 
+function readFollowupDraft(recordId: string): string {
+  try { return (sessionStorage.getItem(`pc-qa-followup-${recordId}`) ?? "").slice(0, QA_QUESTION_MAX_CHARS); }
+  catch { return ""; }
+}
+function writeFollowupDraft(recordId: string, text: string) {
+  try {
+    if (text) sessionStorage.setItem(`pc-qa-followup-${recordId}`, text);
+    else sessionStorage.removeItem(`pc-qa-followup-${recordId}`);
+  } catch { /* storage blocked */ }
+}
+
 const AnswerCard = memo(function AnswerCard({ record, answer, onAgain, onEdit }: {
   record: AssistRecord<QaInput>; answer: QaAnswerDto; onAgain: () => void; onEdit: () => void;
 }) {
@@ -130,7 +141,11 @@ const AnswerCard = memo(function AnswerCard({ record, answer, onAgain, onEdit }:
   const [copied, setCopied] = useState(false);
   const copy = async () => {
     try {
-      await navigator.clipboard.writeText(answer.answer);
+      const parts = [answer.answer];
+      for (const turn of answer.followups ?? []) {
+        parts.push(`${turn.question}\n${turn.answer}`);
+      }
+      await navigator.clipboard.writeText(parts.join("\n\n"));
       setCopied(true);
       window.setTimeout(() => setCopied(false), 1800);
     } catch { /* clipboard blocked: the answer stays selectable */ }
@@ -141,7 +156,7 @@ const AnswerCard = memo(function AnswerCard({ record, answer, onAgain, onEdit }:
         <span className="qa-q-mark" aria-hidden="true">Q</span>
         <h2 className="qa-q-text">{record.input.question}</h2>
       </header>
-      <FreshnessNote record={record} formats={traceFormats(answer.toolTrace)} action={
+      <FreshnessNote record={record} formats={traceFormats(allQaTraces(answer))} action={
         <button type="button" className="aw-fresh-act" onClick={onAgain}>{t("qa.again")}</button>} />
       <div className="qa-a">
         {answer.answer.split(/\n+/).map((para, i) => <p key={i} className="qa-answer-text">{prose(para)}</p>)}
@@ -182,6 +197,173 @@ const AnswerCard = memo(function AnswerCard({ record, answer, onAgain, onEdit }:
     </article>
   );
 });
+
+type FollowupErrorKind = "unavailable" | "conflict" | "busy" | "limit" | "budget" | "generic";
+
+function QaFollowups({ recordId, answer, busy, runningHere, quota, onAsk }: {
+  recordId: string;
+  answer: QaAnswerDto;
+  busy: boolean;
+  runningHere: boolean;
+  quota: { used: number; limit: number } | null;
+  onAsk: (question: string) => Promise<void>;
+}) {
+  const t = useAssistT();
+  const prose = useProseRenderer();
+  const label = useTraceLabel();
+  const progress = useLive(recordId);
+  const [followupQ, setFollowupQ] = useState(() => readFollowupDraft(recordId));
+  const [error, setError] = useState<FollowupErrorKind | null>(null);
+  const [now, setNow] = useState(Date.now);
+  const context = answer.continuation;
+  const expires = context ? Date.parse(context.expiresAt) : 0;
+  const turns = answer.followups ?? [];
+
+  useEffect(() => {
+    setFollowupQ(readFollowupDraft(recordId));
+    setError(null);
+  }, [recordId, context?.revision]);
+  useEffect(() => { writeFollowupDraft(recordId, followupQ); }, [recordId, followupQ]);
+  useEffect(() => {
+    if (!context || expires <= Date.now()) return;
+    const timer = window.setTimeout(() => setNow(Date.now()), Math.min(expires - Date.now() + 20, 2_147_483_647));
+    return () => window.clearTimeout(timer);
+  }, [expires, context?.id]);
+
+  if (!answer.grounded && turns.length === 0) return null;
+  if (!context && turns.length === 0) return null;
+
+  const unavailable = !context || expires <= now || error === "unavailable";
+  const exhausted = context?.remainingTurns !== undefined && context.remainingTurns === 0;
+  const limited = !!quota && quota.limit > 0 && quota.used >= quota.limit;
+  const liveTrace = runningHere ? (progress?.toolTrace ?? []) : [];
+
+  const submit = async () => {
+    const q = followupQ.trim().slice(0, QA_QUESTION_MAX_CHARS);
+    if (!q || busy || unavailable || exhausted || limited) return;
+    setError(null);
+    try {
+      await onAsk(q);
+      setFollowupQ("");
+      writeFollowupDraft(recordId, "");
+    } catch (reason) {
+      if (reason instanceof HttpError) {
+        if (reason.code === "budget_exhausted") { setError("budget"); return; }
+        if (reason.code === "context_busy") { setError("busy"); return; }
+        if (reason.code === "context_conflict") { setError("conflict"); return; }
+        if (["context_unavailable", "snapshot_changed", "followup_limit"].includes(reason.code ?? "")) {
+          setError("unavailable"); return;
+        }
+        if (reason.status === 429) { setError(reason.code === "rate_limited" ? "limit" : "busy"); return; }
+      }
+      setError("generic");
+    }
+  };
+
+  return (
+    <section className="panel builder-result diag-followups" aria-label={t("qa.followup.title")}>
+      <header className="diag-followups-head">
+        <span className="diag-followups-icon" aria-hidden="true"><IconMessageCircleQuestion /></span>
+        <div className="diag-followups-title">
+          <h2>{t("qa.followup.title")}</h2>
+          <p>{t("qa.followup.note")}</p>
+        </div>
+      </header>
+      {turns.length > 0 && (
+        <ol className="diag-followup-thread">
+          {turns.map((turn, i) => (
+            <li key={i}>
+              <details className="diag-followup-turn" open={i === turns.length - 1}>
+                <summary>
+                  <span className="diag-followup-badge num">{t("qa.followup.turn").replace("{n}", String(i + 1))}</span>
+                  <span className="diag-followup-question">{turn.question}</span>
+                </summary>
+                <div className="diag-followup-body">
+                  <div className="diag-followup-answer">
+                    {turn.answer.split(/\n+/).map((para, pi) => <p key={pi} className="qa-answer-text">{prose(para)}</p>)}
+                  </div>
+                  {!turn.grounded && <p className="notice">{t("qa.ungrounded")}</p>}
+                  {turn.toolTrace.length > 0 && (
+                    <ul className="qa-source-list">
+                      {turn.toolTrace.map((entry, ei) => {
+                        const Icon = toolIcon(entry.tool);
+                        return (
+                          <li key={ei} className="qa-source" title={entry.tool}>
+                            <Icon aria-hidden="true" />{prose(label(entry))}
+                          </li>
+                        );
+                      })}
+                    </ul>
+                  )}
+                </div>
+              </details>
+            </li>
+          ))}
+        </ol>
+      )}
+      {exhausted || unavailable ? (
+        <div className="diag-followup-closed">
+          <p className="notice">{t(exhausted ? "qa.followup.exhausted" : "qa.followup.unavailable")}</p>
+          {followupQ.trim() && <p className="diag-followup-question">{followupQ}</p>}
+        </div>
+      ) : (
+        <div className="diag-followup-composer">
+          <label className="sr-only" htmlFor={`qa-followup-${recordId}`}>{t("qa.followup.question")}</label>
+          <textarea
+            id={`qa-followup-${recordId}`}
+            value={followupQ}
+            maxLength={QA_QUESTION_MAX_CHARS}
+            rows={2}
+            disabled={busy}
+            placeholder={t("qa.followup.placeholder")}
+            onChange={(e) => setFollowupQ(e.target.value)}
+            onKeyDown={(e) => {
+              if (e.key === "Enter" && !e.shiftKey && !e.nativeEvent.isComposing) {
+                e.preventDefault();
+                void submit();
+              }
+            }}
+          />
+          <div className="diag-followup-actions">
+            <div className="builder-actions">
+              <span className={`aw-quota num${context?.remainingTurns === undefined && !quota ? " pending" : ""}`}>
+                {context?.remainingTurns !== undefined
+                  ? t("qa.followup.remaining").replace("{n}", String(context.remainingTurns))
+                  : `${t("qa.quota")} ${!quota ? "—" : quota.limit === 0 ? t("quota.unlimited") : `${quota.used}/${quota.limit}`}`}
+              </span>
+              <button type="button" className="primary-btn" disabled={busy || limited || !followupQ.trim()}
+                onClick={() => void submit()}>
+                {t(runningHere ? "qa.followup.running" : "qa.followup.ask")}
+              </button>
+            </div>
+          </div>
+          {runningHere && (
+            <>
+              <p role="status" className="diag-followup-status">{t("qa.followup.runningNote")}</p>
+              {liveTrace.length > 0 && (
+                <ul className="qa-source-list">
+                  {liveTrace.map((entry, li) => {
+                    const Icon = toolIcon(entry.tool);
+                    return (
+                      <li key={li} className="qa-source" title={entry.tool}>
+                        <Icon aria-hidden="true" />{prose(label(entry))}
+                      </li>
+                    );
+                  })}
+                </ul>
+              )}
+            </>
+          )}
+          {limited && <p className="notice">{t("qa.followup.limit")}</p>}
+        </div>
+      )}
+      {error === "budget" && <BudgetNotice />}
+      {error && error !== "unavailable" && error !== "budget" && (
+        <p role="alert" className="notice">{t(`qa.followup.${error}`)}</p>
+      )}
+    </section>
+  );
+}
 
 /** A question that never got its answer (its page was closed or reloaded mid-request). */
 function Unanswered({ record, note, onAgain }: { record: AssistRecord<QaInput>; note: string; onAgain?: () => void }) {
@@ -244,7 +426,7 @@ export function QaPage({ embedded = false }: { embedded?: boolean } = {}) {
     let alive = true;
     setAsking(true);
     task.promise.then((answer) => { if (alive) setQuota(answer.quota); },
-      (reason: unknown) => { if (alive) setError(errorKind(reason)); })
+      (reason: unknown) => { if (alive && !task.followup) setError(errorKind(reason)); })
       .finally(() => { if (alive) setAsking(false); });
     return () => { alive = false; };
   }, []);
@@ -277,6 +459,36 @@ export function QaPage({ embedded = false }: { embedded?: boolean } = {}) {
     }
   }, [adapter, asking, lang, capabilities, select]);
 
+  const askFollowup = useCallback(async (record: AssistRecord<QaInput>, baseAnswer: QaAnswerDto, followupQuestion: string) => {
+    const cont = baseAnswer.continuation;
+    const q = followupQuestion.trim().slice(0, QA_QUESTION_MAX_CHARS);
+    if (!q || !cont || asking || active || !adapter.qa) return;
+    setAsking(true);
+    setError(null);
+    const promise = adapter.qa({
+      question: record.input.question,
+      lang,
+      followup: { id: cont.id, revision: cont.revision, question: q },
+    }, (progress) => setLive(record.id, progress));
+    active = { id: record.id, followup: true, promise };
+    try {
+      const updated = await promise;
+      finishRecord(record.id, updated);
+      setQuota(updated.quota);
+    } catch (e) {
+      if (e instanceof HttpError && ["context_unavailable", "snapshot_changed", "followup_limit"].includes(e.code ?? "")) {
+        const stripped = { ...baseAnswer };
+        delete stripped.continuation;
+        finishRecord(record.id, stripped);
+      }
+      throw e;
+    } finally {
+      active = null;
+      setLive(record.id, null);
+      setAsking(false);
+    }
+  }, [adapter, asking, lang]);
+
   const edit = useCallback((text: string) => {
     setQuestion(text);
     requestAnimationFrame(() => {
@@ -301,7 +513,20 @@ export function QaPage({ embedded = false }: { embedded?: boolean } = {}) {
         : <Unanswered record={current} note={t("qa.run.elsewhere")} />;
     }
     if (answered) {
-      return <AnswerCard record={current} answer={answered} onAgain={again} onEdit={editCurrent} />;
+      const runningFollowupHere = asking && active?.id === current.id && active.followup === true;
+      return (
+        <>
+          <AnswerCard record={current} answer={answered} onAgain={again} onEdit={editCurrent} />
+          <QaFollowups
+            recordId={current.id}
+            answer={answered}
+            busy={asking}
+            runningHere={runningFollowupHere}
+            quota={quota}
+            onAsk={(fq) => askFollowup(current, answered, fq)}
+          />
+        </>
+      );
     }
     return <Unanswered record={current} note={t("rec.unreadable")} onAgain={() => void ask(current.input.question)} />;
   })();

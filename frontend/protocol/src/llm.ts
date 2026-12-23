@@ -1,9 +1,11 @@
 /**
- * llm.qa DTOs (frontend/design.md §7.2): the online fact-QA endpoint — ONE question, ONE
- * answer, no conversation history. The answer's prose follows the same entity contract as
- * agent prose (English canonical names; the SPA localizes via the dex authority), so the QA
- * page reuses the prose renderer. `toolTrace` is the server's disclosure of which
- * deterministic lookups grounded the answer; `quota` is today's usage AFTER this call so
+ * llm.qa DTOs (frontend/design.md §7.2): the online fact-QA endpoint — one question -> one
+ * tool-grounded answer, with short-lived host-owned follow-up turns (each metered as one Q&A
+ * credit, uncapped per thread unless the server configures `remainingTurns`) to clarify or adjust
+ * conditions without client-supplied conversation history. The answer's prose follows the same
+ * entity contract as agent prose (English canonical names; the SPA localizes via the dex
+ * authority), so the QA page reuses the prose renderer. `toolTrace` is the server's disclosure of
+ * which deterministic lookups grounded the answer; `quota` is today's usage AFTER this call so
  * the UI can show the remaining allowance without a second endpoint.
  */
 import { z } from "zod";
@@ -40,6 +42,8 @@ export const ONLINE_ERROR_CODES = [
   "bad_input", "unresolved_names", "unparseable", "rate_limited", "busy",
   "budget_exhausted", "tester_budget_exhausted", "llm_unavailable", "invalid_access_key",
   "not_found",
+  // Short-lived host-owned continuation errors (Q&A and diagnosis follow-ups).
+  "context_unavailable", "context_busy", "context_conflict", "followup_limit", "snapshot_changed",
   // Actual-matchup refusals over a stated opponent roster (`/team/matchup`).
   "partial_opponent", "illegal_opponents", "too_many_opponents", "no_form_set",
 ] as const;
@@ -56,10 +60,25 @@ export const OnlineErrorDetailSchema = z.object({
 });
 export type OnlineErrorDetail = z.infer<typeof OnlineErrorDetailSchema>;
 
+export const QaContinuationDtoSchema = z.object({
+  id: z.string().regex(/^[a-f0-9]{48}$/),
+  revision: z.number().int().nonnegative(),
+  /** Present only when the server enforces a per-question turn cap; omitted when follow-ups are open within daily quota. */
+  remainingTurns: z.number().int().nonnegative().optional(),
+  expiresAt: z.string().datetime({ offset: true }),
+});
+export type QaContinuationDto = z.infer<typeof QaContinuationDtoSchema>;
+
 export const QaRequestDtoSchema = z.object({
   question: z.string().min(1).max(QA_QUESTION_MAX_CHARS),
   /** Answer language hint (the UI's current lang); the server defaults to zh. */
   lang: z.enum(["zh", "en", "ja"]).optional(),
+  /** Optional bounded follow-up against a host-owned short-lived context. No client transcript is accepted. */
+  followup: z.object({
+    id: z.string().regex(/^[a-f0-9]{48}$/),
+    revision: z.number().int().nonnegative(),
+    question: z.string().trim().min(1).max(QA_QUESTION_MAX_CHARS),
+  }).strict().optional(),
 });
 export type QaRequestDto = z.infer<typeof QaRequestDtoSchema>;
 
@@ -84,6 +103,14 @@ export const QaProgressDtoSchema = z.object({
 });
 export type QaProgressDto = z.infer<typeof QaProgressDtoSchema>;
 
+export const QaFollowupTurnDtoSchema = z.object({
+  question: z.string().min(1),
+  answer: z.string().min(1),
+  toolTrace: z.array(QaToolTraceEntrySchema),
+  grounded: z.boolean(),
+});
+export type QaFollowupTurnDto = z.infer<typeof QaFollowupTurnDtoSchema>;
+
 export const QaAnswerDtoSchema = z.object({
   answer: z.string().min(1),
   toolTrace: z.array(QaToolTraceEntrySchema),
@@ -93,6 +120,8 @@ export const QaAnswerDtoSchema = z.object({
    * not be presented as an authoritative fact (design §7.2). */
   grounded: z.boolean(),
   quota: DailyQuotaDtoSchema,
+  continuation: QaContinuationDtoSchema.optional(),
+  followups: z.array(QaFollowupTurnDtoSchema).optional(),
 });
 export type QaAnswerDto = z.infer<typeof QaAnswerDtoSchema>;
 

@@ -35,6 +35,7 @@ from .diagnosis_context import ContextError, DiagnosisContexts, Lease
 from .jobs import JobStore
 from .limits import BudgetExhausted, OnlineLimits, RateLimited
 from .provider import LlmProvider, LlmUnavailable
+from .qa_context import QaContextError, QaContexts, QaLease
 from .tester_keys import (TOKEN_RE, AccessDenied, DeviceMismatch, TesterBudgetExhausted,
                           TesterKeyStore, TesterReservation, device_tag)
 from ..team_diagnose import DIAGNOSE_TEXT_MAX, DIAGNOSE_TIMEOUT, DIAGNOSE_TOP_K, run_team_diagnose
@@ -137,6 +138,7 @@ def create_online_app(pool, provider: LlmProvider | None, limits: OnlineLimits, 
     replay_handles: dict | None = None
     app = FastAPI(title="pcui online", docs_url=None, redoc_url=None, openapi_url=None)
     diagnosis_contexts = DiagnosisContexts(turns=limits.cfg.diagnose_followup_limit)
+    qa_contexts = QaContexts(turns=limits.cfg.qa_followup_limit)
     question_provider = qa_provider if qa_provider is not None else provider
     # Thread lanes. §7.5 says model work and CPU work must not exhaust each other, and the
     # semaphores below implement that — but every blocking call still went through
@@ -618,11 +620,30 @@ def create_online_app(pool, provider: LlmProvider | None, limits: OnlineLimits, 
             "access": "visitor",
         }
 
+    def _qa_owner(request: Request):
+        return (getattr(request.state, "device_id", ""), _access_kind(request),
+                getattr(request.state, "tester_key_id", None))
+
     async def _execute_qa(request: Request, body: dict, emit=None):
-        question = str(body.get("question", "")).strip()
         lang = body.get("lang")
         if lang not in ("zh", "en", "ja"):
             lang = "zh"
+        token = body.get("followup")
+        lease: QaLease | dict | None = None
+        if token is not None:
+            if (
+                not isinstance(token, dict)
+                or set(token) != {"id", "revision", "question"}
+                or not isinstance(token["id"], str)
+                or not re.fullmatch(r"[a-f0-9]{48}", token["id"])
+                or type(token["revision"]) is not int
+                or token["revision"] < 0
+                or not isinstance(token["question"], str)
+            ):
+                raise HTTPException(400, _err("bad_input", "invalid qa follow-up"))
+            question = token["question"].strip()
+        else:
+            question = str(body.get("question", "")).strip()
         if not question:
             raise HTTPException(400, _err("bad_input", "question required"))
         if len(question) > qa.QA_QUESTION_MAX_CHARS:
@@ -635,114 +656,173 @@ def create_online_app(pool, provider: LlmProvider | None, limits: OnlineLimits, 
         # response, success or error); fall back defensively if it is somehow absent.
         device_id = getattr(request.state, "device_id", None) or limits.device_cookie(None)[0]
         client_ip = request.client.host if request.client else "unknown"
-        ids = [f"d:{device_id}", f"i:{limits.ip_hash(client_ip)}"]
-        debug_access = _access_kind(request) in {"dev", "smoke"}
-        bypass_limits = _authorized(request) or unmetered
-        quota_day: str | None = None
-        budget_day: str | None = None
-        tester_reservation: TesterReservation | None = None
-        if bypass_limits:
-            used, limit = 0, 0
+        current_qa_snapshot = (await _in(det_pool, data_snapshot, pool))["id"]
+        if token is not None:
             try:
-                tester_reservation = _reserve_authorized(
-                    request, limits.cfg.pessimistic_tokens)
-            except TesterBudgetExhausted as exc:
-                raise HTTPException(503, _err("tester_budget_exhausted", str(exc)))
-            except AccessDenied:
-                raise HTTPException(401, _err("invalid_access_key", "access key was removed"))
-        else:
-            try:
-                used, limit, quota_day = limits.check_and_consume(ids)
-            except RateLimited:
-                raise HTTPException(429, _err("rate_limited", "daily question limit reached"))
-            try:
-                budget_day = limits.reserve_budget()
-            except BudgetExhausted:
-                limits.refund(ids, quota_day)
-                raise HTTPException(503, _err("budget_exhausted",
-                                              "daily model budget exhausted — try tomorrow"))
+                lease = qa_contexts.claim(
+                    _qa_owner(request),
+                    current_qa_snapshot,
+                    token,
+                    {"question": question, "lang": lang},
+                )
+                if isinstance(lease, dict):
+                    lease["quota"] = (
+                        {"used": 0, "limit": 0}
+                        if _authorized(request) or unmetered
+                        else _quota_for(device_id, client_ip, "d", "i", limits.cfg.daily_limit)
+                    )
+                    return lease
+            except QaContextError as exc:
+                if isinstance(lease, QaLease):
+                    qa_contexts.release(lease)
+                raise HTTPException(409, _err(exc.code, "qa context cannot be continued")) from None
 
-        settled = False
-        qa_pess = limits.cfg.pessimistic_tokens
-
-        def settle_once(tokens: int = 0, *, refund: bool = False, usage_known: bool = True) -> None:
-            """Idempotent single-settlement guard: every QA request settles quota/budget once.
-            When upstream usage is unknown, conservatively book the pessimistic reservation in
-            the safety budget without fabricating measured usage in debug payloads."""
-            nonlocal settled
-            if settled:
-                return
-            settled = True
-            booked = max(tokens, qa_pess) if not usage_known else tokens
-            if bypass_limits:
-                _settle_authorized(tester_reservation, booked)
-            else:
-                limits.settle_budget(booked, budget_day)
-                if refund:
-                    limits.refund(ids, quota_day)
-
-        def fail_cleanup(tokens: int = 0, *, usage_known: bool = True) -> None:
-            settle_once(tokens, refund=True, usage_known=usage_known)
-
-        started = time.monotonic()
-        # Acquire a QA slot with a bounded queue wait. We deliberately do NOT wrap acquire() in
-        # asyncio.wait_for: a wait_for timeout that races a just-freed permit can leave the
-        # permit taken while the caller believes it timed out — a permanent leak that eventually
-        # deadlocks the endpoint. asyncio.wait never cancels the task, so on timeout we hand the
-        # permit back if/when it lands.
-        acq = asyncio.ensure_future(qa_slots.acquire())
         try:
-            done, _pending = await asyncio.wait({acq}, timeout=QA_QUEUE_WAIT)
-        except BaseException:
-            if acq.done() and not acq.cancelled() and acq.exception() is None:
-                qa_slots.release()
+            ids = [f"d:{device_id}", f"i:{limits.ip_hash(client_ip)}"]
+            debug_access = _access_kind(request) in {"dev", "smoke"}
+            bypass_limits = _authorized(request) or unmetered
+            quota_day: str | None = None
+            budget_day: str | None = None
+            tester_reservation: TesterReservation | None = None
+            if bypass_limits:
+                used, limit = 0, 0
+                try:
+                    tester_reservation = _reserve_authorized(
+                        request, limits.cfg.pessimistic_tokens)
+                except TesterBudgetExhausted as exc:
+                    raise HTTPException(503, _err("tester_budget_exhausted", str(exc)))
+                except AccessDenied:
+                    raise HTTPException(401, _err("invalid_access_key", "access key was removed"))
             else:
+                try:
+                    used, limit, quota_day = limits.check_and_consume(ids)
+                except RateLimited:
+                    raise HTTPException(429, _err("rate_limited", "daily question limit reached"))
+                try:
+                    budget_day = limits.reserve_budget()
+                except BudgetExhausted:
+                    limits.refund(ids, quota_day)
+                    raise HTTPException(503, _err("budget_exhausted",
+                                                  "daily model budget exhausted — try tomorrow"))
+
+            settled = False
+            qa_pess = limits.cfg.pessimistic_tokens
+
+            def settle_once(tokens: int = 0, *, refund: bool = False, usage_known: bool = True) -> None:
+                """Idempotent single-settlement guard: every QA request settles quota/budget once."""
+                nonlocal settled
+                if settled:
+                    return
+                settled = True
+                booked = max(tokens, qa_pess) if not usage_known else tokens
+                if bypass_limits:
+                    _settle_authorized(tester_reservation, booked)
+                else:
+                    limits.settle_budget(booked, budget_day)
+                    if refund:
+                        limits.refund(ids, quota_day)
+
+            def fail_cleanup(tokens: int = 0, *, usage_known: bool = True) -> None:
+                settle_once(tokens, refund=True, usage_known=usage_known)
+
+            started = time.monotonic()
+            acq = asyncio.ensure_future(qa_slots.acquire())
+            try:
+                done, _pending = await asyncio.wait({acq}, timeout=QA_QUEUE_WAIT)
+            except BaseException:
+                if acq.done() and not acq.cancelled() and acq.exception() is None:
+                    qa_slots.release()
+                else:
+                    acq.add_done_callback(
+                        lambda t: qa_slots.release()
+                        if not t.cancelled() and t.exception() is None else None)
+                fail_cleanup()
+                raise
+            if acq not in done:
                 acq.add_done_callback(
                     lambda t: qa_slots.release()
                     if not t.cancelled() and t.exception() is None else None)
-            fail_cleanup()
-            raise
-        if acq not in done:
-            acq.add_done_callback(
-                lambda t: qa_slots.release()
-                if not t.cancelled() and t.exception() is None else None)
-            fail_cleanup()
-            raise HTTPException(429, _err("busy", "too many concurrent questions — retry"))
-        try:
-            result = await _in(llm_pool, qa.answer, pool, question_provider, question, lang,
-                               _thread_reporter(emit), _team_code_consumer(request), projection_dir)
-        except LlmUnavailable as e:
-            fail_cleanup(getattr(e, "tokens", 0), usage_known=getattr(e, "usage_known", True))
-            raise HTTPException(503, _err("llm_unavailable", str(e)))
-        except qa.QaFailed as e:
-            fail_cleanup(e.tokens, usage_known=getattr(e, "usage_known", True))
-            raise HTTPException(502, _err("llm_failed", str(e)))
-        except asyncio.CancelledError:
-            fail_cleanup()
-            raise
-        except Exception as e:
-            traceback.print_exc()       # see the builder path: the client gets a code, the
-            fail_cleanup(getattr(e, "tokens", 0), usage_known=getattr(e, "usage_known", True))
-            raise HTTPException(500, _err("bad_input", "qa pipeline failed"))
+                fail_cleanup()
+                raise HTTPException(429, _err("busy", "too many concurrent questions — retry"))
+            prior_messages = lease.state["transcript"] if isinstance(lease, QaLease) else None
+            try:
+                extra_qa_args = (prior_messages,) if prior_messages is not None else ()
+                result = await _in(llm_pool, qa.answer, pool, question_provider, question, lang,
+                                   _thread_reporter(emit), _team_code_consumer(request), projection_dir,
+                                   *extra_qa_args)
+            except LlmUnavailable as e:
+                fail_cleanup(getattr(e, "tokens", 0), usage_known=getattr(e, "usage_known", True))
+                raise HTTPException(503, _err("llm_unavailable", str(e)))
+            except qa.QaFailed as e:
+                fail_cleanup(e.tokens, usage_known=getattr(e, "usage_known", True))
+                raise HTTPException(502, _err("llm_failed", str(e)))
+            except asyncio.CancelledError:
+                fail_cleanup()
+                raise
+            except Exception as e:
+                traceback.print_exc()
+                fail_cleanup(getattr(e, "tokens", 0), usage_known=getattr(e, "usage_known", True))
+                raise HTTPException(500, _err("bad_input", "qa pipeline failed"))
+            finally:
+                qa_slots.release()
+
+            try:
+                post_snapshot = (await _in(det_pool, data_snapshot, pool))["id"]
+            except (Exception, asyncio.CancelledError):
+                # The provider already ran, but the caller received no answer.
+                fail_cleanup(result["tokens"], usage_known=bool(result.get("usageKnown", True)))
+                raise
+            if isinstance(lease, QaLease) and post_snapshot != lease.state["snapshot"]:
+                qa_contexts.discard(lease.id)
+                fail_cleanup(result["tokens"], usage_known=bool(result.get("usageKnown", True)))
+                raise HTTPException(409, _err("snapshot_changed", "data snapshot changed during follow-up"))
+
+            settle_once(result["tokens"], refund=False, usage_known=bool(result.get("usageKnown", True)))
+            turn_grounded = bool(result.get("grounded", result["toolTrace"]))
+            transcript = result.get("_transcript") or []
+            if isinstance(lease, QaLease):
+                base_doc = deepcopy(lease.state["answer"])
+                followups = list(base_doc.get("followups") or [])
+                followups.append({
+                    "question": question,
+                    "answer": result["answer"],
+                    "toolTrace": result["toolTrace"],
+                    "grounded": turn_grounded,
+                })
+                payload = {
+                    **base_doc,
+                    "followups": followups,
+                    "quota": {"used": used, "limit": limit},
+                }
+                continuation = qa_contexts.complete(lease, payload, transcript)
+                if continuation is not None:
+                    payload["continuation"] = continuation
+            else:
+                payload = {
+                    "answer": result["answer"],
+                    "toolTrace": result["toolTrace"],
+                    "grounded": turn_grounded,
+                    "quota": {"used": used, "limit": limit},
+                }
+                if turn_grounded and post_snapshot == current_qa_snapshot:
+                    continuation = qa_contexts.create(_qa_owner(request), post_snapshot, payload, transcript)
+                    if continuation is not None:
+                        payload["continuation"] = continuation
+            if debug_access:
+                payload["debug"] = {
+                    "promptTokens": result.get("promptTokens", 0),
+                    "completionTokens": result.get("completionTokens", 0),
+                    "cacheHitTokens": result.get("cacheHitTokens", 0),
+                    "llmCalls": result.get("llmCalls", 0),
+                    "toolBytes": result.get("toolBytes", 0),
+                    "usageKnown": bool(result.get("usageKnown", True)),
+                    **({"model": result["model"]} if result.get("model") else {}),
+                    "ms": round((time.monotonic() - started) * 1000),
+                }
+            return payload
         finally:
-            qa_slots.release()
-        settle_once(result["tokens"], refund=False, usage_known=bool(result.get("usageKnown", True)))
-        payload = {"answer": result["answer"], "toolTrace": result["toolTrace"],
-                   "grounded": bool(result.get("grounded", result["toolTrace"])),
-                   "quota": {"used": used, "limit": limit}}
-        if debug_access:
-            # Metric split for the maintainer/benchmark only — never sent to real visitors.
-            payload["debug"] = {
-                "promptTokens": result.get("promptTokens", 0),
-                "completionTokens": result.get("completionTokens", 0),
-                "cacheHitTokens": result.get("cacheHitTokens", 0),
-                "llmCalls": result.get("llmCalls", 0),
-                "toolBytes": result.get("toolBytes", 0),
-                "usageKnown": bool(result.get("usageKnown", True)),
-                **({"model": result["model"]} if result.get("model") else {}),
-                "ms": round((time.monotonic() - started) * 1000),
-            }
-        return payload
+            if isinstance(lease, QaLease):
+                qa_contexts.release(lease)
 
     @app.post("/api/qa")
     async def qa_endpoint(request: Request, body: dict):
@@ -1696,6 +1776,7 @@ def create_online_app(pool, provider: LlmProvider | None, limits: OnlineLimits, 
             while True:
                 await asyncio.sleep(60)
                 diagnosis_contexts.prune()
+                qa_contexts.prune()
         context_maintenance["task"] = asyncio.create_task(sweep_contexts())
 
     @app.on_event("shutdown")
@@ -1705,6 +1786,7 @@ def create_online_app(pool, provider: LlmProvider | None, limits: OnlineLimits, 
             task.cancel()
             await asyncio.gather(task, return_exceptions=True)
         diagnosis_contexts.clear()
+        qa_contexts.clear()
         if replay_handles is not None:
             replay_handles["sessions"].clear()
         # Do not wait: a lane may be holding a 420 s builder or a 240 s matchup, and shutdown

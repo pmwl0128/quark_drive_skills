@@ -293,13 +293,24 @@ def cmd_online_serve(ns) -> int:
         secret = _secrets.token_hex(16)
         print(i18n.t("secret_missing"))
     try:
-        code_daily_limit = int(os.environ.get("PCUI_TEAMCODE_VISITOR_DAILY_LIMIT", "10"))
+        code_daily_limit = int(os.environ.get("PCUI_TEAMCODE_VISITOR_DAILY_LIMIT", "20"))
         if code_daily_limit < 1:
             raise ValueError
     except ValueError:
         raise SystemExit("PCUI_TEAMCODE_VISITOR_DAILY_LIMIT must be a positive integer") from None
+    raw_qa_fup = os.environ.get("PCUI_QA_FOLLOWUP_LIMIT", "").strip().lower()
+    if raw_qa_fup in ("", "none", "unlimited"):
+        qa_followup_limit: int | None = None
+    else:
+        try:
+            qa_followup_limit = int(raw_qa_fup)
+            if qa_followup_limit < 0:
+                raise ValueError
+        except ValueError:
+            raise SystemExit("PCUI_QA_FOLLOWUP_LIMIT must be empty/unlimited or a non-negative integer") from None
     limits = OnlineLimits(data_dir() / "online.db", secret,
                           QaLimitConfig(daily_limit=ns.qa_daily_limit,
+                                        qa_followup_limit=qa_followup_limit,
                                         daily_token_budget=ns.qa_token_budget,
                                         team_code_daily_limit=code_daily_limit))
     dev_key = os.environ.get("PCUI_DEV_KEY") or None
@@ -792,9 +803,9 @@ def main(argv: list[str] | None = None) -> int:
                         help=i18n.t("provider_help"))
     online.add_argument("--env-file", default=str(config_path),
                         help=i18n.t("env_file_help"))
-    online.add_argument("--qa-daily-limit", type=int, default=15,
+    online.add_argument("--qa-daily-limit", type=int, default=30,
                         help=i18n.t("qa_limit_help"))
-    online.add_argument("--qa-token-budget", type=int, default=1_500_000,
+    online.add_argument("--qa-token-budget", type=int, default=10_000_000,
                         help=i18n.t("qa_budget_help"))
     # Host-shaped, so it belongs on the command line. The default tracks core count because
     # each in-flight request saturates about one core: measured on the 2-vCPU host, throughput

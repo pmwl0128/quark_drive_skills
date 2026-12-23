@@ -168,6 +168,10 @@ export default defineConfig({
             { name: "vfx-pixi-gl", test: /node_modules[\\/]pixi\.js[\\/]lib[\\/]rendering[\\/]renderers[\\/]gl[\\/]/ },
             { name: "vfx-pixi-core", test: /node_modules[\\/]pixi\.js[\\/]lib[\\/]rendering[\\/]/ },
             { name: "vfx-pixi-scene", test: /node_modules[\\/](pixi\.js|@pixi|earcut|colord|eventemitter3|parse-svg-path|ismobilejs|@xmldom)[\\/]/ },
+            // Keep static stage data and artwork separate from the scene and move scripts.
+            { name: "vfx-catalog", test: /battle-stage[\\/]src[\\/](stage-info|field-ambience|fx-catalog)\.ts/ },
+            { name: "vfx-primitives", test: /battle-stage[\\/]src[\\/]vfx[\\/]primitives\.ts/ },
+            { name: "vfx-scripts-late", test: /battle-stage[\\/]src[\\/]vfx[\\/]scripts[\\/]m2-batch([6-9]|\d{2,})\.ts/ },
             { name: "vfx-scripts", test: /battle-stage[\\/]src[\\/]vfx[\\/]scripts[\\/]/ },
           ],
         },

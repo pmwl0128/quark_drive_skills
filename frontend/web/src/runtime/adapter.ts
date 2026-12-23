@@ -457,8 +457,8 @@ export interface RuntimeAdapter {
   /** The Windows desktop client's own surface (`/api/local/desktop/v1/*`): present only when the
    * desktop daemon serves this SPA (`runtime-config.json` `shell: "desktop"`). */
   readonly desktop?: DesktopApi;
-  /** Online-only fact QA (llm.qa, design §7.2): one question, one tool-grounded answer, no
-   * history. Absent on the local runtime — a local user has a real agent instead. */
+  /** Online-only fact QA (llm.qa, design §7.2) with server-owned follow-up context.
+   * Absent on the local runtime — a local user has a real agent instead. */
   qa?(req: QaRequestDto, onProgress?: (progress: QaProgressDto) => void): Promise<QaAnswerDto>;
   /** Read-only daily usage for all public model surfaces. */
   quota?(): Promise<OnlineQuotaDto>;

@@ -717,7 +717,7 @@ class TeamAssist:
             if not isinstance(raw, dict) or raw.get("error"):
                 raise AssistToolError("tool_failed")
             mapped = mappers.map_damage(raw)
-            damage = qualified_damage({k: mapped.get(k) for k in ("minPercent", "maxPercent", "koChance", "koCaveats")
+            damage = qualified_damage({k: mapped.get(k) for k in ("minPercent", "maxPercent", "isCrit", "koChance", "koCaveats")
                                        if mapped.get(k) is not None})
             if not damage.get("koCaveats"):
                 damage.pop("koExact", None)
@@ -733,7 +733,8 @@ class TeamAssist:
                 notes.append(f"{attacker['name']} cannot learn {resolved} in Pokemon Champions; computed as asked")
             if (weather := qa._weather_note([attacker, defender], field)):
                 notes.append(weather)
-            result.update(move=resolved, damage=damage, conditions=qa._conditions({"field": field, "format": fmt}, mapped),
+            scenario = {"field": field, "format": fmt, "attacker": attacker, "defender": defender, "move": resolved}
+            result.update(move=resolved, damage=damage, conditions=qa._conditions(scenario, mapped),
                           note="One hit's damage in percent of the defender's HP and its KO chance, from the static "
                                "calculator; a Mega Stone holder is calculated as its Mega form. No turn sequence.")
         if notes:
