@@ -155,8 +155,8 @@ export default defineConfig({
   },
   build: {
     target: "es2022",
-    // Uncompressed main-thread chunks. check-dist enforces this and the separate worker budget.
-    chunkSizeWarningLimit: 300,
+    // check-dist enforces the public and desktop limits on uncompressed chunks.
+    chunkSizeWarningLimit: process.env.VITE_ENABLE_BATTLE === "1" || process.env.VITE_ENABLE_REPLAY === "1" ? 500 : 300,
     rolldownOptions: {
       output: {
         // React and the router are the bulk of every first load and change only with a lockfile

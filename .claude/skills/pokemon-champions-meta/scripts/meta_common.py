@@ -104,11 +104,13 @@ PANEL_MAP = {
     "partners": "partners",
     "partner": "partners",
     "搭档": "partners",
+    "搭檔": "partners",
     "勦衭": "partners",
     "spreads": "spreads",
     "spread": "spreads",
     "努力值": "spreads",
     "能力点": "spreads",
+    "能力點": "spreads",
 }
 
 

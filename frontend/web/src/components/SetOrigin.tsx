@@ -11,10 +11,10 @@ const useOriginT = defineMessages({
   ...SHARED_MESSAGES,
   "origin.real-team": { zh: "真实队伍配置", en: "Real-team set", ja: "実戦構築の型" },
   "origin.real-team.hint": { zh: "来自实战队伍的完整配置。道具、特性、性格、招式和 SP 按整套配置统计，未拼接各字段的最高占比。", en: "A complete set from real teams. Item, ability, nature, moves and SP are counted together, rather than combined from each field’s most common value.", ja: "実戦構築で確認された型です。持ち物・特性・性格・技・SPを型としてまとめて集計し、項目ごとの最多採用値は組み合わせていません。" },
-  "origin.real-team+meta-spread.hint": { zh: "道具、特性、性格和招式来自同一支真实队伍；SP 用环境中最常见的配分补齐。这套完整组合是否出现在真实队伍中，尚未确认。", en: "Item, ability, nature and moves come from the same real-team set; SP is filled from the most common metagame spread. This exact combination has not been confirmed in real-team data.", ja: "持ち物・特性・性格・技は同じ実戦構築のものです。SPは環境で最も多い配分で補っており、この組み合わせ全体が実戦構築で使われたことは確認されていません。" },
+  "origin.real-team+meta-spread.hint": { zh: "道具、特性、性格和招式来自同一支真实队伍。SP 用环境中的常见配分补齐，完整组合尚未确认。", en: "Item, ability, nature and moves come from the same real team. The SP spread comes from common metagame builds. The full combination has not been confirmed.", ja: "持ち物・特性・性格・技は同じ実戦構築のものです。SPは環境でよく使われる配分で補っており、組み合わせ全体は確認されていません。" },
   "origin.meta.hint": { zh: "缺少实战样本时，用各字段在环境中最常见的值补齐。这套组合是否实际使用过，尚未确认。", en: "When real-team data is missing, each field uses its most common metagame value. This exact combination has not been confirmed in real-team data.", ja: "実戦構築のデータがないため、項目ごとに環境で最も多い値を使っています。この組み合わせ全体が実際に使われたことは確認されていません。" },
   "origin.custom.hint": { zh: "你自己输入或修改过的配置。", en: "A set you entered or edited yourself.", ja: "自分で入力・変更した型。" },
-  "origin.estimate.hint": { zh: "没有可用观测数据时，为计算构造的估算配置。", en: "An estimated set created for calculation when no usable observed data is available.", ja: "利用できる観測データがない場合に、計算用に作成した推定の型です。" },
+  "origin.estimate.hint": { zh: "配置中缺失的部分由推算补齐，仅供计算参考。", en: "Missing values are estimated for calculation.", ja: "不足する情報を推定で補った計算用の型です。" },
 });
 
 /** Calculator / matchup build cards: the real-team aggregate, its Meta fallback, or the user's own. */

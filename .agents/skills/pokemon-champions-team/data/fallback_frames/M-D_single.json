@@ -5,10 +5,10 @@
   "format": "single",
   "rule": "M-D",
   "season": "M-9",
-  "built_at": "2026-12-23T05:57:43Z"
+  "built_at": "2026-12-24T15:33:16Z"
  },
  "counts": {
-  "history": 90,
+  "history": 89,
   "partners": 17,
   "stand_in": 2
  },
@@ -152,7 +152,7 @@
    "source": "partners",
    "partners": [
     "Latios",
-    "Basculegion"
+    "Regieleki"
    ],
    "teams": 5
   },
@@ -208,15 +208,6 @@
    ],
    "teams": 3
   },
-  "Garganacl|": {
-   "source": "history",
-   "seasons": [
-    "M-1",
-    "M-6",
-    "M-7"
-   ],
-   "teams": 9
-  },
   "Golurk|": {
    "source": "history",
    "seasons": [
@@ -235,7 +226,7 @@
     "Charizard",
     "Baxcalibur"
    ],
-   "teams": 3
+   "teams": 4
   },
   "Gourgeist-Small|": {
    "source": "stand_in",
@@ -247,7 +238,7 @@
     "roles": 4,
     "field": 0
    },
-   "teams": 78
+   "teams": 80
   },
   "Gourgeist-Super|": {
    "source": "history",
@@ -343,12 +334,16 @@
    "teams": 10
   },
   "Lycanroc-Midnight|": {
-   "source": "partners",
-   "partners": [
-    "Meowscarada",
-    "Indeedee"
-   ],
-   "teams": 3
+   "source": "stand_in",
+   "species": "Tyranitar",
+   "hits": {
+    "types": 1,
+    "lean": 1,
+    "speed_band": 1,
+    "roles": 3,
+    "field": 0
+   },
+   "teams": 38
   },
   "Mabosstiff|": {
    "source": "history",
@@ -585,7 +580,7 @@
     "Basculegion",
     "Pawmot"
    ],
-   "teams": 3
+   "teams": 4
   },
   "Mega Golurk|": {
    "source": "history",
@@ -749,16 +744,12 @@
    "teams": 4
   },
   "Meowstic-F|": {
-   "source": "stand_in",
-   "species": "Indeedee",
-   "hits": {
-    "types": 1,
-    "lean": 1,
-    "speed_band": 1,
-    "roles": 2,
-    "field": 0
-   },
-   "teams": 15
+   "source": "partners",
+   "partners": [
+    "Meowscarada",
+    "Cinderace"
+   ],
+   "teams": 5
   },
   "Morpeko-Hangry|": {
    "source": "partners",
@@ -977,9 +968,9 @@
    "source": "partners",
    "partners": [
     "Golisopod",
-    "Basculegion"
+    "Zangoose"
    ],
-   "teams": 10
+   "teams": 6
   },
   "Squawkabilly|": {
    "source": "history",
@@ -1023,7 +1014,7 @@
    "source": "partners",
    "partners": [
     "Corviknight",
-    "Rillaboom"
+    "Slowking-Galar"
    ],
    "teams": 3
   },
@@ -1031,7 +1022,7 @@
    "source": "partners",
    "partners": [
     "Corviknight",
-    "Rillaboom"
+    "Slowking-Galar"
    ],
    "teams": 3
   },
@@ -1046,10 +1037,10 @@
   "Tauros-Paldea-Combat|": {
    "source": "partners",
    "partners": [
-    "Dragonite",
-    "Rillaboom"
+    "Cinderace",
+    "Gyarados"
    ],
-   "teams": 4
+   "teams": 3
   },
   "Thievul|": {
    "source": "partners",

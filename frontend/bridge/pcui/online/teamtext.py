@@ -28,32 +28,33 @@ import re
 _HEADER = re.compile(
     r"^\s*(?P<name>[^@@\s]+)\s*[@@]\s*(?P<item>[^(())\s]+)\s*"
     r"[((](?P<nature>[^(())]+)[))]\s*(?P<ability>\S+)\s*$")
-_STAT = re.compile(r"(HP|攻撃|攻击|防御|特攻|特防|素早さ|素早|速度|体力)\s*[::]\s*(\d+)")
-_STAT_LABEL = {"HP": "HP", "体力": "HP", "攻撃": "Atk", "攻击": "Atk", "防御": "Def",
-               "特攻": "SpA", "特防": "SpD", "素早さ": "Spe", "素早": "Spe", "速度": "Spe"}
+_STAT = re.compile(r"(HP|攻撃|攻击|攻擊|防御|防禦|特攻|特防|素早さ|素早|速度|体力|體力)\s*[:：]\s*(\d+)")
+_STAT_LABEL = {"HP": "HP", "体力": "HP", "體力": "HP", "攻撃": "Atk", "攻击": "Atk", "攻擊": "Atk",
+               "防御": "Def", "防禦": "Def", "特攻": "SpA", "特防": "SpD",
+               "素早さ": "Spe", "素早": "Spe", "速度": "Spe"}
 
 
 # -- markdown team tables (tier 2a) ----------------------------------------------------------
 
 # Header-cell aliases -> member field. Unknown columns (位置, 编号, #, …) are ignored.
 _MD_FIELDS = {
-    "species": {"宝可梦", "宝可梦名称", "成员", "名称", "pokemon", "member", "species",
-                "ポケモン", "名前"},
+    "species": {"宝可梦", "寶可夢", "宝可梦名称", "寶可夢名稱", "成员", "成員", "名称", "名稱",
+                "pokemon", "member", "species", "ポケモン", "名前"},
     "item": {"道具", "持有物", "item", "items", "持ち物", "もちもの", "アイテム"},
     "ability": {"特性", "ability", "とくせい"},
     "nature": {"性格", "nature", "せいかく"},
-    "moves": {"招式", "技能", "moves", "move", "わざ", "技", "技构成"},
-    "sp": {"能力点", "sp", "evs", "ev", "努力值", "配点", "能力值", "sp分配", "努力値"},
+    "moves": {"招式", "技能", "moves", "move", "わざ", "技", "技构成", "技構成"},
+    "sp": {"能力点", "能力點", "sp", "evs", "ev", "努力值", "配点", "配點", "能力值", "sp分配", "努力値"},
 }
 # SP tokens: `H32 / A0 / …` (HABCDS letters), `HP30 SpA22 Spe14`, `攻击32 速度32`, with an
 # optional colon. Longest labels first so `HP30` never reads as H + P30.
 _SP_TOKEN = re.compile(
     r"(HP|SpA|SpD|Spe|Atk|Def|hp|spa|spd|spe|atk|def"
-    r"|攻击|防御|特攻|特防|速度|体力|[HABCDS])\s*[:：]?\s*(\d+)")
+    r"|攻击|攻擊|防御|防禦|特攻|特防|速度|体力|體力|[HABCDS])\s*[:：]?\s*(\d+)")
 _SP_LABEL = {"hp": "HP", "atk": "Atk", "def": "Def", "spa": "SpA", "spd": "SpD",
-             "spe": "Spe", "体力": "HP", "攻击": "Atk", "防御": "Def", "特攻": "SpA",
-             "特防": "SpD", "速度": "Spe", "H": "HP", "A": "Atk", "B": "Def", "C": "SpA",
-             "D": "SpD", "S": "Spe"}
+             "spe": "Spe", "体力": "HP", "體力": "HP", "攻击": "Atk", "攻擊": "Atk",
+             "防御": "Def", "防禦": "Def", "特攻": "SpA", "特防": "SpD", "速度": "Spe",
+             "H": "HP", "A": "Atk", "B": "Def", "C": "SpA", "D": "SpD", "S": "Spe"}
 _MD_HEADING = re.compile(r"^#{1,6}\s*(.+?)\s*$")
 _MD_BULLET = re.compile(r"^(?:[-*+]|\d+[.、)])\s*(.+?)\s*$")
 _MOVE_SPLIT = re.compile(r"\s*[/／、,，;；]\s*")

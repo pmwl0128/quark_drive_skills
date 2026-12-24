@@ -548,8 +548,21 @@ function normalizeCombatantInput(input) {
     const converted = {};
     for (const [k, v] of Object.entries(rawEvs)) converted[k] = evToSp(v);
     out.sps = baseSps ? Object.assign({}, baseSps, converted) : converted;
+  } else if (out.sps && typeof out.sps === 'object') {
+    const rawSps = toShortStats(out.sps, true);
+    const vals = Object.values(rawSps);
+    // Automatic 252-system EV fallback when any passed sps stat exceeds Champions' 0..32 SP cap.
+    if (vals.some(v => typeof v === 'number' && v > 32)) {
+      const evSum = vals.reduce((a, b) => a + Number(b || 0), 0);
+      if (evSum > 510) throw new Error(`EV total ${evSum} exceeds 510`);
+      const converted = {};
+      for (const [k, v] of Object.entries(rawSps)) converted[k] = evToSp(v);
+      out.sps = baseSps ? Object.assign({}, baseSps, converted) : converted;
+    } else if (baseSps) {
+      out.sps = Object.assign({}, baseSps, rawSps);
+    }
   } else if (baseSps) {
-    out.sps = out.sps ? Object.assign({}, baseSps, toShortStats(out.sps, true)) : baseSps;
+    out.sps = baseSps;
   }
   if (!out.nature && presetNature) out.nature = presetNature;
   else if (!out.nature && baseSps) out.nature = 'Serious';
@@ -924,13 +937,20 @@ function calculate(input, ctx) {
   const lo = band[0], hi = band[1];
   let central, envLo, envHi;
   if (Array.isArray(rawDamage) && Array.isArray(rawDamage[0])) {
-    // Per-hit arrays: escalating moves (Triple Axel/Kick 20/40/60), Parental Bond, ability variance.
-    // The damage at k hits is the CUMULATIVE sum of the first k sub-arrays — so the envelope uses real
-    // partial sums (a linear ratio would be wrong for escalating BP; audit 2026-06-24).
+    // Per-hit arrays: escalating moves (Triple Axel/Kick 20/40/60), Parental Bond, ability variance
+    // (Multiscale, Shadow Shield, Resist/Kee/Maranga berries, Stamina, Weak Armor, Gooey).
+    // When `uniqueHits` (`m`) is smaller than `move.hits` or `hi` (e.g. Multiscale returns 2 arrays for a
+    // 3..5-hit move), remaining hits repeat `perHit[m - 1]`, matching ko_chance.js damageArrToDict().
     const perHit = rawDamage, n = perHit[0].length, m = perHit.length;
-    const partial = (k, i) => perHit.slice(0, k).reduce((s, h) => s + (h[i] || 0), 0);
-    central = Array.from({ length: n }, (_, i) => partial(m, i));
-    const loHits = Math.max(1, Math.min(lo, m)), hiHits = Math.min(hi, m);
+    const hitRow = idx => perHit[Math.min(idx, m - 1)];
+    const partial = (k, i) => {
+      let sum = 0;
+      for (let h = 0; h < k; h++) sum += (hitRow(h)[i] || 0);
+      return sum;
+    };
+    const centralHits = Math.max(1, move.hits || m);
+    central = Array.from({ length: n }, (_, i) => partial(centralHits, i));
+    const loHits = Math.max(1, lo), hiHits = Math.max(loHits, hi);
     envLo = Math.min(...Array.from({ length: n }, (_, i) => partial(loHits, i)));
     envHi = Math.max(...Array.from({ length: n }, (_, i) => partial(hiHits, i)));
   } else if (Array.isArray(rawDamage) && move.hits > 1) {
@@ -972,6 +992,11 @@ function calculate(input, ctx) {
   if (stateDoubleLabel) {
     description = description.replace(/ with custom modifiers$/, '') + stateDoubleLabel;
   }
+  const perHitRolls = (move.category !== 'Status' && (move.hits || 1) > 1 && Array.isArray(rawDamage) && rawDamage.length)
+    ? (Array.isArray(rawDamage[0])
+        ? Array.from({ length: move.hits }, (_, h) => rawDamage[Math.min(h, rawDamage.length - 1)].slice())
+        : Array.from({ length: move.hits }, () => rawDamage.slice()))
+    : null;
   return {
     description,
     damage,
@@ -985,6 +1010,7 @@ function calculate(input, ctx) {
     ...(attacker.curHP < attacker.maxHP ? { attackerCurHP: attacker.curHP, attackerMaxHP: attacker.maxHP } : {}),
     hits: move.hits,                          // central hit count the headline band reflects
     hits_range: band,                         // [lo,hi] realistic hit-count band
+    ...(perHitRolls ? { per_hit_rolls: perHitRolls } : {}),
     // TRUE damage envelope over hits_range (real per-hit damage, not a ratio): floor = fewest hits x
     // worst roll, ceiling = most hits x best roll. Consumers widen KO over this instead of rebuilding it.
     min_env: damage.length ? envLo : null,

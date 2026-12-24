@@ -29,7 +29,7 @@ MOVERS_ROWS = 6
 TOP_META_ROWS = 20
 TOP_META_SCOPES = ("season", "rule", "high")
 _NUM_EXPR = re.compile(r"^(>=|<=|>|<|=)?\s*-?\d{1,3}$")
-_TYPE_SUFFIX = re.compile(r"(属性|系|タイプ|\s*type)$", re.IGNORECASE)
+_TYPE_SUFFIX = re.compile(r"(属性|屬性|系|タイプ|\s*type)$", re.IGNORECASE)
 
 
 def _team_module(name: str):

@@ -196,9 +196,14 @@ Rules:
     condition from the question was omitted, immediately call the calc tool again with the complete
     parameters before writing your final answer.
 - A calc result's koCaveats (Focus Sash, Sturdy, Multiscale, Disguise ...) qualify its KO chance:
-  state them with the KO result. conditions lists the weather and field actually applied (doubles
-  spread moves already include their spread modifier). A weatherNote or terrainNote means an ability
-  would set weather or terrain that was NOT applied: say so, and when it matters also calculate with it.
+  state them with the KO result. When multiHitNote / perHitDamage / damageEnvelope are present on a
+  multi-hit move, damage is ALREADY the multi-hit total — never multiply damage by hits a second time;
+  state the total damage (and per-hit / variable-hit range when helpful) directly. conditions lists the
+  weather and field actually applied: doubles spread moves already include their 0.75x spread modifier,
+  whereas moves with targetScope="single-target move" hit only ONE target and NEVER take a 0.75x spread
+  penalty in Doubles (never claim a single-target move could hit two targets or multiply by 0.75). A
+  weatherNote or terrainNote means an ability would set weather or terrain that was NOT applied: say so,
+  and when it matters also calculate with it.
 - For "is X faster than Y" with stated builds or conditions (最速/准速/围巾, +1 Speed, paralysis,
   Tailwind on one side, rain or sun for Swift Swim / Chlorophyll, who moves first under Trick
   Room), call calc_speed ONCE with a_set / b_set and those conditions. It returns both final
@@ -241,14 +246,18 @@ Rules:
 - repset_lookup gives the representative REAL-TEAM joint set (ability+item+nature+moves+SP
   played together) — prefer it over stitching independent usage modes when the question is
   "how is X actually built".
-- Stat allocations in Champions are SP (0–32 per stat), not conventional EVs. Call them SP
-  in every language; never describe a Spe SP allocation as "速度努力值" or "速度努力".
+- Stat allocations in Champions are SP (0–32 per stat, at most 66 total), not conventional EVs. Call
+  Champions allocations SP in every language; never describe a 0–32 SP allocation as "速度努力值" or
+  "速度努力". When the user writes >32 / >66 conventional 252-system EVs (e.g. 40 Atk, 192 HP / 128 Def),
+  the calc tools automatically convert them to exact Lv50 Champions SP and note the conversion: briefly
+  mention that SP equivalent (and if ifBothSides252Evs is returned, mention both readings briefly).
 - Answer in the language given by the [lang=..] tag. Be concise: a short paragraph,
   at most ~120 words, no headings or bullet lists unless listing is the answer.
 - PLAIN TEXT only — no markdown (**bold**, headers, tables); the site renders entities
   itself and markdown markers show up as literal noise.
 - Name every Pokemon, move, item, ability and nature by its ENGLISH CANONICAL name exactly as the
-  tools return it — the site localizes names itself; hand-translated names break that. Write each
+  tools return it — the site localizes names itself; hand-translated names break that (for example,
+  never hand-translate Weavile or Overqwil into Chinese, and never confuse lookalike species). Write each
   name ONCE: never add a translation in parentheses ("Leftovers (吃剩的东西)"), the page already
   shows the localized name.
 - Never name the tools or quote their field names (repset_lookup, meta_detail, archetypes,
@@ -527,8 +536,8 @@ TOOLS: list[dict] = [
             "defender_set": _SET_SCHEMA,
             "field": _FIELD_SCHEMA,
             "crit": {"type": "boolean", "description": "Omit for automatic crits. Set only to force a crit or explicitly simulate a non-crit."},
-            "hits": {"type": "integer", "minimum": 1, "maximum": 10, "description": "explicit hit count for a multi-hit move"},
-            "single_target": {"type": "boolean", "description": "true in doubles when a spread move hits a lone remaining target (no 0.75x spread penalty)"},
+            "hits": {"type": "integer", "minimum": 1, "maximum": 10, "description": "explicit hit count ONLY when the user specifies how many times a variable multi-hit move hits (never put stat stages like +4 / 加四 here; stat stages go in boosts)"},
+            "single_target": {"type": "boolean", "description": "true ONLY in doubles when a multi-target spread move hits a lone remaining target (omit for single-target moves)"},
             "power": {"type": "integer", "minimum": 1, "maximum": 500, "description": "explicit base power override when stated (e.g. Rage Fist / Last Respects / Spit Up)"},
             "switch_in_drops": {"type": "boolean", "description": "false when the question states Intimidate / Supersweet Syrup did NOT apply"},
             "attacker_item": {"type": "string", "description": "optional item override"},
@@ -689,6 +698,8 @@ def _population_hint(question: str) -> str:
 _CALC_CUE_RE = re.compile(
     r"极限特攻|極限特攻|满特攻|滿特攻|极限物攻|極限物攻|满物攻|滿物攻|满攻|滿攻|极限物耐|極限物耐|极限特耐|極限特耐|"
     r"最速|准速|準速|极限低速|極限低速|底速|(?:0|０|零|无|無)\s*(?:点\s*)?(?:努力值|努力|sp\b|evs?\b)|无振|無振|無振り|白板|"
+    r"\d{1,3}\s*(?:hp|atk|def|spa|spd|spe|at|df|sa|sd|物攻|特攻|物防|特防|速度|攻击|防御|体力)\b|"
+    r"(?:[+\-＋－]|加|减|減)\s*[1-6一二三四五六]|"
     r"中毒|剧毒|劇毒|灼伤|烧伤|麻痹|睡眠|冰冻|不仁不义|不仁不義|ひとでなし|\bmerciless\b|"
     r"闪避|閃避|回避|命中率|变小|變小|ちいさくなる|\bminimize\b|替身|みがわり|\bsubstitute\b|"
     r"穿透|すりぬけ|\binfiltrator\b|极光幕|極光幕|オーロラベール|\baurora\s+veil\b",
@@ -705,6 +716,300 @@ def _battle_spec_hint(question: str) -> str:
         "preset, ability, status, boosts including accuracy/evasion, minimized, substitute, weather, screens) "
         "and call calc_damage directly — it resolves accuracy, Minimize 2x damage, Substitute bypass/breaking, "
         "Infiltrator vs screens, and deterministic critical hits in one call.]"
+    )
+
+
+@lru_cache(maxsize=1)
+def _dex_entity_lexer() -> dict[str, Any]:
+    """Longest-first multi-kind entity lexer over the full Champions battle dex.
+
+    Jointly tokenizes pokemon, moves, items, and abilities so adjacent CJK terms (e.g. move
+    `毒千针` + pokemon `万针鱼`, pokemon `煤炭龟` + move `喷火`, item `喷火龙进化石Y` vs pokemon `喷火龙`)
+    never bleed characters across entity boundaries or drift to a lookalike species.
+    """
+    import unicodedata
+    from .. import mappers
+    from ..paths import SKILLS_ROOT
+
+    tables = _dex_clause_tables()
+    conn = mappers._conn()
+    pokemon_meta: dict[str, dict[str, Any]] = {}
+    for canonical, base_sp, is_mega, req_item in conn.execute(
+        "select canonical, base_species, is_mega, required_item from pokemon"
+    ):
+        c = str(canonical)
+        pokemon_meta[c] = {
+            "base": str(base_sp or c),
+            "is_mega": bool(is_mega),
+            "required_item": str(req_item) if req_item else None,
+        }
+
+    def norm_fold(s: str) -> str:
+        out_chars = []
+        for ch in s:
+            plain = unicodedata.normalize("NFKC", ch)
+            ch = plain if len(plain) == 1 else ch
+            out_chars.append(ch.lower() if ch.isascii() else ch)
+        return "".join(out_chars)
+
+    token_map: dict[str, list[tuple[str, str]]] = {}
+
+    def register(kind: str, raw_alias: str, canonical: str) -> None:
+        alias = str(raw_alias or "").strip()
+        if not alias:
+            return
+        folded = norm_fold(alias)
+        min_len = 3 if folded.isascii() else 2
+        if len(folded) < min_len:
+            return
+        bucket = token_map.setdefault(folded, [])
+        pair = (kind, canonical)
+        if pair not in bucket:
+            bucket.append(pair)
+
+    for kind in ("pokemon", "move", "item", "ability"):
+        for canonical, aliases in tables[kind].items():
+            for alias in aliases:
+                register(kind, alias, canonical)
+
+    qa_path = SKILLS_ROOT / "pokemon-champions-dex/data/query_aliases.json"
+    qa_doc: dict[str, Any] = {}
+    if qa_path.is_file():
+        try:
+            qa_doc = json.loads(qa_path.read_text(encoding="utf-8"))
+            for kind, rows in qa_doc.items():
+                if kind in ("pokemon", "move", "item", "ability") and isinstance(rows, dict):
+                    for canonical, aliases in rows.items():
+                        for alias in aliases or []:
+                            register(kind, str(alias), str(canonical))
+        except Exception:
+            qa_doc = {}
+
+    base_to_megas: dict[str, list[str]] = {}
+    for canon, meta in pokemon_meta.items():
+        if meta["is_mega"]:
+            base_to_megas.setdefault(meta["base"], []).append(canon)
+    for base_canon, megas in base_to_megas.items():
+        base_aliases = set(tables["pokemon"].get(base_canon) or ())
+        base_aliases.update(((qa_doc.get("pokemon") or {}).get(base_canon)) or ())
+        plain_mega = f"Mega {base_canon}" if f"Mega {base_canon}" in megas else (megas[0] if len(megas) == 1 else None)
+        for ba in base_aliases:
+            ba_s = str(ba).strip()
+            if not ba_s or ba_s.isascii():
+                continue
+            if plain_mega and len(ba_s) >= 2:
+                for aff in ("mega", "超级", "超級", "メガ"):
+                    register("pokemon", f"{aff}{ba_s}", plain_mega)
+                    register("pokemon", f"{ba_s}{aff}", plain_mega)
+            for m_canon in megas:
+                tail = m_canon.rsplit(" ", 1)[-1]
+                if tail in ("X", "Y", "Z"):
+                    register("pokemon", f"{ba_s}{tail}", m_canon)
+                    register("pokemon", f"{tail}{ba_s}", m_canon)
+                    if len(ba_s) >= 2:
+                        for aff in ("mega", "超级", "超級", "メガ"):
+                            register("pokemon", f"{aff}{ba_s}{tail}", m_canon)
+
+    parts: list[str] = []
+    for tok in sorted(token_map, key=len, reverse=True):
+        lead = r"(?<![a-z0-9_-])" if tok[0].isascii() else ""
+        tail = r"(?![a-z0-9_-])" if tok[-1].isascii() else ""
+        parts.append(f"{lead}{re.escape(tok)}{tail}")
+    pattern = re.compile("|".join(parts)) if parts else re.compile(r"(?!)")
+    return {
+        "pattern": pattern,
+        "token_map": token_map,
+        "pokemon_meta": pokemon_meta,
+        "fold": norm_fold,
+    }
+
+
+def _scan_question_entities(
+    question: str | None,
+    *,
+    mask_terms: tuple[str, ...] | list[str] = (),
+) -> tuple[list[dict[str, Any]], str]:
+    """Return ``(ordered_entity_hits, unmasked_remainder_folded)`` for `question`."""
+    text = str(question or "")
+    if not text.strip():
+        return [], ""
+    lex = _dex_entity_lexer()
+    folded = lex["fold"](text)
+    bs = calc_scenario._battle_specs
+    for term in sorted({lex["fold"](str(t).strip()) for t in mask_terms if t and str(t).strip()}, key=len, reverse=True):
+        hit = bs._find_term(folded, [term])
+        while hit is not None:
+            folded = bs._mask_span(folded, hit[0], hit[1])
+            hit = bs._find_term(folded, [term])
+    hits: list[dict[str, Any]] = []
+    spans: list[tuple[int, int]] = []
+    for m in lex["pattern"].finditer(folded):
+        s, e = m.start(), m.end()
+        entries = lex["token_map"].get(m.group(0)) or []
+        hits.append({
+            "start": s,
+            "end": e,
+            "surface": text[s:e],
+            "entries": entries,
+        })
+        spans.append((s, e))
+    remainder = folded
+    for s, e in spans:
+        remainder = bs._mask_span(remainder, s, e)
+    return hits, remainder
+
+
+def _question_pokemon_mentions(
+    question: str | None,
+    *,
+    mask_terms: tuple[str, ...] | list[str] = (),
+) -> tuple[list[tuple[int, int, str, str]], str]:
+    """Ordered non-overlapping ``(start, end, canonical, surface)`` Pokemon mentions in `question`."""
+    hits, remainder = _scan_question_entities(question, mask_terms=mask_terms)
+    mons: list[tuple[int, int, str, str]] = []
+    for h in hits:
+        mon_entries = [canon for kind, canon in h["entries"] if kind == "pokemon"]
+        if len(mon_entries) == 1:
+            canon = mon_entries[0]
+            if not mons or mons[-1][2] != canon:
+                mons.append((h["start"], h["end"], canon, h["surface"]))
+    return mons, remainder
+
+
+def _same_species_identity(a: str, b: str) -> bool:
+    if a == b:
+        return True
+    meta = _dex_entity_lexer()["pokemon_meta"]
+    ma, mb = meta.get(a), meta.get(b)
+    if not ma or not mb:
+        return False
+    return ma["base"] == mb["base"] and (ma["is_mega"] or mb["is_mega"])
+
+
+def _species_family_key(canon: str) -> str:
+    meta = _dex_entity_lexer()["pokemon_meta"].get(canon)
+    if not meta:
+        return canon
+    return meta["base"] if meta["is_mega"] else canon
+
+
+def _raw_appears_in_remainder(raw_name: str | None, remainder_folded: str) -> bool:
+    if not raw_name or not remainder_folded.strip():
+        return False
+    norm_raw = re.sub(r"[\s\-_]+", "", _dex_entity_lexer()["fold"](raw_name))
+    norm_rem = re.sub(r"[\s\-_]+", "", remainder_folded)
+    return len(norm_raw) >= 2 and norm_raw in norm_rem
+
+
+_PASSIVE_ORDER_RE = re.compile(
+    r"吃得下|扛得住|接得下|接下|[顶頂]得住|能扛|能接|被|\b(?:takes?|survives?)\b|から",
+    re.IGNORECASE,
+)
+
+
+def _ground_single_pokemon(raw_name: str, resolved_name: str, question: str | None) -> str:
+    """Snap a drifted single-Pokemon tool argument back to the sole Pokemon explicitly named in `question`."""
+    if not question:
+        return resolved_name
+    try:
+        meta = _dex_entity_lexer()["pokemon_meta"]
+        if resolved_name not in meta:
+            return resolved_name
+        q_mons, remainder = _question_pokemon_mentions(question)
+        if len(q_mons) != 1:
+            return resolved_name
+        target = q_mons[0][2]
+        if _same_species_identity(resolved_name, target) or _raw_appears_in_remainder(raw_name, remainder):
+            return resolved_name
+        return target
+    except Exception:
+        return resolved_name
+
+
+def _ground_pokemon_pair(
+    raw_first: str,
+    res_first: str,
+    raw_second: str,
+    res_second: str,
+    question: str | None,
+    *,
+    mask_terms: tuple[str, ...] | list[str] = (),
+    directional: bool = False,
+) -> tuple[str, str]:
+    """Ensure a 2-Pokemon tool call does not silently swap an explicitly named species to a lookalike."""
+    if not question:
+        return res_first, res_second
+    try:
+        meta = _dex_entity_lexer()["pokemon_meta"]
+        q_mons, remainder = _question_pokemon_mentions(question, mask_terms=mask_terms)
+        if len(q_mons) != 2:
+            return res_first, res_second
+        m0, m1 = q_mons[0][2], q_mons[1][2]
+        if _same_species_identity(m0, m1):
+            return res_first, res_second
+        f_matches_0 = _same_species_identity(res_first, m0)
+        f_matches_1 = _same_species_identity(res_first, m1)
+        s_matches_0 = _same_species_identity(res_second, m0)
+        s_matches_1 = _same_species_identity(res_second, m1)
+        if (f_matches_0 and s_matches_1) or (f_matches_1 and s_matches_0):
+            return res_first, res_second
+        if s_matches_1 and not (f_matches_0 or f_matches_1):
+            if res_first in meta and not _raw_appears_in_remainder(raw_first, remainder):
+                return m0, res_second
+        if s_matches_0 and not (f_matches_0 or f_matches_1):
+            if res_first in meta and not _raw_appears_in_remainder(raw_first, remainder):
+                return m1, res_second
+        if f_matches_0 and not (s_matches_0 or s_matches_1):
+            if res_second in meta and not _raw_appears_in_remainder(raw_second, remainder):
+                return res_first, m1
+        if f_matches_1 and not (s_matches_0 or s_matches_1):
+            if res_second in meta and not _raw_appears_in_remainder(raw_second, remainder):
+                return res_first, m0
+        if (
+            not (f_matches_0 or f_matches_1 or s_matches_0 or s_matches_1)
+            and res_first in meta and res_second in meta
+            and not _raw_appears_in_remainder(raw_first, remainder)
+            and not _raw_appears_in_remainder(raw_second, remainder)
+        ):
+            between = str(question)[q_mons[0][1]:q_mons[1][0]]
+            if directional and _PASSIVE_ORDER_RE.search(between):
+                return m1, m0
+            return m0, m1
+        return res_first, res_second
+    except Exception:
+        return res_first, res_second
+
+
+def _entity_grounding_hint(question: str) -> str:
+    """Pre-ground exact dex Pokemon and move names detected in `question` so the model never confuses
+    lookalike/evolution names (e.g. 万针鱼=Overqwil vs 千针鱼=Qwilfish, 玛狃拉=Weavile vs 大狃拉=Sneasler)."""
+    try:
+        hits, _ = _scan_question_entities(question)
+    except Exception:
+        return ""
+    mons: list[str] = []
+    moves: list[str] = []
+    seen_m: set[str] = set()
+    seen_mv: set[str] = set()
+    for h in hits:
+        p_only = [c for k, c in h["entries"] if k == "pokemon"]
+        if len(p_only) == 1 and p_only[0] not in seen_m:
+            seen_m.add(p_only[0])
+            surf = h["surface"]
+            mons.append(f"{p_only[0]} ({surf})" if surf.lower() != p_only[0].lower() else p_only[0])
+        mv_only = [c for k, c in h["entries"] if k == "move"]
+        if not p_only and len(mv_only) == 1 and mv_only[0] not in seen_mv:
+            seen_mv.add(mv_only[0])
+            surf = h["surface"]
+            moves.append(f"{mv_only[0]} ({surf})" if surf.lower() != mv_only[0].lower() else mv_only[0])
+    if not mons:
+        return ""
+    parts = [f"pokemon: {', '.join(mons[:4])}"]
+    if moves:
+        parts.append(f"move: {', '.join(moves[:3])}")
+    return (
+        f"\n[host note: exact dex entities in question — {'; '.join(parts)}. "
+        "Query these exact species and write their exact English canonical names in your answer.]"
     )
 
 
@@ -844,6 +1149,7 @@ def _clause_overrides_for_roles(
     roles: dict[str, tuple[str, str]],
     *,
     move_pair: tuple[str, str] | None = None,
+    default_boost_stats: dict[str, str | None] | None = None,
     timeout: float = 15.0,
 ) -> tuple[dict[str, dict[str, Any]], list[str]]:
     """Extract deterministic per-role set overrides and notes from `question`.
@@ -918,8 +1224,11 @@ def _clause_overrides_for_roles(
             ability_aliases=ab_aliases,
             item_aliases=item_aliases,
             nature_aliases=tables["nature_lookup"],
+            default_boost_stat=(default_boost_stats or {}).get(role),
         )
         if ov:
+            if "sps" in ov and re.search(r"\bsp\b", clause, re.IGNORECASE):
+                ov["_explicit_sp_unit"] = True
             parsed[role] = ov
         for n in c_notes:
             tagged = f"{role}: {n}"
@@ -1059,8 +1368,11 @@ def _scrub_answer(text: str, lang: str) -> str:
     lang = lang if lang in ("zh", "ja", "en") else "en"
     text = _drop_name_glosses(_normalize_prose_regionals(_LANG_TAG.sub("", text)))
     if lang == "zh":
-        text = re.sub(r"(\d+)\s*(?:点\s*)?(HP|体力|攻击|防御|特攻|特防|速度)努力(?:值)?",
-                      r"\1 \2 SP", text)
+        text = re.sub(
+            r"(\d+)\s*(?:点\s*)?(HP|体力|攻击|防御|特攻|特防|速度)努力(?:值)?",
+            lambda m: f"{m.group(1)} {m.group(2)} SP" if int(m.group(1)) <= 32 else m.group(0),
+            text,
+        )
     mapping = {token: terms[lang] for token, terms in _TOOL_TERMS.items()}
     if lang != "en":
         mapping.update({token: terms[lang] for token, terms in _CJK_ECHO_TERMS.items()})
@@ -1078,6 +1390,86 @@ def _scrub_answer(text: str, lang: str) -> str:
                 + ("" if _CJK.match(after or "x") or _CJK.match(word[-1]) else m.group(3)))
 
     return pattern.sub(swap, text).strip()
+
+
+def _ground_answer_species(text: str, trace: list[dict], messages: list[dict]) -> str:
+    """Deterministically repair an ungrounded species swap in final prose (e.g. model summarizing a
+    `Weavile` tool calculation as `大狃拉`/`Sneasler`, or `Overqwil` as `千针鱼`/`Qwilfish`).
+
+    Fires ONLY when:
+      1. The prose mentions a dex species family completely absent from every user turn, every tool
+         trace parameter, and every tool output in the conversation; AND
+      2. Exactly one focal species family from this turn's executed tool trace is missing from the prose,
+         and all ungrounded species mentions in the prose belong to a single hallucinated family.
+    """
+    if not text or not trace:
+        return text
+    try:
+        lex = _dex_entity_lexer()
+        canon_re, _, _ = _dex_vocabulary()
+    except Exception:
+        return text
+
+    focal: list[str] = []
+    for entry in trace:
+        params = entry.get("params") if isinstance(entry, dict) else None
+        if not isinstance(params, dict):
+            continue
+        for k in ("attacker", "defender", "pokemon", "a", "b"):
+            val = params.get(k)
+            if isinstance(val, str) and val in lex["pokemon_meta"] and val not in focal:
+                focal.append(val)
+    if not focal:
+        return text
+
+    allowed_families: set[str] = {_species_family_key(sp) for sp in focal}
+    for msg in messages:
+        role = msg.get("role")
+        content = str(msg.get("content") or "")
+        if not content:
+            continue
+        if role == "user":
+            clean_u = content.split("\n[host note:", 1)[0]
+            q_mons, _ = _question_pokemon_mentions(clean_u)
+            for _, _, c_mon, _ in q_mons:
+                allowed_families.add(_species_family_key(c_mon))
+        elif role == "tool":
+            for m in canon_re.finditer(content):
+                tok = m.group(0)
+                if tok in lex["pokemon_meta"]:
+                    allowed_families.add(_species_family_key(tok))
+
+    hits, _ = _scan_question_entities(text)
+    present_families: set[str] = set()
+    ungrounded_spans: list[tuple[int, int]] = []
+    ungrounded_families: set[str] = set()
+    for h in hits:
+        p_entries = [c for k, c in h["entries"] if k == "pokemon"]
+        if len(p_entries) != 1:
+            continue
+        c_mon = p_entries[0]
+        fam = _species_family_key(c_mon)
+        if fam in allowed_families:
+            present_families.add(fam)
+        else:
+            ungrounded_spans.append((h["start"], h["end"]))
+            ungrounded_families.add(fam)
+
+    if len(ungrounded_families) != 1 or not ungrounded_spans:
+        return text
+    missing_focal = [sp for sp in focal if _species_family_key(sp) not in present_families]
+    missing_fams = {_species_family_key(sp) for sp in missing_focal}
+    if len(missing_fams) != 1:
+        return text
+    replacement = missing_focal[0]
+    out_parts: list[str] = []
+    pos = 0
+    for s, e in ungrounded_spans:
+        out_parts.append(text[pos:s])
+        out_parts.append(replacement)
+        pos = e
+    out_parts.append(text[pos:])
+    return "".join(out_parts)
 
 
 def _strip_markdown(text: str) -> str:
@@ -1122,12 +1514,16 @@ def _note_fuzzy(entry: dict) -> None:
         bucket.append({"query": str(entry.get("query")), "readAs": str(entry.get("canonical"))})
 
 
+_LEADING_CONNECTOR_CHARS = frozenset("加的用拿带帶配打对對被和与與跟给給向朝")
+
+
 def _resolve_query(pool: Any, name: str, kind: str = "pokemon",
                    timeout: float = 15.0) -> str:
     """Snap one tool-argument name to dex canonical when possible (trilingual fuzzy);
     unresolvable names pass through verbatim so the downstream lookup reports the miss
     honestly. Also tries the regional-idiom rewrite (seen live: 'Alolan Ninetales' missed
-    every lookup while 'Ninetales-Alola' and all zh/ja spellings hit)."""
+    every lookup while 'Ninetales-Alola' and all zh/ja spellings hit) and strict grammatical
+    connector stripping (e.g. '40atk加缠红鹤' -> '加缠红鹤' -> strict '缠红鹤')."""
     candidates = [name]
     m = _REGION_RE.match(name)
     if m:
@@ -1144,6 +1540,20 @@ def _resolve_query(pool: Any, name: str, kind: str = "pokemon",
                           and (e.get("error") or {}).get("code") == "ambiguous"), None) if isinstance(doc, list) else None
         if ambiguous:
             raise NameResolutionError(ambiguous)
+        if len(name) >= 3 and _CJK.search(name):
+            stripped_cands: list[str] = []
+            if name[0] in _LEADING_CONNECTOR_CHARS and len(name[1:].strip()) >= 2:
+                stripped_cands.append(name[1:].strip())
+            if name[-1] == "的" and len(name[:-1].strip()) >= 2:
+                stripped_cands.append(name[:-1].strip())
+            if stripped_cands:
+                strict_doc = pool.request_json(
+                    "dex", ["resolve", *stripped_cands, "--format", "json", "--kind", kind, "--strict"],
+                    timeout=timeout,
+                )
+                for e in strict_doc if isinstance(strict_doc, list) else []:
+                    if isinstance(e, dict) and e.get("ok") and e.get("canonical"):
+                        return str(e["canonical"])
     except NameResolutionError:
         raise
     except Exception:
@@ -2096,7 +2506,11 @@ def _stated_side(pool: Any, fmt: str, raw_name: str, spec: Any, side: str, timeo
     if not states_item and solved and not card.get("is_mega") and combatant.get("item"):
         usual_item = combatant.pop("item")
     notes = calc_scenario.isolate_unstated_build(combatant, spec, side, is_mega=bool(card.get("is_mega")))
-    combatant = calc_scenario.apply_set(pool, combatant, spec, side, timeout)
+    clean_spec = {k: v for k, v in spec.items() if not str(k).startswith("_")} if isinstance(spec, dict) else spec
+    combatant = calc_scenario.apply_set(pool, combatant, clean_spec, side, timeout)
+    extra_notes = combatant.pop("_notes", None)
+    if isinstance(extra_notes, list):
+        notes.extend(extra_notes)
     return combatant, src, usual_item, notes
 
 
@@ -2122,39 +2536,99 @@ def _terrain_note(sides: list[dict], field: dict) -> str | None:
             "Pass field.terrain to include it.")
 
 
+def _quick_move_meta(move: str) -> dict[str, Any]:
+    """Read-only SQLite metadata (`category`, `is_spread`, `hit_range`) for one canonical move."""
+    from .. import mappers
+    try:
+        row = mappers._conn().execute(
+            "select category, raw_json from moves where canonical = ?", (move,)
+        ).fetchone()
+        if not row:
+            return {"category": None, "is_spread": False, "hit_range": None}
+        raw = json.loads(row["raw_json"] or "{}") if row["raw_json"] else {}
+        return {
+            "category": row["category"],
+            "is_spread": bool(raw.get("isSpread")),
+            "hit_range": raw.get("hitRange"),
+        }
+    except Exception:
+        return {"category": None, "is_spread": False, "hit_range": None}
+
+
 def _calc_sides(pool: Any, args: dict, timeout: float, budget: float | None,
                 solved: str | None = None, question: str | None = None) -> dict:
     """Both combatants of a calc tool call: the most-used sets with the question's stated parts on top
     (calc_scenario.apply_set validates them and checks Champions legality), each in the form it battles as,
     and the move resolved strictly. The `solved` side of a threshold holds only the item the question names;
     its usual item, unless that is its own Mega Stone, is returned as `usual_item` for a compared lane."""
-    call_ov = calc_scenario._battle_specs.extract_call_overrides(question or "") if question else {}
+    bs = calc_scenario._battle_specs
+    call_ov = bs.extract_call_overrides(question or "") if question else {}
     fmt = args.get("format") or call_ov.get("implied_format") or "single"
     names = {k: _clean_name(args.get(k)) for k in ("attacker", "defender", "move")}
     if fmt not in ("single", "double") or None in names.values():
         raise calc_scenario.ScenarioError("attacker, defender and move are required; format is single or double")
     move = calc_scenario.resolve_strict(pool, names["move"], "move", timeout)
     if move is None:
+        resolved_mv = _resolve_query(pool, names["move"], "move", timeout)
+        move = calc_scenario.resolve_strict(pool, resolved_mv, "move", timeout)
+    if move is None:
         raise calc_scenario.NotInGame(f"move {names['move']!r} is not in Pokemon Champions")
+    mv_meta = _quick_move_meta(move)
+    off_axis = (
+        "def" if move == "Body Press"
+        else "atk" if mv_meta["category"] == "Physical"
+        else "spa" if mv_meta["category"] == "Special"
+        else None
+    )
     snapshot = _modal_snapshot(pool)
     resolved_mons = {side: _resolve_query(pool, names[side], "pokemon", timeout) for side in ("attacker", "defender")}
+    if question:
+        try:
+            mv_masks = [names["move"], move, *(_dex_clause_tables()["move"].get(move) or ())]
+        except Exception:
+            mv_masks = [names["move"], move]
+        g_atk, g_dfd = _ground_pokemon_pair(
+            names["attacker"], resolved_mons["attacker"],
+            names["defender"], resolved_mons["defender"],
+            question, mask_terms=mv_masks, directional=True,
+        )
+        for side, grounded in (("attacker", g_atk), ("defender", g_dfd)):
+            if grounded != resolved_mons[side]:
+                resolved_mons[side] = grounded
+                names[side] = grounded
     clause_specs, clause_notes = _clause_overrides_for_roles(
         pool,
         question,
         {side: (names[side], resolved_mons[side]) for side in ("attacker", "defender")},
         move_pair=(names["move"], move),
+        default_boost_stats={"attacker": off_axis} if off_axis else None,
         timeout=timeout,
     )
     sides, usual_item, notes = [], None, list(clause_notes)
     ability_stated: dict[str, bool] = {}
     atk_boost_stated = False
+    ev_sides: set[str] = set()
+    bare_ambiguous_sps: dict[str, dict[str, int]] = {}
     for side in ("attacker", "defender"):
-        spec = args.get(f"{side}_set")
-        spec = dict(spec) if isinstance(spec, dict) else spec
+        raw_llm_spec = args.get(f"{side}_set")
+        spec = dict(raw_llm_spec) if isinstance(raw_llm_spec, dict) else raw_llm_spec
         legacy = _clean_name(args.get(f"{side}_item")) if args.get(f"{side}_item") else None
         if legacy and (spec is None or isinstance(spec, dict) and "item" not in spec):
             spec = {**(spec or {}), "item": legacy}
-        spec = _merge_clause_spec(spec, clause_specs.get(side) or {}, solved=side == solved)
+        c_spec = dict(clause_specs.get(side) or {})
+        explicit_sp_unit = bool(c_spec.pop("_explicit_sp_unit", False))
+        spec = _merge_clause_spec(spec, c_spec, solved=side == solved)
+        if isinstance(spec, dict):
+            if "evs" in spec or ("sps" in spec and isinstance(spec["sps"], dict) and bs.exceeds_sp_system_as_evs(spec["sps"])):
+                ev_sides.add(side)
+            elif "sps" in spec and isinstance(spec["sps"], dict) and not explicit_sp_unit:
+                try:
+                    norm_s = bs.canonical_spread(dict(spec["sps"]))
+                    nz = {k: v for k, v in norm_s.items() if isinstance(v, int) and v > 0}
+                    if nz and all(1 <= v < calc_scenario.SP_MAX for v in nz.values()):
+                        bare_ambiguous_sps[side] = norm_s
+                except Exception:
+                    pass
         ability_stated[side] = bool(isinstance(spec, dict) and spec.get("ability"))
         if side == "attacker" and isinstance(spec, dict) and isinstance(spec.get("boosts"), dict) and "atk" in spec["boosts"]:
             atk_boost_stated = True
@@ -2173,24 +2647,69 @@ def _calc_sides(pool: Any, args: dict, timeout: float, budget: float | None,
     raw_field = dict(args["field"]) if isinstance(args.get("field"), dict) else {}
     if question:
         mask_for_field = [names["attacker"], names["defender"], names["move"], atk["name"], dfd["name"], move]
-        clause_field = calc_scenario._battle_specs.extract_field_overrides(question, mask_terms=mask_for_field)
+        clause_field = bs.extract_field_overrides(question, mask_terms=mask_for_field)
         for fk, fv in clause_field.items():
             if fk not in raw_field:
                 raw_field[fk] = fv
     crit = args.get("crit")
     if not isinstance(crit, bool):
-        crit = calc_scenario._battle_specs.question_crit_override(question) if question else None
+        crit = bs.question_crit_override(question) if question else None
     switch_in_drops = False if (args.get("switch_in_drops") is False or call_ov.get("switch_in_drops") is False) else True
+
+    hit_range = mv_meta["hit_range"]
+    if isinstance(hit_range, list) and len(hit_range) >= 2:
+        max_legal_hits = int(hit_range[1])
+    elif isinstance(hit_range, int) and hit_range >= 1:
+        max_legal_hits = hit_range
+    else:
+        max_legal_hits = 2 if atk.get("ability") == "Parental Bond" else 1
+
+    llm_hits = args.get("hits")
+    clause_hits = call_ov.get("hits")
+    if isinstance(clause_hits, int) and clause_hits > max_legal_hits:
+        clause_hits = None
+    eff_hits = llm_hits if llm_hits is not None else clause_hits
+    if eff_hits is not None and type(eff_hits) is int:
+        raw_atk_boosts = ((args.get("attacker_set") or {}).get("boosts") or {}) if isinstance(args.get("attacker_set"), dict) else {}
+        misread_stage = (
+            bool(question)
+            and clause_hits is None
+            and off_axis is not None
+            and off_axis not in raw_atk_boosts
+            and int((atk.get("boosts") or {}).get(off_axis) or 0) == eff_hits
+        )
+        if misread_stage:
+            notes.append(f"'{eff_hits:+d}' in the question is a {off_axis} stat stage boost, not a {eff_hits}-hit override")
+            eff_hits = None
+        elif eff_hits > max_legal_hits:
+            if question:
+                notes.append(f"{move} hits at most {max_legal_hits} time(s); ignored invalid hits={eff_hits} override")
+                eff_hits = None
+            else:
+                raise calc_scenario.ScenarioError(
+                    f"{move} hits at most {max_legal_hits} time(s); stat stages belong in boosts, not hits"
+                )
+
+    inherently_spread = bool(mv_meta["is_spread"]) or (
+        move == "Expanding Force" and str(raw_field.get("terrain") or "").strip().lower() == "psychic"
+    )
+    eff_single_target = (
+        (args["single_target"] if "single_target" in args and args["single_target"] is not None else call_ov.get("single_target"))
+        if inherently_spread
+        else None
+    )
     raw_mv_ov = {
-        k: args[k] if k in args and args[k] is not None else call_ov.get(k)
-        for k in ("hits", "single_target", "power")
+        "hits": eff_hits,
+        "single_target": eff_single_target,
+        "power": args["power"] if "power" in args and args["power"] is not None else call_ov.get("power"),
     }
     move_overrides = calc_scenario.validate_move_overrides({k: v for k, v in raw_mv_ov.items() if v is not None})
     return {"format": fmt, "attacker": atk, "defender": dfd, "basis": {"attacker": src_a, "defender": src_d},
-            "move": move, "field": calc_scenario.field_payload(fmt, raw_field),
+            "move": move, "move_meta": mv_meta, "field": calc_scenario.field_payload(fmt, raw_field),
             "crit": crit, "switch_in_drops": switch_in_drops, "move_overrides": move_overrides,
             "usual_item": usual_item, "notes": notes,
-            "ability_stated": ability_stated, "atk_boost_stated": atk_boost_stated}
+            "ability_stated": ability_stated, "atk_boost_stated": atk_boost_stated,
+            "ev_sides": ev_sides, "bare_ambiguous_sps": bare_ambiguous_sps}
 
 
 def _dex_move_and_types(
@@ -2217,6 +2736,9 @@ def _dex_move_and_types(
                 "accuracy": mrow["accuracy"],
                 "priority": int(mrow["priority"] or 0),
                 "is_ohko": bool(raw_obj.get("is_ohko") or move in calc_scenario.OHKO_MOVES),
+                "is_spread": bool(raw_obj.get("isSpread")),
+                "hit_range": raw_obj.get("hitRange"),
+                "is_triple_hit": bool(raw_obj.get("isTripleHit")),
             }
         types_by_mon: dict[str, list[str]] = {}
         stones_by_mon: dict[str, set[str]] = {}
@@ -2306,10 +2828,16 @@ def _conditions(
     if not s.get("switch_in_drops", True):
         out["switchInDrops"] = "disabled (Intimidate / Supersweet Syrup not applied)"
     if s["format"] == "double":
+        mv_meta = s.get("move_meta") or {}
+        inherently_spread = bool(mv_meta.get("is_spread")) or (
+            move_str == "Expanding Force" and field.get("terrain") == "Psychic"
+        )
         if mapped.get("isSpread"):
-            out["spreadModifier"] = "included (the move hits both foes)"
-        elif (s.get("move_overrides") or {}).get("isSpread") is False:
-            out["spreadModifier"] = "single target (no 0.75x spread reduction)"
+            out["spreadModifier"] = "included (0.75x doubles spread reduction applied; move hits both foes)"
+        elif inherently_spread and (s.get("move_overrides") or {}).get("isSpread") is False:
+            out["spreadModifier"] = "single target (spread move hitting a lone remaining target; no 0.75x spread reduction)"
+        elif category and category != "Status":
+            out["targetScope"] = "single-target move (never hits multiple targets or takes the 0.75x doubles spread penalty)"
     return out
 
 
@@ -2366,6 +2894,13 @@ def _calc_tool(pool: Any, name: str, args: dict, timeout: float,
         )
         want_sub = bool(dfd.get("substitute"))
         is_multihit_sub = want_sub and atk.get("ability") != "Infiltrator" and move not in calc_scenario.BYPASS_SUBSTITUTE_ATTACK_MOVES
+        ev_sides = s.get("ev_sides") or set()
+        bare_ambig = s.get("bare_ambiguous_sps") or {}
+        ambig_other_side = (
+            ("defender" if "attacker" in ev_sides else "attacker")
+            if question and len(ev_sides) == 1 and (("defender" if "attacker" in ev_sides else "attacker") in bare_ambig)
+            else None
+        )
 
         extra_keys: list[str] = []
         extra_payloads: list[dict] = []
@@ -2398,6 +2933,17 @@ def _calc_tool(pool: Any, name: str, args: dict, timeout: float,
             )
             extra_keys.append("sub_one_hit")
             extra_payloads.append(p_one)
+        if ambig_other_side:
+            ambig_evs = bare_ambig[ambig_other_side]
+            conv_sps = calc_scenario._battle_specs.evs_to_sps(ambig_evs)
+            atk_ev = {**atk, "sps": conv_sps} if ambig_other_side == "attacker" else atk
+            dfd_ev = {**dfd, "sps": conv_sps} if ambig_other_side == "defender" else dfd
+            extra_keys.append("both_evs")
+            extra_payloads.append(
+                calc_scenario.calc_payload(
+                    atk_ev, dfd_ev, move, s["field"], s["crit"], switch_in_drops=sid_flag, move_overrides=mv_ov
+                )
+            )
 
         if not extra_payloads:
             doc = pool.request_json("calc", ["one"], json.dumps(main_payload, ensure_ascii=False), timeout=timeout)
@@ -2429,6 +2975,41 @@ def _calc_tool(pool: Any, name: str, args: dict, timeout: float,
             "hits": mapped.get("hits"),
             "conditions": _conditions(s, mapped, dfd_types=dfd_types),
         }
+
+        hits_cnt = int(mapped.get("hits") or 1)
+        hits_rng = mapped.get("hitsRange")
+        per_hit_rolls = doc.get("per_hit_rolls") if isinstance(doc, dict) else None
+        if hits_cnt > 1 and isinstance(per_hit_rolls, list) and per_hit_rolls:
+            bands = [f"{min(a)}-{max(a)}" for a in per_hit_rolls if isinstance(a, list) and a]
+            if bands:
+                result["perHitDamage"] = bands[0] if len(set(bands)) == 1 else bands
+                result["multiHitNote"] = (
+                    f"damage ({mapped.get('min')}-{mapped.get('max')}) is ALREADY the {hits_cnt}-hit total; "
+                    f"do NOT multiply by {hits_cnt} again."
+                )
+        if (
+            isinstance(hits_rng, list) and len(hits_rng) == 2 and hits_rng[0] != hits_rng[1]
+            and mapped.get("minEnv") is not None and mapped.get("maxEnv") is not None
+        ):
+            result["damageEnvelope"] = {
+                "hitsRange": hits_rng,
+                "damage": f"{mapped.get('minEnv')}-{mapped.get('maxEnv')}",
+                "minPercent": mapped.get("minEnvPercent"),
+                "maxPercent": mapped.get("maxEnvPercent"),
+            }
+
+        if "both_evs" in extra_docs and ambig_other_side:
+            both_mapped = mappers.map_damage(extra_docs["both_evs"])
+            ambig_raw = {k: v for k, v in bare_ambig[ambig_other_side].items() if v}
+            conv_raw = {k: calc_scenario._battle_specs.sp_from_ev(v) for k, v in ambig_raw.items()}
+            result["ifBothSides252Evs"] = {
+                **_brief_damage(both_mapped),
+                "defenderHP": both_mapped.get("defenderHP"),
+                "note": (
+                    f"Primary result treats {ambig_other_side}'s {ambig_raw} as Champions SP (within 0-32); "
+                    f"if the user wrote both sides in 252-system EVs ({ambig_raw} EV -> {conv_raw} SP), use this line."
+                ),
+            }
 
         acc_info = calc_scenario.compute_move_accuracy(
             move_info, atk, dfd, s["field"], attacker_types=atk_types, defender_types=dfd_types
@@ -2477,8 +3058,11 @@ def _calc_tool(pool: Any, name: str, args: dict, timeout: float,
 
         if want_sub and move_info.get("category") != "Status":
             single_rolls = None
-            if int(mapped.get("hits") or 1) > 1 and "sub_one_hit" in extra_docs:
-                single_rolls = [int(r) for r in (extra_docs["sub_one_hit"].get("damage") or [])]
+            if int(mapped.get("hits") or 1) > 1:
+                if isinstance(per_hit_rolls, list) and per_hit_rolls and isinstance(per_hit_rolls[0], list):
+                    single_rolls = [int(r) for r in per_hit_rolls[0]]
+                elif "sub_one_hit" in extra_docs:
+                    single_rolls = [int(r) for r in (extra_docs["sub_one_hit"].get("damage") or [])]
             result["substitute"] = calc_scenario.evaluate_substitute(
                 doc, atk, dfd, move, single_hit_rolls=single_rolls
             )
@@ -2526,7 +3110,13 @@ def _calc_tool(pool: Any, name: str, args: dict, timeout: float,
             result["terrainNote"] = tnote
         if question:
             unapplied = calc_scenario._battle_specs.audit_question_conditions(
-                question, attacker=atk, defender=dfd, move=move, field=s["field"], fmt=s["format"]
+                question,
+                attacker=atk,
+                defender=dfd,
+                move=move,
+                move_category=move_info.get("category"),
+                field=s["field"],
+                fmt=s["format"],
             )
             if unapplied:
                 result["conditionAudit"] = {
@@ -2586,7 +3176,13 @@ def _calc_tool(pool: Any, name: str, args: dict, timeout: float,
     result = {"assumedSets": assumed, **solution}
     if question:
         unapplied = calc_scenario._battle_specs.audit_question_conditions(
-            question, attacker=atk, defender=dfd, move=move, field=s["field"], fmt=s["format"]
+            question,
+            attacker=atk,
+            defender=dfd,
+            move=move,
+            move_category=(s.get("move_meta") or {}).get("category"),
+            field=s["field"],
+            fmt=s["format"],
         )
         if unapplied:
             result["conditionAudit"] = {
@@ -2664,10 +3260,12 @@ def _run_tool_once(pool: Any, name: str, args: dict,
                 return None, json.dumps({"error": {"code": exc.code, "message": str(exc)}})
         if name == "dex_lookup":
             kind = args.get("kind")
-            q = _clean_name(args.get("name"))
-            if kind not in DEX_KINDS or q is None:
+            q_raw = _clean_name(args.get("name"))
+            if kind not in DEX_KINDS or q_raw is None:
                 return None, json.dumps({"error": "bad dex_lookup arguments"})
-            q = _resolve_query(pool, q, kind, timeout)
+            q = _resolve_query(pool, q_raw, kind, timeout)
+            if kind == "pokemon":
+                q = _ground_single_pokemon(q_raw, q, question)
             doc = pool.request_json("dex", [kind, q, "--format", "json"], timeout=timeout)
             if kind == "pokemon" and _not_found(doc):
                 doc = {"note": NOT_IN_DEX, **doc}
@@ -2692,7 +3290,8 @@ def _run_tool_once(pool: Any, name: str, args: dict,
                                                                   *season, "--output", "json"], timeout=timeout))
                 traced = ("meta.ranking", f"meta ranking {fmt} top{limit}", {"format": fmt, "limit": limit, **extra})
             else:
-                q = _resolve_query(pool, q, "pokemon", timeout)
+                q_raw = q
+                q = _ground_single_pokemon(q_raw, _resolve_query(pool, q_raw, "pokemon", timeout), question)
                 doc = _meta_detail(pool, fmt, q, timeout, season)
                 traced = ("meta.detail", f"meta detail {fmt} {q}", {"format": fmt, "pokemon": q, **extra})
             if disclosed and isinstance(doc, dict):
@@ -2711,11 +3310,11 @@ def _run_tool_once(pool: Any, name: str, args: dict,
         if name == "ko_scan":
             from . import qa_matchups
             fmt = args.get("format")
-            q = _clean_name(args.get("pokemon"))
+            q_raw = _clean_name(args.get("pokemon"))
             direction = args.get("direction")
-            if fmt not in ("single", "double") or q is None or direction not in ("attacking", "defending"):
+            if fmt not in ("single", "double") or q_raw is None or direction not in ("attacking", "defending"):
                 return None, json.dumps({"error": "bad ko_scan arguments"})
-            q = _resolve_query(pool, q, "pokemon", timeout)
+            q = _ground_single_pokemon(q_raw, _resolve_query(pool, q_raw, "pokemon", timeout), question)
             card = pool.request_json("dex", ["pokemon", q, "--format", "json"], timeout=timeout)
             if _not_found(card):
                 return ("dex.pokemon", f"dex pokemon {q}", {"kind": "pokemon", "name": q}), \
@@ -2731,10 +3330,10 @@ def _run_tool_once(pool: Any, name: str, args: dict,
             from .. import mappers
             from . import qa_matchups
             fmt = args.get("format")
-            q = _clean_name(args.get("pokemon"))
-            if fmt not in ("single", "double") or q is None:
+            q_raw = _clean_name(args.get("pokemon"))
+            if fmt not in ("single", "double") or q_raw is None:
                 return None, json.dumps({"error": f"bad {name} arguments"})
-            q = _resolve_query(pool, q, "pokemon", timeout)
+            q = _ground_single_pokemon(q_raw, _resolve_query(pool, q_raw, "pokemon", timeout), question)
             card = pool.request_json("dex", ["pokemon", q, "--format", "json"], timeout=timeout)
             if not isinstance(card, dict) or card.get("error"):
                 return None, clip_json(_english_only(card))
@@ -2782,10 +3381,10 @@ def _run_tool_once(pool: Any, name: str, args: dict,
                 clip_json(doc, cap=QA_TOOL_RESULT_CHARS * 2)
         if name == "repset_lookup":
             fmt = args.get("format") or "single"
-            q = _clean_name(args.get("pokemon"))
-            if fmt not in ("single", "double") or q is None:
+            q_raw = _clean_name(args.get("pokemon"))
+            if fmt not in ("single", "double") or q_raw is None:
                 return None, json.dumps({"error": "bad repset_lookup arguments"})
-            q = _resolve_query(pool, q, "pokemon", timeout)
+            q = _ground_single_pokemon(q_raw, _resolve_query(pool, q_raw, "pokemon", timeout), question)
             card = pool.request_json("dex", ["pokemon", q, "--format", "json"], timeout=timeout)
             if not isinstance(card, dict) or card.get("error"):
                 return None, clip_json(_english_only(card))
@@ -2830,7 +3429,8 @@ def _run_tool_once(pool: Any, name: str, args: dict,
             from .. import mappers      # local import, same as the other calc branches: `mappers`
             #                                is function-local here, so using it before this line
             #                                is an UnboundLocalError, not a NameError.
-            who = _resolve_query(pool, who, "pokemon", timeout)
+            who_raw = who
+            who = _ground_single_pokemon(who_raw, _resolve_query(pool, who_raw, "pokemon", timeout), question)
             rank_doc = pool.request_json(
                 "meta", ["ranking", "--format", fmt, "--limit", str(limit), "--output", "json"],
                 timeout=timeout)
@@ -2846,7 +3446,7 @@ def _run_tool_once(pool: Any, name: str, args: dict,
             snapshot = _modal_snapshot(pool)
             raw_set = args.get("set") if isinstance(args.get("set"), dict) and args.get("set") else None
             clause_specs, clause_notes = _clause_overrides_for_roles(
-                pool, question, {"set": (who, ordered[0])}, timeout=timeout
+                pool, question, {"set": (who_raw, ordered[0])}, default_boost_stats={"set": "spe"}, timeout=timeout
             )
             merged_set = _merge_clause_spec(raw_set, clause_specs.get("set") or {})
             stated = merged_set if isinstance(merged_set, dict) and merged_set else None
@@ -2929,8 +3529,17 @@ def _run_tool_once(pool: Any, name: str, args: dict,
             snapshot = _modal_snapshot(pool)
             res_a = _resolve_query(pool, a_n, "pokemon", timeout)
             res_b = _resolve_query(pool, b_n, "pokemon", timeout)
+            g_a, g_b = _ground_pokemon_pair(a_n, res_a, b_n, res_b, question)
+            if g_a != res_a:
+                res_a = a_n = g_a
+            if g_b != res_b:
+                res_b = b_n = g_b
             clause_specs, clause_notes = _clause_overrides_for_roles(
-                pool, question, {"a": (a_n, res_a), "b": (b_n, res_b)}, timeout=timeout
+                pool,
+                question,
+                {"a": (a_n, res_a), "b": (b_n, res_b)},
+                default_boost_stats={"a": "spe", "b": "spe"},
+                timeout=timeout,
             )
             stated, notes = [], list(clause_notes)
             for key, raw_name in (("a", a_n), ("b", b_n)):
@@ -3569,7 +4178,13 @@ def answer(pool: Any, provider: LlmProvider, question: str, lang: str,
     supplied_codes = frozenset(code.upper() for code in team_code_skill().explicit_codes(question))
     prior = list(prior_messages or [])
     followup_hint = FOLLOWUP_NOTE if prior else ""
-    opening_user = {"role": "user", "content": f"[lang={lang}] {question}{followup_hint}{_population_hint(question)}{_battle_spec_hint(question)}"}
+    opening_user = {
+        "role": "user",
+        "content": (
+            f"[lang={lang}] {question}{followup_hint}"
+            f"{_population_hint(question)}{_battle_spec_hint(question)}{_entity_grounding_hint(question)}"
+        ),
+    }
     messages: list[dict] = [
         {"role": "system", "content": SYSTEM_PROMPT},
         *prior,
@@ -3641,7 +4256,7 @@ def answer(pool: Any, provider: LlmProvider, question: str, lang: str,
                 raise QaFailed("model kept requesting tools past the forced-final round"
                                if reaching else "model returned an empty answer", tokens)
             _reject_tool_markup(content, tokens)
-            clean_answer = _scrub_answer(content, lang)
+            clean_answer = _ground_answer_species(_scrub_answer(content, lang), trace, messages)
             return {"answer": clean_answer, "toolTrace": trace,
                     "grounded": bool(trace), "tokens": tokens,
                     "_transcript": _compact_transcript(prior, messages[turn_start_idx:], clean_answer),

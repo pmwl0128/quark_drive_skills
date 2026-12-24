@@ -9,7 +9,7 @@ import rules
 import selection
 import typechart
 
-_TYPE_SUFFIX = re.compile(r"(属性|系|タイプ|\s*type)$", re.IGNORECASE)
+_TYPE_SUFFIX = re.compile(r"(属性|屬性|系|タイプ|\s*type)$", re.IGNORECASE)
 _LIMITATIONS = ["attacker_abilities", "move_exceptions", "resist_berries", "weather",
                 "move_contact_effects"]
 

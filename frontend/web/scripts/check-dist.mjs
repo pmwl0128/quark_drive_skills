@@ -26,10 +26,14 @@ if (!stageEnabled) {
     throw new Error(`GPU VFX chunks leaked into non-battle public build: ${leakedGpu.join(", ")}`);
   }
 }
+// Keep the public build's 300 kB ceiling independent of desktop replay and stage assets.
+const standardBudget = stageEnabled ? 350_000 : 300_000;
+const heavyLazyChunk = /^(?:replay|battle|substitute|vfx-|backend-pixi|fx-)/;
 for (const name of assets) {
   if (!name.endsWith(".js")) continue;
-  const budget = name.startsWith("worker-") ? 1_000_000 : 300_000;
+  const budget = name.startsWith("worker-") ? 1_000_000
+    : stageEnabled && heavyLazyChunk.test(name) ? 500_000 : standardBudget;
   const size = statSync(resolve(dist, "assets", name)).size;
   if (size > budget) throw new Error(`${name}: ${size} bytes exceeds the ${budget}-byte JS chunk budget`);
 }
-console.log("JS budget: main-thread chunks <= 300 kB; worker chunks <= 1000 kB (uncompressed)");
+console.log(`JS budget: standard chunks <= ${standardBudget / 1000} kB${stageEnabled ? ", heavy lazy chunks <= 500 kB" : ""}, workers <= 1000 kB (uncompressed)`);

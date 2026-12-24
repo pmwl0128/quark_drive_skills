@@ -24,9 +24,9 @@ SKILL_DIR = Path(__file__).resolve().parents[1]
 DB_PATH = SKILL_DIR / "data" / "champions_dex.sqlite"
 
 STAT_ALIASES = {
-    "hp": "hp",
-    "at": "at", "atk": "at", "attack": "at", "攻击": "at", "物攻": "at",
-    "df": "df", "def": "df", "defense": "df", "防御": "df", "物防": "df",
+    "hp": "hp", "体力": "hp", "體力": "hp",
+    "at": "at", "atk": "at", "attack": "at", "攻击": "at", "攻擊": "at", "物攻": "at",
+    "df": "df", "def": "df", "defense": "df", "防御": "df", "防禦": "df", "物防": "df",
     "sa": "sa", "spa": "sa", "spatk": "sa", "特攻": "sa",
     "sd": "sd", "spd": "sd", "spdef": "sd", "特防": "sd",
     "sp": "sp", "spe": "sp", "speed": "sp", "速度": "sp",
@@ -322,7 +322,7 @@ def resolve_rich(c: sqlite3.Connection, kind: str, text: str, *, fuzzy: bool = T
 # It is compositional (not a fuzzy guess), so it runs BEFORE the fuzzy tier. X/Y megas disambiguate on a
 # leading/trailing X/Y/Z token (NFKC includes full-width). A plain Mega form is literal when present;
 # otherwise a multi-Mega base with no disambiguator refuses (ambiguous), never guesses.
-_MEGA_AFFIXES = ("mega", "超级", "メガ", "めが")  # normalized (lowercase, NFKC); checked as prefix or suffix
+_MEGA_AFFIXES = ("mega", "超级", "超級", "メガ", "めが")  # normalized (lowercase, NFKC); checked as prefix or suffix
 
 
 def _strip_mega_affix(norm: str) -> str | None:
@@ -703,7 +703,7 @@ def _pokemon_leaf(c: sqlite3.Connection, field: str, value: Any):
                   if r["move"] in move_names} if move_names else set())
         return ((lambda r: r["canonical"] in users), ("learns_move_where", f"{len(move_names)} moves"),
                 (msink["unresolved"][0] if msink["unresolved"] else None), (not move_names))
-    if f in {"move", "moves", "learns", "会"}:
+    if f in {"move", "moves", "learns", "会", "會"}:
         move = resolve(c, "move", str(value))
         unres = None if move is not None else {"field": "move", "value": str(value)}
         move = move if move is not None else str(value)
@@ -714,18 +714,18 @@ def _pokemon_leaf(c: sqlite3.Connection, field: str, value: Any):
         unres = None if ab is not None else {"field": "ability", "value": str(value)}
         ab = ab if ab is not None else str(value)
         return (lambda r: ab in json.loads(r["abilities_json"] or "[]")), ("ability", ab), unres, False
-    if f in {"type", "属性"}:
+    if f in {"type", "属性", "屬性"}:
         typ = resolve(c, "type", str(value))
         unres = None if typ is not None else {"field": "type", "value": str(value)}
         typ = typ if typ is not None else str(value)
         return (lambda r: typ in json.loads(r["types_json"] or "[]")), ("type", typ), unres, False
-    if f in {"pokemon", "name", "宝可梦"}:
+    if f in {"pokemon", "name", "宝可梦", "寶可夢"}:
         n = normalize(str(value))
         matched = {a["canonical"] for a in c.execute(
             "select canonical from aliases where kind='pokemon' and normalized like ?", (f"%{n}%",))}
         return ((lambda r: r["canonical"] in matched or n in normalize(r["canonical"])
                  or n in normalize(r["display_name"])), ("name", str(value)), None, False)
-    if f in {"mega", "超级"}:
+    if f in {"mega", "超级", "超級"}:
         want = normalize(str(value)) not in {"false", "no", "0", "否", "不是"}
         return (lambda r: bool(r["is_mega"]) == want), ("mega", str(want)), None, False
     if f in {"stat", "stats", "能力"}:
@@ -805,12 +805,12 @@ def _move_leaf(c: sqlite3.Connection, field: str, value: Any):
     fields (power/priority/accuracy/pp) take a comparison expr (`>=90`, `<40`, `2`) or a bare int;
     type/category are exact (an unresolved value is surfaced, not matched on raw text)."""
     f = field.lower()
-    if f in {"type", "属性"}:
+    if f in {"type", "属性", "屬性"}:
         typ = resolve(c, "type", str(value))
         unres = None if typ is not None else {"field": "type", "value": str(value)}
         typ = typ if typ is not None else str(value)
         return (lambda r: (r["type"] or "") == typ), ("type", typ), unres, False
-    if f in {"category", "cat", "分类"}:
+    if f in {"category", "cat", "分类", "分類"}:
         cat = _norm_category(str(value))
         if cat is None:
             return (lambda r: False), ("category", str(value)), {"field": "category", "value": str(value)}, False
@@ -818,7 +818,7 @@ def _move_leaf(c: sqlite3.Connection, field: str, value: Any):
     if f in {"power", "威力", "bp"}:
         _num_cmp(None, value, "power")      # eager: a bad expr raises BadInput now, not mid-scan
         return (lambda r: _num_cmp(r["power"], value, "power")), ("power", str(value)), None, False
-    if f in {"priority", "先制", "优先度"}:
+    if f in {"priority", "先制", "优先度", "優先度"}:
         _num_cmp(None, value, "priority")
         return (lambda r: _num_cmp(r["priority"], value, "priority")), ("priority", str(value)), None, False
     if f in {"accuracy", "命中", "acc"}:
@@ -827,9 +827,11 @@ def _move_leaf(c: sqlite3.Connection, field: str, value: Any):
     if f == "pp":
         _num_cmp(None, value, "pp")
         return (lambda r: _num_cmp(r["pp"], value, "pp")), ("pp", str(value)), None, False
-    if f in {"name", "move", "名称"}:
+    if f in {"name", "move", "名称", "名稱"}:
         n = normalize(str(value))
-        return ((lambda r: n in normalize(r["canonical"]) or n in normalize(r["display_name"] or "")),
+        matched = {a["canonical"] for a in c.execute(
+            "select canonical from aliases where kind='move' and normalized like ?", (f"%{n}%",))}
+        return ((lambda r: r["canonical"] in matched or n in normalize(r["canonical"]) or n in normalize(r["display_name"] or "")),
                 ("name", str(value)), None, False)
     raise BadInput(f"unknown move condition field: {field}; expected "
                    "type/category/power/priority/accuracy/pp/name")

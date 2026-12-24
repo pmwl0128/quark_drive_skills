@@ -131,7 +131,7 @@ SOLVE_FOR = ("attacker.atk", "attacker.spa", "attacker.spe", "defender.hp", "def
              "defender.spd", "defender.spe", "defender.bulk")
 GOALS = ("ohko", "2hko", "survive", "survive_2", "outspeed")
 COMPARE_ITEMS_MAX = 3
-NO_ITEM = {"", "none", "no item", "无", "无道具", "なし", "持ち物なし"}
+NO_ITEM = {"", "none", "no item", "无", "無", "无道具", "無道具", "なし", "持ち物なし"}
 # Held items that change only Speed (kept for back-compat; isolate_unstated_build drops any unstated
 # non-Mega item when a build's spread or nature is explicitly specified without an item).
 SPEED_ITEMS = frozenset({"Choice Scarf"})
@@ -232,25 +232,39 @@ def apply_set(pool: Any, combatant: dict, spec: Any, side: str, timeout: float) 
     if "evs" in spec:
         try:
             converted = _battle_specs.evs_to_sps(spec["evs"])
+            norm_evs = _battle_specs.canonical_spread(dict(spec["evs"]))
         except ValueError as exc:
             raise ScenarioError(f"{side}_set.evs: {exc}") from exc
         if preset_sps is not None:
-            norm_evs = _battle_specs.canonical_spread(dict(spec["evs"]))
             merged = {**out["sps"], **{k: converted[k] for k in norm_evs}}
             if sum(merged.values()) > SP_TOTAL:
                 raise ScenarioError(f"{side}_set.evs: combined SP totals {sum(merged.values())}; at most {SP_TOTAL}")
             out["sps"] = merged
         else:
             out["sps"] = converted
+        nonzero_evs = {k: v for k, v in norm_evs.items() if v}
+        if nonzero_evs:
+            nonzero_sps = {k: converted[k] for k in nonzero_evs}
+            out.setdefault("_notes", []).append(
+                f"{side}: 252-system EVs {nonzero_evs} converted to exact Lv50 Champions SP {nonzero_sps}"
+            )
     if "sps" in spec:
-        checked = check_sps(spec["sps"], side)
+        checked, from_evs = check_sps_with_fallback(spec["sps"], side)
         if preset_sps is not None:
-            merged = {**out["sps"], **checked}
+            norm_in = _battle_specs.canonical_spread(dict(spec["sps"]))
+            merged = {**out["sps"], **{k: checked[k] for k in norm_in}}
             if sum(merged.values()) > SP_TOTAL:
                 raise ScenarioError(f"{side}_set.sps totals {sum(merged.values())}; at most {SP_TOTAL} SP in total")
             out["sps"] = merged
         else:
             out["sps"] = checked
+        if from_evs:
+            norm_in = _battle_specs.canonical_spread(dict(spec["sps"]))
+            nonzero_in = {k: v for k, v in norm_in.items() if v}
+            nonzero_sps = {k: checked[k] for k in nonzero_in}
+            out.setdefault("_notes", []).append(
+                f"{side}: stated spread {nonzero_in} exceeds Champions' 32/66 SP cap; evaluated as 252-system EVs -> Lv50 Champions SP {nonzero_sps}"
+            )
     if "boosts" in spec:
         boosts = spec["boosts"] or {}
         if not isinstance(boosts, dict):
@@ -308,28 +322,18 @@ def apply_set(pool: Any, combatant: dict, spec: Any, side: str, timeout: float) 
     return out
 
 
-def check_sps(sps: Any, side: str) -> dict[str, int]:
+def check_sps_with_fallback(sps: Any, side: str) -> tuple[dict[str, int], bool]:
     if not isinstance(sps, dict):
         raise ScenarioError(f"{side}_set.sps must be an object")
     try:
-        norm = _battle_specs.canonical_spread(sps)
+        return _battle_specs.normalize_spread_or_evs(sps)
     except ValueError as exc:
         raise ScenarioError(f"{side}_set.sps: {exc}") from exc
-    out = {}
-    for key, value in norm.items():
-        if key not in SPREAD_KEYS or type(value) is not int:
-            raise ScenarioError(f"{side}_set.sps: SP are hp/atk/def/spa/spd/spe integers 0..{SP_MAX}")
-        if value > SP_MAX and value <= 252:
-            raise ScenarioError(
-                f"{side}_set.sps.{key}={value} exceeds {SP_MAX} SP: conventional 0..252 EVs belong in "
-                f"'{side}_set.evs' (which converts them to exact Lv50 Champions SP), not 'sps'"
-            )
-        if not 0 <= value <= SP_MAX:
-            raise ScenarioError(f"{side}_set.sps: SP are hp/atk/def/spa/spd/spe integers 0..{SP_MAX}")
-        out[key] = value
-    if sum(out.values()) > SP_TOTAL:
-        raise ScenarioError(f"{side}_set.sps totals {sum(out.values())}; at most {SP_TOTAL} SP in total")
-    return out
+
+
+def check_sps(sps: Any, side: str) -> dict[str, int]:
+    checked, _ = check_sps_with_fallback(sps, side)
+    return checked
 
 
 def field_payload(fmt: str, field: Any) -> dict:
@@ -430,12 +434,42 @@ def one_hit(doc: dict) -> tuple[list[int], int]:
     return rolls, int(doc.get("defenderHP") or 0)
 
 
+def _convolve_roll_arrays(roll_arrays: list[list[int]], target_hp: int) -> float:
+    """Exact probability (0..1) that independent draws across `roll_arrays` sum to >= `target_hp`."""
+    if target_hp <= 0 or not roll_arrays:
+        return 0.0
+    dist: dict[int, float] = {0: 1.0}
+    for arr in roll_arrays:
+        if not arr:
+            return 0.0
+        step = 1.0 / len(arr)
+        nxt: dict[int, float] = {}
+        for acc, p in dist.items():
+            if acc >= target_hp:
+                nxt[target_hp] = nxt.get(target_hp, 0.0) + p
+            else:
+                for r in arr:
+                    ns = target_hp if acc + int(r) >= target_hp else acc + int(r)
+                    nxt[ns] = nxt.get(ns, 0.0) + p * step
+        dist = nxt
+    return dist.get(target_hp, 0.0)
+
+
 def goal_chance(doc: dict, goal: str) -> float:
-    """Chance (0..1) that the goal holds for this calc, from the damage rolls."""
+    """Chance (0..1) that the goal holds for this calc, convolving independent multi-hit rolls when present."""
     rolls, hp = one_hit(doc)
     if hp <= 0:
         return 0.0
-    if goal in ("ohko", "survive"):
+    raw_per_hit = doc.get("per_hit_rolls")
+    if isinstance(raw_per_hit, list) and raw_per_hit and all(isinstance(a, list) and a for a in raw_per_hit):
+        turn1 = [[int(x) for x in a] for a in raw_per_hit]
+        if goal in ("ohko", "survive"):
+            ko = _convolve_roll_arrays(turn1, hp)
+        else:
+            # Turn 2 repeats the stabilized post-hit-1 roll array (e.g. after Multiscale broke on Turn 1).
+            turn2 = [turn1[-1]] * len(turn1)
+            ko = _convolve_roll_arrays([*turn1, *turn2], hp)
+    elif goal in ("ohko", "survive"):
         ko = sum(r >= hp for r in rolls) / len(rolls)
     else:
         ko = sum(a + b >= hp for a in rolls for b in rolls) / (len(rolls) ** 2)
@@ -1450,6 +1484,17 @@ def mechanic_interaction_notes(
             notes.append(f"Multi-hit move ({hits} hits) breaks through Focus Sash on the same turn if total damage >= max HP.")
         if dfd_ab == "Sturdy" and not ignores_ab:
             notes.append(f"Multi-hit move ({hits} hits) breaks through Sturdy on the same turn if total damage >= max HP.")
+        base_acc = move_info.get("accuracy")
+        acc_int = int(base_acc) if isinstance(base_acc, (int, str)) and str(base_acc).isdigit() else None
+        if acc_int is not None and 0 < acc_int < 100 and atk_ab != "No Guard" and dfd_ab != "No Guard":
+            if move_name in ("Triple Axel", "Triple Kick", "Population Bomb"):
+                notes.append(
+                    f"{move_name} rolls accuracy independently before each hit (landing all {hits} hits requires {hits} consecutive hits)."
+                )
+            else:
+                notes.append(
+                    f"{move_name} checks accuracy ({acc_int}%) ONCE for the whole move — when it hits, all {hits} hits land."
+                )
 
     if ignores_ab and dfd_ab in ("Sturdy", "Disguise", "Multiscale", "Levitate", "Filter", "Solid Rock", "Thick Fat", "Fluffy", "Fur Coat", "Ice Scales", "Unaware", "Wonder Guard", "Battle Armor", "Shell Armor"):
         cause = atk_ab if atk_ab in MOLD_BREAKER_ABILITIES else move_name

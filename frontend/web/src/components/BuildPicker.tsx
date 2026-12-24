@@ -48,13 +48,14 @@ export function setMember(set: OppSetDto) {
  * With `keep` the card's top-right corner carries the small "+" that keeps this build in the reader's
  * current box instead of its share — only on cards that stay on screen (a result panel), never in a
  * popover. `corner` puts the caller's own actions there instead (a library box's edit / delete). */
-export function BuildSetSummary({ option, index, selected = false, title, keep, corner }: {
+export function BuildSetSummary({ option, index, selected = false, title, keep, corner, originBadge }: {
   option: BuildCardOption;
   index: number;
   selected?: boolean;
   title?: ReactNode;
   keep?: LibraryOrigin;
   corner?: ReactNode;
+  originBadge?: ReactNode;
 }) {
   const { lang } = useLang();
   const t = useSharedT();
@@ -90,7 +91,7 @@ export function BuildSetSummary({ option, index, selected = false, title, keep, 
       data-export-pending={!maps.item.size || !maps.nature.size || !maps.ability.size || !moves.size || !dex.size
         ? "" : undefined}>
       <span className="build-card-top">
-        <SetOriginBadge origin={buildSourceOrigin(option.source)} label={tag} className="build-card-tag" />
+        {originBadge ?? <SetOriginBadge origin={buildSourceOrigin(option.source)} label={tag} className="build-card-tag" />}
         <span className="build-card-primary">
           <b>{set.item ? localName(maps.item, set.item, lang) : "—"}</b>
           {entry?.isMega && <span className="build-mega-badge">MEGA</span>}

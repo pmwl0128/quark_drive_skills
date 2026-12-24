@@ -823,7 +823,7 @@ def sanitize_members(pool: Any, members: list[dict], deadline: float,
 
 _FRAME_WORD = {"zh": "参考骨架", "ja": "参考骨格", "en": "the reference frame"}
 _EV_ALLOCATION = (
-    (re.compile(r"(\d+)\s*(?:点\s*)?努力[值値]"), r"\1 SP"),
+    (re.compile(r"(\d+)\s*(?:[点點]\s*)?努力[值値]"), r"\1 SP"),
     (re.compile(r"努力[值値](?=\s*(?:偏向|分配|集中|放在|投入|配置|加在|拉满|偏重|全部|主要|配分|を|は|が|の配分))"), "SP"),
     (re.compile(r"(\d+)\s*EVs?\b"), r"\1 SP"),
     (re.compile(r"\bEVs?(?= (?:spread|investment|allocation))", re.IGNORECASE), "SP"),
@@ -1028,12 +1028,12 @@ class _Candidate:
         return json.dumps(sorted(canonical), ensure_ascii=False)
 
 
-_BEAT_CUE = re.compile(r"针对|对付|应对|克制|打败|击败|打过|打赢|赢过|制衡|防住|counter|beat|against|handle|answer|"
+_BEAT_CUE = re.compile(r"针对|針對|对付|對付|应对|應對|克制|剋制|打败|打敗|击败|擊敗|打过|打過|打赢|打贏|赢过|贏過|制衡|防住|counter|beat|against|handle|answer|"
                        r"\bvs\.?|に勝|対策|倒(?:す|し|せ)|メタ", re.IGNORECASE)
-_WITH_CUE = re.compile(r"围绕|带上|带|使用|用|核心|主轴|搭配|配合|around|with|using|built|core|軸|入り|使(?:う|い|っ)", re.IGNORECASE)
+_WITH_CUE = re.compile(r"围绕|圍繞|带上|帶上|带|帶|使用|用|核心|主轴|主軸|搭配|配合|around|with|using|built|core|軸|入り|使(?:う|い|っ)", re.IGNORECASE)
 _BEAT_AFTER = re.compile(r"^\s*(?:に勝|に負けな|対策|を倒|に強|メタ|を止め)")
 _WITH_AFTER = re.compile(r"^\s*(?:軸|入り|を使|と組|を入れ|を中心)")
-_JOIN = re.compile(r"^\s*(?:和|与|跟|及|或|、|,|，|/|and|or|や|と|、)\s*$", re.IGNORECASE)
+_JOIN = re.compile(r"^\s*(?:和|与|與|跟|及|或|、|,|，|/|and|or|や|と|、)\s*$", re.IGNORECASE)
 
 
 def _goal_facts(form: BuilderForm, projection_dir: Path | None) -> tuple[dict | None, list[dict]]:

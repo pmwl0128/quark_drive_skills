@@ -187,8 +187,8 @@ _STATUS_LOOKUP: dict[str, str] = {
     _norm_token(alias): status
     for status, aliases in {
         "Healthy": ("healthy", "none", "normal", "健康", "正常", "无异常", "無異常", "通常"),
-        "Burned": ("burned", "burn", "brn", "灼伤", "灼傷", "烧伤", "燒傷", "灼伤状态", "烧伤状态", "やけど", "やけど状態", "火傷"),
-        "Paralyzed": ("paralyzed", "paralyze", "paralysis", "par", "麻痹", "麻痺", "麻痹状态", "まひ", "まひ状態"),
+        "Burned": ("burned", "burn", "brn", "灼伤", "灼傷", "烧伤", "燒傷", "灼伤状态", "灼傷狀態", "烧伤状态", "燒傷狀態", "やけど", "やけど状態", "火傷"),
+        "Paralyzed": ("paralyzed", "paralyze", "paralysis", "par", "麻痹", "麻痺", "麻痹状态", "麻痺狀態", "まひ", "まひ状態"),
         "Badly Poisoned": (
             "badlypoisoned", "toxic", "tox", "badpoison",
             "剧毒", "劇毒", "剧毒状态", "劇毒狀態", "猛毒", "もうどく", "もうどく状態",
@@ -197,8 +197,8 @@ _STATUS_LOOKUP: dict[str, str] = {
             "poisoned", "poison", "psn",
             "中毒", "中毒状态", "中毒狀態", "毒状态", "毒狀態", "どく", "どく状態", "毒状態",
         ),
-        "Asleep": ("asleep", "sleep", "slp", "睡眠", "睡眠状态", "睡着", "ねむり", "ねむり状態", "眠り"),
-        "Frozen": ("frozen", "freeze", "frz", "冰冻", "冰凍", "冰冻状态", "冻住", "こおり状態", "氷状態"),
+        "Asleep": ("asleep", "sleep", "slp", "睡眠", "睡眠状态", "睡眠狀態", "睡着", "睡著", "ねむり", "ねむり状態", "眠り"),
+        "Frozen": ("frozen", "freeze", "frz", "冰冻", "冰凍", "冰冻状态", "冰凍狀態", "冻住", "凍住", "こおり状態", "氷状態"),
     }.items()
     for alias in aliases
 }
@@ -237,6 +237,55 @@ def evs_to_sps(evs: Mapping[str, Any]) -> dict[str, int]:
     if sum(sps.values()) > SP_TOTAL_MAX:
         raise ValueError(f"converted SP total {sum(sps.values())} exceeds {SP_TOTAL_MAX}")
     return sps
+
+
+def exceeds_sp_system_as_evs(spread: Mapping[str, Any]) -> bool:
+    """True when `spread` exceeds the 32/66 SP caps in a way that indicates a 252-system EV spread.
+
+    Any stat in 33..252 (with total <= 510) is unmistakably 252-system EVs. A total in 67..510 with
+    every individual stat <= 32 also falls back to 252-system EVs unless every non-zero entry is 32
+    (e.g. 32/32/32 = an over-cap 96-SP request rather than 32 EVs, since 32 is SP_MAX and not a Lv50
+    4+8k EV breakpoint).
+    """
+    if not isinstance(spread, Mapping) or not spread:
+        return False
+    try:
+        norm = canonical_spread(dict(spread))
+    except ValueError:
+        return False
+    vals = list(norm.values())
+    if any(k not in STAT_KEYS or type(v) is not int or not 0 <= v <= EV_MAX for k, v in norm.items()):
+        return False
+    total = sum(vals)
+    if total > EV_TOTAL_MAX:
+        return False
+    if any(v > SP_MAX for v in vals):
+        return True
+    if total > SP_TOTAL_MAX:
+        non_zero = [v for v in vals if v > 0]
+        if non_zero and all(v == SP_MAX for v in non_zero):
+            return False
+        return True
+    return False
+
+
+def normalize_spread_or_evs(raw: Mapping[str, Any]) -> tuple[dict[str, int], bool]:
+    """Validate an SP spread (0..32, <=66), falling back to 252-system EV conversion when it exceeds
+    the 66-SP caps (`exceeds_sp_system_as_evs`). Returns ``(canonical_sps, converted_from_evs)``."""
+    if not isinstance(raw, Mapping):
+        raise ValueError("sps must be an object")
+    norm = canonical_spread(dict(raw))
+    for key, val in norm.items():
+        if key not in STAT_KEYS or type(val) is not int:
+            raise ValueError(f"SP must use hp/atk/def/spa/spd/spe integers 0..{SP_MAX}")
+    if exceeds_sp_system_as_evs(norm):
+        return evs_to_sps(norm), True
+    for key, val in norm.items():
+        if not 0 <= val <= SP_MAX:
+            raise ValueError(f"SP must use hp/atk/def/spa/spd/spe integers 0..{SP_MAX}")
+    if sum(norm.values()) > SP_TOTAL_MAX:
+        raise ValueError(f"SP total {sum(norm.values())} exceeds {SP_TOTAL_MAX}")
+    return dict(norm), False
 
 
 def resolve_preset_id(token: str) -> str | None:
@@ -378,21 +427,21 @@ _CLAUSE_PRESETS: tuple[tuple[re.Pattern[str], str], ...] = tuple(
     for pat, pid in (
         (r"极限特攻|極限特攻|特攻极限|特攻極限|特攻特化|[cＣ]特化|特化[cＣ]|\bmax\s*sp\.?\s*a(?:tk)?\b|\b252\+\s*sp\.?\s*a(?:tk)?\b|\b32\+\s*sp\.?\s*a(?:tk)?\b", "max_spa"),
         (r"满特攻|滿特攻|准特攻|準特攻|满[cＣ]|滿[cＣ]|[cＣ]\s*ぶっぱ|\bfull\s*sp\.?\s*a(?:tk)?\b", "full_spa"),
-        (r"极限物攻|極限物攻|物攻极限|物攻極限|极限攻击|極限攻擊|极限攻|極限攻|物攻特化|攻击特化|[aＡ]特化|特化[aＡ]|\bmax\s*at(?:k|tack)\b|\b252\+\s*atk\b|\b32\+\s*atk\b", "max_atk"),
+        (r"极限物攻|極限物攻|物攻极限|物攻極限|极限攻击|極限攻擊|极限攻|極限攻|物攻特化|攻击特化|攻擊特化|[aＡ]特化|特化[aＡ]|\bmax\s*at(?:k|tack)\b|\b252\+\s*atk\b|\b32\+\s*atk\b", "max_atk"),
         (r"满物攻|滿物攻|满攻击|滿攻擊|满攻|滿攻|准物攻|準物攻|准攻|準攻|满[aＡ]|滿[aＡ]|[aＡ]\s*ぶっぱ|\bfull\s*at(?:k|tack)\b", "full_atk"),
         (r"极限物耐|極限物耐|物耐极限|物耐極限|物耐特化|hb特化|特化hb|\bmax\s*phys(?:ical)?\s*bulk\b", "max_phys_bulk"),
         (r"满物耐|滿物耐|\bfull\s*phys(?:ical)?\s*bulk\b", "full_phys_bulk"),
         (r"极限特耐|極限特耐|特耐极限|特耐極限|特耐特化|hd特化|特化hd|\bmax\s*spec(?:ial)?\s*bulk\b", "max_spec_bulk"),
         (r"满特耐|滿特耐|\bfull\s*spec(?:ial)?\s*bulk\b", "full_spec_bulk"),
-        (r"极限物防|極限物防|极限防御|極限防禦|物防极限|物防特化|[bＢ]特化|特化[bＢ]|\b252\+\s*def\b|\b32\+\s*def\b", "max_def"),
+        (r"极限物防|極限物防|极限防御|極限防禦|物防极限|物防極限|物防特化|[bＢ]特化|特化[bＢ]|\b252\+\s*def\b|\b32\+\s*def\b", "max_def"),
         (r"满物防|滿物防|满防御|滿防禦|满防|滿防|\bfull\s*def(?:ense)?\b", "full_def"),
-        (r"极限特防|極限特防|特防极限|特防特化|[dＤ]特化|特化[dＤ]|\b252\+\s*sp\.?\s*d(?:ef)?\b|\b32\+\s*sp\.?\s*d(?:ef)?\b", "max_spd"),
+        (r"极限特防|極限特防|特防极限|特防極限|特防特化|[dＤ]特化|特化[dＤ]|\b252\+\s*sp\.?\s*d(?:ef)?\b|\b32\+\s*sp\.?\s*d(?:ef)?\b", "max_spd"),
         (r"满特防|滿特防|\bfull\s*sp\.?\s*d(?:ef)?\b", "full_spd"),
         (r"满\s*hp|滿\s*hp|极限\s*hp|極限\s*hp|满血|滿血|满体力|滿體力|[hＨ]\s*ぶっぱ|\bmax\s*hp\b|\bfull\s*hp\b", "full_hp"),
         (r"最速|极限速度|極限速度|速度极限|速度極限|极限速|極限速|速度特化|[sＳ]特化|特化[sＳ]|\bfastest\b|\bmax\s*spe(?:ed)?\b|\b252\+\s*spe\b|\b32\+\s*spe\b", "fastest"),
         (r"准速|準速|满速|滿速|满速度|滿速度|\bfull\s*spe(?:ed)?\b", "full_spe"),
         (r"极限低速|極限低速|底速|最慢|最遅|\bmin\s*spe(?:ed)?\b|\b0-\s*spe\b", "min_spe"),
-        (r"(?:0|０|零|无|無)\s*(?:点\s*)?(?:努力值|努力|sp\b|ev\b|evs\b)|无振|無振|無振り|白板|无投入|無投入|\buninvested\b|\bzero\s*(?:sp|evs?)\b", "uninvested"),
+        (r"(?:0|０|零|无|無)\s*(?:[点點]\s*)?(?:努力值|努力|sp\b|ev\b|evs\b)|无振|無振|無振り|白板|无投入|無投入|\buninvested\b|\bzero\s*(?:sp|evs?)\b", "uninvested"),
     )
 )
 
@@ -401,12 +450,12 @@ _CLAUSE_STATUSES: tuple[tuple[re.Pattern[str], str], ...] = (
     (re.compile(r"中毒状态|中毒狀態|中毒|毒状态|毒狀態|どく状態|毒状態|\bpoisoned\b", re.IGNORECASE), "Poisoned"),
     (re.compile(r"灼伤状态|灼傷狀態|烧伤状态|燒傷狀態|灼伤|灼傷|烧伤|燒傷|やけど状態|やけど|火傷|\bburned\b", re.IGNORECASE), "Burned"),
     (re.compile(r"麻痹状态|麻痺狀態|麻痹|麻痺|まひ状態|まひ|\bparalyzed\b", re.IGNORECASE), "Paralyzed"),
-    (re.compile(r"睡眠状态|睡眠狀態|睡眠|睡着|ねむり状態|ねむり|\basleep\b", re.IGNORECASE), "Asleep"),
-    (re.compile(r"冰冻状态|冰凍狀態|冰冻|冰凍|冻住|こおり状態|氷状態|\bfrozen\b", re.IGNORECASE), "Frozen"),
+    (re.compile(r"睡眠状态|睡眠狀態|睡眠|睡着|睡著|ねむり状態|ねむり|\basleep\b", re.IGNORECASE), "Asleep"),
+    (re.compile(r"冰冻状态|冰凍狀態|冰冻|冰凍|冻住|凍住|こおり状態|氷状態|\bfrozen\b", re.IGNORECASE), "Frozen"),
 )
 
 _NO_ITEM_RE = re.compile(
-    r"无道具|無道具|不带道具|不帶道具|没带道具|空道具|持ち物なし|道具なし|\bno\s+item\b|\bitemless\b",
+    r"无道具|無道具|不带道具|不帶道具|没带道具|沒帶道具|空道具|持ち物なし|道具なし|\bno\s+item\b|\bitemless\b",
     re.IGNORECASE,
 )
 
@@ -416,15 +465,15 @@ _ZERO_IV_RE = re.compile(
 )
 
 _CUR_HP_ONE_RE = re.compile(
-    r"(?:剩|残|殘|只有|仅剩|僅剩)\s*1\s*(?:点\s*)?(?:血|hp\b|体力|體力)|(?<!\d)1\s*(?:点血|血)(?!\w)|\b1\s*hp\s*(?:left|remaining)\b",
+    r"(?:剩|残|殘|只有|仅剩|僅剩)\s*1\s*(?:[点點]\s*)?(?:血|hp\b|体力|體力)|(?<!\d)1\s*(?:[点點]血|血)(?!\w)|\b1\s*hp\s*(?:left|remaining)\b",
     re.IGNORECASE,
 )
 _CUR_HP_HALF_RE = re.compile(
-    r"半血|一半血|半体力|半體力|hp\s*半分|体力半分|\bhalf\s+hp\b|\b50%\s*hp\b",
+    r"半血|一半血|半体力|半體力|hp\s*半分|体力半分|體力半分|\bhalf\s+hp\b|\b50%\s*hp\b",
     re.IGNORECASE,
 )
 _CUR_HP_THIRD_RE = re.compile(
-    r"三分之一血|1/3\s*(?:血|hp\b|体力|體力)|残血触发(?:猛火|激流|茂盛|虫之预感)|\b(?:one[- ]third|1/3)\s*hp\b",
+    r"三分之一血|1/3\s*(?:血|hp\b|体力|體力)|[残殘]血[触觸][发發](?:猛火|激流|茂盛|[虫蟲]之[预預]感)|\b(?:one[- ]third|1/3)\s*hp\b",
     re.IGNORECASE,
 )
 _CUR_HP_QUARTER_RE = re.compile(
@@ -437,28 +486,28 @@ _CUR_HP_PCT_RE = re.compile(
 )
 
 _ABILITY_ON_TRUE_PATTERNS: tuple[tuple[re.Pattern[str], str | None], ...] = (
-    (re.compile(r"触发(?:了)?引火|引火(?:已)?(?:触发|激活|状态|生效)|激活(?:了)?引火|もらいび発動|\bflash\s+fire\s+(?:active|boosted|triggered)\b", re.IGNORECASE), "Flash Fire"),
-    (re.compile(r"触发(?:了)?蹲守|蹲守(?:已)?(?:触发|生效)|换入被蹲守|はりこみ発動|\bstakeout\s+(?:active|triggered)\b", re.IGNORECASE), "Stakeout"),
-    (re.compile(r"触发(?:了)?风力发电|风力发电(?:已)?(?:触发|激活)|ふうりょくでんき発動|\bwind\s+power\s+(?:active|triggered)\b", re.IGNORECASE), "Wind Power"),
-    (re.compile(r"触发(?:了)?电力转换|电力转换(?:已)?(?:触发|激活)|でんきにかえる発動|\belectromorphosis\s+(?:active|triggered)\b", re.IGNORECASE), "Electromorphosis"),
+    (re.compile(r"[触觸][发發](?:了)?引火|引火(?:已)?(?:[触觸][发發]|激活|[状狀][态態]|生效)|激活(?:了)?引火|もらいび発動|\bflash\s+fire\s+(?:active|boosted|triggered)\b", re.IGNORECASE), "Flash Fire"),
+    (re.compile(r"[触觸][发發](?:了)?(?:蹲守|監視)|(?:蹲守|監視)(?:已)?(?:[触觸][发發]|生效)|[换換]入被(?:蹲守|監視)|はりこみ発動|\bstakeout\s+(?:active|triggered)\b", re.IGNORECASE), "Stakeout"),
+    (re.compile(r"[触觸][发發](?:了)?[风風]力[发發][电電]|[风風]力[发發][电電](?:已)?(?:[触觸][发發]|激活)|ふうりょくでんき発動|\bwind\s+power\s+(?:active|triggered)\b", re.IGNORECASE), "Wind Power"),
+    (re.compile(r"[触觸][发發](?:了)?[电電]力[转轉][换換]|[电電]力[转轉][换換](?:已)?(?:[触觸][发發]|激活)|でんきにかえる発動|\belectromorphosis\s+(?:active|triggered)\b", re.IGNORECASE), "Electromorphosis"),
 )
 _ABILITY_OFF_RE = re.compile(
-    r"特性(?:被)?(?:无效|消除|压制|封印)|被胃液|胃液状态|化学变化气体下|\bability\s+(?:suppressed|negated|disabled)\b|\bgastro\s+acid\b",
+    r"特性(?:被)?(?:[无無]效|消除|[压壓]制|封印)|被胃液|胃液[状狀][态態]|化[学學][变變]化[气氣][体體]下|\bability\s+(?:suppressed|negated|disabled)\b|\bgastro\s+acid\b",
     re.IGNORECASE,
 )
 
-_INTIMIDATED_RE = re.compile(r"(?<!没)(?<!未)(?<!不)(?:被威吓|吃威吓|受威吓|吃过威吓|威吓后|威嚇後|\bintimidated\b)", re.IGNORECASE)
+_INTIMIDATED_RE = re.compile(r"(?<!没)(?<!沒)(?<!未)(?<!不)(?:被威[吓嚇]|吃威[吓嚇]|受威[吓嚇]|吃[过過]威[吓嚇]|威[吓嚇][后後]|\bintimidated\b)", re.IGNORECASE)
 _NO_INTIMIDATE_RE = re.compile(
-    r"没吃威吓|未吃威吓|没被威吓|未被威吓|不受威吓|不计威吓|不算威吓|无威吓|無威嚇|未受威吓|没有威吓|不触发威吓|后手换上|後手換上|"
+    r"[没沒]吃威[吓嚇]|未吃威[吓嚇]|[没沒]被威[吓嚇]|未被威[吓嚇]|不受威[吓嚇]|不[计計]威[吓嚇]|不算威[吓嚇]|[无無]威[吓嚇]|未受威[吓嚇]|[没沒]有威[吓嚇]|不[触觸][发發]威[吓嚇]|[后後]手[换換]上|"
     r"いかく無し|威嚇なし|\bwithout\s+intimidate\b|\bnot\s+intimidated\b|\bno\s+intimidate\b",
     re.IGNORECASE,
 )
 
 _STAT_NAME_MAP: tuple[tuple[str, str], ...] = (
-    ("特攻", "spa"), ("特殊攻击", "spa"), ("sp.atk", "spa"), ("spatk", "spa"), ("spa", "spa"),
-    ("特防", "spd"), ("特殊防御", "spd"), ("sp.def", "spd"), ("spdef", "spd"), ("spd", "spd"),
+    ("特攻", "spa"), ("特殊攻击", "spa"), ("特殊攻擊", "spa"), ("sp.atk", "spa"), ("spatk", "spa"), ("spa", "spa"), ("sa", "spa"),
+    ("特防", "spd"), ("特殊防御", "spd"), ("特殊防禦", "spd"), ("sp.def", "spd"), ("spdef", "spd"), ("spd", "spd"), ("sd", "spd"),
     ("物攻", "atk"), ("攻击", "atk"), ("攻擊", "atk"), ("attack", "atk"), ("atk", "atk"),
-    ("物防", "def"), ("防御", "def"), ("防禦", "def"), ("defense", "def"), ("def", "def"),
+    ("物防", "def"), ("防御", "def"), ("防禦", "def"), ("defense", "def"), ("def", "def"), ("df", "def"),
     ("速度", "spe"), ("すばやさ", "spe"), ("speed", "spe"), ("spe", "spe"),
     ("体力", "hp"), ("體力", "hp"), ("hp", "hp"),
 )
@@ -491,62 +540,64 @@ _SUBSTITUTE_STATE_RE = re.compile(
     re.IGNORECASE,
 )
 _DIG_STATE_RE = re.compile(
-    r"(?<!不)(?<!没)(?:挖洞状态|挖洞狀態|挖洞潜地|挖洞中|潜地状态|潜地中|处于挖洞|用了挖洞|挖洞后|挖洞的|あなをほる状態|"
+    r"(?<!不)(?<!没)(?<!沒)(?:挖洞[状狀][态態]|挖洞[潜潛]地|挖洞中|[潜潛]地[状狀][态態]|[潜潛]地中|[处處][于於]挖洞|用了挖洞|挖洞[后後]|挖洞的|あなをほる状態|"
     r"\bunderground\b|\bdigging\b)",
     re.IGNORECASE,
 )
 _DIVE_STATE_RE = re.compile(
-    r"(?<!不)(?<!没)(?:潜水状态|潛水狀態|潜水中|水下状态|处于潜水|用了潜水|潜水后|潜水的|ダイビング状態|"
+    r"(?<!不)(?<!没)(?<!沒)(?:[潜潛]水[状狀][态態]|[潜潛]水中|水下[状狀][态態]|[处處][于於][潜潛]水|用了[潜潛]水|[潜潛]水[后後]|[潜潛]水的|ダイビング状態|"
     r"\bunderwater\b|\bdiving\b)",
     re.IGNORECASE,
 )
 _FLY_STATE_RE = re.compile(
-    r"(?<!不)(?<!没)(?:飞翔状态|飛翔狀態|飞翔中|弹跳状态|彈跳狀態|弹跳中|滞空状态|飞在空中|用了飞翔|用了弹跳|"
+    r"(?<!不)(?<!没)(?<!沒)(?:[飞飛]翔[状狀][态態]|[飞飛]翔中|[弹彈]跳[状狀][态態]|[弹彈]跳中|[滞滯]空[状狀][态態]|[飞飛]在空中|用了[飞飛]翔|用了[弹彈]跳|"
     r"そらをとぶ状態|とびはねる状態)",
     re.IGNORECASE,
 )
 _GLAIVE_RUSH_STATE_RE = re.compile(
-    r"(?<!不)(?<!没)(?:巨剑突击后|巨劍突擊後|用了巨剑突击|刚用巨剑突击|巨剑突击状态|きょけんとつげき後|"
+    r"(?<!不)(?<!没)(?<!沒)(?:巨[剑劍]突[击擊][后後]|用了巨[剑劍]突[击擊]|[刚剛]用巨[剑劍]突[击擊]|巨[剑劍]突[击擊][状狀][态態]|きょけんとつげき後|"
     r"\bafter\s+(?:using\s+)?glaive\s+rush\b)",
     re.IGNORECASE,
 )
 
 # Common unambiguous item nicknames players write flush in Chinese/Japanese/English clauses.
 COMMON_ITEM_NICKNAMES: dict[str, str] = {
-    "讲究围巾": "Choice Scarf", "围巾": "Choice Scarf", "スカーフ": "Choice Scarf", "scarf": "Choice Scarf",
-    "讲究眼镜": "Choice Specs", "眼镜": "Choice Specs", "メガネ": "Choice Specs", "specs": "Choice Specs",
-    "讲究头带": "Choice Band", "头带": "Choice Band", "钵卷": "Choice Band", "ハチマキ": "Choice Band", "choice band": "Choice Band",
-    "生命宝珠": "Life Orb", "命玉": "Life Orb", "珠子": "Life Orb", "いのちのたま": "Life Orb", "life orb": "Life Orb",
-    "突击背心": "Assault Vest", "背心": "Assault Vest", "チョッキ": "Assault Vest", "assault vest": "Assault Vest",
-    "吃剩的东西": "Leftovers", "剩饭": "Leftovers", "たべのこし": "Leftovers", "leftovers": "Leftovers",
-    "气势披带": "Focus Sash", "气腰": "Focus Sash", "タスキ": "Focus Sash", "focus sash": "Focus Sash",
+    "讲究围巾": "Choice Scarf", "講究圍巾": "Choice Scarf", "围巾": "Choice Scarf", "圍巾": "Choice Scarf", "スカーフ": "Choice Scarf", "scarf": "Choice Scarf",
+    "讲究眼镜": "Choice Specs", "講究眼鏡": "Choice Specs", "眼镜": "Choice Specs", "眼鏡": "Choice Specs", "メガネ": "Choice Specs", "specs": "Choice Specs",
+    "讲究头带": "Choice Band", "講究頭帶": "Choice Band", "头带": "Choice Band", "頭帶": "Choice Band", "钵卷": "Choice Band", "鉢卷": "Choice Band", "ハチマキ": "Choice Band", "choice band": "Choice Band",
+    "生命宝珠": "Life Orb", "生命寶珠": "Life Orb", "命玉": "Life Orb", "珠子": "Life Orb", "いのちのたま": "Life Orb", "life orb": "Life Orb",
+    "突击背心": "Assault Vest", "突擊背心": "Assault Vest", "背心": "Assault Vest", "チョッキ": "Assault Vest", "assault vest": "Assault Vest",
+    "吃剩的东西": "Leftovers", "吃剩的東西": "Leftovers", "剩饭": "Leftovers", "剩飯": "Leftovers", "たべのこし": "Leftovers", "leftovers": "Leftovers",
+    "气势披带": "Focus Sash", "氣勢披帶": "Focus Sash", "气腰": "Focus Sash", "氣腰": "Focus Sash", "タスキ": "Focus Sash", "focus sash": "Focus Sash",
     "文柚果": "Sitrus Berry", "オボンのみ": "Sitrus Berry", "sitrus berry": "Sitrus Berry",
-    "进化奇石": "Eviolite", "辉石": "Eviolite", "しんかのきせき": "Eviolite", "eviolite": "Eviolite",
-    "火焰宝珠": "Flame Orb", "火珠": "Flame Orb", "かえんだま": "Flame Orb", "flame orb": "Flame Orb",
-    "剧毒宝珠": "Toxic Orb", "毒珠": "Toxic Orb", "どくどくだま": "Toxic Orb", "toxic orb": "Toxic Orb",
-    "焦点镜": "Scope Lens", "ピントレンズ": "Scope Lens", "scope lens": "Scope Lens",
-    "大葱": "Leek", "ながねぎ": "Leek",
-    "达人带": "Expert Belt", "たつじんのおび": "Expert Belt", "expert belt": "Expert Belt",
-    "凸凸头盔": "Rocky Helmet", "头盔": "Rocky Helmet", "ゴツゴツメット": "Rocky Helmet", "ゴツメ": "Rocky Helmet", "rocky helmet": "Rocky Helmet",
+    "进化奇石": "Eviolite", "進化奇石": "Eviolite", "辉石": "Eviolite", "輝石": "Eviolite", "しんかのきせき": "Eviolite", "eviolite": "Eviolite",
+    "火焰宝珠": "Flame Orb", "火焰寶珠": "Flame Orb", "火珠": "Flame Orb", "かえんだま": "Flame Orb", "flame orb": "Flame Orb",
+    "剧毒宝珠": "Toxic Orb", "劇毒寶珠": "Toxic Orb", "毒珠": "Toxic Orb", "どくどくだま": "Toxic Orb", "toxic orb": "Toxic Orb",
+    "焦点镜": "Scope Lens", "焦點鏡": "Scope Lens", "ピントレンズ": "Scope Lens", "scope lens": "Scope Lens",
+    "大葱": "Leek", "大蔥": "Leek", "ながねぎ": "Leek",
+    "达人带": "Expert Belt", "達人帶": "Expert Belt", "たつじんのおび": "Expert Belt", "expert belt": "Expert Belt",
+    "凸凸头盔": "Rocky Helmet", "凸凸頭盔": "Rocky Helmet", "头盔": "Rocky Helmet", "頭盔": "Rocky Helmet", "ゴツゴツメット": "Rocky Helmet", "ゴツメ": "Rocky Helmet", "rocky helmet": "Rocky Helmet",
 }
 
 # Neutral Chinese nature names ("认真", "坦率", "害羞", "浮躁", "实干") are everyday adjectives,
 # so in free prose they require "性格" nearby to avoid false matches.
-AMBIGUOUS_PROSE_NATURES: frozenset[str] = frozenset({"认真", "坦率", "害羞", "浮躁", "实干"})
+AMBIGUOUS_PROSE_NATURES: frozenset[str] = frozenset({"认真", "認真", "坦率", "害羞", "浮躁", "实干", "實幹"})
 
 _RELATIONAL_SEP = re.compile(
-    r"吃得下|扛得住|接得下|接下|顶得住|能扛|能接|被|"
-    r"对上|对战|面對|面对|攻击|攻擊|打|对|對|秒|确一|确二|二确|"
-    r"快过|快過|慢于|慢於|快还是|比|"
-    r"\b(?:vs\.?|versus|into|against|hitting|do\s+to|does\s+to|takes?|survives?|outspeeds?|faster\s+than|slower\s+than)\b|"
-    r"に対して|に対する|から",
+    r"吃得下|扛得住|接得下|接下|[顶頂]得住|能扛|能接|被|"
+    r"能击倒|击倒|能擊倒|擊倒|能击败|击败|能擊敗|擊敗|能击杀|击杀|能擊殺|擊殺|能打倒|打倒|能打死|打死|"
+    r"能秒杀|秒杀|能秒殺|秒殺|能秒掉|秒掉|能带走|带走|能帶走|帶走|能收掉|收掉|能杀|能殺|"
+    r"[对對]上|[对對][战戰]|面對|面对|攻击|攻擊|打|对|對|秒|[确確]一|[确確]二|二[确確]|"
+    r"快过|快過|慢于|慢於|快[还還]是|比|"
+    r"\b(?:vs\.?|versus|into|against|hitting|do\s+to|does\s+to|takes?|survives?|outspeeds?|faster\s+than|slower\s+than|(?:can\s+)?(?:ohko|2hko|ko|knock\s+out|faint)s?)\b|"
+    r"に対して|に対する|から|を倒せる|倒せる",
     re.IGNORECASE,
 )
 
 _QUESTION_TAIL = re.compile(
-    r"(?:[，,、？?]?\s*(?:能把替身打掉吗|能把替身打破吗|能打掉替身吗|能破替身吗|能打破替身吗|替身能破吗|替身会被打掉吗))|"
+    r"(?:[，,、？?]?\s*(?:能把替身打掉[吗嗎]|能把替身打破[吗嗎]|能打掉替身[吗嗎]|能破替身[吗嗎]|能打破替身[吗嗎]|替身能破[吗嗎]|替身[会會]被打掉[吗嗎]))|"
     r"(?:[，,、]?\s*命中率是多少.*$)|"
-    r"(?:能打多少|打多少|多少伤害|多少血|能确几|确几|能秒吗|能秒|秒得掉|吃得下吗|扛得住吗|快吗|谁快|哪个快).*$",
+    r"(?:能打多少|打多少|多少[伤傷]害|多少血|能[确確][几幾]|[确確][几幾]|能秒[吗嗎]|能秒|秒得掉|吃得下[吗嗎]|扛得住[吗嗎]|快[吗嗎]|[谁誰]快|哪[个個]快).*$",
     re.IGNORECASE,
 )
 
@@ -638,22 +689,33 @@ def extract_combatant_clauses(
 
 
 def _extract_numeric_allocations(clause: str) -> tuple[dict[str, int] | None, str | None]:
-    """Extract explicit numeric SP or EV allocations from prose, e.g. ``'252hp96物防'`` or ``'32攻击'``."""
+    """Extract explicit numeric SP or EV allocations from prose, e.g. ``'252hp96物防'`` or ``'192hp128df'``."""
     stat_alts = "|".join(re.escape(k) for k, _ in _STAT_NAME_MAP)
     stat_lookup = {k.lower(): v for k, v in _STAT_NAME_MAP}
     # Avoid matching "+2特攻" or "特攻+2" (stat stages have explicit +/- signs without effort suffix).
     pat_num_first = re.compile(
-        rf"(?<![+\-＋－\d])(?P<num>\d{{1,3}})\s*(?:点\s*)?(?P<st>{stat_alts})(?:\s*(?:努力值|努力|sp\b|evs?\b))?",
+        rf"(?<![+\-＋－\d])(?P<num>\d{{1,3}})\s*(?:[点點]\s*)?(?P<st>{stat_alts})(?![A-Za-z])(?:\s*(?:努力值|努力|sp\b|evs?\b))?",
         re.IGNORECASE,
     )
     # Stat-first ("HP 252", "物防96") must NOT steal the number belonging to a following stat ("hp96物防").
     pat_stat_first = re.compile(
-        rf"(?P<st>{stat_alts})\s*(?:努力值|努力|sp\b|evs?\b)?\s*(?<![+\-＋－])(?P<num>\d{{1,3}})"
-        rf"(?!\s*(?:阶|階|段|级|級|%|\d|(?:点\s*)?(?:{stat_alts})))",
+        rf"(?<![A-Za-z])(?P<st>{stat_alts})(?![A-Za-z])\s*(?:努力值|努力|sp\b|evs?\b)?\s*(?<![+\-＋－])(?P<num>\d{{1,3}})"
+        rf"(?!\s*(?:阶|階|段|级|級|%|\d|(?:[点點]\s*)?(?:{stat_alts})(?![A-Za-z])))",
         re.IGNORECASE,
     )
     found: dict[str, int] = {}
     work = clause
+    # Six-stat slash spread ("252/0/4/252/0/0" or "32/0/2/32/0/0" in H/A/B/C/D/S order).
+    m_six = re.search(
+        r"(?<![A-Za-z0-9/+\-＋－])(\d{1,3})\s*/\s*(\d{1,3})\s*/\s*(\d{1,3})\s*/\s*(\d{1,3})\s*/\s*(\d{1,3})\s*/\s*(\d{1,3})(?![A-Za-z0-9/])",
+        work,
+    )
+    if m_six:
+        six_vals = [int(m_six.group(i)) for i in range(1, 7)]
+        if all(0 <= v <= EV_MAX for v in six_vals):
+            for st_key, v in zip(STAT_KEYS, six_vals):
+                found[st_key] = v
+            work = _mask_span(work, m_six.start(), m_six.end())
     for pat in (pat_num_first, pat_stat_first):
         spans_to_mask: list[tuple[int, int]] = []
         for m in pat.finditer(work):
@@ -668,6 +730,22 @@ def _extract_numeric_allocations(clause: str) -> tuple[dict[str, int] | None, st
                 spans_to_mask.append((m.start(), m.end()))
         for s, e in spans_to_mask:
             work = _mask_span(work, s, e)
+    # NCP 'at' shorthand ("40at", "252at", "at252"): disallow whitespace in stat-first so English "at 50" never matches.
+    for pat_at in (
+        re.compile(r"(?<![A-Za-z0-9+\-＋－])(?P<num>\d{1,3})\s*at(?![A-Za-z])(?:\s*(?:努力值|努力|sp\b|evs?\b))?", re.IGNORECASE),
+        re.compile(r"(?<![A-Za-z])at(?P<num>\d{1,3})(?![A-Za-z0-9%])", re.IGNORECASE),
+    ):
+        for m in list(pat_at.finditer(work)):
+            val = int(m.group("num"))
+            if "atk" not in found and 0 <= val <= EV_MAX:
+                found["atk"] = val
+                work = _mask_span(work, m.start(), m.end())
+    # NCP 'sp' as Speed ("4hp252at252sp", "252sp"): only when another stat was already parsed (and masked its unit) or >66.
+    for m in list(re.finditer(r"(?<![A-Za-z0-9+\-＋－])(?P<num>\d{1,3})sp(?![A-Za-z])", work, re.IGNORECASE)):
+        val = int(m.group("num"))
+        if "spe" not in found and 0 <= val <= EV_MAX and (bool(found) or val > SP_TOTAL_MAX):
+            found["spe"] = val
+            work = _mask_span(work, m.start(), m.end())
     # VGC single-letter stat shorthand ("H252B96", "H252 B96 D160", "A32S32", "C252").
     vgc_map = {"h": "hp", "a": "atk", "b": "def", "c": "spa", "d": "spd", "s": "spe"}
     pat_vgc = re.compile(
@@ -679,9 +757,17 @@ def _extract_numeric_allocations(clause: str) -> tuple[dict[str, int] | None, st
         st = vgc_map[m.group("st").lower()]
         if st not in found and 0 <= val <= EV_MAX:
             found[st] = val
+    # Number-first chained VGC shorthand ("192h128b", "252h4b252s"): require >=2 chained pairs to avoid "2hko" / prose.
+    for m_chain in re.finditer(r"(?<![A-Za-z0-9+\-＋－])(?:\d{1,3}[habcdsHABCDS]){2,}(?![A-Za-z])", work):
+        for m_pair in re.finditer(r"(?P<num>\d{1,3})(?P<st>[habcdsHABCDS])", m_chain.group(0)):
+            val = int(m_pair.group("num"))
+            st = vgc_map[m_pair.group("st").lower()]
+            if st not in found and 0 <= val <= EV_MAX:
+                found[st] = val
     if not found:
         return None, None
-    is_ev = any(v > SP_MAX for v in found.values()) or bool(re.search(r"努力|\bevs?\b", clause, re.IGNORECASE))
+    explicit_ev = bool(re.search(r"努力|\bevs?\b", clause, re.IGNORECASE))
+    is_ev = explicit_ev or exceeds_sp_system_as_evs(found)
     if is_ev:
         if sum(found.values()) > EV_TOTAL_MAX:
             return None, None
@@ -691,8 +777,20 @@ def _extract_numeric_allocations(clause: str) -> tuple[dict[str, int] | None, st
     return found, "sps"
 
 
-def _extract_boosts(clause: str) -> dict[str, int]:
-    """Extract explicit stat stages such as ``'+2特攻'``, ``'特攻+2'``, ``'闪避加6'``, ``'-1 Atk'``, ``'被威吓'``."""
+_BARE_STAGE_RE = re.compile(
+    r"(?:"
+    r"(?:强化|強化)\s*(?P<op1>[+\-＋－]|加|减|減)?\s*(?P<num1>[1-6一二三四五六])(?![0-9A-Za-z])\s*(?:阶|階|段|级|級)?"
+    r"|"
+    r"(?<![A-Za-z0-9])(?P<op2>[+\-＋－]|加|减|減)\s*(?P<num2>[1-6一二三四五六])(?![0-9A-Za-z])\s*(?:阶|階|段|级|級)?"
+    r"(?!\s*(?:[点點]|努力|sp\b|evs?\b|%|hp\b|体力|體力|次|下|回|只|隻|个|個|成|倍|回合))"
+    r")",
+    re.IGNORECASE,
+)
+
+
+def _extract_boosts(clause: str, *, default_stat: str | None = None) -> dict[str, int]:
+    """Extract explicit stat stages such as ``'+2特攻'``, ``'特攻+2'``, ``'闪避加6'``, ``'-1 Atk'``, ``'被威吓'``,
+    and, when ``default_stat`` is known from the move/tool context, bare stages such as ``'加四'`` or ``'+2'``."""
     boosts: dict[str, int] = {}
     if _INTIMIDATED_RE.search(clause):
         boosts["atk"] = -1
@@ -703,8 +801,10 @@ def _extract_boosts(clause: str) -> dict[str, int]:
     sign_pat = r"(?P<op>[+\-＋－]|加|减|減)\s*(?P<num>[1-6一二三四五六])(?!\d)"
     p1 = re.compile(rf"{sign_pat}\s*(?:阶|階|段|级|級)?\s*(?P<st>{stat_alts})(?![A-Za-z])", re.IGNORECASE)
     p2 = re.compile(rf"(?P<st>{stat_alts})\s*(?:等级|等級|阶|階|段|级|級)?\s*{sign_pat}(?:\s*(?:阶|階|段|级|級))?", re.IGNORECASE)
+    work = clause
     for pat in (p1, p2):
-        for m in pat.finditer(clause):
+        spans: list[tuple[int, int]] = []
+        for m in pat.finditer(work):
             op = m.group("op")
             mag = _CN_STAGE_DIGITS.get(m.group("num"), 0)
             if not mag:
@@ -712,6 +812,18 @@ def _extract_boosts(clause: str) -> dict[str, int]:
             sign = -1 if op in ("-", "－", "减", "減") else 1
             st = stat_lookup[m.group("st").lower()]
             boosts[st] = sign * mag
+            spans.append((m.start(), m.end()))
+        for s, e in spans:
+            work = _mask_span(work, s, e)
+    if default_stat in ("atk", "def", "spa", "spd", "spe") and default_stat not in boosts:
+        for m in _BARE_STAGE_RE.finditer(work):
+            op = m.group("op1") or m.group("op2") or "+"
+            raw_num = m.group("num1") or m.group("num2") or ""
+            mag = _CN_STAGE_DIGITS.get(raw_num, 0)
+            if not mag:
+                continue
+            sign = -1 if op in ("-", "－", "减", "減") else 1
+            boosts[default_stat] = sign * mag
     return {k: v for k, v in boosts.items() if v != 0}
 
 
@@ -721,6 +833,7 @@ def parse_clause_overrides(
     ability_aliases: Mapping[str, Iterable[str]] | None = None,
     item_aliases: Mapping[str, Iterable[str]] | None = None,
     nature_aliases: Mapping[str, str] | None = None,
+    default_boost_stat: str | None = None,
 ) -> tuple[dict[str, Any], list[str]]:
     """Deterministically extract stated set fields + notes from one combatant's clause.
 
@@ -812,7 +925,7 @@ def parse_clause_overrides(
 
     # 3. Spread / nature presets (composable: e.g. "满HP极限特攻" or "最速满特攻").
     # Presets consume the stat name in e.g. "极限攻击+2". Read stages before masking them.
-    boosts = _extract_boosts(work)
+    boosts = _extract_boosts(work, default_stat=default_boost_stat)
     presets: list[str] = []
     for pat, pid in _CLAUSE_PRESETS:
         m = pat.search(work)
@@ -937,8 +1050,8 @@ _FIELD_FLAG_PATTERNS: tuple[tuple[re.Pattern[str], str], ...] = (
     (re.compile(r"(?<!无)(?<!無)(?<!没)(?<!非)(?:蓄电池|蓄電池|バッテリー|\bbattery\b)", re.IGNORECASE), "battery"),
     (re.compile(r"(?<!无)(?<!無)(?<!没)(?<!非)(?:能量点|能量點|パワースポット|\bpower\s+spot\b)", re.IGNORECASE), "power_spot"),
     (re.compile(r"(?<!无)(?<!無)(?<!没)(?<!非)(?:钢之意志|鋼之意志|はがねのせいしん|\bsteely\s+spirit\b)", re.IGNORECASE), "steely_spirit"),
-    (re.compile(r"(?<!无)(?<!無)(?<!没)(?<!非)(?:充电状态|充电后|充電後|じゅうでん状態|\bcharged\b)", re.IGNORECASE), "charge"),
-    (re.compile(r"(?<!无)(?<!無)(?<!没)(?<!非)(?:重力场|重力下|开重力|重力|じゅうりょく|\bgravity\b)", re.IGNORECASE), "gravity"),
+    (re.compile(r"(?<!无)(?<!無)(?<!没)(?<!沒)(?<!非)(?:充电状态|充電狀態|充电后|充電後|じゅうでん状態|\bcharged\b)", re.IGNORECASE), "charge"),
+    (re.compile(r"(?<!无)(?<!無)(?<!没)(?<!沒)(?<!非)(?:重力场|重力場|重力下|开重力|開重力|重力|じゅうりょく|\bgravity\b)", re.IGNORECASE), "gravity"),
     (re.compile(r"(?<!无)(?<!無)(?<!没)(?<!非)(?:魔法空间|魔法空間|マジックルーム|\bmagic\s+room\b)", re.IGNORECASE), "magic_room"),
     (re.compile(r"(?<!无)(?<!無)(?<!没)(?<!非)(?:奇妙空间|奇妙空間|ワンダールーム|\bwonder\s+room\b)", re.IGNORECASE), "wonder_room"),
     (re.compile(r"(?<!无)(?<!無)(?<!没)(?<!非)(?:隐形岩|隱形岩|岩钉|ステルスロック|\bstealth\s+rock\b)", re.IGNORECASE), "stealth_rock"),
@@ -949,19 +1062,24 @@ _FIELD_FLAG_PATTERNS: tuple[tuple[re.Pattern[str], str], ...] = (
 )
 
 _DOUBLES_FORMAT_CUE_RE = re.compile(
-    r"双打|雙打|ダブル|\bdoubles?\b|帮助|幫助|帮手|てだすけ|\bhelping\s+hand\b|友情防守|フレンドガード|\bfriend\s+guard\b|"
-    r"蓄电池|バッテリー|能量点|パワースポット|钢之意志|はがねのせいしん|范围伤害|範圍傷害|范围衰减|两只目标",
+    r"双打|雙打|ダブル|\bdoubles?\b|帮助|幫助|帮手|幫手|てだすけ|\bhelping\s+hand\b|友情防守|フレンドガード|\bfriend\s+guard\b|"
+    r"蓄电池|蓄電池|バッテリー|能量点|能量點|パワースポット|钢之意志|鋼之意志|はがねのせいしん|范围伤害|範圍傷害|范围衰减|範圍衰減|两只目标|兩隻目標",
     re.IGNORECASE,
 )
 _SINGLES_FORMAT_CUE_RE = re.compile(r"单打|單打|シングル|\bsingles?\b", re.IGNORECASE)
+_HIT_NUM_TOKENS: dict[str, int] = {
+    **{str(i): i for i in range(1, 11)},
+    "一": 1, "二": 2, "两": 2, "兩": 2, "三": 3, "四": 4, "五": 5,
+    "六": 6, "七": 7, "八": 8, "九": 9, "十": 10,
+}
 _HITS_COUNT_RE = re.compile(
-    r"(?:命中|打中|连续命中|连打|打)\s*(?P<h1>10|[1-9])\s*(?:次|下)|"
-    r"(?<!第)(?P<h2>10|[1-9])\s*段(?:伤害|命中|攻击)|"
-    r"\b(?P<h3>10|[1-9])\s*hits?\b",
+    r"(?:(?:命中|打中|连续命中|連續命中|连打|連打|全中|打)\s*(?P<h1>10|[1-9一二两兩三四五六七八九十])\s*(?:次|下|回|発))"
+    r"|(?<![+\-＋－加减減第])(?<!强化)(?<!強化)(?<!上升)(?<!下降)(?<!提高)(?<!降低)(?P<h2>10|[1-9二两兩三四五六七八九十])\s*段(?:伤害|傷害|命中|连击|連擊)"
+    r"|\b(?P<h3>10|[1-9])\s*hits?\b",
     re.IGNORECASE,
 )
 _SINGLE_TARGET_RE = re.compile(
-    r"单目标|單目標|只打一只|只打單體|只命中一只|队友已倒|隊友已倒|对面只剩一只|\bsingle[-\s]target\b",
+    r"单目标|單目標|只打一只|只打一隻|只打單體|只命中一只|只命中一隻|队友已倒|隊友已倒|对面只剩一只|對面只剩一隻|\bsingle[-\s]target\b",
     re.IGNORECASE,
 )
 
@@ -983,16 +1101,16 @@ _STAGE_AUDIT_CUES: tuple[tuple[re.Pattern[str], str, tuple[str, ...], str], ...]
     (re.compile(r"高速移动|高速移動|こうそくいどう|\bagility\b", re.IGNORECASE), "Agility", ("spe",), "+2 Spe per use"),
     (re.compile(r"胜利之舞|勝利之舞|\bvictory\s+dance\b", re.IGNORECASE), "Victory Dance", ("atk", "def", "spe"), "+1 Atk / +1 Def / +1 Spe per use"),
     (re.compile(r"萤火|螢火|ほたるび|\btail\s+glow\b", re.IGNORECASE), "Tail Glow", ("spa",), "+3 SpA per use"),
-    (re.compile(r"(?:过热|過熱|流星群|飞叶风暴|飛葉風暴|精神突进|オーバーヒート|りゅうせいぐん|リーフストーム)\s*(?:之?后|後|打完)", re.IGNORECASE), "self_spa_drop", ("spa",), "-2 SpA after use"),
+    (re.compile(r"(?:过热|過熱|流星群|飞叶风暴|飛葉風暴|精神突进|精神突進|オーバーヒート|りゅうせいぐん|リーフストーム)\s*(?:之?后|後|打完)", re.IGNORECASE), "self_spa_drop", ("spa",), "-2 SpA after use"),
     (re.compile(r"淘金潮\s*(?:之?后|後|打完)|ゴールドラッシュ後", re.IGNORECASE), "Make It Rain", ("spa",), "-1 SpA after use"),
     (re.compile(r"(?:近身战|近身戰|画龙点睛|畫龍點睛|インファイト)\s*(?:之?后|後|打完)", re.IGNORECASE), "self_def_drop", ("def", "spd"), "-1 Def / -1 SpD after use"),
-    (re.compile(r"(?:酸液炸弹|酸液炸彈|假哭|金属音|アシッドボム|うそなき|きんぞくおん)\s*(?:之?后|後|命中后)", re.IGNORECASE), "target_spd_drop", ("spd",), "-2 SpD on target"),
-    (re.compile(r"(?:刺耳声|刺耳聲|いやなおと)\s*(?:之?后|後|命中后)", re.IGNORECASE), "Screech", ("def",), "-2 Def on target"),
-    (re.compile(r"(?:撒娇|撒嬌|羽毛舞|あまえる|フェザーダンス)\s*(?:之?后|後|命中后)", re.IGNORECASE), "Charm", ("atk",), "-2 Atk on target"),
+    (re.compile(r"(?:酸液炸弹|酸液炸彈|假哭|金属音|金屬音|アシッドボム|うそなき|きんぞくおん)\s*(?:之?后|後|命中[后後])", re.IGNORECASE), "target_spd_drop", ("spd",), "-2 SpD on target"),
+    (re.compile(r"(?:刺耳声|刺耳聲|いやなおと)\s*(?:之?后|後|命中[后後])", re.IGNORECASE), "Screech", ("def",), "-2 Def on target"),
+    (re.compile(r"(?:撒娇|撒嬌|羽毛舞|あまえる|フェザーダンス)\s*(?:之?后|後|命中[后後])", re.IGNORECASE), "Charm", ("atk",), "-2 Atk on target"),
 )
 
 _ACCURACY_QUERY_RE = re.compile(
-    r"命中率|命中|必中|会空吗|能打中|打得中|闪避|閃避|回避|变小|變小|めいちゅう|かいひ|ちいさくなる|\baccuracy\b|\bevasion\b|\bhit\s+rate\b|\bmiss\b",
+    r"命中率|命中|必中|[会會]空[吗嗎]|能打中|打得中|闪避|閃避|回避|变小|變小|めいちゅう|かいひ|ちいさくなる|\baccuracy\b|\bevasion\b|\bhit\s+rate\b|\bmiss\b",
     re.IGNORECASE,
 )
 
@@ -1050,7 +1168,7 @@ def question_crit_override(question: str) -> bool | None:
     """Leave certainty and probability questions to the engine's automatic resolution."""
     text = str(question or "")
     if re.search(
-        r"(?:会不会|會不會)(?:暴[击擊]|[击擊]中要害)|(?:暴[击擊]|要害)(?:率|概率|几率|吗|嗎)|急所率|"
+        r"(?:会不会|會不會)(?:暴[击擊]|[击擊]中要害)|(?:暴[击擊]|要害)(?:率|概率|几率|機率|吗|嗎)|急所率|"
         r"\bcrit(?:ical\s+hit)?\s+(?:rate|chance)\b|"
         r"\b(?:will|can|does)\s+(?:it|this)\s+crit\b", text, re.I
     ):
@@ -1086,8 +1204,8 @@ def extract_call_overrides(question: str) -> dict[str, Any]:
     m_hits = _HITS_COUNT_RE.search(text)
     if m_hits:
         raw_h = m_hits.group("h1") or m_hits.group("h2") or m_hits.group("h3")
-        if raw_h:
-            out["hits"] = int(raw_h)
+        if raw_h and raw_h in _HIT_NUM_TOKENS:
+            out["hits"] = _HIT_NUM_TOKENS[raw_h]
     if _SINGLE_TARGET_RE.search(text):
         out["single_target"] = True
     return out
@@ -1099,6 +1217,7 @@ def audit_question_conditions(
     attacker: Mapping[str, Any],
     defender: Mapping[str, Any],
     move: str = "",
+    move_category: str | None = None,
     field: Mapping[str, Any] | None = None,
     fmt: str = "single",
 ) -> list[str]:
@@ -1128,7 +1247,13 @@ def audit_question_conditions(
                 "re-call with the corresponding stat stages in attacker_set.boosts or defender_set.boosts."
             )
 
-    stated_boosts = _extract_boosts(text)
+    default_axis = (
+        "def" if move == "Body Press"
+        else "atk" if move_category == "Physical"
+        else "spa" if move_category == "Special"
+        else None
+    )
+    stated_boosts = _extract_boosts(text, default_stat=default_axis)
     for st, val in stated_boosts.items():
         if int(atk_boosts.get(st, 0)) == 0 and int(dfd_boosts.get(st, 0)) == 0:
             warnings.append(
@@ -1168,11 +1293,13 @@ __all__ = (
     "WEATHER_ABILITIES",
     "audit_question_conditions",
     "evs_to_sps",
+    "exceeds_sp_system_as_evs",
     "expand_presets",
     "extract_call_overrides",
     "extract_combatant_clauses",
     "extract_field_overrides",
     "isolate_stated_build",
+    "normalize_spread_or_evs",
     "normalize_status",
     "parse_clause_overrides",
     "question_asks_accuracy",
