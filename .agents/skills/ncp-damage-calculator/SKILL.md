@@ -94,9 +94,18 @@ python scripts\ncp-calc-api.py schema
 python scripts\ncp-speedline-api.py schema
 ```
 
-For opponent set inference, read `python scripts/ncp-infer-case.py schema` and the
-[case workflow](references/api.md#inference-case). Obtain a matching `inference-prior` from meta,
-then use `init → add → status`; `remove` corrects a recorded hit and `example` gives a surviving
+For opponent set inference, obtain a matching `inference-prior` from `$pokemon-champions-meta`, then run `init → add → status [--predict]` (note `init` takes flat root keys `format`, `foe`, `mine_team`, `prior` — **not** wrapped in `{"case": ...}`; consult `python scripts/ncp-infer-case.py schema` or [case workflow](references/api.md#inference-case) only if edge fields are needed):
+
+```powershell
+python ..\pokemon-champions-meta\scripts\meta_query.py inference-prior --format double --pokemon Rillaboom > prior.json
+@'
+{"format":"double","foe":{"name":"Rillaboom"},"mine_team":[{"name":"Incineroar","item":"Sitrus Berry","ability":"Intimidate","nature":"Careful","sps":{"hp":32,"atk":2,"def":12,"spa":0,"spd":18,"spe":2},"moves":["Flare Blitz","Fake Out"]}]}
+'@ | python scripts\ncp-infer-case.py init --prior prior.json --out case0.json
+python scripts\ncp-infer-case.py add --input case0.json --observation '{"id":"h1","kind":"offense","mine":0,"move":"Wood Hammer","before":202,"after":118}' --out case1.json
+python scripts\ncp-infer-case.py status --input case1.json --predict --mine 0
+```
+
+`remove` corrects a recorded hit and `example` gives a surviving
 configuration without changing the team. Preserve the case file between turns. Record the exact
 battle frame: opponent HP is integer percent, our HP is exact, and stat stages already include
 entry effects. Explain `impossible` readings and joint `conflict` before drawing conclusions.

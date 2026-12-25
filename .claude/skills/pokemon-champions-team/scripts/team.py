@@ -16,6 +16,7 @@ Use --format json for programmatic output.
 """
 from __future__ import annotations
 
+from collections import OrderedDict
 from copy import deepcopy
 import hashlib
 import argparse
@@ -197,6 +198,61 @@ def _dex_fact_fns(teams: list[dict], extra_species: set[str] | None = None) -> t
             lambda names: {n: item_info.get(n, {"found": False, "required_by": []}) for n in names})
 
 
+_ORIG_DEX_FACT_FNS = _dex_fact_fns
+_ORIG_FRAME_FROM_TEAMS = frame.frame_from_teams
+_ORIG_BATTLE_VIEW = query_identity.battle_view
+_FRAME_PROFILE_GEN: tuple[str, int, int] | None = None
+_FRAME_PROFILE_CACHE: dict[str, dict[str, Any]] = {}
+_BATTLE_VIEW_CACHE: dict[tuple[str, int, int], tuple[list[dict[str, Any]], Any]] = {}
+_COPY_INDEX_CACHE: dict[tuple[str, str | None, str | None, int, int], dict[str, Any]] = {}
+
+
+def _get_frame_profile_cache() -> dict[str, dict[str, Any]] | None:
+    global _FRAME_PROFILE_GEN
+    import dexlink as _dl
+    if (
+        _dex_fact_fns is not _ORIG_DEX_FACT_FNS
+        or frame.frame_from_teams is not _ORIG_FRAME_FROM_TEAMS
+        or not _dl._cache_enabled()
+    ):
+        return None
+    if _FRAME_PROFILE_GEN != _dl._CACHE_GEN:
+        _FRAME_PROFILE_GEN = _dl._CACHE_GEN
+        _FRAME_PROFILE_CACHE.clear()
+        _BATTLE_VIEW_CACHE.clear()
+    return _FRAME_PROFILE_CACHE
+
+
+def _cached_battle_view(fmt: str, teams: list[dict[str, Any]],
+                        extra: list[dict[str, Any]] | None = None):
+    """Memoize whole-library `query_identity.battle_view(teams)` across `repset` / `slate` calls."""
+    import dexlink as _dl
+    if query_identity.battle_view is not _ORIG_BATTLE_VIEW or not _dl._cache_enabled():
+        return query_identity.battle_view(teams, extra)
+    if _FRAME_PROFILE_GEN != _dl._CACHE_GEN:
+        _get_frame_profile_cache()
+    bkey = (fmt, id(teams), len(teams))
+    cached = _BATTLE_VIEW_CACHE.get(bkey)
+    if cached is None:
+        projected, base_id = query_identity.battle_view(teams)
+        _BATTLE_VIEW_CACHE[bkey] = (projected, base_id)
+    else:
+        projected, base_id = cached
+    if not extra:
+        return projected, base_id
+    # Validate/collect gaps for `extra` without re-projecting all 6,433 stored library teams.
+    extra_id = query_identity.Forms(list(extra))
+    if extra_id.gaps:
+        combined_gaps = list(base_id.gaps)
+        for g in extra_id.gaps:
+            if g not in combined_gaps:
+                combined_gaps.append(g)
+        extra_id.gaps = combined_gaps
+    else:
+        extra_id.gaps = list(base_id.gaps)
+    return projected, extra_id
+
+
 def _library_query_preamble(context_path: str | None, game_format: str, season: str | None,
                             refuse_key: str) -> tuple:
     """Shared landscape/observed front door: contract-gate the build-context (a malformed context
@@ -271,10 +327,14 @@ def _library_copy_fn(fmt_battle: str, season: str | None = None, rule: str | Non
     matches against the CURRENT partition. Returns None when the library is empty (nothing to
     match). Recomputed per run — overlap facts sit outside the receipt digest, so consumers must
     never trust a saved copy (transparency gate, user ruling 2026-07-03)."""
-    lib = repset.load_teams_for_rule(fmt_battle, rule) if rule else repset.load_teams(fmt_battle, season)
+    lib = repset.cached_teams_for_rule(fmt_battle, rule) if rule else repset.cached_teams(fmt_battle, season)
     if not lib:
         return None
-    index = libsearch.library_copy_index(lib)
+    ikey = (fmt_battle, season, rule, id(lib), len(lib))
+    index = _COPY_INDEX_CACHE.get(ikey)
+    if index is None:
+        index = libsearch.library_copy_index(lib)
+        _COPY_INDEX_CACHE[ikey] = index
     def lookup(team_c):
         result = libsearch.find_library_copies(team_c, index)
         if comparison:
@@ -484,7 +544,7 @@ def _make_form_sets_fn(rule: str):
         key = (species, fmt)
         if key not in cached:
             if fmt not in pools:
-                pools[fmt], _ = query_identity.battle_view(repset.cached_teams_for_rule(fmt, rule))
+                pools[fmt], _ = _cached_battle_view(fmt, repset.cached_teams_for_rule(fmt, rule))
             arches = {}
             def rep_fn(name, game_format, **kwargs):
                 rows = repset.representative_sets_from_teams(name, game_format, pools[fmt]) or []
@@ -533,36 +593,87 @@ def _make_variants_fn(season: str | None = None, rule: str | None = None):
     return variants_fn
 
 
-def _make_damage_fn(base_fn=damage_batch):
-    """Content-keyed ncp damage-batch memo for ONE command run. A multi-battery caller (slate grades
-    many candidate teams that share most of their members) otherwise re-sends byte-identical
-    `{attacker, defender, move, field}` calcs per candidate; this issues each unique calc at most once.
-    Mirrors `_make_sets_fn`'s per-run memo. Damage is a pure function of (actors, move, field) —
-    season/rule independent and the actors already pin species/set — so the key is exact, never stale,
-    and cross-format-safe. Variant-expanded batteries repeat many shared-member calculations, so this
-    is where that absolute cost is recovered.
+_DAMAGE_LRU_MAX = 16384
+_DAMAGE_LRU_GEN: tuple[Any, ...] | None = None
+_SHARED_DAMAGE_LRU: OrderedDict[str, dict[str, Any]] = OrderedDict()
 
-    Preserves damage_batch's index contract: returns a list aligned 1:1 with `requests`. A calc the
-    underlying batch could not run (short/empty return) reads back as None for that slot — the same
-    degradation matchup already handles (`results[idx] or {}` / a None offense result)."""
-    cache: dict[str, dict[str, Any]] = {}
+
+def _shared_damage_cache() -> OrderedDict[str, dict[str, Any]] | None:
+    """Generation-keyed bounded LRU shared across commands/sessions when default `ncplink` is unpatched."""
+    global _DAMAGE_LRU_GEN
+    import ncplink as _nl
+    if getattr(_nl, "_run", None) is not getattr(_nl, "_ORIG_RUN_REF", None):
+        return None
+    try:
+        js_st = _nl.NCP_CALC_JS.stat()
+        res_dir = _nl._CALC_SCRIPTS / "script_res"
+        res_sig = tuple(
+            (p.name, p.stat().st_mtime_ns, p.stat().st_size)
+            for p in sorted(res_dir.glob("*.js"))
+        ) if res_dir.is_dir() else ()
+    except OSError:
+        return None
+    gen = (str(_nl.NCP_CALC_PY), js_st.st_mtime_ns, js_st.st_size, res_sig)
+    if _DAMAGE_LRU_GEN != gen:
+        _DAMAGE_LRU_GEN = gen
+        _SHARED_DAMAGE_LRU.clear()
+    return _SHARED_DAMAGE_LRU
+
+
+import ncplink as _ncplink_init  # noqa: E402
+_ncplink_init._ORIG_RUN_REF = _ncplink_init._run  # type: ignore[attr-defined]
+
+
+def _make_damage_fn(base_fn=damage_batch):
+    """Content-keyed ncp damage-batch memo across a command/session/resident worker.
+
+    Damage is a pure function of `(actors, move, field)` — season/rule independent and the actors
+    already pin species/set — so the key is exact, never stale, and cross-format-safe. When using
+    the unpatched default `damage_batch`, backed by a bounded 16,384-entry generation-verified LRU
+    so sequential `review` -> `try` -> `tune` -> `select` calls reuse unchanged member x opponent
+    calculations in memory without touching `ncplink.py`.
+    """
+    shared = _shared_damage_cache() if base_fn is damage_batch else None
+    local_cache: dict[str, dict[str, Any]] = {}
 
     def _key(r: dict[str, Any]) -> str:
         return json.dumps({"attacker": r["attacker"], "defender": r["defender"],
                            "move": r["move"], "field": r.get("field") or {}},
-                          sort_keys=True, ensure_ascii=False)
+                          sort_keys=True, ensure_ascii=False, separators=(",", ":"))
 
     def damage_fn(requests: list[dict[str, Any]]) -> list[dict[str, Any]]:
+        active_lru = _shared_damage_cache() if shared is not None else None
+        store = active_lru if active_lru is not None else local_cache
         keys = [_key(r) for r in requests]
-        misses: dict[str, dict[str, Any]] = {}       # unique-by-key: dedup WITHIN this batch too, so a
-        for r, k in zip(requests, keys):             # duplicated calc is sent at most once per run
-            if k not in cache and k not in misses:
+        misses: dict[str, dict[str, Any]] = {}
+        for r, k in zip(requests, keys):
+            if k in store:
+                if active_lru is not None:
+                    active_lru.move_to_end(k)
+            elif k not in misses:
                 misses[k] = r
         if misses:
-            fresh = base_fn(list(misses.values()))   # base_fn returns results 1:1 with its input;
-            for k, res in zip(misses.keys(), fresh):  # a short/empty return just leaves those keys uncached
-                cache[k] = res
-        return [cache.get(k) for k in keys]          # 1:1 with `requests`; uncached slot -> None
+            fresh = base_fn(list(misses.values()))
+            for k, res in zip(misses.keys(), fresh):
+                if isinstance(res, dict):
+                    store[k] = res
+                    if active_lru is not None:
+                        active_lru.move_to_end(k)
+                        while len(active_lru) > _DAMAGE_LRU_MAX:
+                            active_lru.popitem(last=False)
+                else:
+                    store[k] = res
+        out_list: list[Any] = []
+        for idx, k in enumerate(keys):
+            val = store.get(k)
+            if isinstance(val, dict):
+                item = dict(val)
+                if "index" in item:
+                    item["index"] = idx
+                out_list.append(item)
+            else:
+                out_list.append(val)
+        return out_list
 
     return damage_fn
 
@@ -647,6 +758,11 @@ def cmd_parse(path: Any, fmt: str, game_format: str | None = None) -> int:
     if game_format not in (None, "single", "double"):
         print("parse needs --game-format single|double", file=sys.stderr)
         return 2
+    if path == "-":
+        path = sys.stdin.read()
+        if not path.strip():
+            print("parse: empty stdin", file=sys.stderr)
+            return 2
     raw, errs = _raw_json(path)
     if raw is not None:
         errs = errs + contracts.check_team(raw)
@@ -1217,6 +1333,12 @@ def _review_evaluator(context_raw: dict, context, stamp: dict, fmt: str, top_k: 
                 goals = [{"kind": "answer", "species": name} for name in focus.get("opponents") or []]
                 base = _opponent_rows(scope["opponents"], fmt, rule=stamp.get("rule")) if scope.get("opponents") else usage_top_k(fmt, top_k)
                 rows = target_rows(base, goals)
+                opp_names = [r["pokemon_en"] for r in rows if isinstance(r, dict) and r.get("pokemon_en")]
+                if opp_names:
+                    try:
+                        metalink._details_batch(opp_names, fmt)
+                    except MetaUnavailable:
+                        pass
             result = run_matchup(value, rows, fmt=fmt, dex_fn=lookup_pokemon, move_fn=lookup_moves,
                                  sets_fn=sets_fn, variants_fn=variants_fn, item_fn=lookup_items,
                                  damage_fn=damage_fn, conditions=scope.get("conditions"))
@@ -1477,7 +1599,7 @@ def cmd_tune_frontier(path: Any, fmt: str = "json", *,
             dex_fn=lookup_pokemon,
             move_fn=lookup_moves,
             item_fn=lookup_items,
-            damage_batch_fn=damage_batch,
+            damage_batch_fn=_make_damage_fn(),
             speed_batch_fn=speedlink.speed_batch,
             all_opponent_moves=bool(spec.get("all_opponent_moves", False)),
             preset=spec.get("preset"),
@@ -1769,9 +1891,15 @@ def cmd_matchup(path: str, fmt: str, context_path: str | None, top_k: int,
     # ⊕ the meta modal SPREAD, in ONE batched meta call (handoff §5.1). With an empty real-team library
     # this is byte-identical to the bare meta path. Memoized so the no-ncp fallback reuses it.
     sets_fn = _make_sets_fn(rule=rule_scope)
+    opp_names = [r["pokemon_en"] for r in rows if isinstance(r, dict) and r.get("pokemon_en")]
+    if opp_names:
+        try:
+            metalink._details_batch(opp_names, fmt_battle)
+        except MetaUnavailable:
+            pass
     try:
         out = run_matchup(team.to_dict(), rows, fmt=fmt_battle, dex_fn=lookup_pokemon,
-                          sets_fn=sets_fn, damage_fn=damage_batch, move_fn=lookup_moves,
+                          sets_fn=sets_fn, damage_fn=_make_damage_fn(), move_fn=lookup_moves,
                           item_fn=lookup_items, conditions=scope.get("conditions"),
                           # One column per real build (see _make_variants_fn).
                           variants_fn=_make_variants_fn(rule=rule_scope))
@@ -2225,7 +2353,8 @@ def cmd_frame(fmt: str, game_format: str | None, season: str | None, context_pat
         return 2
     out = frame.frame_from_teams(teams, fmt=game_format, dex_fn=dex_fn, move_fn=move_fn,
                                  item_fn=item_fn, filter_members=filter_members, order=order,
-                                 fallback_fn=_fallback_fn(game_format, scope.get("rule"), teams))
+                                 fallback_fn=_fallback_fn(game_format, scope.get("rule"), teams),
+                                 profile_cache=_get_frame_profile_cache())
     out = canonical_spreads(out)
     if draw is not None:
         from mega import form_base_species
@@ -2424,7 +2553,7 @@ def cmd_rules_facts() -> int:
 def cmd_slate_evaluate(path: Any, fmt: str, top_k: int, frame_output_path: Any = None,
                        view: str = "full", fail_on_verdict: bool = False) -> int:
     """Multi-candidate batch evaluation: cheap legality/structure funnel + survivor matchup battery."""
-    if view not in ("full", "summary"):
+    if view not in ("full", "summary", "brief"):
         print(i18n.t("team_slate_bad_view", got=view), file=sys.stderr)
         return 2
     top_k = normalize_top_k(top_k)
@@ -2479,6 +2608,12 @@ def cmd_slate_evaluate(path: Any, fmt: str, top_k: int, frame_output_path: Any =
         try:
             if not rows_cache:
                 rows_cache.extend(target_rows(usage_top_k(fmt_battle, top_k), constraints_ctx["goals"]))
+                opp_names = [r["pokemon_en"] for r in rows_cache if isinstance(r, dict) and r.get("pokemon_en")]
+                if opp_names:
+                    try:
+                        metalink._details_batch(opp_names, fmt_battle)
+                    except MetaUnavailable:
+                        pass
             result = run_matchup(team_c, rows_cache, fmt=fmt_battle, dex_fn=lookup_pokemon,
                                sets_fn=sets_fn, damage_fn=damage_fn, move_fn=lookup_moves,
                                variants_fn=variants_fn, item_fn=lookup_items)
@@ -2523,7 +2658,7 @@ def cmd_slate_evaluate(path: Any, fmt: str, top_k: int, frame_output_path: Any =
             try:
                 if _repset_pool is None:
                     teams = repset.cached_teams_for_rule(fmt_battle, rule_scope)
-                    _repset_pool, _ = query_identity.battle_view(teams)
+                    _repset_pool, _ = _cached_battle_view(fmt_battle, teams)
                 reps = repset.representative_sets_from_teams(resolved, fmt_battle, _repset_pool, item=item_filter)
             except (OSError, json.JSONDecodeError):
                 return []
@@ -2746,7 +2881,13 @@ def _dispatch_session_op(cmd: dict) -> int:
         return cmd_replace(f, "json", ctx, with_check=bool(cmd.get("with_check")),
                            top_k=normalize_top_k(cmd.get("top_k")))
     if op == "repset":
-        return cmd_repset(cmd.get("species"), cmd.get("game_format") or cmd.get("format"),
+        sp_arg = cmd.get("species")
+        if isinstance(sp_arg, list):
+            if not sp_arg or not all(isinstance(x, str) and x.strip() for x in sp_arg):
+                raise ValueError("repset species list must be a non-empty list of species names")
+            return cmd_repset_batch(sp_arg, cmd.get("game_format") or cmd.get("format"),
+                                    cmd.get("season"), int(cmd.get("max_clusters", 3)))
+        return cmd_repset(sp_arg, cmd.get("game_format") or cmd.get("format"),
                           cmd.get("season"), int(cmd.get("max_clusters", 3)), "json")
     if op == "oppmatrix":
         return cmd_oppmatrix(cmd.get("species"), cmd.get("game_format") or cmd.get("format"),
@@ -2808,15 +2949,29 @@ def cmd_session(spec_path: str | None, spec_json: str | None = None, fail_on_ver
     results: list[dict] = []
     full_results: list[dict] = []
     aggregate_out = output_path()
-    all_inputs = [cmd[field] for cmd in spec if isinstance(cmd, dict) for field in FILE_FIELDS
-                  if _is_disk_path(cmd.get(field))]
+    # Track outputs written by earlier steps in this session so step i writing `--out foo.json`
+    # and step j > i reading `file: foo.json` (e.g. `review` -> `bring-sheet`) is permitted while
+    # pre-existing input files remain protected from accidental overwrite.
+    planned_prior_outs: set[Path] = set()
+    external_inputs: list[str] = []
+    for cmd_item in spec:
+        if not isinstance(cmd_item, dict):
+            continue
+        for field in FILE_FIELDS:
+            v = cmd_item.get(field)
+            if _is_disk_path(v) and Path(v).resolve() not in planned_prior_outs:
+                external_inputs.append(v)
+        step_out = cmd_item.get("out")
+        if isinstance(step_out, str) and step_out and not Path(step_out).exists():
+            planned_prior_outs.add(Path(step_out).resolve())
     if spec_json is None and spec_path and _is_disk_path(spec_path):
-        all_inputs.append(spec_path)
+        external_inputs.append(spec_path)
     try:
-        protect_inputs(aggregate_out, all_inputs)
+        protect_inputs(aggregate_out, external_inputs)
     except ValueError as exc:
         raise OutputError(str(exc)) from exc
     destinations = {Path(aggregate_out).resolve()} if aggregate_out else set()
+    produced_outs: set[Path] = set()
     with worker.session():
         for cmd in spec:
             if not isinstance(cmd, dict):
@@ -2836,7 +2991,11 @@ def cmd_session(spec_path: str | None, spec_json: str | None = None, fail_on_ver
                     if destination in destinations:
                         raise ValueError("session output paths must be distinct, including the aggregate --out")
                     destinations.add(destination)
-                protect_inputs(out, all_inputs + [resolved[f] for f in FILE_FIELDS if _is_disk_path(resolved.get(f))])
+                step_inputs = [
+                    resolved[f] for f in FILE_FIELDS
+                    if _is_disk_path(resolved.get(f)) and Path(resolved[f]).resolve() not in produced_outs
+                ]
+                protect_inputs(out, external_inputs + step_inputs)
                 raw_op = str(op).strip()
                 if raw_op in _SESSION_GROUP_OP_ALIAS:
                     resolved = {**resolved, "op": _SESSION_GROUP_OP_ALIAS[raw_op]}
@@ -2845,16 +3004,26 @@ def cmd_session(spec_path: str | None, spec_json: str | None = None, fail_on_ver
                     command = raw_op.replace("_", "-")
                 if command == "team-code":
                     command = "code"
-                view = resolved.pop("view", None) if command in team_views.COMMANDS else resolved.get("view")
+                # Allow `view: "brief"` gracefully on any operator (passing through unchanged on
+                # already-small ops like `repset` / `speed-ladder` / `fill`), while keeping
+                # `view: "summary"` strictly gated to `VIEW_COMMANDS`.
+                raw_view = resolved.get("view")
+                if raw_view == "brief" and command not in VIEW_COMMANDS:
+                    resolved.pop("view", None)
+                    view = None
+                else:
+                    view = resolved.pop("view", None) if command in team_views.COMMANDS else resolved.get("view")
                 limit = resolved.pop("summary_limit", 6)
-                if view is not None and (command not in VIEW_COMMANDS or view not in {"full", "summary"}):
-                    raise ValueError("view must be full|summary on a supported operator; see schema")
+                if view is not None and (command not in VIEW_COMMANDS or view not in {"full", "summary", "brief"}):
+                    raise ValueError("view must be full|summary|brief on a supported operator; see schema")
                 if type(limit) is not int or limit < 1:
                     raise ValueError("summary_limit must be a positive integer")
-                if "summary_limit" in cmd and (command not in team_views.LIMITED_COMMANDS or view != "summary"):
+                if "summary_limit" in cmd and (command not in team_views.LIMITED_COMMANDS or view not in {"summary", "brief"}):
                     raise ValueError("summary_limit requires view:summary on a supported operator")
                 with output_options(out, command=command, view=view, limit=limit) as state, redirect_stdout(buf):
                     rc = _dispatch_session_op(resolved)
+                if out:
+                    produced_outs.add(Path(out).resolve())
                 payload = buf.getvalue().strip()
                 displayed = json.loads(payload) if payload else None
                 results.append({"op": op, "rc": rc, "result": displayed})
@@ -2974,7 +3143,7 @@ def cmd_repset(species: str, fmt: str | None, season: str | None, max_clusters: 
     try:
         resolved, item_filter, name_warns = _canonicalize_repset_species(species, fmt)
         teams = _scope_teams(fmt, scope)
-        teams, identities = query_identity.battle_view(teams, [{"species": resolved}])
+        teams, identities = _cached_battle_view(fmt, teams, [{"species": resolved}])
         archetypes = repset.representative_sets_from_teams(
             resolved, fmt, teams, max_clusters=max_clusters, item=item_filter)
         archetypes = canonical_spreads(archetypes)
@@ -3013,6 +3182,47 @@ def cmd_repset(species: str, fmt: str | None, season: str | None, max_clusters: 
     else:
         print(_env_header(stamp, warns) + "\n")
         print(_format_repset_md(species, fmt, archetypes, resolved, item_filter))
+    return 0
+
+
+def cmd_repset_batch(species_list: list[str], fmt: str | None, season: str | None,
+                     max_clusters: int) -> int:
+    """Batch `repset` across multiple species in one `session` step sharing one library projection."""
+    if not fmt:
+        print(i18n.t('team_repset_needs_format'), file=sys.stderr)
+        return 2
+    if max_clusters < 1:
+        print(i18n.t('team_repset_max_clusters'), file=sys.stderr)
+        return 2
+    scope = _library_scope(fmt, season, None)
+    raw_teams = _scope_teams(fmt, scope)
+    stamp, env_warn = _scope_stamp(scope, raw_teams, None)
+    projected_teams, base_identities = _cached_battle_view(fmt, raw_teams)
+    results_map: dict[str, dict[str, Any]] = {}
+    all_warns: list[Any] = list(env_warn)
+    for sp in species_list:
+        resolved, item_filter, name_warns = _canonicalize_repset_species(sp, fmt)
+        all_warns.extend(name_warns)
+        archetypes = repset.representative_sets_from_teams(
+            resolved, fmt, projected_teams, max_clusters=max_clusters, item=item_filter,
+        )
+        results_map[sp] = {
+            "resolved": resolved,
+            "archetypes": canonical_spreads(archetypes),
+        }
+    out_doc: dict[str, Any] = {
+        "kind": "repset_batch",
+        "format": fmt,
+        **_scope_query(scope, raw_teams),
+        "max_clusters": max_clusters,
+        "results": results_map,
+        "identity_basis": "dex_battle_form",
+        "identity_gaps": base_identities.gaps,
+        "environment": stamp,
+    }
+    if all_warns:
+        out_doc["warnings"] = all_warns
+    emit_json(out_doc)
     return 0
 
 
@@ -4129,7 +4339,7 @@ def main(argv: list[str] | None = None) -> int:
     p.add_argument("--fail-on-verdict", action="store_true",
                    help="return exit 1 for a negative verdict; unusable input returns 2")
     p.add_argument("--out", help="save the FULL canonical JSON artifact once; stdout may use a compact view")
-    p.add_argument("--view", choices=["full", "summary"], help="JSON display projection; --out always saves full evidence")
+    p.add_argument("--view", choices=["full", "summary", "brief"], help="JSON display projection; --out always saves full evidence")
     p.add_argument("--summary-limit", type=_positive_int, default=6,
                    help="summary only: table/panel display limit (default 6)")
     p.add_argument("--spec", help="session: inline JSON array, or - to read it from stdin")
@@ -4164,8 +4374,8 @@ def main(argv: list[str] | None = None) -> int:
     p.add_argument("--aspects", nargs="+", choices=list(landscape.ASPECTS), default=None)
     p.add_argument("--top-k", type=_matchup_top_k, default=MATCHUP_TOP_K_DEFAULT,
                    help=f"matchup battery scope ({MATCHUP_TOP_K_MIN}..{MATCHUP_TOP_K_MAX}; default {MATCHUP_TOP_K_DEFAULT})")
-    p.add_argument("--matchup-view", choices=["full", "summary"], default="full")
-    p.add_argument("--slate-view", dest="slate_view", choices=["full", "summary"], default="full")
+    p.add_argument("--matchup-view", choices=["full", "summary", "brief"], default="full")
+    p.add_argument("--slate-view", dest="slate_view", choices=["full", "summary", "brief"], default="full")
     p.add_argument("--as-checks", dest="as_checks", action="store_true")
     p.add_argument("--with-check", dest="with_check", action="store_true")
     p.add_argument("--require-no-c0", dest="require_no_c0", action="store_true",
@@ -4239,18 +4449,23 @@ def main(argv: list[str] | None = None) -> int:
     legacy_view = "matchup_view" if ns.command == "matchup" else "slate_view"
     if ns.view and legacy_view in supplied and ns.view != getattr(ns, legacy_view):
         p.error("conflicting --view and legacy view flags; use one projection")
-    if "summary_limit" in supplied and ns.view != "summary":
-        p.error("--summary-limit requires --view summary")
+    if "summary_limit" in supplied and ns.view not in ("summary", "brief"):
+        p.error("--summary-limit requires --view summary|brief")
     inputs = [getattr(ns, field) for field in FILE_FIELDS - {"file"} if getattr(ns, field, None)
               and not (field in {"set", "conditions", "field_pool"} and getattr(ns, field).lstrip().startswith("{"))
               and not (field in {"notes", "field_pool"} and "\n" in str(getattr(ns, field)))]
     if (ns.file and ns.command not in {"repset", "speed-ladder", "counters", "ko-scan", "oppmatrix", "show", "code", "team-code"}
+            and not (ns.command == "parse" and ns.file == "-")
             and not (ns.command == "session" and ns.file.lstrip().startswith(("[", "{")))):
         inputs.append(ns.file)
     try:
         protect_inputs(ns.out, inputs)
     except (ValueError, OSError) as exc:
         p.error(str(exc))
+    if ns.out is None:
+        reused_rc = _try_local_daemon_dispatch(ns, json_only)
+        if reused_rc is not None:
+            return reused_rc
     try:
         cmd_key = "code" if ns.command == "team-code" else ns.command
         with output_options(ns.out, command=cmd_key, view=ns.view, limit=ns.summary_limit):
@@ -4258,6 +4473,245 @@ def main(argv: list[str] | None = None) -> int:
     except OutputError as exc:
         emit_json({"ok": False, "query": "out", "error": {"code": "bad_input", "message": str(exc)}})
         return 1
+
+
+def _load_local_reuse_module():
+    """Locate `pcui.local_reuse` when `frontend/bridge` is co-installed; None for standalone skills."""
+    import importlib
+    import importlib.util
+    try:
+        return importlib.import_module("pcui.local_reuse")
+    except ImportError:
+        pass
+    try:
+        bridge_dir = Path(__file__).resolve().parents[4] / "frontend" / "bridge"
+        if not (bridge_dir / "pcui" / "local_reuse.py").is_file():
+            return None
+        added = False
+        if str(bridge_dir) not in sys.path:
+            sys.path.insert(0, str(bridge_dir))
+            added = True
+        try:
+            return importlib.import_module("pcui.local_reuse")
+        except Exception:
+            if added:
+                try:
+                    sys.path.remove(str(bridge_dir))
+                except ValueError:
+                    pass
+            return None
+    except Exception:
+        return None
+
+
+def _inline_json_arg(raw_val: Any) -> tuple[bool, Any]:
+    """Convert a JSON dict/list, inline JSON string, or local JSON file path into an inline JSON object.
+
+    Returns `(True, inline_obj)` ONLY when `inline_obj` is a `dict` or `list` (never Showdown text);
+    otherwise returns `(False, None)` so the caller falls back to local execution.
+    """
+    if raw_val is None:
+        return True, None
+    if isinstance(raw_val, (dict, list)):
+        return True, raw_val
+    if not isinstance(raw_val, str) or not raw_val.strip():
+        return False, None
+    cleaned = raw_val.lstrip("\ufeff")
+    stripped = cleaned.lstrip()
+    if stripped.startswith(("{", "[")) and not Path(raw_val).is_file():
+        try:
+            parsed = json.loads(cleaned)
+            return (True, parsed) if isinstance(parsed, (dict, list)) else (False, None)
+        except ValueError:
+            return False, None
+    p = Path(raw_val)
+    if not p.is_file():
+        return False, None
+    try:
+        parsed = json.loads(p.read_text(encoding="utf-8-sig"))
+        return (True, parsed) if isinstance(parsed, (dict, list)) else (False, None)
+    except (OSError, ValueError):
+        return False, None
+
+
+def _try_local_daemon_dispatch(ns, json_only: set[str]) -> int | None:
+    """Fast-path local `pcui serve` reuse for read-only JSON commands & `session` batches.
+
+    Zero overhead (<0.05ms) when `daemon.json` is absent, disabled via `PCUI_DISABLE_LOCAL_REUSE=1`,
+    or running under pytest / custom data-directory overrides. Falls back cleanly (`None`) on any
+    unsupported flag, Showdown text input, `$ref` pointer, or daemon identity mismatch.
+    """
+    import io
+    import os
+
+    if os.environ.get("PCUI_DISABLE_LOCAL_REUSE", "").strip().lower() in ("1", "true", "yes", "on"):
+        return None
+    force_in_test = os.environ.get("PCUI_FORCE_LOCAL_REUSE", "").strip() == "1"
+    if not force_in_test:
+        if os.environ.get("PYTEST_CURRENT_TEST"):
+            return None
+        for env_override in ("CHAMP_TEAM_DATA", "CHAMP_OPPCACHE", "CHAMP_TOPMETA", "CHAMP_LANDSCAPE_CACHE"):
+            if os.environ.get(env_override):
+                return None
+
+    is_json_output = ns.format == "json" or ns.command in json_only
+    if not is_json_output:
+        return None
+
+    data_root = Path(os.environ.get("PCUI_DATA_DIR") or (Path.home() / ".pokemon-champions"))
+    if not (data_root / "daemon.json").is_file():
+        return None
+
+    lr = _load_local_reuse_module()
+    if lr is None:
+        return None
+
+    supplied = getattr(ns, "_supplied", set())
+
+    # 1. Batch `session` reuse (`team.py session --spec -` / `--spec '[...]'` / `spec.json`)
+    if ns.command == "session":
+        captured_stdin: str | None = None
+        try:
+            if ns.spec is not None:
+                if ns.spec == "-":
+                    captured_stdin = sys.stdin.read()
+                    raw_text = captured_stdin.lstrip("\ufeff")
+                else:
+                    raw_text = ns.spec.lstrip("\ufeff")
+            elif ns.file and ns.file.lstrip("\ufeff").lstrip().startswith(("[", "{")):
+                raw_text = ns.file.lstrip("\ufeff")
+            elif ns.file:
+                raw_text = Path(ns.file).read_text(encoding="utf-8-sig")
+            else:
+                return None
+            spec = json.loads(raw_text)
+        except (OSError, ValueError):
+            if captured_stdin is not None:
+                sys.stdin = io.StringIO(captured_stdin)
+            return None
+
+        def _restore_stdin() -> None:
+            if captured_stdin is not None:
+                sys.stdin = io.StringIO(captured_stdin)
+
+        if not isinstance(spec, list) or not spec or len(spec) > lr.LOCAL_CLI_SESSION_MAX_OPS:
+            _restore_stdin()
+            return None
+
+        orig_ops: list[Any] = []
+        inlined_ops: list[dict[str, Any]] = []
+        for step in spec:
+            if not isinstance(step, dict) or "out" in step:
+                _restore_stdin()
+                return None
+            norm_op = lr.normalize_cli_op_name(step.get("op"))
+            if norm_op is None or norm_op not in lr.LOCAL_CLI_OP_WHITELIST:
+                _restore_stdin()
+                return None
+            if lr._contains_json_ref(step):
+                _restore_stdin()
+                return None
+            step_copy = dict(step)
+            for f_key in lr.LOCAL_CLI_OP_FILE_FIELDS:
+                if f_key in step_copy and step_copy[f_key] is not None:
+                    ok_inline, inline_obj = _inline_json_arg(step_copy[f_key])
+                    if not ok_inline:
+                        _restore_stdin()
+                        return None
+                    step_copy[f_key] = inline_obj
+            orig_ops.append(step.get("op"))
+            inlined_ops.append(step_copy)
+
+        res = lr.try_local_serve_session(inlined_ops)
+        if res is None:
+            _restore_stdin()
+            return None
+        entries = res.get("entries")
+        if not isinstance(entries, list) or len(entries) != len(orig_ops):
+            _restore_stdin()
+            return None
+        out_entries = [
+            {**entry, "op": orig_op}
+            for orig_op, entry in zip(orig_ops, entries)
+        ]
+        print(json.dumps(out_entries, ensure_ascii=False, separators=(",", ":")))
+        failed = any(
+            item.get("error") or item.get("rc", 1) != 0 or _result_failed(item.get("result"))
+            for item in out_entries
+        )
+        return 1 if ns.fail_on_verdict and failed else 0
+
+    # 2. Single read-only JSON command reuse
+    cmd = ns.command
+    if cmd not in lr.LOCAL_CLI_OP_WHITELIST:
+        return None
+    species_ops = {"repset", "speed-ladder", "counters", "ko-scan", "oppmatrix"}
+    file_ops = {
+        "validate", "diagnose", "review", "try", "slate-evaluate",
+        "fill", "replace", "tune", "matchup", "select", "scenario", "threshold",
+    }
+    if cmd in (species_ops | file_ops) and not ns.file and not (cmd == "oppmatrix" and ns.all):
+        return None
+
+    params: dict[str, Any] = {}
+    if cmd in species_ops:
+        if ns.file:
+            params["species"] = ns.file
+    elif cmd in file_ops:
+        ok_inline, inline_obj = _inline_json_arg(ns.file)
+        if not ok_inline:
+            return None
+        params["file"] = inline_obj
+
+    for f_key in ("context", "frame_output", "seen_teams", "set", "conditions", "changes", "focus", "opponents", "field_pool"):
+        val = getattr(ns, f_key, None)
+        if val is not None:
+            ok_inline, inline_obj = _inline_json_arg(val)
+            if not ok_inline:
+                return None
+            params[f_key] = inline_obj
+
+    allowed_params = lr.LOCAL_CLI_OP_ALLOWED_PARAMS[cmd]
+    scalar_fields = (
+        "game_format", "season", "draw", "seed", "limit", "order", "scope",
+        "vs", "top_n", "direction", "aspect", "slot", "candidate",
+        "attack_type", "pokemon", "types", "ability", "active_mega",
+        "must_cover", "require_member",
+    )
+    for s_key in scalar_fields:
+        if s_key in allowed_params:
+            val = getattr(ns, s_key, None)
+            if val is not None:
+                params[s_key] = val
+    if cmd in ("frame", "observed") and ns.species is not None and "species" in allowed_params:
+        params["species"] = list(ns.species)
+    if "max_clusters" in allowed_params and "max_clusters" in supplied:
+        params["max_clusters"] = ns.max_clusters
+    if "top_k" in allowed_params and "top_k" in supplied:
+        params["top_k"] = ns.top_k
+
+    for b_key in ("with_check", "as_checks", "all", "opponent_ranges", "from_cell", "frontier", "require_no_c0", "fail_on_verdict"):
+        if b_key in allowed_params and bool(getattr(ns, b_key, False)):
+            params[b_key] = True
+
+    eff_view = ns.view
+    if eff_view is None and cmd == "matchup" and "matchup_view" in supplied:
+        eff_view = ns.matchup_view
+    elif eff_view is None and cmd == "slate-evaluate" and "slate_view" in supplied:
+        eff_view = ns.slate_view
+    if eff_view is not None and "view" in allowed_params:
+        params["view"] = eff_view
+    if "summary_limit" in supplied and "summary_limit" in allowed_params:
+        params["summary_limit"] = ns.summary_limit
+
+    res = lr.try_local_serve_op(cmd, params)
+    if res is None:
+        return None
+    entry = res.get("entry")
+    if not isinstance(entry, dict) or "rc" not in entry or entry.get("result") is None:
+        return None
+    print(json.dumps(entry["result"], ensure_ascii=False, separators=(",", ":")))
+    return int(entry["rc"])
 
 
 def _dispatch_cli(ns, p) -> int:

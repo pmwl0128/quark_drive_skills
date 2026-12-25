@@ -26,6 +26,7 @@ logic stays unit-testable offline.
 """
 from __future__ import annotations
 
+from copy import deepcopy
 import json
 import subprocess
 import sys
@@ -38,6 +39,11 @@ from stat_keys import ENGINE_STATS
 SKILL_DIR = Path(__file__).resolve().parents[1]
 SKILLS_ROOT = SKILL_DIR.parent
 META_CLI = SKILLS_ROOT / "pokemon-champions-meta" / "scripts" / "meta_query.py"
+_META_DATA = SKILLS_ROOT / "pokemon-champions-meta" / "data"
+
+_META_CACHE_GEN: tuple[Any, ...] | None = None
+_DETAIL_CACHE: dict[tuple[str, str], dict[str, Any] | None] = {}
+_RANKING_CACHE: dict[str, list[dict[str, Any]]] = {}
 
 SPREAD_TO_SPS = ENGINE_STATS
 ABILITY_DOMINANT = 80.0   # modal ability usage >= this -> the modelled ability is near-certain
@@ -78,19 +84,57 @@ def _meta_run(argv: list[str]) -> tuple[int, str]:
     return proc.returncode, proc.stdout
 
 
+_ORIG_META_RUN = _meta_run
+
+
+def _meta_cache_enabled() -> bool:
+    global _META_CACHE_GEN
+    if _meta_run is not _ORIG_META_RUN:
+        return False
+    try:
+        entries = []
+        for p in sorted(_META_DATA.glob("*.json")):
+            st = p.stat()
+            entries.append((p.name, st.st_mtime_ns, st.st_size))
+    except OSError:
+        return False
+    if not entries:
+        return False
+    gen = (str(META_CLI), tuple(entries))
+    if _META_CACHE_GEN != gen:
+        _META_CACHE_GEN = gen
+        _DETAIL_CACHE.clear()
+        _RANKING_CACHE.clear()
+    return True
+
+
 def _detail(species: str, fmt: str) -> dict[str, Any] | None:
     """Run the meta skill's `detail` command; None when the species isn't ranked / has no panel."""
     if not META_CLI.exists():
         raise MetaUnavailable(f"sibling meta skill not found at {META_CLI}")
-    rc, out = _meta_run(["detail", "--format", fmt or "single",
+    eff_fmt = fmt or "single"
+    use_cache = _meta_cache_enabled()
+    if use_cache and (eff_fmt, species) in _DETAIL_CACHE:
+        val = _DETAIL_CACHE[(eff_fmt, species)]
+        return deepcopy(val) if val is not None else None
+    rc, out = _meta_run(["detail", "--format", eff_fmt,
                          "--pokemon", species, "--output", "json"])
     if rc != 0 or not out.strip():
+        if use_cache:
+            _DETAIL_CACHE[(eff_fmt, species)] = None
         return None
     try:
         d = json.loads(out)
     except json.JSONDecodeError:
         return None
-    return d if isinstance(d, dict) and d.get("panels") else None
+    res = d if isinstance(d, dict) and d.get("panels") else None
+    if use_cache:
+        _DETAIL_CACHE[(eff_fmt, species)] = res
+        if res is not None:
+            for key in (res.get("name"), res.get("pokemon_en")):
+                if key:
+                    _DETAIL_CACHE[(eff_fmt, str(key))] = res
+    return deepcopy(res) if res is not None else None
 
 
 def usage_top_k(fmt: str | None, k: int, *,
@@ -104,15 +148,23 @@ def usage_top_k(fmt: str | None, k: int, *,
         return ranking_fn(fmt or "single", k)
     if not META_CLI.exists():
         raise MetaUnavailable(f"sibling meta skill not found at {META_CLI}")
-    rc, out = _meta_run(["ranking", "--format", fmt or "single",
-                         "--limit", str(k), "--output", "json"])
+    eff_fmt = fmt or "single"
+    use_cache = _meta_cache_enabled()
+    if use_cache and eff_fmt in _RANKING_CACHE and len(_RANKING_CACHE[eff_fmt]) >= k:
+        return deepcopy(_RANKING_CACHE[eff_fmt][:k])
+    fetch_k = max(k, 60) if use_cache else k
+    rc, out = _meta_run(["ranking", "--format", eff_fmt,
+                         "--limit", str(fetch_k), "--output", "json"])
     if rc != 0 or not out.strip():
         raise MetaUnavailable("meta ranking query failed")
     try:
         d = json.loads(out)
     except json.JSONDecodeError as e:
         raise MetaUnavailable(f"meta ranking returned non-JSON: {e}") from e
-    return list(d.get("rows", []))[:k]
+    rows = list(d.get("rows", []))
+    if use_cache and len(rows) >= len(_RANKING_CACHE.get(eff_fmt, ())):
+        _RANKING_CACHE[eff_fmt] = rows
+    return deepcopy(rows[:k])
 
 
 def _translate(kind: str, ja: str | None, zh: str | None,
@@ -135,27 +187,47 @@ def _details_batch(species_list: list[str], fmt: str) -> dict[str, dict | None]:
         return {}
     if not META_CLI.exists():
         raise MetaUnavailable(f"sibling meta skill not found at {META_CLI}")
+    eff_fmt = fmt or "single"
+    use_cache = _meta_cache_enabled()
     unique_names = list(dict.fromkeys(species_list))
-    rc, out = _meta_run(["detail", "--format", fmt or "single",
-                         "--pokemon", *unique_names, "--output", "json"])
-    if rc != 0 or not out.strip():
-        return {sp: None for sp in species_list}
-    try:
-        rows = json.loads(out)
-    except json.JSONDecodeError:
-        return {sp: None for sp in species_list}
-    if isinstance(rows, dict):           # single-name shape (shouldn't happen for >1, but be safe)
-        rows = [rows]
+    missing = [sp for sp in unique_names if (eff_fmt, sp) not in _DETAIL_CACHE] if use_cache else unique_names
     by_query: dict[str, dict | None] = {}
     by_canon: dict[str, dict | None] = {}
-    for sp, row in zip(unique_names, rows):
-        detail = row if isinstance(row, dict) and row.get("panels") else None
-        by_query[sp] = detail
-        if detail:
-            for key in (detail.get("name"), detail.get("pokemon_en")):
-                if key:
-                    by_canon[str(key)] = detail
-    return {sp: by_query.get(sp) or by_canon.get(sp) for sp in species_list}
+    if missing:
+        rc, out = _meta_run(["detail", "--format", eff_fmt,
+                             "--pokemon", *missing, "--output", "json"])
+        if rc != 0 or not out.strip():
+            if not use_cache:
+                return {sp: None for sp in species_list}
+            for sp in missing:
+                _DETAIL_CACHE[(eff_fmt, sp)] = None
+        else:
+            try:
+                rows = json.loads(out)
+            except json.JSONDecodeError:
+                if not use_cache:
+                    return {sp: None for sp in species_list}
+                rows = []
+            if isinstance(rows, dict):           # single-name shape (shouldn't happen for >1, but be safe)
+                rows = [rows]
+            for sp, row in zip(missing, rows):
+                detail = row if isinstance(row, dict) and row.get("panels") else None
+                by_query[sp] = detail
+                if use_cache:
+                    _DETAIL_CACHE[(eff_fmt, sp)] = detail
+                if detail:
+                    for key in (detail.get("name"), detail.get("pokemon_en")):
+                        if key:
+                            by_canon[str(key)] = detail
+                            if use_cache:
+                                _DETAIL_CACHE[(eff_fmt, str(key))] = detail
+    if not use_cache:
+        return {sp: by_query.get(sp) or by_canon.get(sp) for sp in species_list}
+    out_map: dict[str, dict | None] = {}
+    for sp in species_list:
+        val = _DETAIL_CACHE.get((eff_fmt, sp))
+        out_map[sp] = deepcopy(val) if val is not None else None
+    return out_map
 
 
 def _set_name_candidates(d: dict[str, Any]) -> tuple[list[str], list[str], list[str]]:
@@ -263,18 +335,24 @@ def canonical_attacker_sets(species_list: list[str], fmt: str | None, *,
         for r in (d.get("panels", {}).get("moves") or []):   # only the >=floor damaging moves _build_set will use
             if r.get("category") in ("Physical", "Special") and float(r.get("percentage") or 0.0) >= MODAL_MOVE_USAGE_FLOOR:
                 all_mv.update(x for x in (r.get("name_ja"), r.get("name")) if x)
-    # Ability / item / nature / move translations are independent dex processes — run them concurrently
-    # (subprocess.run releases the GIL while waiting, so the spawns overlap).
-    import concurrent.futures as _cf
-    with _cf.ThreadPoolExecutor(max_workers=4) as _ex:
-        ab_fut = _ex.submit(ability_fn, sorted(all_ab)) if all_ab else None
-        it_fut = _ex.submit(item_fn, sorted(all_it)) if all_it else None
-        na_fut = _ex.submit(nature_fn, sorted(all_na)) if all_na else None
-        mv_fut = _ex.submit(move_fn, sorted(all_mv)) if all_mv else None
-        ab_map = ab_fut.result() if ab_fut else {}
-        it_map = it_fut.result() if it_fut else {}
-        na_map = na_fut.result() if na_fut else {}
-        mv_map = mv_fut.result() if mv_fut else {}
+    # When a resident/in-process session is active, run translations directly on the calling thread
+    # so thread-affine SQLite handles stay on one thread and avoid ThreadPoolExecutor spawn overhead.
+    if worker.session_active():
+        ab_map = ability_fn(sorted(all_ab)) if all_ab else {}
+        it_map = item_fn(sorted(all_it)) if all_it else {}
+        na_map = nature_fn(sorted(all_na)) if all_na else {}
+        mv_map = move_fn(sorted(all_mv)) if all_mv else {}
+    else:
+        import concurrent.futures as _cf
+        with _cf.ThreadPoolExecutor(max_workers=4) as _ex:
+            ab_fut = _ex.submit(ability_fn, sorted(all_ab)) if all_ab else None
+            it_fut = _ex.submit(item_fn, sorted(all_it)) if all_it else None
+            na_fut = _ex.submit(nature_fn, sorted(all_na)) if all_na else None
+            mv_fut = _ex.submit(move_fn, sorted(all_mv)) if all_mv else None
+            ab_map = ab_fut.result() if ab_fut else {}
+            it_map = it_fut.result() if it_fut else {}
+            na_map = na_fut.result() if na_fut else {}
+            mv_map = mv_fut.result() if mv_fut else {}
     ab_res = lambda names: {n: ab_map.get(n, {}) for n in names}   # noqa: E731 (prefetched resolver)
     it_res = lambda names: {n: it_map.get(n, {}) for n in names}   # noqa: E731
     na_res = lambda names: {n: na_map.get(n, {}) for n in names}   # noqa: E731

@@ -839,10 +839,47 @@ def project_matchup(result: dict[str, Any], view: str = "full") -> dict[str, Any
     derived grade, while dropping broad move lists and line-by-line predicates.
     A caller that needs those details can request the full projection for the same input.
     """
-    if view not in {"full", "summary"}:
-        raise ValueError(f"matchup view must be 'full' or 'summary'; got {view!r}")
+    if view not in {"full", "summary", "brief"}:
+        raise ValueError(f"matchup view must be 'full', 'summary', or 'brief'; got {view!r}")
     if view == "full":
         return result
+    if view == "brief":
+        cov = result.get("check_coverage") if isinstance(result.get("check_coverage"), dict) else {}
+        holes = [
+            {
+                "opponent": h.get("opponent"),
+                "floor_grade": (h.get("observed_floor") or {}).get("grade"),
+                "representative_grade": (h.get("representative") or {}).get("grade"),
+                "witness_variant_ids": (h.get("observed_floor") or {}).get("witness_variant_ids"),
+            }
+            for h in (cov.get("holes") or []) if isinstance(h, dict)
+        ]
+        members_brief = [
+            {
+                "source_index": r.get("source_index"),
+                "member": r.get("member"),
+                "member_run_form": r.get("member_run_form"),
+                "speed": r.get("speed"),
+            }
+            for r in (result.get("members") or []) if isinstance(r, dict)
+        ]
+        out_b: dict[str, Any] = {
+            "format": result.get("format"),
+            "top_k": result.get("top_k"),
+            "opponent_scope": result.get("opponent_scope"),
+            "conditions": result.get("conditions"),
+            "grade_distribution": cov.get("grade_distribution"),
+            "holes": holes,
+            "slot_duty": cov.get("slot_duty"),
+            "members_summary": members_brief,
+            "environment": result.get("environment"),
+            "view": "brief",
+        }
+        if "field_pool" in result:
+            out_b["field_pool"] = result["field_pool"]
+        if "field_plan" in result:
+            out_b["field_plan"] = result["field_plan"]
+        return out_b
 
     members: list[dict[str, Any]] = []
     for row in result.get("members") or []:

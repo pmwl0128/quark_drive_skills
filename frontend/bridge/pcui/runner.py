@@ -2,6 +2,7 @@
 worker falls back to (frontend/design.md §4.1: worker errors degrade here, results equivalent)."""
 from __future__ import annotations
 
+import os
 import subprocess
 import sys
 
@@ -26,6 +27,7 @@ def run_cli(cli_id: str, argv: list[str], stdin: str | None = None,
         "timeout": timeout,
         "cwd": skill_cwd(),
         "creationflags": creationflags,
+        "env": {**os.environ, "PCUI_DISABLE_LOCAL_REUSE": "1"},
     }
     if stdin is None:
         run_kwargs["stdin"] = subprocess.DEVNULL

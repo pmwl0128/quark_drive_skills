@@ -1,7 +1,10 @@
 import { existsSync, readdirSync, statSync } from "node:fs";
 import { resolve } from "node:path";
 
-const dist = resolve(import.meta.dirname, "../dist");
+const customOutDir = process.env.QD_VITE_OUT_DIR?.trim();
+const dist = customOutDir
+  ? resolve(import.meta.dirname, "..", customOutDir)
+  : resolve(import.meta.dirname, "../dist");
 const forbidden = ["runtime-config.json", "projection"];
 const leaked = forbidden.filter((name) => existsSync(resolve(dist, name)));
 

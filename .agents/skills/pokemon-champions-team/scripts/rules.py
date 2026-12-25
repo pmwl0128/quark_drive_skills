@@ -66,8 +66,22 @@ _META_CURRENT = (
 )
 
 
+_CURRENT_RULE_CACHE: dict[str, tuple[int, int, str]] = {}
+
+
 def current_rule() -> str:
-    return _core_env.current_rule_from_manifest(_META_CURRENT)
+    try:
+        target = Path(_META_CURRENT)
+        st = target.stat()
+        key = str(target)
+        cached = _CURRENT_RULE_CACHE.get(key)
+        if cached is not None and cached[0] == st.st_mtime_ns and cached[1] == st.st_size:
+            return cached[2]
+        rule = _core_env.current_rule_from_manifest(_META_CURRENT)
+        _CURRENT_RULE_CACHE[key] = (st.st_mtime_ns, st.st_size, rule)
+        return rule
+    except OSError:
+        return _core_env.current_rule_from_manifest(_META_CURRENT)
 
 
 def get_ruleset(season: str | None = None, rule: str | None = None) -> RuleSet:

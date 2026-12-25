@@ -46,25 +46,71 @@ LOCAL_CLI_OP_MAX_BYTES = 256 * 1024
 
 # Strict deny-by-default per-operator parameter allowlist matching `_dispatch_session_op` in
 # `team.py` for deterministic, read-only operators ONLY. `schema`, `code`, `team-code`,
-# `code-status`, `image-ocr`, `bring-sheet`, `landscape` (disk cache writes), and `frame` are
-# intentionally excluded from this surface.
+# `code-status`, `image-ocr`, `bring-sheet`, `lead-probe`, `parse`, `search`, `show`, and
+# `landscape` (disk cache writes) are intentionally excluded from this surface.
 LOCAL_CLI_OP_ALLOWED_PARAMS: dict[str, frozenset[str]] = {
     "validate": frozenset({"file", "context", "view"}),
     "diagnose": frozenset({"file", "context", "aspect", "with_check", "top_k", "focus", "view", "summary_limit"}),
     "rules-facts": frozenset(),
     "type-matchup": frozenset({"attack_type", "pokemon", "types", "ability"}),
+    "frame": frozenset({"game_format", "format", "season", "context", "species", "draw", "seed", "seen_teams", "view"}),
+    "observed": frozenset({"game_format", "format", "season", "context", "species", "limit", "order", "seed", "seen_teams"}),
+    "field-buckets": frozenset({"game_format", "format", "season", "limit"}),
+    "topmeta": frozenset({"game_format", "format", "scope", "species", "view", "summary_limit"}),
+    "oppmatrix": frozenset({"species", "game_format", "format", "season", "vs", "as_checks", "all", "view", "summary_limit"}),
     "repset": frozenset({"species", "game_format", "format", "season", "max_clusters", "view"}),
     "counters": frozenset({"species", "game_format", "format", "top_n", "view", "summary_limit"}),
     "ko-scan": frozenset({"species", "game_format", "format", "top_n", "direction", "view", "summary_limit"}),
     "speed-ladder": frozenset({"species", "game_format", "format", "set", "conditions", "limit", "opponent_ranges", "view", "summary_limit"}),
-    "matchup": frozenset({"file", "context", "top_k", "as_checks", "view", "summary_limit", "opponents", "conditions", "with_selection", "selection_filters"}),
-    "select": frozenset({"file", "context", "with_check", "top_k", "opponents", "conditions", "filters", "require_no_c0", "must_cover", "require_member", "active_mega", "view", "summary_limit"}),
+    "matchup": frozenset({"file", "context", "top_k", "as_checks", "view", "summary_limit", "opponents", "conditions", "field_pool", "with_selection", "selection_filters"}),
+    "select": frozenset({"file", "context", "with_check", "top_k", "opponents", "conditions", "field_pool", "filters", "require_no_c0", "must_cover", "require_member", "active_mega", "view", "summary_limit"}),
     "review": frozenset({"file", "context", "top_k", "focus", "opponents", "conditions", "view", "summary_limit", "fail_on_verdict"}),
     "try": frozenset({"file", "context", "top_k", "focus", "opponents", "conditions", "changes", "view", "summary_limit", "fail_on_verdict"}),
+    "slate-evaluate": frozenset({"file", "top_k", "frame_output", "view", "fail_on_verdict"}),
+    "fill": frozenset({"file", "context", "slot"}),
+    "replace": frozenset({"file", "context", "with_check", "top_k"}),
+    "tune": frozenset({"file", "context", "from_cell", "frontier", "top_k", "opponents", "conditions", "field_pool", "view"}),
+    "scenario": frozenset({"file"}),
+    "threshold": frozenset({"file"}),
     "vocab": frozenset(),
 }
 
 LOCAL_CLI_OP_WHITELIST = frozenset(LOCAL_CLI_OP_ALLOWED_PARAMS)
+LOCAL_CLI_SESSION_MAX_OPS = 32
+
+_LOCAL_CLI_GROUP_ALIASES: dict[str, str] = {
+    "ground frame": "frame",
+    "ground repset": "repset",
+    "ground observed": "observed",
+    "ground counters": "counters",
+    "ground ko-scan": "ko-scan",
+    "ground oppmatrix": "oppmatrix",
+    "inspect validate": "validate",
+    "inspect diagnose": "diagnose",
+    "inspect review": "review",
+    "inspect try": "try",
+    "inspect slate-evaluate": "slate-evaluate",
+    "inspect fill": "fill",
+    "inspect replace": "replace",
+    "inspect type-matchup": "type-matchup",
+    "inspect rules-facts": "rules-facts",
+    "sim matchup": "matchup",
+    "sim select": "select",
+    "sim scenario": "scenario",
+    "sim threshold": "threshold",
+    "tune speed-ladder": "speed-ladder",
+    "library topmeta": "topmeta",
+    "library field-buckets": "field-buckets",
+}
+
+
+def normalize_cli_op_name(raw_op: Any) -> str | None:
+    if not isinstance(raw_op, str):
+        return None
+    cleaned = " ".join(raw_op.strip().lower().split())
+    if cleaned in _LOCAL_CLI_GROUP_ALIASES:
+        return _LOCAL_CLI_GROUP_ALIASES[cleaned]
+    return cleaned.replace("_", "-")
 
 # Any field that `team.py` could interpret as a filesystem path MUST be inline JSON (dict/list)
 # or rejected outright.
@@ -113,6 +159,28 @@ def _format_http_authority(host: str, port: int) -> str:
     if ":" in clean and not clean.startswith("["):
         return f"[{clean}]:{port}"
     return f"{clean}:{port}"
+
+
+def resolve_local_workspace_id() -> str | None:
+    """Resolve the caller's local configured workspace identity (SHA-256[:24] of normcase path),
+    matching `Workspace.identity` without opening or locking `sessions.db`."""
+    try:
+        from .config import load_runtime_config
+        from .workspace import default_workspace, workspace_path
+
+        cfg = load_runtime_config()
+        if cfg.workspace_dir:
+            ws_path = workspace_path(cfg.workspace_dir)
+            if not ws_path.is_dir():
+                return None
+        else:
+            cand = default_workspace().expanduser().resolve()
+            if not (cand / ".bridge.lock").exists():
+                return None
+            ws_path = cand
+        return hashlib.sha256(os.path.normcase(str(ws_path)).encode()).hexdigest()[:24]
+    except Exception:
+        return None
 
 
 def local_identity(
@@ -204,18 +272,18 @@ def verify_server_identity(
     return mismatches
 
 
-def validate_cli_op_request(body: Any) -> tuple[str, dict[str, Any], dict[str, Any]]:
-    """Validate `/api/local/cli-op` body structure, operator whitelist, deny-by-default params,
-    and inline-only file fields.
+def _contains_json_ref(value: Any) -> bool:
+    """Reject `$ref` pointers inside file-bearing fields so a pointer cannot resolve to a disk path."""
+    if isinstance(value, dict):
+        if "$ref" in value:
+            return True
+        return any(_contains_json_ref(v) for v in value.values())
+    if isinstance(value, list):
+        return any(_contains_json_ref(item) for item in value)
+    return False
 
-    Returns `(op, params, identity)` or raises `LocalReuseError(400, code, message)`.
-    """
-    if not isinstance(body, dict):
-        raise LocalReuseError(400, "bad_input", "request body must be a JSON object")
-    if "argv" in body:
-        raise LocalReuseError(400, "raw_argv_forbidden", "raw argv passthrough is not allowed")
 
-    identity = body.get("identity")
+def _validate_identity_block(identity: Any) -> dict[str, Any]:
     if not isinstance(identity, dict):
         raise LocalReuseError(400, "missing_identity", "identity object is required")
     for req_key in ("webProtocolVersion", "season", "rule", "calcEngineDigest", "dexDataDigest"):
@@ -225,18 +293,19 @@ def validate_cli_op_request(body: Any) -> tuple[str, dict[str, Any], dict[str, A
     sf = identity.get("sourceFingerprints")
     if not isinstance(sf, dict) or not sf:
         raise LocalReuseError(400, "missing_identity", "identity.sourceFingerprints is required")
+    return dict(identity)
 
-    op = body.get("op")
-    if not isinstance(op, str) or op not in LOCAL_CLI_OP_WHITELIST:
-        raise LocalReuseError(400, "op_not_allowed", f"operator {op!r} is not allowed on /api/local/cli-op")
 
-    params = body.get("params")
+def _validate_op_and_params(raw_op: Any, params: Any) -> tuple[str, dict[str, Any]]:
+    norm_op = normalize_cli_op_name(raw_op)
+    if not isinstance(raw_op, str) or norm_op is None or norm_op not in LOCAL_CLI_OP_WHITELIST:
+        raise LocalReuseError(400, "op_not_allowed", f"operator {raw_op!r} is not allowed on /api/local/cli-op")
     if params is None:
         params = {}
     if not isinstance(params, dict):
         raise LocalReuseError(400, "bad_input", "params must be a JSON object")
 
-    allowed_keys = LOCAL_CLI_OP_ALLOWED_PARAMS[op]
+    allowed_keys = LOCAL_CLI_OP_ALLOWED_PARAMS[norm_op]
     for key in params:
         if key in LOCAL_CLI_OP_FORBIDDEN_PARAMS:
             raise LocalReuseError(400, "disallowed_param", f"parameter {key!r} is forbidden")
@@ -244,20 +313,73 @@ def validate_cli_op_request(body: Any) -> tuple[str, dict[str, Any], dict[str, A
             raise LocalReuseError(
                 400,
                 "disallowed_param",
-                f"parameter {key!r} is not allowed for operator {op!r}",
+                f"parameter {key!r} is not allowed for operator {norm_op!r}",
             )
 
     for field in LOCAL_CLI_OP_FILE_FIELDS:
         if field not in params or params[field] is None:
             continue
-        if not isinstance(params[field], (dict, list)):
+        if not isinstance(params[field], (dict, list)) or _contains_json_ref(params[field]):
             raise LocalReuseError(
                 400,
                 "inline_json_required",
-                f"params.{field} must be inline JSON (object or array), not a filesystem path",
+                f"params.{field} must be inline JSON (object or array without $ref), not a filesystem path",
             )
+    return norm_op, dict(params)
 
-    return op, dict(params), dict(identity)
+
+def validate_cli_op_request(body: Any) -> tuple[str, dict[str, Any], dict[str, Any]]:
+    """Validate `/api/local/cli-op` single-op body structure, operator whitelist, deny-by-default params,
+    and inline-only file fields.
+
+    Returns `(op, params, identity)` or raises `LocalReuseError(400, code, message)`.
+    """
+    if not isinstance(body, dict):
+        raise LocalReuseError(400, "bad_input", "request body must be a JSON object")
+    if "argv" in body:
+        raise LocalReuseError(400, "raw_argv_forbidden", "raw argv passthrough is not allowed")
+    if "ops" in body:
+        raise LocalReuseError(400, "bad_input", "single-op request cannot include 'ops'")
+
+    identity = _validate_identity_block(body.get("identity"))
+    op, params = _validate_op_and_params(body.get("op"), body.get("params"))
+    return op, params, identity
+
+
+def validate_cli_session_request(body: Any) -> tuple[list[dict[str, Any]], dict[str, Any]]:
+    """Validate `/api/local/cli-op` multi-op session batch (`{"ops": [...], "identity": ...}`).
+
+    Returns `(clean_steps, identity)` where each step has normalized `op` placed last.
+    """
+    if not isinstance(body, dict):
+        raise LocalReuseError(400, "bad_input", "request body must be a JSON object")
+    if "argv" in body:
+        raise LocalReuseError(400, "raw_argv_forbidden", "raw argv passthrough is not allowed")
+    if "op" in body or "params" in body:
+        raise LocalReuseError(400, "bad_input", "batch session request cannot mix 'ops' with 'op'/'params'")
+
+    identity = _validate_identity_block(body.get("identity"))
+    raw_ops = body.get("ops")
+    if not isinstance(raw_ops, list) or not raw_ops:
+        raise LocalReuseError(400, "bad_input", "ops must be a non-empty JSON array")
+    if len(raw_ops) > LOCAL_CLI_SESSION_MAX_OPS:
+        raise LocalReuseError(
+            400,
+            "too_many_ops",
+            f"ops exceeds maximum batch size of {LOCAL_CLI_SESSION_MAX_OPS}",
+        )
+    clean_steps: list[dict[str, Any]] = []
+    for step in raw_ops:
+        if not isinstance(step, dict):
+            raise LocalReuseError(400, "bad_input", "each step in ops must be a JSON object")
+        raw_step_op = step.get("op")
+        step_params = {k: v for k, v in step.items() if k != "op"}
+        norm_op, valid_params = _validate_op_and_params(raw_step_op, step_params)
+        # Reject `$ref` anywhere in batch steps so local reuse remains 100% self-contained inline JSON.
+        if _contains_json_ref(valid_params):
+            raise LocalReuseError(400, "inline_json_required", "$ref pointers are not supported on /api/local/cli-op")
+        clean_steps.append({**valid_params, "op": norm_op})
+    return clean_steps, identity
 
 
 def _default_http_requester(
@@ -279,30 +401,17 @@ def _default_http_requester(
         return int(exc.code), data
 
 
-def try_local_serve_op(
-    op: str,
-    params: dict[str, Any] | None = None,
+def _execute_local_reuse_http(
+    build_payload: Callable[[dict[str, Any]], dict[str, Any]],
     *,
-    expected_identity: dict[str, Any] | None = None,
-    daemon_info: dict[str, Any] | None = None,
-    timeout: float = 30.0,
-    probe_timeout: float = 1.5,
-    http_requester: Callable[[str, str, dict[str, str], bytes | None, float], tuple[int, bytes]] | None = None,
-    allow_fallback: bool = True,
-) -> dict[str, Any] | None:
-    """Attempt to execute one whitelisted read-only `team` op through a verified local `pcui serve`.
-
-    Returns `{"ok": True, "reused": True, "op": op, "entry": ..., "identity": ...}` on verified
-    local reuse, or `None` when disabled, unreachable, non-loopback, unauthorized, or
-    identity-mismatched (caller transparently falls back to offline execution).
-    """
-    if local_reuse_disabled():
-        return None
-    if op not in LOCAL_CLI_OP_WHITELIST:
-        if not allow_fallback:
-            raise LocalReuseError(400, "op_not_allowed", f"operator {op!r} is not whitelisted for local reuse")
-        return None
-
+    expected_identity: dict[str, Any] | None,
+    daemon_info: dict[str, Any] | None,
+    timeout: float,
+    probe_timeout: float,
+    http_requester: Callable[[str, str, dict[str, str], bytes | None, float], tuple[int, bytes]] | None,
+    allow_fallback: bool,
+) -> tuple[dict[str, Any], dict[str, Any]] | None:
+    """Shared loopback daemon probe, symmetric identity verification, and POST `/api/local/cli-op`."""
     info = daemon_info if daemon_info is not None else read_daemon_file()
     if not isinstance(info, dict):
         return None
@@ -328,16 +437,10 @@ def try_local_serve_op(
         if not allow_fallback:
             raise LocalReuseError(500, "identity_unavailable", f"cannot compute local identity: {exc}") from exc
         return None
-    payload_obj = {"op": op, "params": dict(params or {}), "identity": ident}
-    try:
-        validate_cli_op_request(payload_obj)
-    except LocalReuseError:
-        if not allow_fallback:
-            raise
-        return None
 
-    body_bytes = json.dumps(payload_obj, ensure_ascii=False, separators=(",", ":")).encode("utf-8")
-    if len(body_bytes) > LOCAL_CLI_OP_MAX_BYTES:
+    prelim_payload = build_payload(ident)
+    prelim_bytes = json.dumps(prelim_payload, ensure_ascii=False, separators=(",", ":")).encode("utf-8")
+    if len(prelim_bytes) > LOCAL_CLI_OP_MAX_BYTES:
         if not allow_fallback:
             raise LocalReuseError(413, "body_too_large", "inline payload exceeds 256 KiB limit")
         return None
@@ -349,8 +452,7 @@ def try_local_serve_op(
         "X-PCUI-Secret": secret,
     }
 
-    # Step 1: Probe `/api/capabilities` (and `/api/workspace` when present) and check identity
-    # before shipping the operator payload.
+    # Step 1: Probe `/api/capabilities` and `/api/workspace` before shipping the operator payload.
     try:
         status, raw = requester("GET", f"{base_url}/api/capabilities", dict(base_headers), None, probe_timeout)
     except Exception:
@@ -374,13 +476,25 @@ def try_local_serve_op(
     except Exception:
         server_ws_id = None
 
+    if expected_identity is None and server_ws_id is not None and "workspaceId" not in ident:
+        local_ws_id = resolve_local_workspace_id()
+        if local_ws_id is not None:
+            ident = {**ident, "workspaceId": local_ws_id}
+
     mismatches = verify_server_identity(ident, caps, server_workspace_id=server_ws_id)
     if mismatches:
         if not allow_fallback:
             raise LocalReuseError(409, "identity_mismatch", f"mismatched fields: {', '.join(mismatches)}")
         return None
 
-    # Step 2: Execute the whitelisted inline op on `/api/local/cli-op`.
+    payload_obj = build_payload(ident)
+    body_bytes = json.dumps(payload_obj, ensure_ascii=False, separators=(",", ":")).encode("utf-8")
+    if len(body_bytes) > LOCAL_CLI_OP_MAX_BYTES:
+        if not allow_fallback:
+            raise LocalReuseError(413, "body_too_large", "inline payload exceeds 256 KiB limit")
+        return None
+
+    # Step 2: Execute the whitelisted inline payload on `/api/local/cli-op`.
     post_headers = {
         **base_headers,
         "Content-Type": "application/json",
@@ -408,12 +522,7 @@ def try_local_serve_op(
         doc = json.loads(raw.decode("utf-8"))
     except Exception:
         return None
-    if not isinstance(doc, dict) or doc.get("ok") is not True or not isinstance(doc.get("entry"), dict):
-        return None
-    # Verify response operator and echoed identity match the request (P2 #09).
-    if doc.get("op") != op or doc["entry"].get("op") != op:
-        if not allow_fallback:
-            raise LocalReuseError(502, "response_op_mismatch", f"daemon answered op={doc.get('op')!r} for requested {op!r}")
+    if not isinstance(doc, dict) or doc.get("ok") is not True:
         return None
     resp_ident = doc.get("identity")
     if not isinstance(resp_ident, dict):
@@ -429,10 +538,151 @@ def try_local_serve_op(
         if not allow_fallback:
             raise LocalReuseError(409, "identity_mismatch", "response workspaceId drifted from request")
         return None
+    return doc, ident
+
+
+def try_local_serve_op(
+    op: str,
+    params: dict[str, Any] | None = None,
+    *,
+    expected_identity: dict[str, Any] | None = None,
+    daemon_info: dict[str, Any] | None = None,
+    timeout: float = 120.0,
+    probe_timeout: float = 1.5,
+    http_requester: Callable[[str, str, dict[str, str], bytes | None, float], tuple[int, bytes]] | None = None,
+    allow_fallback: bool = True,
+) -> dict[str, Any] | None:
+    """Attempt to execute one whitelisted read-only `team` op through a verified local `pcui serve`.
+
+    Returns `{"ok": True, "reused": True, "op": norm_op, "entry": ..., "identity": ...}` on verified
+    local reuse, or `None` when disabled, unreachable, non-loopback, unauthorized, or
+    identity-mismatched (caller transparently falls back to offline execution).
+    """
+    if local_reuse_disabled():
+        return None
+    norm_op = normalize_cli_op_name(op)
+    if norm_op is None or norm_op not in LOCAL_CLI_OP_WHITELIST:
+        if not allow_fallback:
+            raise LocalReuseError(400, "op_not_allowed", f"operator {op!r} is not whitelisted for local reuse")
+        return None
+    clean_params = dict(params or {})
+
+    def _build(ident: dict[str, Any]) -> dict[str, Any]:
+        obj = {"op": norm_op, "params": clean_params, "identity": ident}
+        validate_cli_op_request(obj)
+        return obj
+
+    try:
+        executed = _execute_local_reuse_http(
+            _build,
+            expected_identity=expected_identity,
+            daemon_info=daemon_info,
+            timeout=timeout,
+            probe_timeout=probe_timeout,
+            http_requester=http_requester,
+            allow_fallback=allow_fallback,
+        )
+    except LocalReuseError:
+        if not allow_fallback:
+            raise
+        return None
+    if executed is None:
+        return None
+    doc, _ = executed
+    entry = doc.get("entry")
+    if not isinstance(entry, dict):
+        return None
+    # Verify response operator matches the request (P2 #09).
+    if doc.get("op") != norm_op or normalize_cli_op_name(entry.get("op")) != norm_op:
+        if not allow_fallback:
+            raise LocalReuseError(502, "response_op_mismatch", f"daemon answered op={doc.get('op')!r} for requested {norm_op!r}")
+        return None
     return {
         "ok": True,
         "reused": True,
-        "op": op,
-        "entry": doc["entry"],
-        "identity": resp_ident,
+        "op": norm_op,
+        "entry": entry,
+        "identity": doc["identity"],
+    }
+
+
+def try_local_serve_session(
+    ops: list[dict[str, Any]],
+    *,
+    expected_identity: dict[str, Any] | None = None,
+    daemon_info: dict[str, Any] | None = None,
+    timeout: float = 180.0,
+    probe_timeout: float = 1.5,
+    http_requester: Callable[[str, str, dict[str, str], bytes | None, float], tuple[int, bytes]] | None = None,
+    allow_fallback: bool = True,
+) -> dict[str, Any] | None:
+    """Attempt to execute a batch of whitelisted read-only `team` session steps on local `pcui serve`.
+
+    Returns `{"ok": True, "reused": True, "ops": [...], "entries": [...], "identity": ...}` on
+    verified local reuse, or `None` for transparent offline fallback.
+    """
+    if local_reuse_disabled():
+        return None
+    if not isinstance(ops, list) or not ops or len(ops) > LOCAL_CLI_SESSION_MAX_OPS:
+        if not allow_fallback:
+            raise LocalReuseError(400, "bad_input", "ops must be a non-empty list within batch limits")
+        return None
+
+    expected_ops: list[str] = []
+    for step in ops:
+        if not isinstance(step, dict):
+            if not allow_fallback:
+                raise LocalReuseError(400, "bad_input", "each session step must be a JSON object")
+            return None
+        norm_op = normalize_cli_op_name(step.get("op"))
+        if norm_op is None or norm_op not in LOCAL_CLI_OP_WHITELIST:
+            if not allow_fallback:
+                raise LocalReuseError(400, "op_not_allowed", f"operator {step.get('op')!r} is not whitelisted for local reuse")
+            return None
+        expected_ops.append(norm_op)
+
+    def _build(ident: dict[str, Any]) -> dict[str, Any]:
+        obj = {"ops": ops, "identity": ident}
+        validate_cli_session_request(obj)
+        return obj
+
+    try:
+        executed = _execute_local_reuse_http(
+            _build,
+            expected_identity=expected_identity,
+            daemon_info=daemon_info,
+            timeout=timeout,
+            probe_timeout=probe_timeout,
+            http_requester=http_requester,
+            allow_fallback=allow_fallback,
+        )
+    except LocalReuseError:
+        if not allow_fallback:
+            raise
+        return None
+    if executed is None:
+        return None
+    doc, _ = executed
+    entries = doc.get("entries")
+    resp_ops = doc.get("ops")
+    if (
+        not isinstance(entries, list)
+        or not isinstance(resp_ops, list)
+        or len(entries) != len(expected_ops)
+        or resp_ops != expected_ops
+    ):
+        if not allow_fallback:
+            raise LocalReuseError(502, "response_op_mismatch", "daemon batch response ops did not match request")
+        return None
+    for want_op, entry in zip(expected_ops, entries):
+        if not isinstance(entry, dict) or normalize_cli_op_name(entry.get("op")) != want_op:
+            if not allow_fallback:
+                raise LocalReuseError(502, "response_op_mismatch", f"daemon step op mismatch for {want_op!r}")
+            return None
+    return {
+        "ok": True,
+        "reused": True,
+        "ops": expected_ops,
+        "entries": entries,
+        "identity": doc["identity"],
     }

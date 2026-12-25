@@ -11,6 +11,8 @@ flagged by the caller.
 """
 from __future__ import annotations
 
+from functools import lru_cache
+
 TYPES: list[str] = [
     "Normal", "Fire", "Water", "Electric", "Grass", "Ice", "Fighting", "Poison", "Ground",
     "Flying", "Psychic", "Bug", "Rock", "Ghost", "Dragon", "Dark", "Steel", "Fairy",
@@ -98,8 +100,48 @@ def berry_for_attack(item: str | None, attack: str) -> str | None:
     return item if item and RESIST_BERRIES.get(item) == attack else None
 
 
+SUPER_EFFECTIVE_TARGETS: dict[str, frozenset[str]] = {
+    atk: frozenset(dfn for dfn, mult in row.items() if mult >= 2.0)
+    for atk, row in TYPE_CHART.items()
+}
+
+
+@lru_cache(maxsize=4096)
+def _effectiveness_pair(attack: str, d0: str, d1: str) -> float:
+    row = TYPE_CHART.get(attack)
+    if not row:
+        return 1.0
+    m = row.get(d0, 1.0) if d0 else 1.0
+    if d1:
+        m *= row.get(d1, 1.0)
+    return float(m)
+
+
+@lru_cache(maxsize=8192)
+def _effectiveness_member_pair(d0: str, d1: str, ability: str | None, attack: str) -> float:
+    if ability and IMMUNITY_ABILITIES.get(ability) == attack:
+        return 0.0
+    base = _effectiveness_pair(attack, d0, d1)
+    if ability:
+        factor_row = FACTOR_ABILITIES.get(ability)
+        if factor_row is not None:
+            factor = factor_row.get(attack)
+            if factor is not None:
+                base *= factor
+        if ability in SUPEREFFECTIVE_REDUCE_ABILITIES and base > 1:
+            base *= 0.75
+    return base
+
+
 def effectiveness(attack: str, defenders: list[str]) -> float:
     """Plain type multiplier of `attack` against a (1-2) type defender."""
+    n = len(defenders)
+    if n == 1:
+        return _effectiveness_pair(attack, defenders[0], "")
+    if n == 2:
+        return _effectiveness_pair(attack, defenders[0], defenders[1])
+    if n == 0:
+        return 1.0
     m = 1.0
     row = TYPE_CHART.get(attack, {})
     for d in defenders:
@@ -112,6 +154,13 @@ def effectiveness_for_member(defenders: list[str], ability: str | None, attack: 
 
     Resist berries are NOT applied here (they are one-time; diagnose annotates them instead).
     """
+    n = len(defenders)
+    if n == 1:
+        return _effectiveness_member_pair(defenders[0], "", ability, attack)
+    if n == 2:
+        return _effectiveness_member_pair(defenders[0], defenders[1], ability, attack)
+    if n == 0:
+        return _effectiveness_member_pair("", "", ability, attack)
     if ability and IMMUNITY_ABILITIES.get(ability) == attack:
         return 0.0
     base = effectiveness(attack, defenders)

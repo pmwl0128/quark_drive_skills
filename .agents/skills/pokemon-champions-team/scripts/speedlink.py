@@ -49,9 +49,10 @@ _INPROC_POOL = None
 
 
 def _inprocess_speed_batch(requests: list[dict]) -> list[dict] | None:
-    """Opt-in in-process speedline execution via ``quark_core.adapters.calc_host.NcpCalcPool``."""
+    """In-process speedline execution via ``quark_core.adapters.calc_host.NcpCalcPool`` (default on;
+    set ``CHAMP_INPROCESS_SPEED=0`` to force subprocess transport)."""
     global _INPROC_POOL
-    if os.environ.get("CHAMP_INPROCESS_SPEED", "").strip() not in ("1", "true", "yes"):
+    if os.environ.get("CHAMP_INPROCESS_SPEED", "1").strip().lower() in ("0", "false", "no", "off"):
         return None
     try:
         calc_host = load_core("adapters.calc_host")

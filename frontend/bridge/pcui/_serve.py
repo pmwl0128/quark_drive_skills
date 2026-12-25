@@ -125,6 +125,8 @@ def load_cli(path: Path):
 
 
 def serve(cli_path: Path) -> int:
+    # Processes hosted inside `_serve.py` ARE the daemon's worker lane; never call back to daemon.json.
+    os.environ["PCUI_DISABLE_LOCAL_REUSE"] = "1"
     # Capture data generation BEFORE loading the CLI module so a refresh occurring during
     # `load_cli()` cannot leave mixed-generation module-level constants/caches in memory (#06).
     pre_load_gen = _data_generation(cli_path)

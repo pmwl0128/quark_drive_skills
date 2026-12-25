@@ -259,8 +259,25 @@ def load_case(raw: Any) -> dict:
     return case
 
 
+def _is_inline_json(value: str | None) -> bool:
+    if not value:
+        return False
+    s = value.lstrip("\ufeff").lstrip()
+    if not s.startswith(("{", "[")):
+        return False
+    try:
+        return not Path(value).is_file()
+    except OSError:
+        return True
+
+
 def _read(path: str | None) -> Any:
-    text = Path(path).read_text(encoding="utf-8") if path else sys.stdin.read()
+    if not path or path == "-":
+        text = sys.stdin.read()
+    elif _is_inline_json(path):
+        text = path.lstrip("\ufeff")
+    else:
+        text = Path(path).read_text(encoding="utf-8-sig")
     return json.loads(text)
 
 
@@ -314,7 +331,8 @@ def main() -> int:
     try:
         out, prior_path = getattr(args, "out", None), getattr(args, "prior", None)
         inputs = (args.input, prior_path, getattr(args, "observation", None))
-        if out and Path(out).resolve() in {Path(p).resolve() for p in inputs if p}:
+        file_inputs = [p for p in inputs if p and p != "-" and not _is_inline_json(p)]
+        if out and Path(out).resolve() in {Path(p).resolve() for p in file_inputs}:
             raise CaseInputError("out", "output may not overwrite an input file")
         if args.command == "init":
             case = init_case(_read(args.input), _read(prior_path) if prior_path else None)

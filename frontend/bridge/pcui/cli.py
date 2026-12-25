@@ -163,7 +163,7 @@ def cmd_serve(ns) -> int:
 
     from .security import Security, claim_daemon_file, remove_daemon_file_if_owned
     from .server import create_app
-    from .worker import WorkerPool
+    from .worker import WorkerPool, _env_flag
 
     if ns.host != "127.0.0.1":
         print(i18n.t("expose_local", host=ns.host))
@@ -181,7 +181,9 @@ def cmd_serve(ns) -> int:
     else:
         chosen = default_workspace().resolve()
     security = Security()
-    pool = WorkerPool()
+    # Enable the bounded read-only resident `team` pool by default on local `pcui serve` so local
+    # Console requests and CLI reuse (`/api/local/cli-op`) run warm (`PCUI_TEAM_WORKER_POOL=0` disables).
+    pool = WorkerPool(team_worker_pool=_env_flag("PCUI_TEAM_WORKER_POOL", True))
     workspace = Workspace(chosen, Path(ns.workspace_config))
     legacy = data_dir() / "sessions.db"
     first_workspace = remembered is None

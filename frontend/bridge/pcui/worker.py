@@ -121,6 +121,7 @@ def _spawn_serve_proc(cli_id: str) -> subprocess.Popen:
         "encoding": "utf-8",
         "bufsize": 1,
         "cwd": skill_cwd(),
+        "env": {**os.environ, "PCUI_DISABLE_LOCAL_REUSE": "1"},
     }
     if sys.platform == "win32":
         kwargs["creationflags"] = (

@@ -663,6 +663,42 @@ def project_slate(result: dict[str, Any], view: str = "full") -> dict[str, Any]:
     DISPLAY ONLY: the receipt is preserved so the panel can show it, but answer-audit must receive the
     FULL output (not this) — its claim recompute re-hashes the untrimmed matchup_risk. view='full'
     (default) returns the result unchanged, so nothing that omits the flag is affected."""
+    if view == "brief" and isinstance(result, dict):
+        if result.get("refused"):
+            return result
+        cands_b = []
+        for idx, cand in enumerate(result.get("candidates") or []):
+            if not isinstance(cand, dict):
+                continue
+            mr = cand.get("matchup_risk") if isinstance(cand.get("matchup_risk"), dict) else {}
+            cc = mr.get("check_coverage") if isinstance(mr.get("check_coverage"), dict) else {}
+            holes = [
+                {
+                    "opponent": h.get("opponent"),
+                    "floor_grade": (h.get("observed_floor") or {}).get("grade"),
+                    "representative_grade": (h.get("representative") or {}).get("grade"),
+                }
+                for h in (cc.get("holes") or []) if isinstance(h, dict)
+            ]
+            cands_b.append({
+                "index": idx,
+                "elimination_reasons": cand.get("elimination_reasons"),
+                "legality": cand.get("legality"),
+                "grade_distribution": cc.get("grade_distribution"),
+                "holes": holes,
+                "slot_duty": cc.get("slot_duty"),
+                "library_copy": cand.get("library_copy"),
+                **({"frame_binding": cand.get("frame_binding")} if cand.get("frame_binding") else {}),
+            })
+        return {
+            "verdict": result.get("verdict"),
+            "kind": "slate-evaluate",
+            "survivors": result.get("survivors"),
+            "candidates": cands_b,
+            "mega_registration_slate": result.get("mega_registration_slate"),
+            "environment": result.get("environment"),
+            "view": "brief",
+        }
     if view != "summary" or not isinstance(result, dict):
         return result
     out = dict(result)

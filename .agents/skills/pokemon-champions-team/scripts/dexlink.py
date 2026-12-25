@@ -7,6 +7,7 @@ Mega items) are read at query time from the sibling dex skill via its public CLI
 """
 from __future__ import annotations
 
+from copy import deepcopy
 import json
 import subprocess
 import sys
@@ -18,6 +19,14 @@ import worker
 SKILL_DIR = Path(__file__).resolve().parents[1]
 SKILLS_ROOT = SKILL_DIR.parent
 DEX_CLI = SKILLS_ROOT / "pokemon-champions-dex" / "scripts" / "champdex.py"
+_DEX_DB = SKILLS_ROOT / "pokemon-champions-dex" / "data" / "champions_dex.sqlite"
+
+_CACHE_GEN: tuple[str, int, int] | None = None
+_RESOLVE_CACHE: dict[tuple[str, bool, str], dict[str, Any]] = {}
+_POKEMON_CACHE: dict[tuple[bool, str], dict[str, Any]] = {}
+_ITEM_CACHE: dict[str, dict[str, Any]] = {}
+_ABILITY_CACHE: dict[str, dict[str, Any]] = {}
+_MOVE_CACHE: dict[str, dict[str, Any]] = {}
 
 
 class DexUnavailable(RuntimeError):
@@ -51,6 +60,28 @@ def _run(args: list[str]) -> Any:
     return json.loads(proc.stdout)
 
 
+_ORIG_RUN = _run
+
+
+def _cache_enabled() -> bool:
+    global _CACHE_GEN
+    if _run is not _ORIG_RUN:
+        return False
+    try:
+        st = _DEX_DB.stat()
+    except OSError:
+        return False
+    gen = (str(DEX_CLI), st.st_mtime_ns, st.st_size)
+    if _CACHE_GEN != gen:
+        _CACHE_GEN = gen
+        _RESOLVE_CACHE.clear()
+        _POKEMON_CACHE.clear()
+        _ITEM_CACHE.clear()
+        _ABILITY_CACHE.clear()
+        _MOVE_CACHE.clear()
+    return True
+
+
 def resolve_names(names: list[str], kind: str = "pokemon", *, fuzzy: bool = True) -> dict[str, dict[str, Any]]:
     """Bridge to the dex `resolve` name-normalizer (batch + fuzzy + Mega-compose + nicknames). Returns
     query -> the dex resolve record verbatim ({query, ok, canonical, display_name, match_type, score,
@@ -62,13 +93,26 @@ def resolve_names(names: list[str], kind: str = "pokemon", *, fuzzy: bool = True
     for `search` and type facts without re-implementing dex's resolution rules (DRY)."""
     if not names:
         return {}
-    args = ["resolve", *names, "--kind", kind]
-    if not fuzzy:
-        args.append("--strict")
-    rows = _run(args)
-    if isinstance(rows, dict):
-        rows = [rows]
-    return {name: row for name, row in zip(names, rows)}
+    if not _cache_enabled():
+        args = ["resolve", *names, "--kind", kind]
+        if not fuzzy:
+            args.append("--strict")
+        rows = _run(args)
+        if isinstance(rows, dict):
+            rows = [rows]
+        return {name: row for name, row in zip(names, rows)}
+    unique = list(dict.fromkeys(names))
+    missing = [n for n in unique if (kind, fuzzy, n) not in _RESOLVE_CACHE]
+    if missing:
+        args = ["resolve", *missing, "--kind", kind]
+        if not fuzzy:
+            args.append("--strict")
+        rows = _run(args)
+        if isinstance(rows, dict):
+            rows = [rows]
+        for n, row in zip(missing, rows):
+            _RESOLVE_CACHE[(kind, fuzzy, n)] = row
+    return {name: deepcopy(_RESOLVE_CACHE[(kind, fuzzy, name)]) for name in names if (kind, fuzzy, name) in _RESOLVE_CACHE}
 
 
 def official_names() -> list[dict[str, Any]]:
@@ -90,37 +134,45 @@ def lookup_pokemon(names: list[str], *, fuzzy: bool = False) -> dict[str, dict[s
     """
     if not names:
         return {}
-    args = ["batch", "pokemon", *names]
-    if not fuzzy:
-        args.append("--strict")
-    rows = _run(args)
-    if isinstance(rows, dict):
-        rows = [rows]
-    out: dict[str, dict[str, Any]] = {}
-    for name, row in zip(names, rows):
-        if row.get("error"):
-            out[name] = {"found": False, "query": name}
-            if row.get("suggestions"):
-                out[name]["suggestions"] = row["suggestions"]
-        else:
-            out[name] = {
-                "found": True,
-                "name": row.get("name"),
-                "display_name": row.get("display_name"),
-                "types": row.get("types", []),
-                "stats": row.get("stats", {}),
-                "abilities": row.get("abilities", []),
-                "moves": row.get("moves", []),
-                "is_mega": row.get("is_mega", False),
-                "base_species": row.get("base_species"),
-                "required_item": row.get("required_item"),
-                # The dex owns the stone -> Mega host rule; base_species is only a Species Clause
-                # grouping key and cannot answer it (mega.py).
-                "mega_forms": row.get("mega_forms") or [],
-            }
-            if row.get("resolution"):
-                out[name]["resolution"] = row["resolution"]
-    return out
+    use_cache = _cache_enabled()
+    query_names = [n for n in dict.fromkeys(names) if (fuzzy, n) not in _POKEMON_CACHE] if use_cache else list(names)
+    if query_names:
+        args = ["batch", "pokemon", *query_names]
+        if not fuzzy:
+            args.append("--strict")
+        rows = _run(args)
+        if isinstance(rows, dict):
+            rows = [rows]
+        fetched: dict[str, dict[str, Any]] = {}
+        for name, row in zip(query_names, rows):
+            if row.get("error"):
+                entry: dict[str, Any] = {"found": False, "query": name}
+                if row.get("suggestions"):
+                    entry["suggestions"] = row["suggestions"]
+            else:
+                entry = {
+                    "found": True,
+                    "name": row.get("name"),
+                    "display_name": row.get("display_name"),
+                    "types": row.get("types", []),
+                    "stats": row.get("stats", {}),
+                    "abilities": row.get("abilities", []),
+                    "moves": row.get("moves", []),
+                    "is_mega": row.get("is_mega", False),
+                    "base_species": row.get("base_species"),
+                    "required_item": row.get("required_item"),
+                    # The dex owns the stone -> Mega host rule; base_species is only a Species Clause
+                    # grouping key and cannot answer it (mega.py).
+                    "mega_forms": row.get("mega_forms") or [],
+                }
+                if row.get("resolution"):
+                    entry["resolution"] = row["resolution"]
+            fetched[name] = entry
+            if use_cache:
+                _POKEMON_CACHE[(fuzzy, name)] = entry
+        if not use_cache:
+            return {name: fetched[name] for name in names if name in fetched}
+    return {name: deepcopy(_POKEMON_CACHE[(fuzzy, name)]) for name in names if (fuzzy, name) in _POKEMON_CACHE}
 
 
 def canonicalize_species(team: Any, *, fuzzy: bool = True) -> list[dict[str, Any]]:
@@ -188,20 +240,28 @@ def lookup_items(names: list[str]) -> dict[str, dict[str, Any]]:
     """
     if not names:
         return {}
-    # Strict: item legality / Mega-stone mapping are facts — a silent fuzzy correction here would pass an
-    # illegal or misspelled item, or feed the calculator the wrong stone. (dex defaults to fuzzy now.)
-    rows = _run(["batch", "item", *names, "--strict"])
-    if isinstance(rows, dict):
-        rows = [rows]
-    out: dict[str, dict[str, Any]] = {}
-    for name, row in zip(names, rows):
-        out[name] = {
-            "found": not row.get("error"),
-            "name": row.get("name"),
-            "display_name": row.get("display_name"),
-            "required_by": row.get("required_by", []),
-        }
-    return out
+    use_cache = _cache_enabled()
+    query_names = [n for n in dict.fromkeys(names) if n not in _ITEM_CACHE] if use_cache else list(names)
+    if query_names:
+        # Strict: item legality / Mega-stone mapping are facts — a silent fuzzy correction here would pass an
+        # illegal or misspelled item, or feed the calculator the wrong stone. (dex defaults to fuzzy now.)
+        rows = _run(["batch", "item", *query_names, "--strict"])
+        if isinstance(rows, dict):
+            rows = [rows]
+        fetched: dict[str, dict[str, Any]] = {}
+        for name, row in zip(query_names, rows):
+            entry = {
+                "found": not row.get("error"),
+                "name": row.get("name"),
+                "display_name": row.get("display_name"),
+                "required_by": row.get("required_by", []),
+            }
+            fetched[name] = entry
+            if use_cache:
+                _ITEM_CACHE[name] = entry
+        if not use_cache:
+            return {name: fetched[name] for name in names if name in fetched}
+    return {name: deepcopy(_ITEM_CACHE[name]) for name in names if name in _ITEM_CACHE}
 
 
 def lookup_abilities(names: list[str]) -> dict[str, dict[str, Any]]:
@@ -212,15 +272,23 @@ def lookup_abilities(names: list[str]) -> dict[str, dict[str, Any]]:
     """
     if not names:
         return {}
-    # Strict: these ability names feed the damage calculator; a silent fuzzy mis-translation would
-    # corrupt a damage fact. (dex defaults to fuzzy now.)
-    rows = _run(["batch", "ability", *names, "--strict"])
-    if isinstance(rows, dict):
-        rows = [rows]
-    out: dict[str, dict[str, Any]] = {}
-    for name, row in zip(names, rows):
-        out[name] = {"found": not row.get("error"), "name": row.get("name")}
-    return out
+    use_cache = _cache_enabled()
+    query_names = [n for n in dict.fromkeys(names) if n not in _ABILITY_CACHE] if use_cache else list(names)
+    if query_names:
+        # Strict: these ability names feed the damage calculator; a silent fuzzy mis-translation would
+        # corrupt a damage fact. (dex defaults to fuzzy now.)
+        rows = _run(["batch", "ability", *query_names, "--strict"])
+        if isinstance(rows, dict):
+            rows = [rows]
+        fetched: dict[str, dict[str, Any]] = {}
+        for name, row in zip(query_names, rows):
+            entry = {"found": not row.get("error"), "name": row.get("name")}
+            fetched[name] = entry
+            if use_cache:
+                _ABILITY_CACHE[name] = entry
+        if not use_cache:
+            return {name: fetched[name] for name in names if name in fetched}
+    return {name: dict(_ABILITY_CACHE[name]) for name in names if name in _ABILITY_CACHE}
 
 
 def lookup_moves(names: list[str]) -> dict[str, dict[str, Any]]:
@@ -235,29 +303,37 @@ def lookup_moves(names: list[str]) -> dict[str, dict[str, Any]]:
     """
     if not names:
         return {}
-    # Strict: move type/category/priority drive offense diagnosis facts; no silent correction. (dex
-    # defaults to fuzzy now.)
-    rows = _run(["batch", "move", *names, "--strict"])
-    if isinstance(rows, dict):
-        rows = [rows]
-    out: dict[str, dict[str, Any]] = {}
-    for name, row in zip(names, rows):
-        found = not row.get("error")
-        out[name] = {
-            "found": found,
-            "name": row.get("name"),
-            "type": row.get("type"),
-            "category": row.get("category"),
-            "power": row.get("power"),
-            "accuracy": row.get("accuracy"),   # int|None — the dex emits ONE numeric surface
-            "priority": row.get("priority"),
-            # TRI-STATE: True/False from the resolved move, None when the move did NOT resolve
-            # (strict-dex miss). Never ASSERT "not OHKO" for an unresolved move — the consumer
-            # keys off `is True` for exclusion, so None (unknown) leaves the move where it was
-            # rather than falsely certifying it as a normal deterministic KO.
-            "is_ohko": (row.get("is_ohko") is True) if found else None,
-        }
-    return out
+    use_cache = _cache_enabled()
+    query_names = [n for n in dict.fromkeys(names) if n not in _MOVE_CACHE] if use_cache else list(names)
+    if query_names:
+        # Strict: move type/category/priority drive offense diagnosis facts; no silent correction. (dex
+        # defaults to fuzzy now.)
+        rows = _run(["batch", "move", *query_names, "--strict"])
+        if isinstance(rows, dict):
+            rows = [rows]
+        fetched: dict[str, dict[str, Any]] = {}
+        for name, row in zip(query_names, rows):
+            found = not row.get("error")
+            entry = {
+                "found": found,
+                "name": row.get("name"),
+                "type": row.get("type"),
+                "category": row.get("category"),
+                "power": row.get("power"),
+                "accuracy": row.get("accuracy"),   # int|None — the dex emits ONE numeric surface
+                "priority": row.get("priority"),
+                # TRI-STATE: True/False from the resolved move, None when the move did NOT resolve
+                # (strict-dex miss). Never ASSERT "not OHKO" for an unresolved move — the consumer
+                # keys off `is True` for exclusion, so None (unknown) leaves the move where it was
+                # rather than falsely certifying it as a normal deterministic KO.
+                "is_ohko": (row.get("is_ohko") is True) if found else None,
+            }
+            fetched[name] = entry
+            if use_cache:
+                _MOVE_CACHE[name] = entry
+        if not use_cache:
+            return {name: fetched[name] for name in names if name in fetched}
+    return {name: dict(_MOVE_CACHE[name]) for name in names if name in _MOVE_CACHE}
 
 
 if __name__ == "__main__":  # tiny smoke test

@@ -31,6 +31,7 @@ from .local_reuse import (
     LocalReuseError,
     dex_data_digest,
     validate_cli_op_request,
+    validate_cli_session_request,
     verify_server_identity,
 )
 from .paths import META_DATA, SKILLS_ROOT
@@ -1268,8 +1269,17 @@ def create_app(store: Store, pool: WorkerPool, security: Security,
                 400,
                 {"error": {"code": "bad_input", "message": "invalid JSON body"}},
             ) from None
+        is_batch = isinstance(body, dict) and "ops" in body
+        op: str | None = None
+        clean_ops: list[dict[str, Any]]
         try:
-            op, params, identity = validate_cli_op_request(body)
+            if is_batch:
+                clean_ops, identity = validate_cli_session_request(body)
+            else:
+                op, params, identity = validate_cli_op_request(body)
+                # Defensive ordering: `op` is placed LAST even though `validate_cli_op_request`
+                # already rejects `"op"` inside `params`.
+                clean_ops = [{**params, "op": op}]
         except LocalReuseError as exc:
             raise HTTPException(
                 exc.status,
@@ -1309,10 +1319,7 @@ def create_app(store: Store, pool: WorkerPool, security: Security,
                 },
             )
 
-        # Defensive ordering: `op` is placed LAST even though `validate_cli_op_request` already
-        # rejects `"op"` inside `params`, ensuring whitelist override is structurally impossible.
-        spec_op = {**params, "op": op}
-        spec_json = json.dumps([spec_op], ensure_ascii=False, separators=(",", ":"))
+        spec_json = json.dumps(clean_ops, ensure_ascii=False, separators=(",", ":"))
         try:
             doc = await asyncio.to_thread(
                 pool.request_json, "team", ["session", "--spec", "-"], spec_json, TEAM_TIMEOUT,
@@ -1326,11 +1333,22 @@ def create_app(store: Store, pool: WorkerPool, security: Security,
                 502,
                 {"error": {"code": "bad_gateway", "message": "team operator produced no parseable output"}},
             ) from None
-        if not isinstance(doc, list) or len(doc) != 1 or not isinstance(doc[0], dict):
+        if (
+            not isinstance(doc, list)
+            or len(doc) != len(clean_ops)
+            or any(not isinstance(item, dict) for item in doc)
+        ):
             raise HTTPException(
                 502,
                 {"error": {"code": "bad_gateway", "message": "operator returned an incomplete response"}},
             )
+        if is_batch:
+            return {
+                "ok": True,
+                "ops": [step["op"] for step in clean_ops],
+                "identity": expected_summary,
+                "entries": doc,
+            }
         return {"ok": True, "op": op, "identity": expected_summary, "entry": doc[0]}
 
     @app.post("/api/team/code")

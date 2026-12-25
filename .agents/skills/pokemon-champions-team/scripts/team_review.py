@@ -254,10 +254,100 @@ def _project_review_matchup(matchup: dict) -> tuple[dict, int]:
     return out, cells_omitted
 
 
+def _project_review_brief(result: dict) -> dict:
+    """Ultra-compact (<3.5 KB) decision view for `review` / `try` in multi-step CLI sessions."""
+    if result.get("kind") == "try":
+        before = result.get("before") or {}
+        after = result.get("after") or {}
+        b_cov = ((before.get("matchup") or {}).get("check_coverage") or {}) if isinstance(before.get("matchup"), dict) else {}
+        a_cov = ((after.get("matchup") or {}).get("check_coverage") or {}) if isinstance(after.get("matchup"), dict) else {}
+        comp = result.get("comparison") or {}
+        changed_floors = []
+        unchanged_count = 0
+        for row in (comp.get("opponent_floors") or []):
+            if not isinstance(row, dict):
+                continue
+            if row.get("same_floor") is True:
+                unchanged_count += 1
+                continue
+            b_fl = ((row.get("before") or {}).get("observed_floor") or {}).get("grade")
+            a_fl = ((row.get("after") or {}).get("observed_floor") or {}).get("grade")
+            changed_floors.append({
+                "opponent": row.get("opponent"),
+                "comparable": row.get("comparable"),
+                "before_floor": b_fl,
+                "after_floor": a_fl,
+            })
+        a_holes = [
+            {
+                "opponent": h.get("opponent"),
+                "floor_grade": (h.get("observed_floor") or {}).get("grade"),
+                "representative_grade": (h.get("representative") or {}).get("grade"),
+            }
+            for h in (a_cov.get("holes") or []) if isinstance(h, dict)
+        ]
+        return {
+            "kind": "try",
+            "status": result.get("status"),
+            "changes": result.get("changes"),
+            "after_legality": after.get("legality"),
+            "before_grades": b_cov.get("grade_distribution"),
+            "after_grades": a_cov.get("grade_distribution"),
+            "after_holes": a_holes,
+            "comparison": {
+                "structure": comp.get("structure"),
+                "slot_duty": comp.get("slot_duty"),
+                "changed_opponent_floors": changed_floors,
+                "unchanged_floor_count": unchanged_count,
+            },
+            "environment": after.get("environment") or before.get("environment"),
+            "view": "brief",
+        }
+
+    diag_brief = team_views.project(result.get("diagnose") or {}, "diagnose", view="brief")
+    match = result.get("matchup") if isinstance(result.get("matchup"), dict) else {}
+    cov = match.get("check_coverage") if isinstance(match.get("check_coverage"), dict) else {}
+    holes = [
+        {
+            "opponent": h.get("opponent"),
+            "floor_grade": (h.get("observed_floor") or {}).get("grade"),
+            "representative_grade": (h.get("representative") or {}).get("grade"),
+            "witness_variant_ids": (h.get("observed_floor") or {}).get("witness_variant_ids"),
+        }
+        for h in (cov.get("holes") or []) if isinstance(h, dict)
+    ]
+    sel = result.get("selection") if isinstance(result.get("selection"), dict) else {}
+    return {
+        "kind": "review",
+        "status": result.get("status"),
+        "legality": result.get("legality"),
+        "diagnose": {k: v for k, v in diag_brief.items() if k not in ("environment", "view")} if isinstance(diag_brief, dict) else diag_brief,
+        "matchup": (
+            {"unavailable": match.get("unavailable")}
+            if match.get("unavailable")
+            else {
+                "top_k": match.get("top_k"),
+                "grade_distribution": cov.get("grade_distribution"),
+                "holes": holes,
+                "slot_duty": cov.get("slot_duty"),
+            }
+        ) if match else None,
+        "selection": {
+            "pick_size": sel.get("pick_size"),
+            "combos_count": len(sel.get("combos") or []) if "combos" in sel else sel.get("combos_count"),
+            "mega_routes": sel.get("mega_routes"),
+        } if sel else None,
+        "environment": result.get("environment"),
+        "view": "brief",
+    }
+
+
 def project(result: dict, view: str = "summary") -> dict:
-    """Structural-copy summary projection (R0-1): never mutates `result` (full artifact / $ref)."""
+    """Structural-copy summary/brief projection (R0-1): never mutates `result` (full artifact / $ref)."""
     if view == "full" or result.get("error"):
         return result
+    if view == "brief":
+        return _project_review_brief(result)
     out = dict(result)
     omitted: list[dict | str] = []
     if out.get("kind") == "try":

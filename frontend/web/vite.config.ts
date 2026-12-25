@@ -128,6 +128,8 @@ const apiProxy = {
   },
 };
 
+const customOutDir = process.env.QD_VITE_OUT_DIR?.trim();
+
 export default defineConfig({
   // The same dist is mounted below an identity-scoped path in production. A relative build base
   // makes every generated URL (lazy chunks, modulepreload dependencies, workers, CSS assets)
@@ -155,6 +157,7 @@ export default defineConfig({
   },
   build: {
     target: "es2022",
+    ...(customOutDir ? { outDir: customOutDir, emptyOutDir: true } : {}),
     // check-dist enforces the public and desktop limits on uncompressed chunks.
     chunkSizeWarningLimit: process.env.VITE_ENABLE_BATTLE === "1" || process.env.VITE_ENABLE_REPLAY === "1" ? 500 : 300,
     rolldownOptions: {
@@ -171,6 +174,11 @@ export default defineConfig({
             // Keep static stage data and artwork separate from the scene and move scripts.
             { name: "vfx-catalog", test: /battle-stage[\\/]src[\\/](stage-info|field-ambience|fx-catalog)\.ts/ },
             { name: "vfx-primitives", test: /battle-stage[\\/]src[\\/]vfx[\\/]primitives\.ts/ },
+            { name: "vfx-props", test: /battle-stage[\\/]src[\\/]vfx[\\/](bake-core|baked-[a-z]+)\.ts/ },
+            { name: "vfx-scripts-e", test: /battle-stage[\\/]src[\\/]vfx[\\/]scripts[\\/]m2-batch(4[89]|[5-9]\d)\.ts/ },
+            { name: "vfx-scripts-d", test: /battle-stage[\\/]src[\\/]vfx[\\/]scripts[\\/]m2-batch4[2-7]\.ts/ },
+            { name: "vfx-scripts-c", test: /battle-stage[\\/]src[\\/]vfx[\\/]scripts[\\/]m2-batch(3[2-9]|4[01])\.ts/ },
+            { name: "vfx-scripts-b", test: /battle-stage[\\/]src[\\/]vfx[\\/]scripts[\\/]m2-batch(2[4-9]|3[01])\.ts/ },
             { name: "vfx-scripts-late", test: /battle-stage[\\/]src[\\/]vfx[\\/]scripts[\\/]m2-batch([6-9]|\d{2,})\.ts/ },
             { name: "vfx-scripts", test: /battle-stage[\\/]src[\\/]vfx[\\/]scripts[\\/]/ },
           ],

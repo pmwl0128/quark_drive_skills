@@ -83,9 +83,9 @@ def emit_json(value: Any, *, view: str = "full",
     view = state.view if state is not None and state.view is not None else view
     if projector is not None:
         display = projector(value, view)
-    elif state is not None and view == "summary":
+    elif state is not None and view in ("summary", "brief"):
         from team_views import project
-        display = project(value, state.command, state.limit)
+        display = project(value, state.command, state.limit, view=view)
     else:
         display = value
     print(json.dumps(display, ensure_ascii=False, separators=(",", ":")))

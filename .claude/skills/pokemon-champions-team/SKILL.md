@@ -12,39 +12,59 @@ Sibling factual authorities:
 - `$pokemon-champions-meta`: in-game usage rankings, common configurations, partners, and competitive Top Meta (`meta_query.py topmeta`; high-level queries use `--scope high`).
 - `$ncp-damage-calculator`: exact single-pair damage, KO/survival, and speed-line math.
 
-## 3-Step Team-Building Workflow
+## 3-Step Workflow & Compact 2-Batch `session` Paradigm (3–4 Turns Total)
 
 1. **Clarify format & core constraints**: Confirm `single` or `double` (never mix the two metagames), current regulation (`rules-facts`), locked/preferred anchors, owned-only restrictions, or avoided species/items. If core constraints are ambiguous on an open-ended request, briefly clarify with the user first.
-2. **Ground in real-team & metagame evidence**: Query `frame`, `repset`, `landscape`, `observed`, or `$pokemon-champions-meta` so sets (item + ability + moves + SP) come from real co-occurring builds rather than stitched marginal guesses or training priors.
-3. **Assemble, verify, and explain trade-offs**: Construct 1–2 legal candidate teams (`team-json`, SP 0–32 per stat and ≤66 total) and verify with `review` / `slate-evaluate` (or `validate` + `diagnose` + `matchup` + `tune`). Keep repair **strictly bounded** (fix any legality error immediately, then perform at most 1 targeted patch pass via `try` / `fill` / `replace`—every legal team has residual matchup trade-offs, so disclose them objectively instead of iterating indefinitely), then present the verified configuration(s), evidence basis, selection plans (6→3 single / 6→4 double), and matchup trade-offs.
+2. **Batch 1 — Ground in one `team.py session`**: Pack `frame` + `repset` + `counters` (or baseline `review` + `repset` + `counters` when editing an existing team) into **one** `session --spec -` call so sets (item + ability + moves + SP) come from real co-occurring builds rather than stitched marginal guesses or training priors.
+3. **Batch 2 — Verify or patch/tune in one `team.py session`, then explain trade-offs**: Construct 1–2 legal 6-member candidates (`team-json`, SP `0–32` per stat and `≤ 66` total) and verify in **one** `session --spec -` packing `validate` + `review` (or `slate-evaluate`), or `try` + `tune` when editing/tuning. Keep repair **strictly bounded** (fix any legality error immediately; otherwise run **at most 1** targeted `try` / `replace` / `tune` follow-up batch only if a hard constraint or named-threat floor fails — every legal team has residual C0/C1 trade-offs, so disclose them objectively instead of looping), then present the verified configuration(s), evidence basis, selection plans (6→3 single / 6→4 double), and matchup trade-offs.
 
 ## Operator Toolbox (`python scripts/team.py <command>`)
 
 Run `python scripts/team.py schema` or `python scripts/team.py vocab --format json` for live CLI options and enumerated vocabularies.
 
-### Fast Batch Workflow (`session --spec -`) & Unified Operation Groups
+### Standard 2-Batch Execution (`session --spec -`) & `< 8 KB` `view: "brief"` Rule
 
-Prefer **one** `python scripts/team.py session --spec -` call over repeated cold-start subprocesses (especially when fetching multiple `repset`s or validating/reviewing candidates). The inline examples below already cover standard `validate` / `review` / `try` / `replace` / `tune` / `select` / `bring-sheet` invocations — **do not preemptively read `references/schema.md`, `references/examples.md`, or `--help` unless a command actually rejects a field**. Because `frame` / `review` / `try` / `select` outputs often exceed 10 KB, extract only the needed decision fields (`legality`, `holes`, `diff`, `slot_duty`, `representatives`, `< 4 KB`) in the **same** command (or write `--out` and summarize key fields in one step) instead of dumping raw JSON to stdout, and bound `try` / `replace` trials to 1–2 targeted candidates. Session steps use **flat top-level keys** (no `args` wrapper, never `cmd`):
+Always compress multi-operator work into **2 `python scripts/team.py session --spec -` batches** (keeping the whole task within **3–4 agent turns**) instead of chaining 7–8 separate CLI calls. Read-only inline-JSON `session` batches automatically reuse a running local `pcui serve` warm worker pool when available and fall back offline transparently.
 
+- **Do not preemptively read `references/schema.md`, `references/examples.md`, or `--help`** unless a command rejects a field — the templates below cover standard build, rework, slate, fill, tune, select, and bring-sheet calls.
+- **Prefer `"view": "brief"` in `session` batches** (`"view": "brief"` returns `< 4 KB` of decision-complete, facts-only JSON per step — keeping a full 4–5 step `session` under `8 KB` directly on stdout with **zero** custom Python/jq post-filter wrappers and zero shell stdout truncation! Use `"view": "summary"` or `--out full.json` only when a downstream UI or file consumer needs expanded tables).
+- **Eliminate redundant steps**:
+  - `repset` accepts a **multi-species list** `"species": ["Garchomp", "Incineroar", "Rillaboom"]` in `session` (returns all archetypes in 1 step; note `repset` archetypes emit SP under `sps`, while `team-json` members use `spread`, and `"view": "brief"` `frame` `core_candidates[].set` already normalizes `spread`).
+  - `review` **already runs `validate` + `diagnose` + `matchup` + `select`** in one pass (`result.legality` has full errors), and `try` **already validates and reviews `after`** (`after_legality`, `after_grades`, `comparison`) — **never** prepend a duplicate `validate` before `review` or append a redundant `validate`/`review` turn after `try`.
+  - Showdown pastes can be passed directly in `"file"` (multi-line string) or piped to `python scripts/team.py parse - --format double --output json`.
+- **Flat step keys & format/context rules**: Session steps use **flat top-level keys** (no `args` wrapper, never `cmd`). `validate`, `review`, `try`, `replace`, `fill`, `tune`, `select`, `slate-evaluate`, and `bring-sheet` read battle format from `team.format` / `context.format` — **do not** pass `format` or `game_format` on them or on `rules-facts`. Valid `context` keys include `format`, `locked`, `prefer`, `avoid`, `avoid_soft`, `owned`, `owned_only`, `wants`, `keep_mega`, `mega_posture` (`environment|none|single|multi`), `exclude_tactics` (`hazards|pivot|screens|setup|stall|tailwind|trickroom|weather`), `meta_conformance` (`proven|off_meta`), `style_lean` (`offense|balance|defense`), `variance_tolerance` (`averse|tolerant`), `goals`, `benchmarks`, `need` (all `need` lists in `fill` are strict `AND` conjunctions — keep `need` focused to 1–2 hard requirements), and `replace`.
+
+**Batch 1A (New Build — pack `rules-facts` + `frame` + multi-species `repset` + `counters` in 1 call, `< 8 KB` total):**
 ```json
 [
   {"op": "rules-facts"},
-  {"op": "frame", "format": "single", "context": {"format": "single", "posture": "balance"}, "draw": 4},
-  {"op": "observed", "format": "single", "context": {"format": "single"}, "order": "diversity", "limit": 6},
-  {"op": "repset", "species": "Garchomp", "format": "single", "max_clusters": 2}
+  {"op": "frame", "format": "double", "context": {"format": "double", "locked": ["Garchomp"]}, "draw": 4, "view": "brief"},
+  {"op": "repset", "species": ["Garchomp", "Incineroar", "Rillaboom", "Whimsicott"], "format": "double", "max_clusters": 2},
+  {"op": "counters", "species": "Sneasler", "format": "double", "top_n": 15, "view": "brief", "summary_limit": 5}
 ]
 ```
 
-Then validate/review/edit assembled candidates in one warm batch (pass inline `team-json` or file paths via `"file"`; note `review`/`validate`/`select`/`try`/`replace`/`tune`/`bring-sheet` read battle format from `team.format`, so do **not** pass `game_format`/`format` on them or on `rules-facts`; use fast `try` / `replace` for targeted edits and reserve `tune` for explicit SP benchmark or `frontier: true` requests):
-
+**Batch 2A (New Build — verify 1 candidate via `review`, or compare 2 candidates side-by-side via `slate-evaluate`, + optional `bring-sheet` via `$ref`):**
 ```json
 [
-  {"op": "validate", "file": {"format": "single", "pokemon": ["..."]}, "context": {"format": "single"}},
-  {"op": "review", "file": {"format": "single", "pokemon": ["..."]}, "top_k": 8, "view": "summary"},
-  {"op": "try", "file": "team.json", "changes": [{"slot": 0, "set": {"species": "...", "moves": ["..."], "spread": {"hp": 0, "atk": 32, "def": 0, "spa": 0, "spd": 2, "spe": 32}}}], "top_k": 8, "view": "summary"},
-  {"op": "replace", "file": "team.json", "context": {"replace": {"member": "OldSpecies", "with": {"species": "NewSpecies", "item": "...", "ability": "...", "nature": "...", "moves": ["..."], "spread": {"...": 0}}}}, "with_check": true, "top_k": 8},
-  {"op": "tune", "file": {"team": {"format": "single", "pokemon": ["..."]}, "member": "Species", "top_k": 10, "conditions": {}}, "frontier": true},
-  {"op": "select", "file": "team.json", "with_check": true, "top_k": 8, "filters": {"require_no_c0": false}}
+  {"op": "review", "file": {"format": "double", "pokemon": ["..."]}, "context": {"format": "double", "locked": ["Garchomp"]}, "top_k": 8, "view": "brief"},
+  {"op": "bring-sheet", "file": {"$ref": "/0/result"}, "notes": "Lead plan & matchup reminders"}
+]
+```
+*(For 2 distinct candidates, use `{"op": "slate-evaluate", "file": {"context": {"format": "double"}, "teams": [team_a, team_b]}, "top_k": 8, "view": "brief"}`.)*
+
+**Batch 1B & 2B (Edit / Rework / SP Tune Existing Team — 2 calls total, `< 7 KB` each):**
+```json
+[
+  {"op": "review", "file": {"format": "double", "pokemon": ["..."]}, "top_k": 8, "view": "brief"},
+  {"op": "fill", "file": {"format": "double", "pokemon": ["..."]}, "slot": 5, "context": {"format": "double", "need": {"resist": ["Ice"], "role": ["fake_out"]}}},
+  {"op": "repset", "species": ["Incineroar", "Rillaboom"], "format": "double", "max_clusters": 2}
+]
+```
+```json
+[
+  {"op": "try", "file": {"format": "double", "pokemon": ["..."]}, "changes": [{"slot": 5, "set": {"species": "Incineroar", "item": "Sitrus Berry", "ability": "Intimidate", "nature": "Careful", "moves": ["Fake Out", "Flare Blitz", "Parting Shot", "Darkest Lariat"], "spread": {"hp": 32, "atk": 2, "def": 12, "spa": 0, "spd": 18, "spe": 2}}}], "top_k": 8, "view": "brief"},
+  {"op": "tune", "file": {"team": {"format": "double", "pokemon": ["..."]}, "member": "Rillaboom", "top_k": 10, "conditions": {}}, "frontier": true, "view": "brief"}
 ]
 ```
 

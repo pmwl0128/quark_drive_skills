@@ -50,6 +50,16 @@ def _fmt_mult(m: float) -> str:
     return f"{m:g}x"
 
 
+from functools import lru_cache as _lru_cache  # noqa: E402
+from typechart import SUPER_EFFECTIVE_TARGETS as _SE_TARGETS  # noqa: E402
+
+
+@_lru_cache(maxsize=2048)
+def _member_defense_mults(t_types: tuple[str, ...], ability: str | None) -> tuple[tuple[str, float], ...]:
+    types_list = list(t_types)
+    return tuple((atk, effectiveness_for_member(types_list, ability, atk)) for atk in TYPES)
+
+
 def diagnose_defense(team: Team, facts: dict[str, dict[str, Any]]) -> dict[str, Any]:
     """Per-attack-type resist/weak/immune tallies + weakness concentration.
 
@@ -57,49 +67,42 @@ def diagnose_defense(team: Team, facts: dict[str, dict[str, Any]]) -> dict[str, 
     Members whose dex facts are missing/not-found are skipped (validate covers legality);
     they are listed under `skipped` so the report is honest about partial coverage.
     """
-    members: list[tuple[str, list[str], str | None, str | None, bool]] = []
+    members: list[tuple[str, tuple[tuple[str, float], ...], str | None, bool]] = []
     skipped: list[str] = []
     for m in team.pokemon:
         f = facts.get(m.species)
         if not f or not f.get("found"):
             skipped.append(m.species or "(blank)")
             continue
-        types = list(f.get("types", []))
+        t_types = tuple(f.get("types", ()))
         ability, ability_unknown = _certain_ability(m.ability, f.get("abilities"))
-        members.append((m.species, types, ability, m.item, ability_unknown))
+        members.append((m.species, _member_defense_mults(t_types, ability), m.item, ability_unknown))
 
-    by_attack: dict[str, dict[str, Any]] = {}
-    for atk in TYPES:
-        weak, resist, immune = [], [], []
-        neutral = 0
-        for name, types, ability, _item, _ in members:
-            e = effectiveness_for_member(types, ability, atk)
-            if e == 0:
-                immune.append(name)
-            elif e > 1:
-                weak.append(name)
-            elif e < 1:
-                resist.append(name)
-            else:
-                neutral += 1
-        by_attack[atk] = {"weak": weak, "resist": resist, "immune": immune, "neutral_count": neutral}
-
+    by_attack: dict[str, dict[str, Any]] = {
+        atk: {"weak": [], "resist": [], "immune": [], "neutral_count": 0}
+        for atk in TYPES
+    }
     per_member: dict[str, dict[str, list[str]]] = {}
     unknown_ability: list[str] = []
-    for name, types, ability, item, is_unknown in members:
+    for name, mults, item, is_unknown in members:
         w, r, im = [], [], []
-        for atk in TYPES:
-            e = effectiveness_for_member(types, ability, atk)
+        for atk, e in mults:
+            bucket = by_attack[atk]
             if e == 0:
+                bucket["immune"].append(name)
                 im.append(atk)
             elif e > 1:
+                bucket["weak"].append(name)
                 label = f"{atk} {_fmt_mult(e)}"
                 berry = berry_for_attack(item, atk)
                 if berry:
                     label += f" ({berry}: first hit halved)"
                 w.append(label)
             elif e < 1:
+                bucket["resist"].append(name)
                 r.append(atk)
+            else:
+                bucket["neutral_count"] += 1
         per_member[name] = {"weak": w, "resist": r, "immune": im}
         if is_unknown:
             unknown_ability.append(name)
@@ -302,13 +305,18 @@ def diagnose_offense(team: Team, facts: dict[str, dict[str, Any]],
 
     by_def: dict[str, dict[str, Any]] = {}
     hard_gaps, thin, centralized = [], [], []
+    sources_by_def: dict[str, list[dict[str, Any]]] = {D: [] for D in TYPES}
+    for mon, _pt, atks in attackers:
+        for a in atks:
+            se_targets = _SE_TARGETS.get(a["type"])
+            if not se_targets:
+                continue
+            entry = {"mon": mon, "move": a["move"], "type": a["type"],
+                     "stab": a["stab"], "ate": a.get("ate", False)}
+            for D in se_targets:
+                sources_by_def[D].append(entry)
     for D in TYPES:
-        sources = []
-        for mon, _pt, atks in attackers:
-            for a in atks:
-                if effectiveness(a["type"], [D]) >= 2:
-                    sources.append({"mon": mon, "move": a["move"], "type": a["type"],
-                                    "stab": a["stab"], "ate": a.get("ate", False)})
+        sources = sources_by_def[D]
         has_stab = any(s["stab"] for s in sources)
         # "centralized" means a single MEMBER carries this coverage, so losing that one member loses
         # the type — it is about who bears the coverage, not how many moves do. Count distinct
@@ -945,6 +953,10 @@ _ROLE_MOVES: dict[str, set[str]] = {
         "struggle bug", "surf", "water spout",
     },
 }
+_MOVE_TO_ROLE_TAGS: dict[str, tuple[str, ...]] = {}
+for _r_tag, _r_names in _ROLE_MOVES.items():
+    for _r_mv in _r_names:
+        _MOVE_TO_ROLE_TAGS[_r_mv] = (*_MOVE_TO_ROLE_TAGS.get(_r_mv, ()), _r_tag)
 _ROLE_LABELS = {
     "setup": "setup", "anti_setup": "anti-setup", "pivot": "pivot",
     "hazard_set": "hazard setter",
@@ -1209,9 +1221,7 @@ def diagnose_roles(team: Team, facts: dict[str, dict[str, Any]], *,
         if moves_authoritative:
             for mv in (m.moves or []):
                 key = (mv or "").strip().lower()
-                for tag, names in _ROLE_MOVES.items():
-                    if key not in names:
-                        continue
+                for tag in _MOVE_TO_ROLE_TAGS.get(key, ()):
                     # A conditional priority move is only a priority finisher while the team can put
                     # up the field state it needs; without it, it is an ordinary attack.
                     if tag == "priority_attack" and key in _CONDITIONAL_PRIORITY:

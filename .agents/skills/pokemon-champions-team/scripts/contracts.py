@@ -89,7 +89,7 @@ EVALUATIVE_PREFIXES = ("recommended_", "best_", "optimal_", "predicted_win", "co
 # Explicit factual keys allowed even if they share a prefix/token with an evaluative word.
 ALLOWED_STRUCTURAL_KEYS = frozenset({
     "usage_rank", "slot_duty", "best_by", "role_composition", "roles",
-    "evidence_tier",
+    "evidence_tier", "ko_tier", "ko_tiers",
     "opponents_considered", "essential_count", "essential_opponents",
     "eligible_count", "eligible_opponents", "unassigned", "weak_opponents_duty",
     "weak_considered",

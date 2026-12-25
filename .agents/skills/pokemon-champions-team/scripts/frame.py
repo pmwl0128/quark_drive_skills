@@ -479,14 +479,17 @@ def _fallback_skeletons(resolved: dict[str, Any], anchor_members: list[dict[str,
                         filter_members: list[dict[str, Any]], *, fmt: str,
                         teams: list[dict[str, Any]], dex_fn: Callable, move_fn: Callable,
                         item_fn: Callable, order: str,
-                        meta_fn: Callable[[str], dict | None] | None) -> list[dict[str, Any]]:
+                        meta_fn: Callable[[str], dict | None] | None,
+                        profile_cache: dict[str, dict[str, Any]] | None = None) -> list[dict[str, Any]]:
     """Materialize one resolved fallback recipe (`fallback_frames.resolve`) into skeletons."""
     source, pool = resolved.get("source"), resolved.get("pool") or []
     # A pool outside the current library brings its own prefetched fact tables (team.py).
+    has_custom_facts = bool(resolved.get("fact_fns"))
     dex_fn, move_fn, item_fn = resolved.get("fact_fns") or (dex_fn, move_fn, item_fn)
+    sub_cache = None if has_custom_facts else profile_cache
     pool, _ = query_identity.battle_view(pool, filter_members, dex_fn=dex_fn, item_fn=item_fn)
     common = dict(fmt=fmt, dex_fn=dex_fn, move_fn=move_fn, item_fn=item_fn, order=order,
-                  meta_fn=meta_fn)
+                  meta_fn=meta_fn, profile_cache=sub_cache)
     if source == "history":
         sub = frame_from_teams(pool, filter_members=filter_members, **common)
         return _lend(sub["skeletons"], anchor_members, fmt=fmt, source=source, all_teams=pool,
@@ -511,6 +514,7 @@ def frame_from_teams(teams: list[dict[str, Any]], *, fmt: str,
                      order: str = "common_first", max_frames: int = MAX_FRAMES,
                      meta_fn: Callable[[str], dict | None] | None = None,
                      fallback_fn: Callable[[list[dict[str, Any]]], dict | None] | None = None,
+                     profile_cache: dict[str, dict[str, Any]] | None = None,
                      ) -> dict[str, Any]:
     """Build grounded skeletons over `teams` (one format's real library). Pure given the injected fact
     tables + optional `meta_fn` (auxiliary marginals only). `filter_members` ({species, item?} — item =
@@ -528,7 +532,22 @@ def frame_from_teams(teams: list[dict[str, Any]], *, fmt: str,
     pool = ([t for t in structural_teams if all(_matches(t, f) for f in filter_members)]
             if filter_members else structural_teams)
     pool_size = len(pool)
-    profiles = [team_profile.profile(t, dex_fn=dex_fn, move_fn=move_fn, item_fn=item_fn) for t in pool]
+    if profile_cache is not None:
+        profiles = []
+        for t in pool:
+            t_id = t.get("id")
+            t_key = (
+                f"id:{t_id}:{t.get('format') or fmt}"
+                if isinstance(t_id, str) and t_id
+                else f"h:{_content_hash(t.get('pokemon') or [], length=16)}:{t.get('format') or fmt}"
+            )
+            p = profile_cache.get(t_key)
+            if p is None:
+                p = team_profile.profile(t, dex_fn=dex_fn, move_fn=move_fn, item_fn=item_fn)
+                profile_cache[t_key] = p
+            profiles.append(p)
+    else:
+        profiles = [team_profile.profile(t, dex_fn=dex_fn, move_fn=move_fn, item_fn=item_fn) for t in pool]
     pool_mega_distribution = mega_slot_distribution(profiles)
     pool_cooccur = _cooccurrence(pool, anchor_species)
 
@@ -579,13 +598,14 @@ def frame_from_teams(teams: list[dict[str, Any]], *, fmt: str,
         if resolved:
             skeletons = _fallback_skeletons(resolved, anchor_members, filter_members, fmt=fmt,
                                             teams=teams, dex_fn=dex_fn, move_fn=move_fn,
-                                            item_fn=item_fn, order=order, meta_fn=meta_fn)
+                                            item_fn=item_fn, order=order, meta_fn=meta_fn,
+                                            profile_cache=profile_cache)
             if skeletons:
                 fallback = {"tier": resolved["source"], "reason": "anchor_pool_empty"}
         if not skeletons:
             generic = frame_from_teams(teams, fmt=fmt, dex_fn=dex_fn, move_fn=move_fn, item_fn=item_fn,
                                        order=order, max_frames=GENERIC_FALLBACK_FRAMES,
-                                       meta_fn=meta_fn)
+                                       meta_fn=meta_fn, profile_cache=profile_cache)
             skeletons = _lend(generic["skeletons"], anchor_members, fmt=fmt,
                               source="generic_library", all_teams=teams, meta_fn=meta_fn)
             if skeletons:

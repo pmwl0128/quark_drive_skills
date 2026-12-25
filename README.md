@@ -10,7 +10,7 @@
 </p>
 
 <p align="center">
-  <b>Metagame snapshot</b> · M-9 / M-D · updated <b>2026-12-24</b>
+  <b>Metagame snapshot</b> · M-9 / M-D · updated <b>2026-12-25</b>
 </p>
 
 <p align="center">

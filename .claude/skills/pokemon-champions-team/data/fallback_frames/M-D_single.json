@@ -5,7 +5,7 @@
   "format": "single",
   "rule": "M-D",
   "season": "M-9",
-  "built_at": "2026-12-24T15:33:16Z"
+  "built_at": "2026-12-25T11:59:57Z"
  },
  "counts": {
   "history": 89,
@@ -152,9 +152,9 @@
    "source": "partners",
    "partners": [
     "Latios",
-    "Regieleki"
+    "Mimikyu"
    ],
-   "teams": 5
+   "teams": 10
   },
   "Farfetch'd|": {
    "source": "history",
@@ -169,9 +169,9 @@
    "source": "partners",
    "partners": [
     "Basculegion",
-    "Regieleki"
+    "Latios"
    ],
-   "teams": 4
+   "teams": 5
   },
   "Flapple|": {
    "source": "history",
@@ -238,7 +238,7 @@
     "roles": 4,
     "field": 0
    },
-   "teams": 80
+   "teams": 81
   },
   "Gourgeist-Super|": {
    "source": "history",
@@ -631,10 +631,10 @@
   "Mega Manectric|": {
    "source": "partners",
    "partners": [
-    "Gyarados",
-    "Latios"
+    "Corviknight",
+    "Gliscor"
    ],
-   "teams": 8
+   "teams": 7
   },
   "Mega Medicham|": {
    "source": "history",
@@ -1037,10 +1037,10 @@
   "Tauros-Paldea-Combat|": {
    "source": "partners",
    "partners": [
-    "Cinderace",
-    "Gyarados"
+    "Mimikyu",
+    "Rillaboom"
    ],
-   "teams": 3
+   "teams": 11
   },
   "Thievul|": {
    "source": "partners",

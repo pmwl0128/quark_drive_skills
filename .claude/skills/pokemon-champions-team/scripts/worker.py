@@ -26,16 +26,24 @@ process startup — the precise cost this module exists to remove.
 """
 from __future__ import annotations
 
+import importlib.util
+import io
 import json
+import os
 import subprocess
 import sys
 import threading
+from contextlib import redirect_stdout
 from pathlib import Path
 from typing import Any
 
 _SERVE = Path(__file__).resolve().parent / "_serve.py"
+_SKILLS_ROOT = Path(__file__).resolve().parents[2]
+_TRUSTED_INPROC_KEYS = frozenset({"dex", "meta", "ncp", "ncp-speed"})
 
 _lock = threading.Lock()
+_inproc_exec_lock = threading.RLock()
+_inproc_modules: dict[str, tuple[int, Any]] = {}
 _active = False
 _depth = 0                      # nesting depth; only the outermost session tears workers down
 _workers: dict[str, "Worker"] = {}
@@ -182,11 +190,102 @@ def _call(key: str, spawn_argv: list[str], argv: list[str],
         raise
 
 
+def _exit_code_int(code: object) -> int:
+    if code is None:
+        return 0
+    if isinstance(code, bool):
+        return 1
+    if isinstance(code, int):
+        return code
+    return 1
+
+
+def _can_run_inproc(key: str, cli_path: Path) -> bool:
+    if key not in _TRUSTED_INPROC_KEYS:
+        return False
+    if os.environ.get("CHAMP_DISABLE_INPROC_SIBLINGS", "").strip().lower() in ("1", "true", "yes", "on"):
+        return False
+    try:
+        resolved = cli_path.resolve()
+        resolved.relative_to(_SKILLS_ROOT)
+        return resolved.is_file()
+    except (OSError, ValueError):
+        return False
+
+
+def _run_inproc(key: str, cli_path: Path, argv: list[str], stdin_text: str) -> tuple[int, str] | None:
+    """Execute a trusted sibling CLI (`dex`/`meta`/`ncp`/`ncp-speed`) directly in-process on its
+    owning thread, avoiding child Python startup (~350-550ms x 4) and OS pipe serialization.
+    Returns `None` if called from a different thread than the one that initialized the module so
+    thread-bound SQLite / quickjs handles never cross threads (falls back to subprocess `Worker`).
+    """
+    tid = threading.get_ident()
+    resolved = cli_path.resolve()
+    cache_key = str(resolved)
+    with _inproc_exec_lock:
+        cached = _inproc_modules.get(cache_key)
+        if cached is not None and cached[0] != tid:
+            return None
+        if cached is None:
+            cli_dir = str(resolved.parent)
+            if cli_dir not in sys.path:
+                sys.path.insert(0, cli_dir)
+            mod_name = f"_inproc_sibling_{key.replace('-', '_')}"
+            spec = importlib.util.spec_from_file_location(mod_name, str(resolved))
+            if spec is None or spec.loader is None:
+                raise WorkerError(f"cannot load sibling CLI {resolved}")
+            mod = importlib.util.module_from_spec(spec)
+            sys.modules[mod_name] = mod
+            try:
+                spec.loader.exec_module(mod)
+            except BaseException as exc:
+                sys.modules.pop(mod_name, None)
+                raise WorkerError(f"sibling CLI {key} failed on import: {exc}") from exc
+            _inproc_modules[cache_key] = (tid, mod)
+        else:
+            mod = cached[1]
+
+        buf = io.StringIO()
+        old_argv, old_stdin = sys.argv, sys.stdin
+        sys.argv = [str(resolved), *argv]
+        sys.stdin = io.StringIO(stdin_text or "")
+        try:
+            with redirect_stdout(buf):
+                rc = mod.main()
+            code = _exit_code_int(rc)
+        except SystemExit as exc:
+            code = _exit_code_int(exc.code)
+        except Exception as exc:  # noqa: BLE001
+            raise WorkerError(str(exc)) from exc
+        finally:
+            sys.argv, sys.stdin = old_argv, old_stdin
+            for i18n_mod_name in ("dex_i18n", "meta_i18n"):
+                i18n_mod = sys.modules.get(i18n_mod_name)
+                reset_fn = getattr(i18n_mod, "set_lang", None)
+                if callable(reset_fn):
+                    try:
+                        reset_fn(None)
+                    except Exception:
+                        pass
+        return code, buf.getvalue()
+
+
 def run_python(key: str, cli_path: Path | str, argv: list[str],
                stdin_text: str = "") -> tuple[int, str]:
-    """Run a Python sibling CLI via its resident worker.
+    """Run a Python sibling CLI via in-process module reuse (for trusted sibling skills on the
+    owning thread) or its resident `_serve.py` worker subprocess.
 
     Returns `(exit code, stdout)` — the same pair the one-shot subprocess path produces, so a caller
     handles both identically. Raises `WorkerError` only if the worker failed.
     """
+    p = Path(cli_path)
+    if key not in _failed and _can_run_inproc(key, p):
+        try:
+            inproc_res = _run_inproc(key, p, argv, stdin_text)
+            if inproc_res is not None:
+                return inproc_res
+        except WorkerError:
+            with _lock:
+                _failed.add(key)
+            raise
     return _call(key, [sys.executable, str(_SERVE), str(cli_path)], argv, stdin_text)
