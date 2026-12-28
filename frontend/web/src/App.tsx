@@ -2,6 +2,7 @@ import { EscapeLayers } from "./components/EscapeLayers.tsx";
 import "./components/build/styles.fields.css";
 import { usePopover } from "./lib/popover.ts";
 import { useSpriteMode, chooseSpriteMode } from "./lib/spriteMode.ts";
+import { STAGE_ARENAS, useStageArena, chooseStageArena } from "./lib/stageArena.ts";
 import "./settings.css";
 import { IconAdjustmentsHorizontal, IconChevronRight, IconClock, IconUsers, IconX } from "@tabler/icons-react";
 import { Component, Suspense, lazy, useEffect, useLayoutEffect, useRef, useState, type ComponentType, type ReactNode } from "react";
@@ -250,6 +251,7 @@ function Shell({ theme, setTheme }: { theme: ThemePreference; setTheme: (theme: 
   const t = useT();
   const { lang, setLang } = useLang();
   const sprite = useSpriteMode();
+  const stageArena = useStageArena();
   const settings = usePopover();
   const nav = useRef<HTMLElement>(null);
   const { pathname, search } = useLocation();
@@ -332,6 +334,16 @@ function Shell({ theme, setTheme }: { theme: ThemePreference; setTheme: (theme: 
           <div role="group" aria-label={t("settings.sprite")}>
             <button type="button" aria-pressed={sprite === "champions"} onClick={() => chooseSpriteMode("champions")}>3D</button>
             <button type="button" aria-pressed={sprite === "classic"} onClick={() => chooseSpriteMode("classic")}>{t("settings.pixel")}</button>
+          </div>
+        </div>
+      )}
+      {(showReplay || showBattle) && (
+        <div className="qd-setting"><span>{t("settings.stage")}</span>
+          <div role="group" aria-label={t("settings.stage")}>
+            {STAGE_ARENAS.map((id) => (
+              <button key={id} type="button" aria-pressed={stageArena === id}
+                onClick={() => chooseStageArena(id)}>{t(`settings.stage.${id}`)}</button>
+            ))}
           </div>
         </div>
       )}

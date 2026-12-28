@@ -13,6 +13,7 @@ interface PastedMon {
   /** Species exactly as written — the caller resolves it through the dex. */
   species: string;
   nickname?: string;
+  gender?: "M" | "F";
   item?: string;
   ability?: string;
   nature?: string;
@@ -116,9 +117,9 @@ const IGNORED = /^(level|shiny|happiness|friendship|tera\s*type|ivs?|gigantamax|
 function parseBlock(lines: string[]): { mon: PastedMon; rescaled: boolean } | null {
   const header = lines[0];
   if (!header) return null;
-  const { species, nickname, item } = parseHeader(header);
+  const { species, nickname, item, gender } = parseHeader(header);
   if (!species) return null;
-  const mon: PastedMon = { species, nickname, item, sps: {}, moves: [] };
+  const mon: PastedMon = { species, nickname, ...(gender ? { gender } : {}), item, sps: {}, moves: [] };
   let rescaled = false;
   for (const line of lines.slice(1)) {
     if (line.startsWith("-") || line.startsWith("~")) {
@@ -139,7 +140,7 @@ function parseBlock(lines: string[]): { mon: PastedMon; rescaled: boolean } | nu
         && before.split("/").some((p) => Number((/\d+/.exec(p) ?? ["0"])[0]) > SP_MAX);
       continue;
     }
-    const nature = /^(.+?)\s+nature\s*$/i.exec(line);
+    const nature = /^(.+?)\s+nature\s*$/i.exec(line) ?? /^nature\s*:\s*(.+)$/i.exec(line);
     if (nature) { mon.nature = nature[1]!.trim(); continue; }
   }
   return { mon, rescaled };

@@ -14,6 +14,35 @@
     "Slowking-Galar": ["伽勒尔呆呆王", "Galarian Slowking"],
     "Stunfisk-Galar": ["伽勒尔泥巴鱼", "Galarian Stunfisk"],
     "Typhlosion-Hisui": ["洗翠火暴兽", "Hisuian Typhlosion"],
-    "Zoroark-Hisui": ["洗翠索罗亚克", "Hisuian Zoroark"]
+    "Zoroark-Hisui": ["洗翠索罗亚克", "Hisuian Zoroark"],
+    "Meowstic": ["Meowstic-M"],
+    "Mega Meowstic": ["Meowstic-M-Mega", "Meowstic-F-Mega", "Mega Meowstic-M", "Mega Meowstic-F"],
+    "Mega Floette": ["Floette-Eternal-Mega", "Mega Floette-Eternal"],
+    "Indeedee": ["Indeedee-M"],
+    "Basculegion": ["Basculegion-M"],
+    "Maushold": ["Maushold-Three"],
+    "Squawkabilly": ["Squawkabilly-Green"],
+    "Toxtricity": ["Toxtricity-Amped"],
+    "Palafin": ["Palafin-Zero"],
+    "Mimikyu": ["Mimikyu-Disguised"],
+    "Sinistcha": ["Sinistcha-Unremarkable"],
+    "Polteageist": ["Polteageist-Antique", "Polteageist-Phony"],
+    "Vivillon": [
+      "Vivillon-Archipelago", "Vivillon-Continental", "Vivillon-Elegant", "Vivillon-Garden",
+      "Vivillon-High Plains", "Vivillon-Icy Snow", "Vivillon-Jungle", "Vivillon-Marine",
+      "Vivillon-Meadow", "Vivillon-Modern", "Vivillon-Monsoon", "Vivillon-Ocean",
+      "Vivillon-Pokeball", "Vivillon-Polar", "Vivillon-River", "Vivillon-Sandstorm",
+      "Vivillon-Savanna", "Vivillon-Sun", "Vivillon-Tundra"
+    ],
+    "Florges": ["Florges-Blue", "Florges-Orange", "Florges-Red", "Florges-White", "Florges-Yellow"],
+    "Furfrou": [
+      "Furfrou-Dandy", "Furfrou-Debutante", "Furfrou-Diamond", "Furfrou-Heart", "Furfrou-Kabuki",
+      "Furfrou-La Reine", "Furfrou-Matron", "Furfrou-Natural", "Furfrou-Pharaoh", "Furfrou-Star"
+    ],
+    "Alcremie": [
+      "Alcremie-Caramel-Swirl", "Alcremie-Lemon-Cream", "Alcremie-Matcha-Cream",
+      "Alcremie-Mint-Cream", "Alcremie-Rainbow-Swirl", "Alcremie-Ruby-Cream",
+      "Alcremie-Ruby-Swirl", "Alcremie-Salted-Cream", "Alcremie-Vanilla-Cream"
+    ]
   }
 }

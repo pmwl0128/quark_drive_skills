@@ -129,6 +129,14 @@ def _showdown_blocks(text: str) -> list[list[str]]:
     return blocks
 
 
+_DIMORPHIC_FEMALE = {
+    "indeedee": "Indeedee-F",
+    "meowstic": "Meowstic-F",
+    "basculegion": "Basculegion-F",
+    "oinkologne": "Oinkologne-F",
+}
+
+
 def _parse_member_block(lines: list[str]) -> TeamMember | None:
     if not lines:
         return None
@@ -144,10 +152,13 @@ def _parse_member_block(lines: list[str]) -> TeamMember | None:
     # Showdown header forms: "Species", "Nickname (Species)", optionally "... (M)/(F)".
     # Strip the gender marker first, then if a "(Species)" suffix remains it is the real
     # species and the leading text is just a nickname (dex can't resolve "Nick (Garchomp)").
-    m.species = re.sub(r"\s*\((?:M|F)\)\s*$", "", m.species).strip()
+    gender_tag = re.search(r"\s*\(([MF])\)\s*$", m.species, re.IGNORECASE)
+    m.species = re.sub(r"\s*\((?:M|F)\)\s*$", "", m.species, flags=re.IGNORECASE).strip()
     nick = re.match(r"^.+?\s*\(([^()]+)\)\s*$", m.species)
     if nick:
         m.species = nick.group(1).strip()
+    if gender_tag and gender_tag.group(1).upper() == "F":
+        m.species = _DIMORPHIC_FEMALE.get(m.species.lower(), m.species)
     for ln in lines[1:]:
         low = ln.lower()
         if low.startswith(("ability:", "trait:")):
@@ -156,7 +167,7 @@ def _parse_member_block(lines: list[str]) -> TeamMember | None:
             # Champions community exports often use the field-style `Nature: Timid`
             # alongside `SP:` instead of Showdown's `Timid Nature`. Accept both forms.
             m.nature = ln.split(":", 1)[1].strip()
-        elif low.startswith("evs:") or low.startswith("sp:"):
+        elif low.startswith(("evs:", "ev:", "sps:", "sp:", "stat points:", "stat point:")):
             m.spread = _parse_spread(ln.split(":", 1)[1])
         elif low.startswith("ivs:") or low.startswith("level:") or low.startswith("tera type:"):
             continue

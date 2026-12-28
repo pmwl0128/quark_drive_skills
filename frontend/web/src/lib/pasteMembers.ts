@@ -10,7 +10,7 @@ import { readTeamCode, teamCodeFromText } from "./teamCode.ts";
 import { parsePokepaste } from "./pokepaste.ts";
 import type { DexIndexEntry, RuntimeAdapter } from "../runtime/adapter.ts";
 import { loadLearnset, type ItemRef } from "../runtime/projection.ts";
-import { megaFor } from "./lookup.ts";
+import { megaFor, megaHostsOf } from "./lookup.ts";
 import { matchName, toTeamMember } from "./teamDoc.ts";
 
 export function matchLocal<T extends { name: string; nameZh?: string; nameJa?: string }>(
@@ -79,12 +79,17 @@ export async function membersFromPaste(text: string, vocabulary: PasteVocabulary
   const unresolved: string[] = [];
   const members: PastedMember[] = [];
   for (const p of pasted.slice(0, limit)) {
-    const entry = resolved.get(p.species);
+    let entry = resolved.get(p.species);
     if (!entry) { unresolved.push(p.species); continue; }
+    if (p.gender === "F" && !entry.name.endsWith("-F")) {
+      const female = dex.find((e) => e.name === `${entry!.name}-F`);
+      if (female) entry = female;
+    }
     const item = matchLocal(items, p.item);
     if (!item && p.item) unresolved.push(p.item);
     const mega = entry.isMega ? entry : megaFor(entry.slug, item?.name ?? "", dex, items);
-    const ability = matchLocal([...entry.abilities, ...(mega?.abilities ?? [])], p.ability);
+    const hostAbilities = entry.isMega ? megaHostsOf(entry, dex).flatMap((h) => h.abilities) : [];
+    const ability = matchLocal([...entry.abilities, ...(mega?.abilities ?? []), ...hostAbilities], p.ability);
     if (!ability && p.ability) unresolved.push(p.ability);
     const nature = matchLocal(natures, p.nature);
     if (!nature && p.nature) unresolved.push(p.nature);
