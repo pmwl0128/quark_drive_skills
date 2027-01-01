@@ -2,7 +2,7 @@
   "season": "M-9",
   "rule": "M-D",
   "format": "single",
-  "generated_at": "2026-12-28T04:01:38+00:00",
+  "generated_at": "2027-01-01T15:45:53+00:00",
   "thresholds": {
     "tiers": [
       {
@@ -50,14 +50,31 @@
   },
   "baseline": {
     "kind": "git-HEAD",
-    "ranking_updated_at": "2026-12-25T10:58:00+00:00",
-    "details_updated_at": "2026-12-25T10:58:00+00:00"
-  },
-  "current": {
     "ranking_updated_at": "2026-12-28T04:01:38+00:00",
     "details_updated_at": "2026-12-28T04:01:38+00:00"
   },
-  "rank_moves": [],
+  "current": {
+    "ranking_updated_at": "2027-01-01T15:45:53+00:00",
+    "details_updated_at": "2027-01-01T15:45:53+00:00"
+  },
+  "rank_moves": [
+    {
+      "slug": "lucario",
+      "name": "路卡利欧",
+      "old": 14,
+      "new": 10,
+      "delta": 4,
+      "tier": "S"
+    },
+    {
+      "slug": "latios",
+      "name": "拉帝欧斯",
+      "old": 10,
+      "new": 13,
+      "delta": -3,
+      "tier": "S"
+    }
+  ],
   "new_entries": [],
   "dropped": [],
   "config_changes": []

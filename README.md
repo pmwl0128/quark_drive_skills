@@ -10,7 +10,7 @@
 </p>
 
 <p align="center">
-  <b>Metagame snapshot</b> · M-9 / M-D · updated <b>2026-12-28</b>
+  <b>Metagame snapshot</b> · M-9 / M-D · updated <b>2027-01-01</b>
 </p>
 
 <p align="center">
@@ -153,7 +153,7 @@ The rolling [data-latest release](https://github.com/pmwl0128/quark_drive_skills
 
 | Category | Sources |
 |---|---|
-| Metagame | [ChampionsBattleData](https://championsbattledata.com/) for usage and common sets; [MetaRoll](https://metaroll.app/ladder) for Doubles KO records; [PokeChamp DB](https://pokechamdb.com/) and [GameWith](https://gamewith.jp/) as fallbacks |
+| Metagame | [Silph Scope](https://silph-scope.com/) for usage, common sets and KO records in Singles and Doubles. Fallbacks include [ChampionsBattleData](https://championsbattledata.com/), [PokeChamp DB](https://pokechamdb.com/), [GameWith](https://gamewith.jp/) and [MetaRoll](https://metaroll.app/ladder) for Doubles KO records. |
 | Dex and names | [Serebii](https://www.serebii.net/), [52Poke](https://wiki.52poke.com/), [PokéAPI](https://pokeapi.co/) |
 | Calculation engine | Bundled [NCP VGC Damage Calculator](https://github.com/nerd-of-now/NCP-VGC-Damage-Calculator) core, cross-checked against [smogon/damage-calc](https://github.com/smogon/damage-calc) |
 | Singles teams | [Yakkun](https://yakkun.com/), [OP.GG](https://op.gg/), [GameWith](https://gamewith.jp/), [Game8](https://game8.jp/), [POCH](https://poch.ms/en) |

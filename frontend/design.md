@@ -646,7 +646,7 @@ NCP 可由进程内 quickjs-ng、常驻 Node 或 Node one-shot 承载。无 Node
 
 resolver 返回 `exact`、`base_fallback` 或 `placeholder`。形态页不得把 base fallback 伪装成 exact；无法确认时用占位图。第三方图片记录 provider、URL/revision、获取时间和 rights note；运行时不热链。新增来源或 roster 变化后重建并校验，不得 fuzzy 猜图。发布用 pack 必须与当前 dex canonical Pokémon/item 集合精确相等，每个 payload 的 size/hash 复验通过；projection 构建同时要求当前 rule 的 single/double opponent cache 都存在、非空且源指纹有效。
 
-对战与复盘舞台使用的 224px（`v2-224`）Champions 动态/静态 WebP 精灵、Showdown 经典 `gen5` 正背面像素精灵、净室特效原语（`fx/`，含 8 张原创 CC0 替代贴图）及内置合成音效归入独立按需缓存的 `battle-media-pack`（不进入首屏 `assets/pack`）。包内 `manifest.json` 维护逐文件 SHA-256 校验、能力标志（`hasChampions3d`/`hasClassicPixel`）及与 Showdown `Dex.mod('champions').species.get(...).spriteid` 精确一致的 `spriteMap` 单一事实源；舞台在配置 `mediaBaseUrl` 时读取该 `manifest.json` 并支持 3D 与 `gen5` 像素双模切换（单图或网络抖动失败走 TTL 退避与宿主立绘回退），严禁在运行时热链外部对战服务器媒体。
+对战与复盘舞台使用的 224px（`v2-224`）Champions 动态/静态 WebP 精灵、Showdown 经典 `gen5` 正背面像素精灵、净室特效原语（`fx/` 与 `fx-v2/`）及舞台辅助图标归入统一资产树 `battle-media-pack`（不进入首屏 `assets/pack`）。主仓作为唯一构建源一次产出三档确定性清单：`full`（桌面端全世代超集）、`champions`（Battle Lab Champions 子集，物理排除 `full-dex-battle.json` 与非 Champions 精灵）及 `champions-lite`（剔除 3D 动图的轻量服务端校验集）；成品经 `dev/assets/media_sync.py` 增量发布至香港 COS（同时承载 CDN 热路径 `/sprites/*`、`/fx/*` 与不可变内容寻址 `/media-store/{manifests,blobs}/*`），各消费仓库仅在 Git 提交 `media-lock.json` 指针并按 SHA-256 增量检出。舞台在配置 `mediaBaseUrl` 时读取该 `manifest.json` 并支持 3D 与 `gen5` 像素双模切换（单图或网络抖动失败走 TTL 退避与宿主立绘回退），严禁在运行时热链外部对战服务器媒体。
 
 ## §13 开放问题与准入条件
 

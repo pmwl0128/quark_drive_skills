@@ -10,7 +10,7 @@
 </p>
 
 <p align="center">
-  <b>环境快照</b> · M-9 / M-D · 更新于 <b>2026-12-28</b>
+  <b>环境快照</b> · M-9 / M-D · 更新于 <b>2027-01-01</b>
 </p>
 
 <p align="center">
@@ -153,7 +153,7 @@ Linux / macOS 请将 `frontend/build-ui.sh` 与 `frontend/start-ui.sh` 设为可
 
 | 类别 | 来源 |
 |---|---|
-| 环境数据 | [ChampionsBattleData](https://championsbattledata.com/) 提供使用率与常见配置；[MetaRoll](https://metaroll.app/ladder) 提供双打 KO 记录；[PokeChamp DB](https://pokechamdb.com/) 与 [GameWith](https://gamewith.jp/) 作为备用来源 |
+| 环境数据 | [Silph Scope](https://silph-scope.com/) 提供单双打使用率、常见配置与 KO 记录。使用率备用来源为 [ChampionsBattleData](https://championsbattledata.com/)、[PokeChamp DB](https://pokechamdb.com/) 和 [GameWith](https://gamewith.jp/)，双打 KO 备用来源为 [MetaRoll](https://metaroll.app/ladder)。 |
 | 图鉴与译名 | [Serebii](https://www.serebii.net/)、[神奇宝贝百科（52Poke）](https://wiki.52poke.com/)、[PokéAPI](https://pokeapi.co/) |
 | 伤害计算内核 | 内置 [NCP VGC Damage Calculator](https://github.com/nerd-of-now/NCP-VGC-Damage-Calculator) 计算核心，并与 [smogon/damage-calc](https://github.com/smogon/damage-calc) 独立交叉核验 |
 | 单打队伍 | [ポケモン徹底攻略](https://yakkun.com/)、[OP.GG](https://op.gg/)、[GameWith](https://gamewith.jp/)、[Game8](https://game8.jp/)、[POCH](https://poch.ms/en) |

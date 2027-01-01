@@ -10,7 +10,7 @@
 </p>
 
 <p align="center">
-  <b>環境スナップショット</b> · M-9 / M-D · 更新日 <b>2026-12-28</b>
+  <b>環境スナップショット</b> · M-9 / M-D · 更新日 <b>2027-01-01</b>
 </p>
 
 <p align="center">
@@ -153,7 +153,7 @@ Quark Drive Web のオンライン AI 機能では、入力した質問や構築
 
 | 用途 | 参照元 |
 |---|---|
-| 環境データ | 使用率と主な型は [ChampionsBattleData](https://championsbattledata.com/)、ダブルの KO 記録は [MetaRoll](https://metaroll.app/ladder)、予備参照元は [PokeChamp DB](https://pokechamdb.com/) と [GameWith](https://gamewith.jp/) |
+| 環境データ | シングル・ダブルの使用率、主な型、KO 記録は [Silph Scope](https://silph-scope.com/) を参照。使用率の予備参照元は [ChampionsBattleData](https://championsbattledata.com/)、[PokeChamp DB](https://pokechamdb.com/)、[GameWith](https://gamewith.jp/)、ダブルの KO 記録の予備参照元は [MetaRoll](https://metaroll.app/ladder) です。 |
 | 図鑑・名称 | [Serebii](https://www.serebii.net/)、[52Poke](https://wiki.52poke.com/)、[PokéAPI](https://pokeapi.co/) |
 | 計算エンジン | [NCP VGC Damage Calculator](https://github.com/nerd-of-now/NCP-VGC-Damage-Calculator) のコアを同梱し、[smogon/damage-calc](https://github.com/smogon/damage-calc) と独立に照合 |
 | シングルの構築例 | [ポケモン徹底攻略](https://yakkun.com/)、[OP.GG](https://op.gg/)、[GameWith](https://gamewith.jp/)、[Game8](https://game8.jp/)、[POCH](https://poch.ms/en) |
